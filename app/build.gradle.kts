@@ -26,9 +26,9 @@ android {
   signingConfigs {
     create("release") {
       storeFile = file("fauyds-release-key.jks")
-      storePassword = "WXQLTAZXC1"
-      keyAlias = "fauyds-alias"
-      keyPassword = "WXQLTAZXC1"
+      storePassword = ""STORE_PASSWORD""
+      keyAlias = "KEY_ALIAS"
+      keyPassword = "KEY_PASSWORD"
     }
   }
 
