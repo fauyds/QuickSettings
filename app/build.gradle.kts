@@ -24,12 +24,12 @@ android {
   }
 
   signingConfigs {
-    create("release") {
-      storeFile = file("fauyds-release-key.jks")
-      storePassword = "STORE_PASSWORD"
-      keyAlias = "KEY_ALIAS"
-      keyPassword = "KEY_PASSWORD"
-    }
+      create("release") {
+          storeFile = file("fauyds-release-key.jks")
+          storePassword = System.getenv("STORE_PASSWORD")
+          keyAlias = System.getenv("KEY_ALIAS")
+          keyPassword = System.getenv("KEY_PASSWORD")
+      }
   }
 
   buildTypes {
