@@ -23,13 +23,19 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  signingConfigs {
-      create("release") {
-          storeFile = file("fauyds-release-key.jks")
-          storePassword = System.getenv("STORE_PASSWORD")
-          keyAlias = System.getenv("KEY_ALIAS")
-          keyPassword = System.getenv("KEY_PASSWORD")
-      }
+signingConfigs {
+    create("release") {
+      storeFile = file("volumepanel.jks")
+      storePassword = System.getenv("STORE_PASSWORD")
+      keyAlias = System.getenv("KEY_ALIAS")
+      keyPassword = System.getenv("KEY_PASSWORD")
+    }
+    create("debugConfig") {
+      storeFile = file("${rootDir}/debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
   }
 
   buildTypes {
@@ -38,6 +44,9 @@ android {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
+    }
+    debug {
+      signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
 
