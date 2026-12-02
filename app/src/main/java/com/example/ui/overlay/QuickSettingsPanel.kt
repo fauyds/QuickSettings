@@ -6634,7 +6634,7 @@ fun UnifiedQsPanel(
                 } else {
                     if (shouldReduceQqsContainer) 10.dp else 12.dp
                 }
-                val extraHeightForStraightOrWavy = if (isQqsOnly && isStraightOrWavyBrightness) {
+                val extraHeightForStraightOrWavy = if (isQqsOnly && isStraightOrWavyBrightness && !isInlineLineCarrier) {
                     if (isBottomSliderInQqs) (-16).dp else 0.dp
                 } else 0.dp
                 val rawBottomPadding = baseBottomPadding + extraHeightForStraightOrWavy
@@ -6687,7 +6687,7 @@ fun UnifiedQsPanel(
                         val showInlineSettings = !isSplitCarrier && !isInlineLineCarrier && settingsLocTop == com.example.data.SettingsIconLocation.CARRIER_RIGHT
 
                         if (isQqsDate || showInlineCarrier || showQqsRightBattery || showInlineSettings) {
-                            val dateYOffset = if (isExpandedQs) 2.dp else (-4).dp
+                            val dateYOffset = if (isExpandedQs) 2.dp else if (isSplitCarrier) (-4).dp else 0.dp
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -6856,7 +6856,15 @@ fun UnifiedQsPanel(
                             exit = shrinkVertically(spring(dampingRatio = 0.80f, stiffness = 380f)) + fadeOut(tween(160))
                         ) {
                             val sliderHeight = 44.dp
-                            BrightnessSliderRow(brightness, onBrightnessChange, 1f, sliderHeight, isAtBottom = false, isQqs = !isFullQs)
+                            BrightnessSliderRow(
+                                brightness = brightness,
+                                onBrightnessChange = onBrightnessChange,
+                                sliderAlpha = 1f,
+                                sliderHeight = sliderHeight,
+                                isAtBottom = false,
+                                verticalOffset = if (isInlineLineCarrier) 4.dp else 0.dp,
+                                isQqs = !isFullQs
+                            )
                         }
 
                         val spacerHeight = if (isSplitCarrier) 3.dp else 6.dp
@@ -7069,7 +7077,12 @@ fun UnifiedQsPanel(
                         }
 
                         if (!isSplitCarrier) {
-                            val bottomSpacerHeight = if (isAndroidOreoStyle) 0.dp else 10.dp
+                            val bottomSpacerHeight = when {
+                                isAndroidOreoStyle -> 0.dp
+                                isInlineLineCarrier && isBottomSliderInQqs && isStraightOrWavyBrightness -> 0.dp
+                                isInlineLineCarrier && isBottomSliderInQqs -> 6.dp
+                                else -> 10.dp
+                            }
                             if (bottomSpacerHeight > 0.dp) {
                                 Spacer(modifier = Modifier.height(bottomSpacerHeight))
                             }
@@ -7104,7 +7117,8 @@ fun UnifiedQsPanel(
                                             .fillMaxWidth()
                                             .graphicsLayer { alpha = qqsFooterAlpha }
                                     ) {
-                                        Spacer(modifier = Modifier.height(6.dp))
+                                        val dividerTopSpacer = if (isBottomSliderInQqs) 4.dp else 6.dp
+                                        Spacer(modifier = Modifier.height(dividerTopSpacer))
                                         HorizontalDivider(
                                             thickness = 1.dp,
                                             color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f),
@@ -7235,10 +7249,11 @@ fun UnifiedQsPanel(
                                             }
 
                                             if (!hideQqsDragHandle) {
+                                                val inlineDragHandleYOffset = if (inlineActionButtons.isNotEmpty()) 17.dp else 13.dp
                                                 Box(
                                                     modifier = Modifier
                                                         .align(Alignment.Center)
-                                                        .offset(y = 12.dp)
+                                                        .offset(y = inlineDragHandleYOffset)
                                                         .clip(RoundedCornerShape(8.dp))
                                                         .clickable(
                                                             interactionSource = remember { MutableInteractionSource() },
