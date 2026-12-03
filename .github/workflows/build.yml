@@ -29,6 +29,10 @@ jobs:
         chmod +x gradlew
 
     - name: Build Release APK
+      env:
+        STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: ./gradlew assembleRelease --no-daemon -Djava.awt.headless=true -x test
 
     - name: Upload Release APK
