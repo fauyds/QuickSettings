@@ -145,6 +145,21 @@ class MainViewModel(
         com.example.data.NotificationCategoryManager.init(application)
         _showInitialSetup.value = !PanelPreferences.initialSetupCompleted.value
         refreshServiceState()
+
+        viewModelScope.launch {
+            PanelPreferences.backupImportedCounter.collect { count ->
+                if (count > 0) {
+                    val importedOverlayEnabled = prefs.getBoolean("overlay_enabled", true)
+                    if (_isOverlayEnabled.value != importedOverlayEnabled) {
+                        toggleOverlayService(importedOverlayEnabled)
+                    }
+                    privilegeEngine.syncWithPreferences()
+                    privilegeEngine.detectCapabilities()
+                    _showInitialSetup.value = !PanelPreferences.initialSetupCompleted.value
+                    refreshServiceState()
+                }
+            }
+        }
     }
 
     fun openInitialSetup() {

@@ -4923,16 +4923,20 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                     val notificationBlurEnabled by PanelPreferences.enableNotificationBlur.collectAsState()
                     val glassPerformanceMode by PanelPreferences.glassPerformanceMode.collectAsState()
                     val containerBlurRadiusDp by PanelPreferences.containerBlurRadiusDp.collectAsState()
-                    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
+                    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
+                    val notificationTransparency by PanelPreferences.notificationTransparency.collectAsState()
                     val refractionSensitivity by PanelPreferences.glassRefractionSensitivity.collectAsState()
+                    val bevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
                     val refractionStyle by PanelPreferences.refractionStyle.collectAsState()
                     val refractionScale by PanelPreferences.glassRefractionScale.collectAsState()
                     val refractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsState()
                     val refractionCustomParam by PanelPreferences.glassRefractionCustomParam.collectAsState()
                     val diamondCrossedCut by PanelPreferences.diamondCrossedCut.collectAsState()
-                    val transparencyPercent = kotlin.math.round(containerBlurTransparency * 100f).toInt().coerceIn(0, 95)
+                    val qsTransparencyPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
+                    val notificationTransparencyPercent = kotlin.math.round(notificationTransparency * 100f).toInt().coerceIn(0, 95)
                     val blurPercent = kotlin.math.round((containerBlurRadiusDp / 60f) * 100f).toInt().coerceIn(0, 100)
                     val refractionPercent = kotlin.math.round(refractionSensitivity * 100f).toInt().coerceIn(10, 100)
+                    val bevelPercent = kotlin.math.round(bevelSensitivity * 100f).toInt().coerceIn(0, 100)
                     val scalePercent = kotlin.math.round(refractionScale * 100f).toInt().coerceIn(10, 100)
                     val dispersionPercent = kotlin.math.round(refractionDispersion * 100f).toInt().coerceIn(0, 100)
                     val customParamPercent = kotlin.math.round(refractionCustomParam * 100f).toInt().coerceIn(0, 100)
@@ -5149,7 +5153,7 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                         ) {
                                             SettingsTitleDescription(
                                                 title = "Refraction Controls (${refractionStyle.label})",
-                                                description = "Strength $refractionPercent% • Scale $scalePercent% • Prism $dispersionPercent%",
+                                                description = "Strength $refractionPercent% • Bevel $bevelPercent% • Scale $scalePercent% • Prism $dispersionPercent%",
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .padding(end = 8.dp),
@@ -5213,6 +5217,49 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .testTag("glass_refraction_sensitivity_slider"),
+                                                        colors = SliderDefaults.colors(
+                                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                                        )
+                                                    )
+                                                }
+
+                                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        SettingsTitleDescription(
+                                                            title = "Bevel Sensitivity",
+                                                            description = "Edge bevel chamfer warp, Fresnel rim glow, and caustic highlights (0% – 100%)",
+                                                            modifier = Modifier.weight(1f),
+                                                            titleFontSize = 13.sp,
+                                                            descriptionFontSize = 11.sp
+                                                        )
+                                                        Text(
+                                                            text = "$bevelPercent%",
+                                                            fontSize = 13.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.testTag("glass_bevel_sensitivity_value")
+                                                        )
+                                                    }
+                                                    Slider(
+                                                        value = bevelPercent.toFloat(),
+                                                        onValueChange = {
+                                                            PanelPreferences.setGlassBevelSensitivity(
+                                                                context,
+                                                                kotlin.math.round(it).coerceIn(0f, 100f) / 100f
+                                                            )
+                                                        },
+                                                        valueRange = 0f..100f,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("glass_bevel_sensitivity_slider"),
                                                         colors = SliderDefaults.colors(
                                                             thumbColor = MaterialTheme.colorScheme.primary,
                                                             activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -5500,7 +5547,7 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                     ) {
                                         SettingsTitleDescription(
                                             title = "Transparency",
-                                            description = "Container glass see-through amount (0% – 95%)",
+                                            description = "QS $qsTransparencyPercent% • Notifications $notificationTransparencyPercent% (0% – 95%)",
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .padding(end = 8.dp),
@@ -5512,8 +5559,8 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "$transparencyPercent%",
-                                                fontSize = 13.sp,
+                                                text = "$qsTransparencyPercent% / $notificationTransparencyPercent%",
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.testTag("frosted_glass_transparency_value")
@@ -5538,26 +5585,94 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                                                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Slider(
-                                                value = transparencyPercent.toFloat(),
-                                                onValueChange = {
-                                                    PanelPreferences.setContainerBlurTransparency(
-                                                        context,
-                                                        kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    SettingsTitleDescription(
+                                                        title = "QS Transparency",
+                                                        description = "Quick Settings panel, header, and control container glass see-through (0% – 95%)",
+                                                        modifier = Modifier.weight(1f),
+                                                        titleFontSize = 13.sp,
+                                                        descriptionFontSize = 11.sp
                                                     )
-                                                },
-                                                valueRange = 0f..95f,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("frosted_glass_transparency_slider"),
-                                                colors = SliderDefaults.colors(
-                                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                                    Text(
+                                                        text = "$qsTransparencyPercent%",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.testTag("qs_transparency_value")
+                                                    )
+                                                }
+                                                Slider(
+                                                    value = qsTransparencyPercent.toFloat(),
+                                                    onValueChange = {
+                                                        PanelPreferences.setQsTransparency(
+                                                            context,
+                                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                                        )
+                                                    },
+                                                    valueRange = 0f..95f,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("qs_transparency_slider"),
+                                                    colors = SliderDefaults.colors(
+                                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                                    )
                                                 )
-                                            )
+                                            }
+
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    SettingsTitleDescription(
+                                                        title = "Notification Transparency",
+                                                        description = "Notification cards and shade media glass see-through (0% – 95%)",
+                                                        modifier = Modifier.weight(1f),
+                                                        titleFontSize = 13.sp,
+                                                        descriptionFontSize = 11.sp
+                                                    )
+                                                    Text(
+                                                        text = "$notificationTransparencyPercent%",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.testTag("notification_transparency_value")
+                                                    )
+                                                }
+                                                Slider(
+                                                    value = notificationTransparencyPercent.toFloat(),
+                                                    onValueChange = {
+                                                        PanelPreferences.setNotificationTransparency(
+                                                            context,
+                                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                                        )
+                                                    },
+                                                    valueRange = 0f..95f,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("notification_transparency_slider"),
+                                                    colors = SliderDefaults.colors(
+                                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                                    )
+                                                )
+                                            }
                                         }
                                     }
                                 }

@@ -151,7 +151,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
 
                         SettingsTitleDescription(
                             title = "Save Current Settings",
-                            description = "Capture all active tile shapes, sliders, colors, triggers, and layout as a custom theme profile.",
+                            description = "Capture your Quick Settings Design and Quick Settings Tweaks settings as a custom theme profile.",
                             descriptionFontSize = 12.sp
                         )
                     }

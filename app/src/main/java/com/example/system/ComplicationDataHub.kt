@@ -1778,4 +1778,52 @@ object ComplicationDataHub {
     }
 
     fun getActiveMediaState(): MediaState? = MediaSessionManagerHelper.mediaState.value
+
+    fun exportBackupJson(context: Context): org.json.JSONObject {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = org.json.JSONObject()
+        json.put(KEY_EVENT_NAME, prefs.getString(KEY_EVENT_NAME, eventName) ?: eventName)
+        json.put(KEY_EVENT_TARGET_MS, prefs.getLong(KEY_EVENT_TARGET_MS, eventTargetMs))
+        json.put(KEY_EVENT_START_MS, prefs.getLong(KEY_EVENT_START_MS, eventStartMs))
+        json.put(KEY_TIMER_DURATION_MS, prefs.getLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs))
+        json.put(KEY_NET_SCALE_MBPS, prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
+        json.put(KEY_LUX_MAX_SCALE, prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
+        return json
+    }
+
+    fun importBackupJson(context: Context, json: org.json.JSONObject) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit().clear()
+
+        val name = json.optString(KEY_EVENT_NAME, "").trim().ifBlank { "Target Event" }
+        editor.putString(KEY_EVENT_NAME, name)
+        if (json.has(KEY_EVENT_TARGET_MS) && !json.isNull(KEY_EVENT_TARGET_MS)) {
+            editor.putLong(KEY_EVENT_TARGET_MS, json.optLong(KEY_EVENT_TARGET_MS, 0L))
+        }
+        if (json.has(KEY_EVENT_START_MS) && !json.isNull(KEY_EVENT_START_MS)) {
+            editor.putLong(KEY_EVENT_START_MS, json.optLong(KEY_EVENT_START_MS, 0L))
+        }
+        if (json.has(KEY_TIMER_DURATION_MS) && !json.isNull(KEY_TIMER_DURATION_MS)) {
+            editor.putLong(
+                KEY_TIMER_DURATION_MS,
+                json.optLong(KEY_TIMER_DURATION_MS, 300_000L).coerceIn(10_000L, 36_000_000L)
+            )
+        }
+        if (json.has(KEY_NET_SCALE_MBPS) && !json.isNull(KEY_NET_SCALE_MBPS)) {
+            editor.putInt(KEY_NET_SCALE_MBPS, json.optInt(KEY_NET_SCALE_MBPS, 0).coerceAtLeast(0))
+        }
+        if (json.has(KEY_LUX_MAX_SCALE) && !json.isNull(KEY_LUX_MAX_SCALE)) {
+            editor.putFloat(
+                KEY_LUX_MAX_SCALE,
+                json.optDouble(KEY_LUX_MAX_SCALE, 10_000.0).toFloat().coerceIn(500f, 100_000f)
+            )
+        }
+        editor.commit()
+        loadPreferences(appCtx)
+        refreshTelemetryNow()
+    }
 }

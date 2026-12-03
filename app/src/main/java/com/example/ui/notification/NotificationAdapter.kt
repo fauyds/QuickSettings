@@ -516,8 +516,8 @@ class NotificationAdapter(
 
             val enableContainerBlur = PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
-            val containerBlurTransparency = PanelPreferences.containerBlurTransparency.value
-            val frostedAlpha = 1f - containerBlurTransparency.coerceIn(0f, 0.95f)
+            val notificationTransparency = PanelPreferences.notificationTransparency.value
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
 
             val rawCardBg = if (isOreoStyle) {
                 if (isDark) Color.parseColor("#282828") else Color.parseColor("#F5F5F5")
@@ -564,9 +564,10 @@ class NotificationAdapter(
                 customOffsetY = panelShadowOffsetY,
                 enableTopRimBackground = PanelPreferences.enablePanelTopRim.value && !isKitKatStyle,
                 enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
-                frostedTransparency = containerBlurTransparency,
+                frostedTransparency = notificationTransparency,
                 enableGlassRefraction = PanelPreferences.isLiquidGlassActive(),
-                glassRefractionSensitivity = PanelPreferences.glassRefractionSensitivity.value
+                glassRefractionSensitivity = PanelPreferences.glassRefractionSensitivity.value,
+                glassBevelSensitivity = PanelPreferences.glassBevelSensitivity.value
             )
             CustomShadowHelper.applyPanelTopRimForeground(
                 view = flRoot,
@@ -905,8 +906,8 @@ class NotificationAdapter(
 
             val enableContainerBlur = PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
-            val containerBlurTransparency = PanelPreferences.containerBlurTransparency.value
-            val frostedAlpha = 1f - containerBlurTransparency.coerceIn(0f, 0.95f)
+            val notificationTransparency = PanelPreferences.notificationTransparency.value
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
 
             val rawCardBgColorInt: Int
             val accentColorInt: Int
@@ -967,8 +968,9 @@ class NotificationAdapter(
             val enableTopRim = PanelPreferences.enablePanelTopRim.value
             val liquidActive = PanelPreferences.isLiquidGlassActive()
             val refractionSensitivity = PanelPreferences.glassRefractionSensitivity.value
+            val bevelSensitivity = PanelPreferences.glassBevelSensitivity.value
 
-            val bgSig = "$isOreoStyle|$isDark|$cardBgColorInt|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$containerBlurTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$enableTopRim|$liquidActive|$refractionSensitivity"
+            val bgSig = "$isOreoStyle|$isDark|$cardBgColorInt|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$notificationTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$enableTopRim|$liquidActive|$refractionSensitivity|$bevelSensitivity"
             if (bgSig != lastBgSignature) {
                 lastBgSignature = bgSig
                 val contentDrawable = if (isOreoStyle && !enableContainerBlur) {
@@ -1004,9 +1006,10 @@ class NotificationAdapter(
                     customOffsetY = panelShadowOffsetY,
                     enableTopRimBackground = enableTopRim,
                     enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
-                    frostedTransparency = containerBlurTransparency,
+                    frostedTransparency = notificationTransparency,
                     enableGlassRefraction = liquidActive,
-                    glassRefractionSensitivity = refractionSensitivity
+                    glassRefractionSensitivity = refractionSensitivity,
+                    glassBevelSensitivity = bevelSensitivity
                 )
                 CustomShadowHelper.applyPanelTopRimForeground(
                     view = flRoot,
@@ -1377,8 +1380,8 @@ class NotificationAdapter(
 
             val enableContainerBlur = PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
-            val containerBlurTransparency = PanelPreferences.containerBlurTransparency.value
-            val frostedAlpha = 1f - containerBlurTransparency.coerceIn(0f, 0.95f)
+            val notificationTransparency = PanelPreferences.notificationTransparency.value
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
 
             val rawCardBg = if (isOreoStyle) {
                 if (isDarkTheme) Color.parseColor("#212121") else Color.WHITE
@@ -1398,8 +1401,9 @@ class NotificationAdapter(
             val enableTopRim = PanelPreferences.enablePanelTopRim.value
             val liquidActive = PanelPreferences.isLiquidGlassActive()
             val refractionSensitivity = PanelPreferences.glassRefractionSensitivity.value
+            val bevelSensitivity = PanelPreferences.glassBevelSensitivity.value
 
-            val compactBgSig = "$isOreoStyle|$isDarkTheme|$cardBg|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$containerBlurTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$enableTopRim|$liquidActive|$refractionSensitivity"
+            val compactBgSig = "$isOreoStyle|$isDarkTheme|$cardBg|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$notificationTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$enableTopRim|$liquidActive|$refractionSensitivity|$bevelSensitivity"
             if (compactBgSig != lastCompactBgSig) {
                 lastCompactBgSig = compactBgSig
                 val contentDrawable = if (isOreoStyle && !enableContainerBlur) {
@@ -1435,9 +1439,10 @@ class NotificationAdapter(
                     customOffsetY = panelShadowOffsetY,
                     enableTopRimBackground = enableTopRim,
                     enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
-                    frostedTransparency = containerBlurTransparency,
+                    frostedTransparency = notificationTransparency,
                     enableGlassRefraction = liquidActive,
-                    glassRefractionSensitivity = refractionSensitivity
+                    glassRefractionSensitivity = refractionSensitivity,
+                    glassBevelSensitivity = bevelSensitivity
                 )
                 CustomShadowHelper.applyPanelTopRimForeground(
                     view = flRoot,
@@ -1584,8 +1589,8 @@ class NotificationAdapter(
 
             val enableContainerBlur = com.example.data.PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = com.example.data.PanelPreferences.enableNotificationBlur.value
-            val containerBlurTransparency = com.example.data.PanelPreferences.containerBlurTransparency.value
-            val frostedAlpha = 1f - containerBlurTransparency.coerceIn(0f, 0.95f)
+            val notificationTransparency = com.example.data.PanelPreferences.notificationTransparency.value
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
 
             val rawCardBg = if (isOreoStyle) {
                 if (isDark) Color.parseColor("#212121") else Color.WHITE
@@ -1631,9 +1636,10 @@ class NotificationAdapter(
                 customOffsetY = panelShadowOffsetY,
                 enableTopRimBackground = com.example.data.PanelPreferences.enablePanelTopRim.value && !isKitKatStyle,
                 enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
-                frostedTransparency = containerBlurTransparency,
+                frostedTransparency = notificationTransparency,
                 enableGlassRefraction = com.example.data.PanelPreferences.isLiquidGlassActive(),
-                glassRefractionSensitivity = com.example.data.PanelPreferences.glassRefractionSensitivity.value
+                glassRefractionSensitivity = com.example.data.PanelPreferences.glassRefractionSensitivity.value,
+                glassBevelSensitivity = com.example.data.PanelPreferences.glassBevelSensitivity.value
             )
             CustomShadowHelper.applyPanelTopRimForeground(
                 view = flRoot,

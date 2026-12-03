@@ -602,7 +602,7 @@ enum class FavoriteFeature(
         category = CustomizeCategory.QS_DESIGN,
         description = "Choose between Frosted Glass blur or optical Liquid Glass refraction for QS panels, notifications, and surface cards",
         icon = Icons.Default.AutoAwesome,
-        keywords = "frosted liquid glass blur refraction edge dispersion container backdrop translucent transparency sensitivity radius qs qqs only grid ribbed hex hammer voronoi chevron wavy diamond scales louvre plasma octagon scan tile curvature hammer depth shard tilt chevron width facet depth crossed cut scallop curve prism ramp molten warp raster shift style"
+        keywords = "frosted liquid glass blur refraction bevel edge dispersion container backdrop translucent qs notification transparency sensitivity radius qs qqs only grid ribbed hex hammer voronoi chevron wavy diamond scales louvre plasma octagon scan tile curvature hammer depth shard tilt chevron width facet depth crossed cut scallop curve prism ramp molten warp raster shift style"
     ),
     DESIGN_BRIGHTNESS_BOTTOM(
         id = "design_brightness_bottom",
@@ -780,7 +780,7 @@ enum class FavoriteFeature(
         id = "themes_save",
         title = "Save Current Theme Profile",
         category = CustomizeCategory.THEMES,
-        description = "Capture a complete snapshot of all settings into a reusable theme",
+        description = "Capture your Quick Settings Design and Quick Settings Tweaks settings into a reusable theme",
         icon = Icons.Default.Save,
         keywords = "save snapshot profile preset"
     ),

@@ -900,4 +900,53 @@ object QsShapeManager {
         drawable.gradientColors = intArrayOf(startColor, endColor)
         return drawable
     }
+
+    fun exportBackupJson(context: Context): JSONArray {
+        init(context)
+        val array = JSONArray()
+        _allShapes.value.filter { it.isCustom }.forEach { item ->
+            val obj = JSONObject().apply {
+                put("id", item.id)
+                put("label", item.label)
+                put("description", item.description)
+                put("pathData", item.pathData)
+                put("viewportWidth", item.viewportWidth.toDouble())
+                put("viewportHeight", item.viewportHeight.toDouble())
+                if (item.rawXml != null) {
+                    put("rawXml", item.rawXml)
+                }
+            }
+            array.put(obj)
+        }
+        return array
+    }
+
+    fun importBackupJson(context: Context, shapesArray: JSONArray) {
+        val appCtx = context.applicationContext
+        val validArray = JSONArray()
+        for (i in 0 until shapesArray.length()) {
+            val obj = shapesArray.optJSONObject(i) ?: continue
+            val id = obj.optString("id", "").ifBlank { continue }
+            val label = obj.optString("label", "").ifBlank { id }
+            val pathData = obj.optString("pathData", "").ifBlank { continue }
+            val normalized = JSONObject().apply {
+                put("id", id)
+                put("label", label)
+                put("description", obj.optString("description", "User imported XML shape"))
+                put("pathData", pathData)
+                put("viewportWidth", obj.optDouble("viewportWidth", 100.0))
+                put("viewportHeight", obj.optDouble("viewportHeight", 100.0))
+                val rawXml = obj.optString("rawXml", "")
+                if (rawXml.isNotBlank()) {
+                    put("rawXml", rawXml)
+                }
+            }
+            validArray.put(normalized)
+        }
+        getPrefs(appCtx).edit()
+            .putString(KEY_IMPORTED_SHAPES, validArray.toString())
+            .commit()
+        shapeCache.clear()
+        init(appCtx)
+    }
 }

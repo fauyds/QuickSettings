@@ -49,6 +49,8 @@ object NotificationCategoryManager {
     private var prefs: SharedPreferences? = null
     private var appContext: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var hasModifiedInSession = false
 
     private val _isSortingEnabled = MutableStateFlow(true)
     val isSortingEnabled: StateFlow<Boolean> = _isSortingEnabled.asStateFlow()
@@ -73,18 +75,24 @@ object NotificationCategoryManager {
         scope.launch {
             try {
                 val preferences = app.categoryDataStore.data.firstOrNull()
-                if (preferences != null) {
+                if (preferences != null && !hasModifiedInSession) {
                     preferences[DS_KEY_SORTING_ENABLED]?.let { enabled ->
-                        _isSortingEnabled.value = enabled
-                        p.edit().putBoolean(KEY_SORTING_ENABLED, enabled).apply()
+                        if (!hasModifiedInSession) {
+                            _isSortingEnabled.value = enabled
+                            p.edit().putBoolean(KEY_SORTING_ENABLED, enabled).apply()
+                        }
                     }
                     preferences[DS_KEY_CATEGORIES_JSON]?.let { json ->
-                        _categories.value = decodeCategories(json)
-                        p.edit().putString(KEY_CATEGORIES_JSON, json).apply()
+                        if (!hasModifiedInSession) {
+                            _categories.value = decodeCategories(json)
+                            p.edit().putString(KEY_CATEGORIES_JSON, json).apply()
+                        }
                     }
                     preferences[DS_KEY_EXPANDED_STATES_JSON]?.let { json ->
-                        _expandedStates.value = decodeExpandedStates(json)
-                        p.edit().putString(KEY_EXPANDED_STATES_JSON, json).apply()
+                        if (!hasModifiedInSession) {
+                            _expandedStates.value = decodeExpandedStates(json)
+                            p.edit().putString(KEY_EXPANDED_STATES_JSON, json).apply()
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -94,6 +102,7 @@ object NotificationCategoryManager {
 
     fun setSortingEnabled(context: Context, enabled: Boolean) {
         init(context)
+        hasModifiedInSession = true
         _isSortingEnabled.value = enabled
         prefs?.edit()?.putBoolean(KEY_SORTING_ENABLED, enabled)?.apply()
         val app = context.applicationContext
@@ -262,6 +271,7 @@ object NotificationCategoryManager {
     }
 
     private fun saveCategories(context: Context, list: List<NotificationCategory>) {
+        hasModifiedInSession = true
         val sorted = list.sortedBy { it.sortOrder }.mapIndexed { index, cat -> cat.copy(sortOrder = index) }
         _categories.value = sorted
         val json = encodeCategories(sorted)
@@ -276,6 +286,7 @@ object NotificationCategoryManager {
     }
 
     private fun saveExpandedStates(context: Context?, states: Map<String, Boolean>) {
+        hasModifiedInSession = true
         _expandedStates.value = states
         val json = encodeExpandedStates(states)
         prefs?.edit()?.putString(KEY_EXPANDED_STATES_JSON, json)?.apply()
@@ -286,6 +297,62 @@ object NotificationCategoryManager {
                 } catch (_: Exception) {
                 }
             }
+        }
+    }
+
+    fun exportBackupJson(context: Context): JSONObject {
+        init(context)
+        val obj = JSONObject()
+        obj.put("sorting_enabled", _isSortingEnabled.value)
+        obj.put("categories", JSONArray(encodeCategories(_categories.value)))
+        obj.put("expanded_states", JSONObject(encodeExpandedStates(_expandedStates.value)))
+        return obj
+    }
+
+    suspend fun importBackupJson(context: Context, json: JSONObject) {
+        val app = context.applicationContext
+        init(app)
+        hasModifiedInSession = true
+
+        val sortingEnabled = json.optBoolean("sorting_enabled", true)
+        val rawCategories = when {
+            json.has("categories") -> json.optJSONArray("categories")?.toString()
+                ?: json.optString("categories_json", "[]")
+            json.has("categories_json") -> json.optString("categories_json", "[]")
+            else -> "[]"
+        }
+        val decodedCategories = decodeCategories(rawCategories)
+            .sortedBy { it.sortOrder }
+            .mapIndexed { idx, cat -> cat.copy(sortOrder = idx) }
+        val normalizedCategoriesJson = encodeCategories(decodedCategories)
+
+        val rawExpanded = when {
+            json.has("expanded_states") -> json.optJSONObject("expanded_states")?.toString()
+                ?: json.optString("expanded_states_json", "{}")
+            json.has("expanded_states_json") -> json.optString("expanded_states_json", "{}")
+            else -> "{}"
+        }
+        val decodedExpanded = decodeExpandedStates(rawExpanded)
+        val normalizedExpandedJson = encodeExpandedStates(decodedExpanded)
+
+        _isSortingEnabled.value = sortingEnabled
+        _categories.value = decodedCategories
+        _expandedStates.value = decodedExpanded
+
+        val p = prefs ?: app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also { prefs = it }
+        p.edit()
+            .putBoolean(KEY_SORTING_ENABLED, sortingEnabled)
+            .putString(KEY_CATEGORIES_JSON, normalizedCategoriesJson)
+            .putString(KEY_EXPANDED_STATES_JSON, normalizedExpandedJson)
+            .commit()
+
+        try {
+            app.categoryDataStore.edit { preferences ->
+                preferences[DS_KEY_SORTING_ENABLED] = sortingEnabled
+                preferences[DS_KEY_CATEGORIES_JSON] = normalizedCategoriesJson
+                preferences[DS_KEY_EXPANDED_STATES_JSON] = normalizedExpandedJson
+            }
+        } catch (_: Exception) {
         }
     }
 

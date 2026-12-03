@@ -481,6 +481,8 @@ object PanelPreferences {
     private const val KEY_ENABLE_NOTIFICATION_BLUR = "enable_notification_blur"
     private const val KEY_CONTAINER_BLUR_SENSITIVITY_DP = "container_blur_sensitivity_dp"
     private const val KEY_CONTAINER_BLUR_TRANSPARENCY = "container_blur_transparency"
+    private const val KEY_QS_BLUR_TRANSPARENCY = "qs_blur_transparency"
+    private const val KEY_NOTIFICATION_BLUR_TRANSPARENCY = "notification_blur_transparency"
     private const val KEY_INVISIBLE_STATUS_BAR_TRIGGER = "invisible_status_bar_trigger"
     private const val KEY_FORCE_IMMERSIVE_TRIGGER = "force_immersive_trigger"
     private const val KEY_OVERRIDE_SYSTEM_QS = "override_system_qs"
@@ -569,6 +571,9 @@ object PanelPreferences {
     private val _glassRefractionSensitivity = MutableStateFlow(0.5f)
     val glassRefractionSensitivity: StateFlow<Float> = _glassRefractionSensitivity.asStateFlow()
 
+    private val _glassBevelSensitivity = MutableStateFlow(0.5f)
+    val glassBevelSensitivity: StateFlow<Float> = _glassBevelSensitivity.asStateFlow()
+
     private val _refractionStyle = MutableStateFlow(RefractionStyle.LIQUID)
     val refractionStyle: StateFlow<RefractionStyle> = _refractionStyle.asStateFlow()
 
@@ -628,6 +633,7 @@ object PanelPreferences {
     private const val KEY_GLASS_BACKDROP_MODE = "glass_backdrop_mode"
     private const val KEY_ENABLE_GLASS_REFRACTION = "enable_glass_refraction"
     private const val KEY_GLASS_REFRACTION_SENSITIVITY = "glass_refraction_sensitivity"
+    private const val KEY_GLASS_BEVEL_SENSITIVITY = "glass_bevel_sensitivity"
     private const val KEY_REFRACTION_STYLE = "glass_refraction_style"
     private const val KEY_GLASS_PERFORMANCE_MODE = "glass_performance_mode"
     private const val KEY_DIAMOND_CROSSED_CUT = "glass_refraction_diamond_crossed_cut"
@@ -2074,6 +2080,12 @@ object PanelPreferences {
     private val _containerBlurTransparency = MutableStateFlow(0.40f)
     val containerBlurTransparency: StateFlow<Float> = _containerBlurTransparency.asStateFlow()
 
+    private val _qsTransparency = MutableStateFlow(0.40f)
+    val qsTransparency: StateFlow<Float> = _qsTransparency.asStateFlow()
+
+    private val _notificationTransparency = MutableStateFlow(0.40f)
+    val notificationTransparency: StateFlow<Float> = _notificationTransparency.asStateFlow()
+
     private val _glassPerformanceMode = MutableStateFlow(false)
     val glassPerformanceMode: StateFlow<Boolean> = _glassPerformanceMode.asStateFlow()
 
@@ -2140,6 +2152,13 @@ object PanelPreferences {
 
     private val _useMediaArtworkColors = MutableStateFlow(true)
     val useMediaArtworkColors: StateFlow<Boolean> = _useMediaArtworkColors.asStateFlow()
+
+    private val _backupImportedCounter = MutableStateFlow(0)
+    val backupImportedCounter: StateFlow<Int> = _backupImportedCounter.asStateFlow()
+
+    fun notifyBackupImported() {
+        _backupImportedCounter.value += 1
+    }
 
     private val initLock = Any()
     @Volatile
@@ -2308,7 +2327,12 @@ object PanelPreferences {
         _blurOnlyBehindQsCard.value = prefs.getBoolean(KEY_BLUR_ONLY_BEHIND_QS_CARD, false)
         _enableNotificationBlur.value = prefs.getBoolean(KEY_ENABLE_NOTIFICATION_BLUR, true)
         _containerBlurRadiusDp.value = prefs.getFloat(KEY_CONTAINER_BLUR_SENSITIVITY_DP, 24f).coerceIn(0f, 60f)
-        _containerBlurTransparency.value = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, 0.40f).coerceIn(0f, 0.95f)
+        val legacyTransparency = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, 0.40f).coerceIn(0f, 0.95f)
+        val resolvedQsTransparency = prefs.getFloat(KEY_QS_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 0.95f)
+        val resolvedNotifTransparency = prefs.getFloat(KEY_NOTIFICATION_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 0.95f)
+        _qsTransparency.value = resolvedQsTransparency
+        _notificationTransparency.value = resolvedNotifTransparency
+        _containerBlurTransparency.value = resolvedQsTransparency
         _glassPerformanceMode.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE_MODE, false)
         val savedPanelStyleId = prefs.getString(KEY_PANEL_STYLE, null)
         val resolvedPanelStyle = if (savedPanelStyleId != null) {
@@ -2441,6 +2465,7 @@ object PanelPreferences {
         _glassRefractionScale.value = loadedScales[activeRefStyle] ?: activeRefStyle.defaultScale
         _glassRefractionDispersion.value = loadedDispersions[activeRefStyle] ?: activeRefStyle.defaultDispersion
         _glassRefractionCustomParam.value = loadedCustomParams[activeRefStyle] ?: activeRefStyle.defaultCustomParam
+        _glassBevelSensitivity.value = prefs.getFloat(KEY_GLASS_BEVEL_SENSITIVITY, 0.50f).coerceIn(0.0f, 1.0f)
         _diamondCrossedCut.value = prefs.getBoolean(KEY_DIAMOND_CROSSED_CUT, false)
         _showHeaderComplications.value = prefs.getBoolean(KEY_SHOW_HEADER_COMPLICATIONS, true)
         _complicationSublinePlacement.value = com.example.model.ComplicationSublinePlacement.fromId(
@@ -4346,8 +4371,34 @@ object PanelPreferences {
     fun setContainerBlurTransparency(context: Context, transparency: Float) {
         val clamped = transparency.coerceIn(0f, 0.95f)
         _containerBlurTransparency.value = clamped
+        _qsTransparency.value = clamped
+        _notificationTransparency.value = clamped
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, clamped).apply()
+        prefs.edit()
+            .putFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, clamped)
+            .putFloat(KEY_QS_BLUR_TRANSPARENCY, clamped)
+            .putFloat(KEY_NOTIFICATION_BLUR_TRANSPARENCY, clamped)
+            .apply()
+    }
+
+    fun setQsTransparency(context: Context, transparency: Float) {
+        val clamped = transparency.coerceIn(0f, 0.95f)
+        _qsTransparency.value = clamped
+        _containerBlurTransparency.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_QS_BLUR_TRANSPARENCY, clamped)
+            .putFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, clamped)
+            .apply()
+    }
+
+    fun setNotificationTransparency(context: Context, transparency: Float) {
+        val clamped = transparency.coerceIn(0f, 0.95f)
+        _notificationTransparency.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_NOTIFICATION_BLUR_TRANSPARENCY, clamped)
+            .apply()
     }
 
     fun setGlassPerformanceMode(context: Context, enabled: Boolean) {
@@ -4690,6 +4741,15 @@ object PanelPreferences {
 
     fun setGlassRefractionSensitivity(context: Context, sensitivity: Float) {
         setRefractionStyleSensitivity(context, _refractionStyle.value, sensitivity)
+    }
+
+    fun setGlassBevelSensitivity(context: Context, sensitivity: Float) {
+        val clamped = sensitivity.coerceIn(0.0f, 1.0f)
+        _glassBevelSensitivity.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_GLASS_BEVEL_SENSITIVITY, clamped)
+            .apply()
     }
 
     fun setRefractionStyle(context: Context, style: RefractionStyle) {
@@ -6089,10 +6149,18 @@ object PanelPreferences {
     }
 
     fun exportSettingsJson(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return exportAllPrefsToJson(context).toString(2)
+    }
+
+    fun exportAllPrefsToJson(context: Context): org.json.JSONObject {
+        init(context)
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val json = org.json.JSONObject()
-        val all = prefs.all
-        for ((key, value) in all) {
+
+        // Include all existing persisted keys first (including all style_<id>_* keys across styles)
+        for ((key, value) in prefs.all) {
+            if (key == "root_access_granted" || key == "firebase_appcheck_debug_token") continue
             when (value) {
                 is Boolean -> json.put(key, value)
                 is Int -> json.put(key, value)
@@ -6101,12 +6169,15 @@ object PanelPreferences {
                 is String -> json.put(key, value)
                 is Set<*> -> {
                     val array = org.json.JSONArray()
-                    value.forEach { array.put(it) }
+                    value.forEach { array.put(it.toString()) }
                     json.put(key, array)
                 }
             }
         }
-        return json.toString(2)
+
+        // Explicitly ensure every current PanelPreferences setting (including untouched defaults & active style keys) is present
+        populateAllSettingsToJson(appCtx, json)
+        return json
     }
 
     private val INT_BASE_KEYS = setOf(
@@ -6131,21 +6202,21 @@ object PanelPreferences {
     )
 
     private val THEME_MANAGED_KEYS = setOf(
-        // Theme / Style / Background / Blur
-        KEY_THEME_MODE,
+        // Panel Style / Background / Blur
         KEY_PANEL_STYLE,
         KEY_ANDROID_OREO_STYLE,
-        KEY_QS_BACKGROUND_COLOR,
-        KEY_QS_PANEL_BACKGROUND_COLOR,
         KEY_QS_BACKGROUND_CORNER,
         KEY_ENABLE_CONTAINER_BLUR,
         KEY_BLUR_ONLY_BEHIND_QS_CARD,
         KEY_ENABLE_NOTIFICATION_BLUR,
         KEY_CONTAINER_BLUR_SENSITIVITY_DP,
         KEY_CONTAINER_BLUR_TRANSPARENCY,
+        KEY_QS_BLUR_TRANSPARENCY,
+        KEY_NOTIFICATION_BLUR_TRANSPARENCY,
         KEY_GLASS_BACKDROP_MODE,
         KEY_ENABLE_GLASS_REFRACTION,
         KEY_GLASS_REFRACTION_SENSITIVITY,
+        KEY_GLASS_BEVEL_SENSITIVITY,
         KEY_REFRACTION_STYLE,
         KEY_GLASS_PERFORMANCE_MODE,
         KEY_DIAMOND_CROSSED_CUT,
@@ -6210,8 +6281,6 @@ object PanelPreferences {
         KEY_SHOW_BRIGHTNESS_PLUS_MINUS,
         KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND,
         KEY_SHOW_BRIGHTNESS_GRADIENT,
-        KEY_MIN_BRIGHTNESS,
-        KEY_MAX_BRIGHTNESS,
         KEY_WAVY_PROGRESS_BARS,
         KEY_PROGRESS_BAR_STYLE,
         KEY_SLIDER_SYNC_ALL,
@@ -6261,12 +6330,9 @@ object PanelPreferences {
         KEY_DISABLE_CLEAR_ALL_BG,
         KEY_DISABLE_CLEAR_ALL_LABEL,
         KEY_CLEAR_ALL_ICON_SIZE,
-        // Media Artwork & Notification Container
-        KEY_FORCE_SHOW_MEDIA_PREVIEW,
-        KEY_ENDLESS_ROOT_MODE,
+        // Media Notification Container
         KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER,
         KEY_MEDIA_NOTIFICATION_STYLE,
-        KEY_USE_MEDIA_ARTWORK_COLORS,
         // Footer Icon Backgrounds
         KEY_FOOTER_ICON_BACKGROUND,
         KEY_FOOTER_OUTER_SPACING,
@@ -6307,9 +6373,6 @@ object PanelPreferences {
         KEY_SHOW_CARRIER_DIVIDER,
         KEY_CARRIER_DIVIDER_AS_LINE,
         KEY_HIDE_CARRIER_IN_EXPANDED,
-        // Animations
-        KEY_ANIMATION_SPEED_SCALE,
-        KEY_DISABLE_PANEL_ANIMATIONS,
         // Element Monet Colors
         KEY_DISABLE_MONET_NOTIF_TEXT,
         KEY_ELEM_SURFACE_BG_TERTIARY,
@@ -6361,11 +6424,18 @@ object PanelPreferences {
             is org.json.JSONArray -> {
                 val set = mutableSetOf<String>()
                 for (i in 0 until value.length()) {
-                    set.add(value.getString(i))
+                    val item = value.optString(i, "")
+                    if (item.isNotEmpty()) set.add(item)
                 }
                 editor.putStringSet(key, set)
             }
         }
+    }
+
+    fun isQsDesignOrTweaksKey(key: String): Boolean {
+        return key in THEME_MANAGED_KEYS ||
+            key.startsWith("elem_") ||
+            key.startsWith("style_")
     }
 
     fun clearQsDesignAndTweaksFromEditor(
@@ -6373,28 +6443,22 @@ object PanelPreferences {
         existingKeys: Set<String>
     ) {
         for (key in existingKeys) {
-            if (key in THEME_MANAGED_KEYS ||
-                key.startsWith("elem_") ||
-                key.startsWith("style_")
-            ) {
+            if (isQsDesignOrTweaksKey(key)) {
                 editor.remove(key)
             }
         }
     }
 
     /**
-     * Ensures every QS Design and QS Tweaks setting (including untouched defaults and current style-scoped keys)
+     * Ensures every QS Design and QS Tweaks setting (including untouched defaults and style-scoped keys)
      * is explicitly populated into [settingsJson] when saving or updating a theme.
      */
     fun populateAllQsDesignAndTweaksToJson(context: Context, settingsJson: org.json.JSONObject) {
         saveStylePreferences(context, _panelStyle.value)
 
-        // Theme / Style / Background / Blur
-        settingsJson.put(KEY_THEME_MODE, _themeMode.value.id)
+        // Panel Style / Background / Blur
         settingsJson.put(KEY_PANEL_STYLE, _panelStyle.value.id)
         settingsJson.put(KEY_ANDROID_OREO_STYLE, _panelStyle.value == QsPanelStyle.ANDROID_OREO)
-        _qsBackgroundColor.value?.let { settingsJson.put(KEY_QS_BACKGROUND_COLOR, it) }
-        _qsPanelBackgroundColor.value?.let { settingsJson.put(KEY_QS_PANEL_BACKGROUND_COLOR, it) }
         settingsJson.put(KEY_QS_BACKGROUND_CORNER, _qsBackgroundCorner.value.toDouble())
         settingsJson.put(KEY_GLASS_BACKDROP_MODE, _glassBackdropMode.value.id)
         settingsJson.put(KEY_ENABLE_CONTAINER_BLUR, _enableContainerBlur.value)
@@ -6402,8 +6466,11 @@ object PanelPreferences {
         settingsJson.put(KEY_ENABLE_NOTIFICATION_BLUR, _enableNotificationBlur.value)
         settingsJson.put(KEY_CONTAINER_BLUR_SENSITIVITY_DP, _containerBlurRadiusDp.value.toDouble())
         settingsJson.put(KEY_CONTAINER_BLUR_TRANSPARENCY, _containerBlurTransparency.value.toDouble())
+        settingsJson.put(KEY_QS_BLUR_TRANSPARENCY, _qsTransparency.value.toDouble())
+        settingsJson.put(KEY_NOTIFICATION_BLUR_TRANSPARENCY, _notificationTransparency.value.toDouble())
         settingsJson.put(KEY_ENABLE_GLASS_REFRACTION, _enableGlassRefraction.value)
         settingsJson.put(KEY_GLASS_REFRACTION_SENSITIVITY, _glassRefractionSensitivity.value.toDouble())
+        settingsJson.put(KEY_GLASS_BEVEL_SENSITIVITY, _glassBevelSensitivity.value.toDouble())
         settingsJson.put(KEY_REFRACTION_STYLE, _refractionStyle.value.id)
         settingsJson.put(KEY_GLASS_PERFORMANCE_MODE, _glassPerformanceMode.value)
         settingsJson.put(KEY_DIAMOND_CROSSED_CUT, _diamondCrossedCut.value)
@@ -6471,8 +6538,6 @@ object PanelPreferences {
         settingsJson.put(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, _showBrightnessPlusMinus.value)
         settingsJson.put(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, _showBrightnessControlsBackground.value)
         settingsJson.put(KEY_SHOW_BRIGHTNESS_GRADIENT, _showBrightnessGradient.value)
-        settingsJson.put(KEY_MIN_BRIGHTNESS, _minBrightness.value)
-        settingsJson.put(KEY_MAX_BRIGHTNESS, _maxBrightness.value)
         settingsJson.put(KEY_WAVY_PROGRESS_BARS, _wavyProgressBars.value)
         settingsJson.put(KEY_PROGRESS_BAR_STYLE, _progressBarStyle.value.id)
         settingsJson.put(KEY_SLIDER_SYNC_ALL, _sliderSyncAll.value)
@@ -6525,12 +6590,9 @@ object PanelPreferences {
         settingsJson.put(KEY_DISABLE_CLEAR_ALL_LABEL, _disableClearAllLabel.value)
         settingsJson.put(KEY_CLEAR_ALL_ICON_SIZE, _clearAllIconSize.value)
 
-        // Media Artwork & Notification Container
-        settingsJson.put(KEY_FORCE_SHOW_MEDIA_PREVIEW, _forceShowMediaPreview.value)
-        settingsJson.put(KEY_ENDLESS_ROOT_MODE, _endlessRootMode.value)
+        // Media Notification Container
         settingsJson.put(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, _showMediaInNotificationContainer.value)
         settingsJson.put(KEY_MEDIA_NOTIFICATION_STYLE, _mediaNotificationStyle.value.id)
-        settingsJson.put(KEY_USE_MEDIA_ARTWORK_COLORS, _useMediaArtworkColors.value)
 
         // Footer Icon Backgrounds
         settingsJson.put(KEY_FOOTER_ICON_BACKGROUND, _footerIconBackground.value)
@@ -6575,10 +6637,6 @@ object PanelPreferences {
         settingsJson.put(KEY_SHOW_CARRIER_DIVIDER, _showCarrierDivider.value)
         settingsJson.put(KEY_CARRIER_DIVIDER_AS_LINE, _carrierDividerAsLine.value)
         settingsJson.put(KEY_HIDE_CARRIER_IN_EXPANDED, _hideCarrierInExpanded.value)
-
-        // Animations
-        settingsJson.put(KEY_ANIMATION_SPEED_SCALE, _animationSpeedScale.value.toDouble())
-        settingsJson.put(KEY_DISABLE_PANEL_ANIMATIONS, _disablePanelAnimations.value)
 
         // Per-Element Monet Colors
         settingsJson.put(KEY_DISABLE_MONET_NOTIF_TEXT, _disableMonetNotifText.value)
@@ -6745,11 +6803,10 @@ object PanelPreferences {
         settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, _compArcTrackCustomColorLight.value)
         settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK, _compArcTrackCustomColorDark.value)
 
-        // Ensure current style-scoped keys in quickpanel_prefs are also mirrored into JSON
+        // Ensure all style-scoped QS Design & Tweaks keys in quickpanel_prefs are mirrored into JSON
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val stylePrefix = "style_${_panelStyle.value.id}_"
         for ((k, v) in prefs.all) {
-            if (!k.startsWith(stylePrefix)) continue
+            if (!k.startsWith("style_")) continue
             when (v) {
                 is Boolean -> settingsJson.put(k, v)
                 is Int -> settingsJson.put(k, v)
@@ -6760,20 +6817,127 @@ object PanelPreferences {
         }
     }
 
-    fun importSettingsJson(context: Context, jsonString: String): Boolean {
+    fun populateAllSettingsToJson(context: Context, settingsJson: org.json.JSONObject) {
+        populateAllQsDesignAndTweaksToJson(context, settingsJson)
+
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Basic Settings / Theme / Legacy Panel Color & Media Artwork
+        settingsJson.put(KEY_THEME_MODE, _themeMode.value.id)
+        _qsBackgroundColor.value?.let { settingsJson.put(KEY_QS_BACKGROUND_COLOR, it) }
+        _qsPanelBackgroundColor.value?.let { settingsJson.put(KEY_QS_PANEL_BACKGROUND_COLOR, it) }
+        settingsJson.put(KEY_USE_MEDIA_ARTWORK_COLORS, _useMediaArtworkColors.value)
+
+        // App & Privilege / Performance / Debug / Miscellaneous
+        settingsJson.put(KEY_INITIAL_SETUP_COMPLETED, _initialSetupCompleted.value)
+        settingsJson.put(KEY_PRIVILEGE_MODE, _privilegeMode.value.name)
+        settingsJson.put(KEY_USE_PRIME_CORE_AFFINITY, _usePrimeCoreAffinity.value)
+        settingsJson.put(KEY_ANIMATION_SPEED_SCALE, _animationSpeedScale.value.toDouble())
+        settingsJson.put(KEY_DISABLE_PANEL_ANIMATIONS, _disablePanelAnimations.value)
+        settingsJson.put(KEY_MIN_BRIGHTNESS, _minBrightness.value)
+        settingsJson.put(KEY_MAX_BRIGHTNESS, _maxBrightness.value)
+        settingsJson.put(KEY_FORCE_SHOW_MEDIA_PREVIEW, _forceShowMediaPreview.value)
+        settingsJson.put(KEY_ENDLESS_ROOT_MODE, _endlessRootMode.value)
+        settingsJson.put(KEY_COLLAPSE_EXPAND_OPTIONS, _collapseExpandOptions.value)
+        settingsJson.put(KEY_COLLAPSE_EXPAND_SUBHEADERS, _collapseExpandSubheaders.value)
+        settingsJson.put("overlay_enabled", prefs.getBoolean("overlay_enabled", true))
+        settingsJson.put("caffeine_default_timeout", prefs.getInt("caffeine_default_timeout", 30000))
+
+        // Feature Pinning & Hiding
+        settingsJson.put(KEY_PINNED_FEATURES, org.json.JSONArray(_pinnedFeatures.value))
+        settingsJson.put(KEY_HIDDEN_FEATURES, org.json.JSONArray(_hiddenFeatures.value))
+        settingsJson.put(KEY_HIDDEN_TILE_IDS, _hiddenTileIds.value.joinToString(","))
+        prefs.getString(KEY_SAVED_ACTIVE_TILE_IDS, null)?.let {
+            settingsJson.put(KEY_SAVED_ACTIVE_TILE_IDS, it)
+        }
+
+        // Triggers, Override & Detectors
+        settingsJson.put(KEY_INVISIBLE_STATUS_BAR_TRIGGER, _invisibleStatusBarTrigger.value)
+        settingsJson.put(KEY_FORCE_IMMERSIVE_TRIGGER, _forceImmersiveTrigger.value)
+        settingsJson.put(KEY_OVERRIDE_SYSTEM_QS, _overrideSystemQs.value)
+        settingsJson.put(KEY_STRICT_SHADE_DETECTION, _strictShadeDetection.value)
+        settingsJson.put(KEY_AUTO_SYSTEM_PANEL_CLOSING, _autoSystemPanelClosing.value)
+        settingsJson.put(KEY_DETECTOR_COOLDOWN_MS, _detectorCooldownMs.value)
+        settingsJson.put(KEY_PANEL_REPLACEMENT_DELAY_MS, _panelReplacementDelayMs.value)
+        settingsJson.put(KEY_STOCK_SHADE_WHITELIST, org.json.JSONArray(_stockShadeWhitelist.value.sorted()))
+        settingsJson.put(KEY_CUSTOM_BLACKLIST_PACKAGES, org.json.JSONArray(_customBlacklistPackages.value.sorted()))
+        settingsJson.put(KEY_CUSTOM_BLACKLIST_CLASSES, org.json.JSONArray(_customBlacklistClasses.value.sorted()))
+
+        // Volume Panel
+        settingsJson.put(KEY_ENABLE_CUSTOM_VOLUME_PANEL, _enableCustomVolumePanel.value)
+
+        // Heads-Up Overlay, Design & Interactions
+        settingsJson.put(KEY_ENABLE_SYSTEM_HEADS_UP, _enableSystemHeadsUp.value)
+        settingsJson.put(KEY_ENABLE_HEADS_UP_OVERLAY, _enableHeadsUpOverlay.value)
+        settingsJson.put(KEY_HEADS_UP_TIMEOUT_SECONDS, _headsUpTimeoutSeconds.value)
+        settingsJson.put(KEY_HEADS_UP_EDGE_TO_EDGE, _headsUpEdgeToEdge.value)
+        settingsJson.put(KEY_HEADS_UP_CORNER_RADIUS, _headsUpCornerRadius.value)
+        settingsJson.put(KEY_HEADS_UP_ELEVATION, _headsUpElevation.value)
+        settingsJson.put(KEY_HEADS_UP_TOP_MARGIN, _headsUpTopMargin.value)
+        settingsJson.put(KEY_HEADS_UP_SWIPE_UP_ACTION, _headsUpSwipeUpAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_SWIPE_DOWN_ACTION, _headsUpSwipeDownAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_SWIPE_LEFT_ACTION, _headsUpSwipeLeftAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_SWIPE_RIGHT_ACTION, _headsUpSwipeRightAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_SINGLE_TAP_ACTION, _headsUpSingleTapAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_DOUBLE_TAP_ACTION, _headsUpDoubleTapAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_LONG_PRESS_ACTION, _headsUpLongPressAction.value.id)
+        settingsJson.put(KEY_HEADS_UP_SNOOZE_DURATION_MINUTES, _headsUpSnoozeDurationMinutes.value)
+
+        // Screen Recording
+        settingsJson.put(KEY_SCREEN_RECORD_RESOLUTION, _screenRecordResolution.value.id)
+        settingsJson.put(KEY_SCREEN_RECORD_AUDIO_SOURCE, _screenRecordAudioSource.value.id)
+        settingsJson.put(KEY_SCREEN_RECORD_FPS, _screenRecordFps.value.id)
+        settingsJson.put(KEY_SCREEN_RECORD_SHOW_TOUCHES, _screenRecordShowTouches.value)
+    }
+
+    fun importPrefsFromJsonObject(
+        context: Context,
+        json: org.json.JSONObject,
+        clearExisting: Boolean = true
+    ): Boolean {
         return try {
-            val json = org.json.JSONObject(jsonString)
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val appCtx = context.applicationContext
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val preserveRootGrant = prefs.getBoolean("root_access_granted", false)
+            val preserveDebugToken = prefs.getString("firebase_appcheck_debug_token", null)
+            val preserveOverlayEnabled = prefs.getBoolean("overlay_enabled", true)
+            val preserveSetupCompleted = prefs.getBoolean(KEY_INITIAL_SETUP_COMPLETED, false)
+
             val editor = prefs.edit()
+            if (clearExisting) {
+                editor.clear()
+                if (preserveRootGrant) editor.putBoolean("root_access_granted", true)
+                if (preserveDebugToken != null) editor.putString("firebase_appcheck_debug_token", preserveDebugToken)
+                if (!json.has("overlay_enabled")) {
+                    editor.putBoolean("overlay_enabled", preserveOverlayEnabled)
+                }
+                if (!json.has(KEY_INITIAL_SETUP_COMPLETED)) {
+                    editor.putBoolean(KEY_INITIAL_SETUP_COMPLETED, preserveSetupCompleted)
+                }
+            }
+
             val keys = json.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
                 if (json.isNull(key)) continue
+                if (key == "root_access_granted" || key == "firebase_appcheck_debug_token") continue
                 writeJsonValueToEditor(editor, key, json.get(key))
             }
-            editor.apply()
-            init(context)
+            editor.commit()
+            init(appCtx, forceRefresh = true)
+            notifyBackupImported()
             true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    fun importSettingsJson(context: Context, jsonString: String): Boolean {
+        return try {
+            val json = org.json.JSONObject(jsonString)
+            if (json.length() == 0) return false
+            importPrefsFromJsonObject(context, json, clearExisting = true)
         } catch (e: Exception) {
             e.printStackTrace()
             false

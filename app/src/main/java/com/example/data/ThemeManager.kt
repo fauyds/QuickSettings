@@ -171,28 +171,7 @@ object ThemeManager {
     }
 
     private fun buildSettingsSnapshotJson(context: Context): JSONObject {
-        PanelPreferences.saveStylePreferences(context, PanelPreferences.panelStyle.value)
-        val panelPrefs = context.getSharedPreferences(PanelPreferences.PREFS_NAME, Context.MODE_PRIVATE)
         val settingsJson = JSONObject()
-
-        for ((key, value) in panelPrefs.all) {
-            if (key in EXCLUDED_KEYS) continue
-            when (value) {
-                is Boolean -> settingsJson.put(key, value)
-                is Int -> settingsJson.put(key, value)
-                is Long -> settingsJson.put(key, value)
-                is Float -> settingsJson.put(key, value.toDouble())
-                is String -> settingsJson.put(key, value)
-                is Set<*> -> {
-                    val arr = JSONArray()
-                    for (item in value) {
-                        arr.put(item.toString())
-                    }
-                    settingsJson.put(key, arr)
-                }
-            }
-        }
-
         PanelPreferences.populateAllQsDesignAndTweaksToJson(context, settingsJson)
         return settingsJson
     }
@@ -236,7 +215,10 @@ object ThemeManager {
             val keys = settingsJson.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
-                if (key in EXCLUDED_KEYS || settingsJson.isNull(key)) continue
+                if (key in EXCLUDED_KEYS ||
+                    !PanelPreferences.isQsDesignOrTweaksKey(key) ||
+                    settingsJson.isNull(key)
+                ) continue
                 PanelPreferences.writeJsonValueToEditor(editor, key, settingsJson.get(key))
             }
             editor.apply()
@@ -335,19 +317,23 @@ object ThemeManager {
             val root = JSONObject(jsonString)
             val name = root.optString("name", "Imported Theme")
             val settings = root.getJSONObject("settings")
-            var count = 0
+            val filteredSettings = JSONObject()
             val keys = settings.keys()
             while (keys.hasNext()) {
-                keys.next()
-                count++
+                val key = keys.next()
+                if (key in EXCLUDED_KEYS ||
+                    !PanelPreferences.isQsDesignOrTweaksKey(key) ||
+                    settings.isNull(key)
+                ) continue
+                filteredSettings.put(key, settings.get(key))
             }
 
             val imported = SavedTheme(
                 id = UUID.randomUUID().toString(),
                 name = name,
                 timestamp = System.currentTimeMillis(),
-                settingsCount = count,
-                jsonPayload = settings.toString()
+                settingsCount = filteredSettings.length(),
+                jsonPayload = filteredSettings.toString()
             )
 
             val updated = _savedThemes.value.toMutableList()
@@ -374,5 +360,37 @@ object ThemeManager {
         }
         val prefs = context.getSharedPreferences(PREFS_THEMES_STORE, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_THEMES_ARRAY, array.toString()).apply()
+    }
+
+    fun exportBackupJson(context: Context): JSONObject {
+        init(context)
+        val array = JSONArray()
+        for (theme in _savedThemes.value) {
+            val obj = JSONObject()
+            obj.put("id", theme.id)
+            obj.put("name", theme.name)
+            obj.put("timestamp", theme.timestamp)
+            obj.put("count", theme.settingsCount)
+            obj.put("payload", theme.jsonPayload)
+            array.put(obj)
+        }
+        return JSONObject().apply {
+            put("active_theme_id", _activeThemeId.value ?: JSONObject.NULL)
+            put("themes", array)
+        }
+    }
+
+    fun importBackupJson(context: Context, json: JSONObject) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_THEMES_STORE, Context.MODE_PRIVATE)
+        val themesArr = json.optJSONArray("themes") ?: JSONArray()
+        val activeId = if (json.isNull("active_theme_id")) null else json.optString("active_theme_id", "").ifBlank { null }
+        val editor = prefs.edit().clear()
+        editor.putString(KEY_THEMES_ARRAY, themesArr.toString())
+        if (activeId != null) {
+            editor.putString(KEY_ACTIVE_THEME_ID, activeId)
+        }
+        editor.commit()
+        init(appCtx, forceRefresh = true)
     }
 }

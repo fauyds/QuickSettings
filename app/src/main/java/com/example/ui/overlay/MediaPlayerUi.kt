@@ -198,8 +198,11 @@ fun CompactMediaNotificationCard(
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val rawEnableContainerBlur by PanelPreferences.enableContainerBlur.collectAsState()
     val enableContainerBlur = rawEnableContainerBlur && isAndroid16FrostedGlassSupported()
-    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
-    val effectiveCardColor = frostedContainerColor(backgroundColor, enableContainerBlur, isDark, containerBlurTransparency)
+    val showMediaInNotif by PanelPreferences.showMediaInNotificationContainer.collectAsState()
+    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
+    val notificationTransparency by PanelPreferences.notificationTransparency.collectAsState()
+    val mediaTransparency = if (showMediaInNotif) notificationTransparency else qsTransparency
+    val effectiveCardColor = frostedContainerColor(backgroundColor, enableContainerBlur, isDark, mediaTransparency)
     val primaryTextColor = if (isDark) Color.White else Color(0xFF1C1B1F)
     val secondaryTextColor = if (isDark) Color(0xFFB0B0B0) else Color(0xFF49454F)
     val tertiaryTextColor = if (isDark) Color(0xFF8E8E93) else Color(0xFF79747E)
@@ -227,7 +230,7 @@ fun CompactMediaNotificationCard(
                         baseColor = backgroundColor,
                         enableBlur = true,
                         isDark = isDark,
-                        transparency = containerBlurTransparency,
+                        transparency = mediaTransparency,
                         cornerRadiusDp = effectiveCornerFloat,
                         shape = cardShape
                     )
@@ -458,12 +461,15 @@ fun AdaptiveMediaPlayerCard(
 
     val rawEnableContainerBlur by PanelPreferences.enableContainerBlur.collectAsState()
     val enableContainerBlur = rawEnableContainerBlur && isAndroid16FrostedGlassSupported()
-    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
+    val showMediaInNotif by PanelPreferences.showMediaInNotificationContainer.collectAsState()
+    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
+    val notificationTransparency by PanelPreferences.notificationTransparency.collectAsState()
+    val mediaTransparency = if (showMediaInNotif) notificationTransparency else qsTransparency
     val cardColor = frostedContainerColor(
         baseColor = artworkColor ?: backgroundColor,
         enableBlur = enableContainerBlur,
         isDark = isDark,
-        transparency = containerBlurTransparency
+        transparency = mediaTransparency
     )
 
     val enablePanelShadows by PanelPreferences.enablePanelShadows.collectAsState()
@@ -558,7 +564,7 @@ fun AdaptiveMediaPlayerCard(
                             baseColor = artworkColor ?: backgroundColor,
                             enableBlur = true,
                             isDark = isDark,
-                            transparency = containerBlurTransparency,
+                            transparency = mediaTransparency,
                             cornerRadiusDp = effectiveCornerFloat,
                             shape = effectiveShape
                         )

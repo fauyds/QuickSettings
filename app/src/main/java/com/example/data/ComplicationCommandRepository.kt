@@ -322,4 +322,42 @@ object ComplicationCommandRepository {
             resetConfig(context, def.id)
         }
     }
+
+    fun exportBackupJson(context: Context): org.json.JSONObject {
+        init(context)
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = org.json.JSONObject()
+        for ((key, value) in prefs.all) {
+            when (value) {
+                is Boolean -> json.put(key, value)
+                is Int -> json.put(key, value)
+                is Long -> json.put(key, value)
+                is Float -> json.put(key, value.toDouble())
+                is String -> json.put(key, value)
+            }
+        }
+        return json
+    }
+
+    fun importBackupJson(context: Context, json: org.json.JSONObject) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit().clear()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (json.isNull(key)) continue
+            when (val value = json.get(key)) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Double -> editor.putFloat(key, value.toFloat())
+                is Float -> editor.putFloat(key, value)
+                is String -> editor.putString(key, value)
+            }
+        }
+        editor.commit()
+        init(appCtx, forceRefresh = true)
+    }
 }

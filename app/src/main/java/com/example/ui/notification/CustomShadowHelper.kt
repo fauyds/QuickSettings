@@ -211,12 +211,13 @@ object CustomShadowHelper {
         baseColor: Int? = null,
         topRimAlpha: Float = PanelPreferences.topRimAlpha.value,
         enableFrostedGlass: Boolean = false,
-        frostedTransparency: Float = PanelPreferences.containerBlurTransparency.value,
+        frostedTransparency: Float = PanelPreferences.notificationTransparency.value,
         enableGlassRefraction: Boolean = PanelPreferences.enableGlassRefraction.value,
         glassRefractionSensitivity: Float = PanelPreferences.glassRefractionSensitivity.value,
         refractionStyle: com.example.data.RefractionStyle = PanelPreferences.refractionStyle.value,
         glassRefractionScale: Float = PanelPreferences.glassRefractionScale.value,
-        glassRefractionDispersion: Float = PanelPreferences.glassRefractionDispersion.value
+        glassRefractionDispersion: Float = PanelPreferences.glassRefractionDispersion.value,
+        glassBevelSensitivity: Float = PanelPreferences.glassBevelSensitivity.value
     ) {
         view.elevation = 0f
         val density = view.resources.displayMetrics.density
@@ -238,7 +239,8 @@ object CustomShadowHelper {
                 density = density,
                 refractionStyle = refractionStyle,
                 glassRefractionScale = glassRefractionScale,
-                glassRefractionDispersion = glassRefractionDispersion
+                glassRefractionDispersion = glassRefractionDispersion,
+                glassBevelSensitivity = glassBevelSensitivity
             )
         } else null
 
@@ -581,7 +583,8 @@ class FrostedGlassSurfaceDrawable(
     private val density: Float = 2.625f,
     private val refractionStyle: com.example.data.RefractionStyle = com.example.data.RefractionStyle.LIQUID,
     private val glassRefractionScale: Float = refractionStyle.defaultScale,
-    private val glassRefractionDispersion: Float = refractionStyle.defaultDispersion
+    private val glassRefractionDispersion: Float = refractionStyle.defaultDispersion,
+    private val glassBevelSensitivity: Float = 0.50f
 ) : Drawable() {
 
     private val api36ColorFilter = if (isAndroid16FrostedGlassSupported()) {
@@ -676,7 +679,8 @@ class FrostedGlassSurfaceDrawable(
                 isDark = isDark,
                 refractionStyle = refractionStyle,
                 patternScale = glassRefractionScale,
-                dispersion = glassRefractionDispersion
+                dispersion = glassRefractionDispersion,
+                bevelSensitivity = glassBevelSensitivity
             )
         } else {
             refractionBevelPaint.shader = null

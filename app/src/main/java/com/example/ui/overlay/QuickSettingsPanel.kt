@@ -903,7 +903,7 @@ fun QuickSettingsPanel(
                                 when {
                                     showCustomHeaderImage && customHeaderImageUri.isNotBlank() -> {
                                         val enableHeaderFrosted = PanelPreferences.enableContainerBlur.collectAsState().value && isAndroid16FrostedGlassSupported()
-                                        val headerFrostedTransparency = PanelPreferences.containerBlurTransparency.collectAsState().value
+                                        val headerFrostedTransparency = PanelPreferences.qsTransparency.collectAsState().value
                                         Modifier
                                              .height(customHeaderImageHeight.dp)
                                              .clip(RoundedCornerShape(effectiveOuterCorner))
@@ -2731,7 +2731,7 @@ fun MarshmallowTileEditorScreen(
         }
     }
     val enableNHeaderFrosted = PanelPreferences.enableContainerBlur.collectAsState().value && isAndroid16FrostedGlassSupported()
-    val nHeaderFrostedTransparency = PanelPreferences.containerBlurTransparency.collectAsState().value
+    val nHeaderFrostedTransparency = PanelPreferences.qsTransparency.collectAsState().value
     val darkHeaderBg = frostedContainerColor(rawDarkHeaderBg, enableNHeaderFrosted, isDark, nHeaderFrostedTransparency)
 
     val headerTextColor = Color(MonetThemeHelper.getTextPrimary(context, isDark))
@@ -5371,7 +5371,7 @@ fun UnifiedQsPanel(
                 }
             }
             val enableMHeaderFrosted = PanelPreferences.enableContainerBlur.collectAsState().value && isAndroid16FrostedGlassSupported()
-            val mHeaderFrostedTransparency = PanelPreferences.containerBlurTransparency.collectAsState().value
+            val mHeaderFrostedTransparency = PanelPreferences.qsTransparency.collectAsState().value
             val darkHeaderBg = frostedContainerColor(rawDarkHeaderBg, enableMHeaderFrosted, isDark, mHeaderFrostedTransparency)
             val textLightSecondary = Color(MonetThemeHelper.getTextSecondary(context, isDark))
             val headerTextColor = Color(MonetThemeHelper.getTextPrimary(context, isDark))
@@ -6888,7 +6888,7 @@ fun UnifiedQsPanel(
                                 val qqsScale = 1f - (morphProgress * 0.08f)
                                 val dQqsScrollState = rememberScrollState()
                                 val enableQqsBlur = PanelPreferences.enableContainerBlur.collectAsState().value && isAndroid16FrostedGlassSupported()
-                                val qqsBlurTransparency = PanelPreferences.containerBlurTransparency.collectAsState().value
+                                val qqsBlurTransparency = PanelPreferences.qsTransparency.collectAsState().value
                                 val qqsFadeBgColor = frostedContainerColor(
                                     com.example.ui.theme.getQsPanelBackgroundColor(isDark),
                                     enableQqsBlur,
@@ -8013,10 +8013,11 @@ fun NotificationsCard(
     val enableContainerBlur = rawEnableContainerBlur && isAndroid16FrostedGlassSupported()
     val enableNotificationBlur by PanelPreferences.enableNotificationBlur.collectAsState()
     val blurOnlyBehindQsCard by PanelPreferences.blurOnlyBehindQsCard.collectAsState()
-    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
+    val notificationTransparency by PanelPreferences.notificationTransparency.collectAsState()
     val enableGlassRefraction by PanelPreferences.enableGlassRefraction.collectAsState()
     val isLiquidGlass = enableContainerBlur && (glassBackdropMode == GlassBackdropMode.LIQUID || enableGlassRefraction)
     val glassRefractionSensitivity by PanelPreferences.glassRefractionSensitivity.collectAsState()
+    val glassBevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
     val onNotificationBlurRegionsChanged = LocalOnNotificationBlurRegionsChanged.current
     val applyNotifSurfaceBlur = enableContainerBlur && enableNotificationBlur
     val reportPerNotifBlur = applyNotifSurfaceBlur && (blurOnlyBehindQsCard || isLiquidGlass) && onNotificationBlurRegionsChanged != null
@@ -8024,7 +8025,7 @@ fun NotificationsCard(
         baseColor = notifBgColor,
         enableBlur = enableContainerBlur,
         isDark = isDark,
-        transparency = containerBlurTransparency
+        transparency = notificationTransparency
     )
 
     DisposableEffect(onNotificationBlurRegionsChanged) {
@@ -8062,6 +8063,7 @@ fun NotificationsCard(
                 // Read category & glass refraction state flows inside update block so Compose re-invokes updateData on changes
                 val _catSync = Triple(categorySortingEnabled, customCategories, categoryExpandedStates)
                 val _glassSync = Triple(enableNotificationBlur, isLiquidGlass, glassRefractionSensitivity)
+                val _glassExtraSync = glassBevelSensitivity to notificationTransparency
                 view.clipChildren = true
                 view.clipToPadding = true
                 view.composeHostView = hostView
@@ -9975,7 +9977,7 @@ fun BlurredContainerCard(
     val enablePanelTopRim by PanelPreferences.enablePanelTopRim.collectAsState()
     val rawEnableContainerBlur by PanelPreferences.enableContainerBlur.collectAsState()
     val enableContainerBlur = (enableBlurOverride ?: rawEnableContainerBlur) && isAndroid16FrostedGlassSupported()
-    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
+    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
     val panelShadowElevation by PanelPreferences.panelShadowElevation.collectAsState()
     val panelShadowOffsetY by PanelPreferences.panelShadowOffsetY.collectAsState()
     val panelShadowAlpha by PanelPreferences.panelShadowAlpha.collectAsState()
@@ -9985,7 +9987,7 @@ fun BlurredContainerCard(
         baseColor = containerColor,
         enableBlur = enableContainerBlur,
         isDark = isDark,
-        transparency = containerBlurTransparency
+        transparency = qsTransparency
     )
 
     val shadowModifier = if (enablePanelShadows && panelShadowElevation > 0f) {
@@ -10061,7 +10063,7 @@ fun BlurredContainerCard(
                     baseColor = containerColor,
                     enableBlur = enableContainerBlur,
                     isDark = isDark,
-                    transparency = containerBlurTransparency,
+                    transparency = qsTransparency,
                     shape = shape
                 )
                 .panelTopRimBackground(enabled = enablePanelTopRim)

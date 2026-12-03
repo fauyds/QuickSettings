@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +45,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,8 +64,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.ConfigBackupManager
 import com.example.data.PanelPreferences
 import com.example.data.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BasicSettingsSection(modifier: Modifier = Modifier) {
@@ -221,7 +228,7 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Backup your Quick Settings configurations to a JSON file or restore from a previously exported setup.",
+                                text = "Backup all settings, tiles, custom commands, saved themes, shapes, and notification categories to JSON or restore an existing setup.",
                                 fontSize = 12.sp,
                                 lineHeight = SettingsTypographyDefaults.compactLineHeight(12.sp),
                                 textAlign = TextAlign.Center,
@@ -352,20 +359,40 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
 @Composable
 fun ExportSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val jsonContent = remember { PanelPreferences.exportSettingsJson(context) }
+    val scope = rememberCoroutineScope()
+    var jsonContent by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        isLoading = true
+        jsonContent = ConfigBackupManager.exportFullBackupJson(context)
+        isLoading = false
+    }
+
+    val previewText = remember(jsonContent) {
+        if (jsonContent.length > 32_000) {
+            jsonContent.take(32_000) + "\n\n... (Preview truncated — full ${jsonContent.length} chars will be copied/saved/shared)"
+        } else {
+            jsonContent
+        }
+    }
 
     val fileSaverLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(jsonContent.toByteArray())
+        if (uri != null && jsonContent.isNotEmpty()) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                            outputStream.write(jsonContent.toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                    Toast.makeText(context, "Full configuration exported successfully!", Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Failed to save file: ${e.message}", Toast.LENGTH_LONG).show()
                 }
-                Toast.makeText(context, "Settings exported successfully!", Toast.LENGTH_SHORT).show()
-                onDismiss()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Failed to save file: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -391,31 +418,43 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Copy the JSON content below or save it as a file to backup your configuration:",
+                    text = "Copy the JSON content below or save it as a file to back up every setting, tile, command, theme, shape, and notification category:",
                     fontSize = 12.sp,
                     lineHeight = SettingsTypographyDefaults.compactLineHeight(12.sp),
                     style = SettingsTypographyDefaults.CompactTextStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                OutlinedTextField(
-                    value = jsonContent,
-                    onValueChange = {},
-                    readOnly = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    textStyle = TextStyle(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = previewText,
+                        onValueChange = {},
+                        readOnly = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        textStyle = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp
+                        )
                     )
-                )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
+                        enabled = !isLoading && jsonContent.isNotEmpty(),
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             val clip = ClipData.newPlainText("QuickSettings_Backup", jsonContent)
@@ -430,6 +469,7 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
                     }
 
                     OutlinedButton(
+                        enabled = !isLoading && jsonContent.isNotEmpty(),
                         onClick = {
                             val sendIntent = Intent().apply {
                                 action = Intent.ACTION_SEND
@@ -449,6 +489,7 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(
+                enabled = !isLoading && jsonContent.isNotEmpty(),
                 onClick = {
                     fileSaverLauncher.launch("quicksettings_config.json")
                 }
@@ -469,24 +510,31 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
 @Composable
 fun ImportSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var importJsonText by remember { mutableStateOf("") }
+    var isImporting by remember { mutableStateOf(false) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            try {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    importJsonText = reader.readText()
+            scope.launch {
+                try {
+                    val loadedText = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                            reader.readText()
+                        } ?: ""
+                    }
+                    importJsonText = loadedText
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Failed to read file: ${e.message}", Toast.LENGTH_LONG).show()
                 }
-            } catch (e: Exception) {
-                Toast.makeText(context, "Failed to read file: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isImporting) onDismiss() },
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -506,7 +554,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Paste a JSON configuration string or choose a JSON file to restore your settings:",
+                    text = "Paste a JSON configuration string or choose a JSON file to restore all your settings and categories:",
                     fontSize = 12.sp,
                     lineHeight = SettingsTypographyDefaults.compactLineHeight(12.sp),
                     style = SettingsTypographyDefaults.CompactTextStyle,
@@ -516,6 +564,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = importJsonText,
                     onValueChange = { importJsonText = it },
+                    enabled = !isImporting,
                     placeholder = { Text("Paste JSON config here...", fontSize = 12.sp) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -532,6 +581,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
+                        enabled = !isImporting,
                         onClick = {
                             filePickerLauncher.launch(arrayOf("application/json", "text/*"))
                         }
@@ -541,7 +591,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
                         Text("Pick JSON File", fontSize = 12.sp)
                     }
 
-                    if (importJsonText.isNotEmpty()) {
+                    if (importJsonText.isNotEmpty() && !isImporting) {
                         TextButton(onClick = { importJsonText = "" }) {
                             Text("Clear", fontSize = 12.sp)
                         }
@@ -551,24 +601,39 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(
-                enabled = importJsonText.isNotBlank(),
+                enabled = importJsonText.isNotBlank() && !isImporting,
                 onClick = {
-                    val success = PanelPreferences.importSettingsJson(context, importJsonText.trim())
-                    if (success) {
-                        Toast.makeText(context, "Settings restored successfully!", Toast.LENGTH_SHORT).show()
-                        onDismiss()
-                    } else {
-                        Toast.makeText(context, "Invalid JSON settings format", Toast.LENGTH_LONG).show()
+                    isImporting = true
+                    scope.launch {
+                        val success = ConfigBackupManager.importFullBackupJson(context, importJsonText.trim())
+                        isImporting = false
+                        if (success) {
+                            Toast.makeText(context, "Settings restored successfully!", Toast.LENGTH_SHORT).show()
+                            onDismiss()
+                        } else {
+                            Toast.makeText(context, "Invalid JSON settings format", Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
             ) {
-                Icon(imageVector = Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                if (isImporting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Icon(imageVector = Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Restore Settings")
+                Text(if (isImporting) "Restoring..." else "Restore Settings")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                enabled = !isImporting,
+                onClick = onDismiss
+            ) {
                 Text("Cancel")
             }
         }

@@ -222,8 +222,9 @@ fun MainScreen(viewModel: MainViewModel) {
                     val enableContainerBlur = rawEnableContainerBlur && glassSupported
                     val blurOnlyBehindQsCard by PanelPreferences.blurOnlyBehindQsCard.collectAsStateWithLifecycle()
                     val containerBlurRadiusDp by PanelPreferences.containerBlurRadiusDp.collectAsStateWithLifecycle()
-                    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsStateWithLifecycle()
+                    val qsTransparency by PanelPreferences.qsTransparency.collectAsStateWithLifecycle()
                     val glassRefractionSensitivity by PanelPreferences.glassRefractionSensitivity.collectAsStateWithLifecycle()
+                    val glassBevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsStateWithLifecycle()
                     val refractionStyle by PanelPreferences.refractionStyle.collectAsStateWithLifecycle()
                     val glassRefractionScale by PanelPreferences.glassRefractionScale.collectAsStateWithLifecycle()
                     val glassRefractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsStateWithLifecycle()
@@ -264,7 +265,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             blurOnlyBehindQsCard = blurOnlyBehindQsCard,
                             qsCardBounds = localQsBounds,
                             blurRadiusDp = containerBlurRadiusDp,
-                            transparency = containerBlurTransparency,
+                            transparency = qsTransparency,
                             extraBlurRegions = localExtraBlurRegions,
                             enableGlassRefraction = glassSupported && glassMode == com.example.data.GlassBackdropMode.LIQUID,
                             glassRefractionSensitivity = glassRefractionSensitivity,
@@ -273,6 +274,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             glassRefractionDispersion = glassRefractionDispersion,
                             glassRefractionStyleParam = glassRefractionStyleParam,
                             diamondCrossedCut = diamondCrossedCut,
+                            bevelSensitivity = glassBevelSensitivity,
                             modifier = Modifier.matchParentSize()
                         )
                         CompositionLocalProvider(

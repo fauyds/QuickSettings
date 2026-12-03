@@ -671,6 +671,7 @@ private const val LIQUID_GLASS_BACKDROP_REFRACTION_AGSL = """
     uniform float2 resolution;
     uniform float density;
     uniform float sensitivity;
+    uniform float bevelSensitivity;
     uniform float isDark;
     uniform float performanceMode;
     uniform int refractionStyle;
@@ -999,10 +1000,11 @@ private const val LIQUID_GLASS_BACKDROP_REFRACTION_AGSL = """
     half4 main(float2 fragCoord) {
         half4 base = content.eval(fragCoord);
         float s = clamp(sensitivity, 0.1, 1.0);
+        float b = clamp(bevelSensitivity, 0.0, 1.0);
         float pScale = clamp(patternScale, 0.1, 1.0);
         float pDisp = clamp(dispersion, 0.0, 1.0);
         float dScale = max(density, 1.0);
-        float bevelW = (16.0 + 26.0 * s) * mix(0.75, 1.35, pScale) * dScale;
+        float bevelW = (12.0 + 34.0 * b) * mix(0.75, 1.35, pScale) * dScale;
         float cellPx = mix(12.0, 56.0, pScale) * dScale;
         float patternStrengthPx = (5.0 + 24.0 * s) * dScale;
 
@@ -1037,19 +1039,19 @@ private const val LIQUID_GLASS_BACKDROP_REFRACTION_AGSL = """
 
             // Quintic C2 bevel chamfer + soft peripheral dome warp
             float edgeT = 1.0 - smootherstep(0.0, bevelW, distIn);
-            float bevelMag = (edgeT * edgeT * mix(0.55, 1.0, edgeT)) * (14.0 + 34.0 * s) * dScale;
+            float bevelMag = (edgeT * edgeT * mix(0.55, 1.0, edgeT)) * (64.0 * b) * (0.6 + 0.4 * s) * dScale;
             float2 normLocal = local / max(halfSize, float2(1.0));
             float radialWeight = smootherstep(0.18, 1.0, length(normLocal)) * (1.0 - smootherstep(bevelW * 0.5, bevelW * 3.2, distIn));
-            float domeMag = radialWeight * (3.5 + 8.5 * s) * dScale;
+            float domeMag = radialWeight * (14.0 * b) * (0.6 + 0.4 * s) * dScale;
 
             float2 disp = -n * (bevelMag + domeMag);
-            float chromaWeight = edgeT;
+            float chromaWeight = edgeT * b;
 
             if (refractionStyle > 0) {
                 float4 pat = evalPatternRefraction(refractionStyle, local, cellPx, patternStrengthPx, styleParam, diamondCrossed);
-                float edgeBlend = 1.0 - 0.35 * edgeT;
+                float edgeBlend = 1.0 - 0.35 * edgeT * b;
                 disp = disp * 0.55 + pat.xy * edgeBlend;
-                chromaWeight = max(edgeT * 0.75, pat.w);
+                chromaWeight = max(edgeT * b * 0.75, pat.w);
             }
 
             // Chromatic dispersion across RGB wavelengths (3-tap in Performance Mode, 5-tap in full quality)
@@ -1083,8 +1085,8 @@ private const val LIQUID_GLASS_BACKDROP_REFRACTION_AGSL = """
             float fresnel = edgeT * edgeT * edgeT * cornerEase;
             float keyLight = clamp(dot(n, normalize(float2(-0.55, -0.83))), 0.0, 1.0);
             float backLight = clamp(dot(n, normalize(float2(0.55, 0.83))), 0.0, 1.0);
-            float rimGlow = (0.28 + 0.72 * keyLight + 0.35 * backLight) * rimMask * (0.14 + 0.28 * s);
-            float innerCaustic = fresnel * (0.035 + 0.075 * s) * (0.55 + 0.45 * keyLight) * (isDark > 0.5 ? 0.65 : 0.90);
+            float rimGlow = (0.28 + 0.72 * keyLight + 0.35 * backLight) * rimMask * (0.48 * b);
+            float innerCaustic = fresnel * (0.14 * b) * (0.55 + 0.45 * keyLight) * (isDark > 0.5 ? 0.65 : 0.90);
 
             half3 finalRgb = clamp(refracted.rgb + half3(rimGlow + innerCaustic), 0.0, 1.0);
             return half4(finalRgb, refracted.a);
@@ -1100,6 +1102,7 @@ private const val FROSTED_GLASS_CARD_SURFACE_AGSL = """
     uniform float botRadius;
     uniform float density;
     uniform float sensitivity;
+    uniform float bevelSensitivity;
     uniform float isDark;
     uniform int refractionStyle;
     uniform float patternScale;
@@ -1196,10 +1199,13 @@ private const val FROSTED_GLASS_CARD_SURFACE_AGSL = """
         float sdf = sdRoundRect(local, halfSize, topRadius, botRadius, dScale);
         if (sdf > 0.0) return half4(0.0);
 
+        float b = clamp(bevelSensitivity, 0.0, 1.0);
+        if (b <= 0.001) return half4(0.0);
+
         float s = clamp(sensitivity, 0.1, 1.0);
         float pScale = clamp(patternScale, 0.1, 1.0);
         float pDisp = clamp(dispersion, 0.0, 1.0);
-        float bevelW = (12.0 + 16.0 * s) * mix(0.75, 1.35, pScale) * dScale;
+        float bevelW = (10.0 + 22.0 * b) * mix(0.75, 1.35, pScale) * dScale;
 
         // Keep internal bevel curvature slightly rounded even when card corners are squared (0dp)
         float maxR = min(halfSize.x, halfSize.y);
@@ -1228,9 +1234,9 @@ private const val FROSTED_GLASS_CARD_SURFACE_AGSL = """
             clamp(1.0 - dispAmp * spectrumPhase, 0.72, 1.0)
         );
 
-        float highlightStrength = (0.14 + 0.26 * s) * (0.28 + 0.72 * keyLight) * rimBand;
-        float causticStrength = (edgeT * edgeT * edgeT) * cornerEase * (0.04 + 0.07 * s) * (0.4 + 0.6 * keyLight);
-        float shadowStrength = (isDark > 0.5 ? 0.26 : 0.12) * s * counterLight * rimBand;
+        float highlightStrength = (0.48 * b) * (0.28 + 0.72 * keyLight) * rimBand;
+        float causticStrength = (edgeT * edgeT * edgeT) * cornerEase * (0.14 * b) * (0.4 + 0.6 * keyLight);
+        float shadowStrength = (isDark > 0.5 ? 0.30 : 0.14) * b * counterLight * rimBand;
 
         half3 lightColor = prismTint * half(highlightStrength + causticStrength);
         float outAlpha = clamp(highlightStrength + causticStrength + shadowStrength, 0.0, 0.65);
@@ -1318,7 +1324,8 @@ fun createFrostedGlassCardBevelShader(
     isDark: Boolean = true,
     refractionStyle: RefractionStyle = RefractionStyle.LIQUID,
     patternScale: Float = refractionStyle.defaultScale,
-    dispersion: Float = refractionStyle.defaultDispersion
+    dispersion: Float = refractionStyle.defaultDispersion,
+    bevelSensitivity: Float = 0.50f
 ): RuntimeShader? {
     if (widthPx <= 1f || heightPx <= 1f) return null
     return try {
@@ -1328,6 +1335,7 @@ fun createFrostedGlassCardBevelShader(
             setFloatUniform("botRadius", bottomRadiusPx.coerceAtLeast(0f))
             setFloatUniform("density", density.coerceAtLeast(1f))
             setFloatUniform("sensitivity", sensitivity.coerceIn(0.1f, 1.0f))
+            setFloatUniform("bevelSensitivity", bevelSensitivity.coerceIn(0.0f, 1.0f))
             setFloatUniform("isDark", if (isDark) 1f else 0f)
             setIntUniform("refractionStyle", refractionStyle.shaderIndex)
             setFloatUniform("patternScale", patternScale.coerceIn(0.1f, 1.0f))
@@ -1356,7 +1364,8 @@ fun createLiquidGlassRefractionRuntimeEffect(
     patternScale: Float = refractionStyle.defaultScale,
     dispersion: Float = refractionStyle.defaultDispersion,
     styleParam: Float = refractionStyle.defaultCustomParam,
-    diamondCrossed: Boolean = false
+    diamondCrossed: Boolean = false,
+    bevelSensitivity: Float = 0.50f
 ): AndroidRenderEffect? {
     val validRegions = regions.filter { it.isValid }.take(MAX_REFRACTION_REGIONS)
     if (validRegions.isEmpty() || viewportWidthPx <= 1f || viewportHeightPx <= 1f) return null
@@ -1379,6 +1388,7 @@ fun createLiquidGlassRefractionRuntimeEffect(
             setFloatUniform("resolution", viewportWidthPx, viewportHeightPx)
             setFloatUniform("density", density.coerceAtLeast(1f))
             setFloatUniform("sensitivity", sensitivity.coerceIn(0.1f, 1.0f))
+            setFloatUniform("bevelSensitivity", bevelSensitivity.coerceIn(0.0f, 1.0f))
             setFloatUniform("isDark", if (isDark) 1f else 0f)
             setFloatUniform("performanceMode", if (performanceMode) 1f else 0f)
             setIntUniform("refractionStyle", refractionStyle.shaderIndex)
@@ -1463,7 +1473,8 @@ fun createFrostedBackdropRenderEffect(
     patternScale: Float = refractionStyle.defaultScale,
     dispersion: Float = refractionStyle.defaultDispersion,
     styleParam: Float = refractionStyle.defaultCustomParam,
-    diamondCrossed: Boolean = false
+    diamondCrossed: Boolean = false,
+    glassBevelSensitivity: Float = 0.50f
 ): ComposeRenderEffect? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
 
@@ -1492,7 +1503,8 @@ fun createFrostedBackdropRenderEffect(
             patternScale = patternScale,
             dispersion = dispersion,
             styleParam = styleParam,
-            diamondCrossed = diamondCrossed
+            diamondCrossed = diamondCrossed,
+            bevelSensitivity = glassBevelSensitivity
         ) ?: return null
         return try {
             refractionOnly.asComposeRenderEffect()
@@ -1521,7 +1533,8 @@ fun createFrostedBackdropRenderEffect(
             patternScale = patternScale,
             dispersion = dispersion,
             styleParam = styleParam,
-            diamondCrossed = diamondCrossed
+            diamondCrossed = diamondCrossed,
+            bevelSensitivity = glassBevelSensitivity
         )
         if (refractionEffect != null) {
             platformEffect = try {
@@ -1594,6 +1607,7 @@ fun Modifier.frostedGlassSurface(
     val enableRefraction = (enableRefractionOverride ?: (glassMode == GlassBackdropMode.LIQUID)) &&
         isRuntimeShaderRefractionSupported()
     val refractionSensitivity by PanelPreferences.glassRefractionSensitivity.collectAsState()
+    val bevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
     val refractionScale by PanelPreferences.glassRefractionScale.collectAsState()
     val refractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsState()
     val density = LocalDensity.current
@@ -1606,6 +1620,7 @@ fun Modifier.frostedGlassSurface(
     var cachedTopR by remember { mutableStateOf(-1f) }
     var cachedBotR by remember { mutableStateOf(-1f) }
     var cachedSens by remember { mutableStateOf(-1f) }
+    var cachedBevelSens by remember { mutableStateOf(-1f) }
     var cachedStyle by remember { mutableStateOf(refractionStyle) }
     var cachedScale by remember { mutableStateOf(-1f) }
     var cachedDispersion by remember { mutableStateOf(-1f) }
@@ -1648,6 +1663,7 @@ fun Modifier.frostedGlassSurface(
                     kotlin.math.abs(cachedTopR - resolvedTopRadiusPx) > 0.5f ||
                     kotlin.math.abs(cachedBotR - resolvedBottomRadiusPx) > 0.5f ||
                     kotlin.math.abs(cachedSens - refractionSensitivity) > 0.005f ||
+                    kotlin.math.abs(cachedBevelSens - bevelSensitivity) > 0.005f ||
                     cachedStyle != refractionStyle ||
                     kotlin.math.abs(cachedScale - refractionScale) > 0.005f ||
                     kotlin.math.abs(cachedDispersion - refractionDispersion) > 0.005f ||
@@ -1664,13 +1680,15 @@ fun Modifier.frostedGlassSurface(
                         isDark = isDark,
                         refractionStyle = refractionStyle,
                         patternScale = refractionScale,
-                        dispersion = refractionDispersion
+                        dispersion = refractionDispersion,
+                        bevelSensitivity = bevelSensitivity
                     )
                     cachedWidthPx = size.width
                     cachedHeightPx = size.height
                     cachedTopR = resolvedTopRadiusPx
                     cachedBotR = resolvedBottomRadiusPx
                     cachedSens = refractionSensitivity
+                    cachedBevelSens = bevelSensitivity
                     cachedStyle = refractionStyle
                     cachedScale = refractionScale
                     cachedDispersion = refractionDispersion
@@ -1787,7 +1805,8 @@ fun LiveScreenRefractionBackdrop(
     refractionScale: Float? = null,
     refractionDispersion: Float? = null,
     refractionStyleParam: Float? = null,
-    diamondCrossedCut: Boolean? = null
+    diamondCrossedCut: Boolean? = null,
+    bevelSensitivity: Float? = null
 ) {
     if (!isAndroid16FrostedGlassSupported() ||
         !isRuntimeShaderRefractionSupported() ||
@@ -1802,11 +1821,13 @@ fun LiveScreenRefractionBackdrop(
     val prefRefractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsState()
     val prefRefractionStyleParam by PanelPreferences.glassRefractionCustomParam.collectAsState()
     val prefDiamondCrossedCut by PanelPreferences.diamondCrossedCut.collectAsState()
+    val prefBevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
     val resolvedStyle = refractionStyle ?: prefRefractionStyle
     val resolvedScale = refractionScale ?: prefRefractionScale
     val resolvedDispersion = refractionDispersion ?: prefRefractionDispersion
     val resolvedStyleParam = refractionStyleParam ?: prefRefractionStyleParam
     val resolvedDiamondCrossed = diamondCrossedCut ?: prefDiamondCrossedCut
+    val resolvedBevelSensitivity = bevelSensitivity ?: prefBevelSensitivity
     val rawActiveRegions = remember(qsCardBounds, extraBlurRegions) {
         buildList {
             if (qsCardBounds != null && qsCardBounds.isValid) add(qsCardBounds)
@@ -1913,7 +1934,8 @@ fun LiveScreenRefractionBackdrop(
         resolvedScale,
         resolvedDispersion,
         resolvedStyleParam,
-        resolvedDiamondCrossed
+        resolvedDiamondCrossed,
+        resolvedBevelSensitivity
     ) {
         if (useDownscaledBlurNode) {
             // Blur is handled by the 0.5x cached RenderNode; keep 1x RenderEffect for crisp refraction only
@@ -1933,7 +1955,8 @@ fun LiveScreenRefractionBackdrop(
                 patternScale = resolvedScale,
                 dispersion = resolvedDispersion,
                 styleParam = resolvedStyleParam,
-                diamondCrossed = resolvedDiamondCrossed
+                diamondCrossed = resolvedDiamondCrossed,
+                glassBevelSensitivity = resolvedBevelSensitivity
             )
         } else {
             createFrostedBackdropRenderEffect(
@@ -1952,7 +1975,8 @@ fun LiveScreenRefractionBackdrop(
                 patternScale = resolvedScale,
                 dispersion = resolvedDispersion,
                 styleParam = resolvedStyleParam,
-                diamondCrossed = resolvedDiamondCrossed
+                diamondCrossed = resolvedDiamondCrossed,
+                glassBevelSensitivity = resolvedBevelSensitivity
             )
         }
     }
@@ -1973,7 +1997,8 @@ fun LiveScreenRefractionBackdrop(
         resolvedScale,
         resolvedDispersion,
         resolvedStyleParam,
-        resolvedDiamondCrossed
+        resolvedDiamondCrossed,
+        resolvedBevelSensitivity
     ) {
         if (!useDownscaledBlurNode) null
         else createFrostedBackdropRenderEffect(
@@ -1992,7 +2017,8 @@ fun LiveScreenRefractionBackdrop(
             patternScale = resolvedScale,
             dispersion = resolvedDispersion,
             styleParam = resolvedStyleParam,
-            diamondCrossed = resolvedDiamondCrossed
+            diamondCrossed = resolvedDiamondCrossed,
+            glassBevelSensitivity = resolvedBevelSensitivity
         )
     }
 
@@ -2082,7 +2108,8 @@ fun FrostedPreviewBackdrop(
     glassRefractionScale: Float? = null,
     glassRefractionDispersion: Float? = null,
     glassRefractionStyleParam: Float? = null,
-    diamondCrossedCut: Boolean? = null
+    diamondCrossedCut: Boolean? = null,
+    bevelSensitivity: Float? = null
 ) {
     val glassMode by PanelPreferences.glassBackdropMode.collectAsState()
     val prefRefractionSens by PanelPreferences.glassRefractionSensitivity.collectAsState()
@@ -2091,6 +2118,7 @@ fun FrostedPreviewBackdrop(
     val prefRefractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsState()
     val prefRefractionStyleParam by PanelPreferences.glassRefractionCustomParam.collectAsState()
     val prefDiamondCrossedCut by PanelPreferences.diamondCrossedCut.collectAsState()
+    val prefBevelSens by PanelPreferences.glassBevelSensitivity.collectAsState()
     val performanceMode by PanelPreferences.glassPerformanceMode.collectAsState()
     val effectiveBlur = enableBlur && isAndroid16FrostedGlassSupported()
     val resolvedRefraction = (enableGlassRefraction ?: (glassMode == GlassBackdropMode.LIQUID)) &&
@@ -2101,6 +2129,7 @@ fun FrostedPreviewBackdrop(
     val resolvedRefractionDispersion = glassRefractionDispersion ?: prefRefractionDispersion
     val resolvedRefractionStyleParam = glassRefractionStyleParam ?: prefRefractionStyleParam
     val resolvedDiamondCrossed = diamondCrossedCut ?: prefDiamondCrossedCut
+    val resolvedBevelSens = bevelSensitivity ?: prefBevelSens
 
     val rawActiveRegions = remember(qsCardBounds, extraBlurRegions) {
         buildList {
@@ -2139,6 +2168,7 @@ fun FrostedPreviewBackdrop(
         resolvedRefractionDispersion,
         resolvedRefractionStyleParam,
         resolvedDiamondCrossed,
+        resolvedBevelSens,
         activeRegions,
         viewportWidthPx,
         viewportHeightPx,
@@ -2162,7 +2192,8 @@ fun FrostedPreviewBackdrop(
             patternScale = resolvedRefractionScale,
             dispersion = resolvedRefractionDispersion,
             styleParam = resolvedRefractionStyleParam,
-            diamondCrossed = resolvedDiamondCrossed
+            diamondCrossed = resolvedDiamondCrossed,
+            glassBevelSensitivity = resolvedBevelSens
         )
     }
 

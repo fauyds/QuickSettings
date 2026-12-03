@@ -2022,8 +2022,9 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                     val enableContainerBlur = (rawEnableContainerBlur || glassBackdropMode != GlassBackdropMode.OFF) && glassSupported
                     val blurOnlyBehindQsCard by PanelPreferences.blurOnlyBehindQsCard.collectAsState()
                     val containerBlurRadiusDp by PanelPreferences.containerBlurRadiusDp.collectAsState()
-                    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
+                    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
                     val glassRefractionSensitivity by PanelPreferences.glassRefractionSensitivity.collectAsState()
+                    val glassBevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
                     val refractionStyle by PanelPreferences.refractionStyle.collectAsState()
                     val glassRefractionScale by PanelPreferences.glassRefractionScale.collectAsState()
                     val glassRefractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsState()
@@ -2340,8 +2341,9 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                             refractionDispersion = glassRefractionDispersion,
                             refractionStyleParam = glassRefractionStyleParam,
                             diamondCrossedCut = diamondCrossedCut,
+                            bevelSensitivity = glassBevelSensitivity,
                             blurRadiusDp = containerBlurRadiusDp,
-                            transparency = containerBlurTransparency,
+                            transparency = qsTransparency,
                             isDark = isDarkOverlay,
                             revealAlpha = revealFraction,
                             qsCardBounds = qsBlurRegions["qs_card"],

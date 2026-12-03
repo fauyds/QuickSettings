@@ -409,7 +409,7 @@ fun QsOverlaySurface(
 
     val rawEnableContainerBlur by PanelPreferences.enableContainerBlur.collectAsState()
     val enableContainerBlur = rawEnableContainerBlur && isAndroid16FrostedGlassSupported()
-    val containerBlurTransparency by PanelPreferences.containerBlurTransparency.collectAsState()
+    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
     val rawCardContainerBg = config.qsPanelBackgroundColor?.let { Color(it) } ?: if (config.showMonetSurfaceBackground) {
         monetSurfaceBg
     } else if (config.panelContainerColorTertiary) {
@@ -429,7 +429,7 @@ fun QsOverlaySurface(
         baseColor = rawCardContainerBg,
         enableBlur = enableContainerBlur,
         isDark = isPanelDark,
-        transparency = containerBlurTransparency
+        transparency = qsTransparency
     )
 
     val contentColor = if (isPanelDark) Color.White else Color(0xFF1E293B)
@@ -647,7 +647,7 @@ fun QsOverlaySurface(
                                 baseColor = rawCardContainerBg,
                                 enableBlur = enableContainerBlur,
                                 isDark = isPanelDark,
-                                transparency = containerBlurTransparency,
+                                transparency = qsTransparency,
                                 shape = RoundedCornerShape(innerCorner)
                             )
                             .padding(12.dp)
@@ -899,7 +899,7 @@ fun QsOverlaySurface(
                                 baseColor = rawCardContainerBg,
                                 enableBlur = enableContainerBlur,
                                 isDark = isPanelDark,
-                                transparency = containerBlurTransparency,
+                                transparency = qsTransparency,
                                 shape = RoundedCornerShape(innerCorner)
                             )
                             .padding(12.dp)

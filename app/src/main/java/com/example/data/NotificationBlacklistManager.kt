@@ -29,6 +29,8 @@ object NotificationBlacklistManager {
     private var prefs: SharedPreferences? = null
     private var appContext: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var hasModifiedInSession = false
 
     private val _hiddenPackages = MutableStateFlow<Set<String>>(emptySet())
     val hiddenPackages: StateFlow<Set<String>> = _hiddenPackages.asStateFlow()
@@ -51,16 +53,16 @@ object NotificationBlacklistManager {
             scope.launch {
                 try {
                     val preferences = app.dataStore.data.firstOrNull()
-                    if (preferences != null) {
+                    if (preferences != null && !hasModifiedInSession) {
                         val dsPkgs = preferences[DS_KEY_HIDDEN_PACKAGES]
                         val dsChs = preferences[DS_KEY_HIDDEN_CHANNELS]
                         
-                        if (dsPkgs != null) {
+                        if (dsPkgs != null && !hasModifiedInSession) {
                             _hiddenPackages.value = dsPkgs
                             // Sync back to SharedPreferences
                             p.edit().putStringSet(KEY_HIDDEN_PACKAGES_PREF, dsPkgs).apply()
                         }
-                        if (dsChs != null) {
+                        if (dsChs != null && !hasModifiedInSession) {
                             _hiddenChannels.value = dsChs
                             // Sync back to SharedPreferences
                             p.edit().putStringSet(KEY_HIDDEN_CHANNELS_PREF, dsChs).apply()
@@ -82,6 +84,7 @@ object NotificationBlacklistManager {
     fun hidePackage(packageName: String, context: Context? = null) {
         val ctx = context?.applicationContext ?: appContext
         if (prefs == null && ctx != null) init(ctx)
+        hasModifiedInSession = true
         
         val current = _hiddenPackages.value.toMutableSet()
         if (current.add(packageName)) {
@@ -105,6 +108,7 @@ object NotificationBlacklistManager {
     fun unhidePackage(packageName: String, context: Context? = null) {
         val ctx = context?.applicationContext ?: appContext
         if (prefs == null && ctx != null) init(ctx)
+        hasModifiedInSession = true
         
         val current = _hiddenPackages.value.toMutableSet()
         if (current.remove(packageName)) {
@@ -128,6 +132,7 @@ object NotificationBlacklistManager {
     fun hideChannel(channelId: String, context: Context? = null) {
         val ctx = context?.applicationContext ?: appContext
         if (prefs == null && ctx != null) init(ctx)
+        hasModifiedInSession = true
         
         val current = _hiddenChannels.value.toMutableSet()
         if (current.add(channelId)) {
@@ -151,6 +156,7 @@ object NotificationBlacklistManager {
     fun unhideChannel(channelId: String, context: Context? = null) {
         val ctx = context?.applicationContext ?: appContext
         if (prefs == null && ctx != null) init(ctx)
+        hasModifiedInSession = true
         
         val current = _hiddenChannels.value.toMutableSet()
         if (current.remove(channelId)) {
@@ -172,6 +178,7 @@ object NotificationBlacklistManager {
     }
 
     fun clearAllBlacklist() {
+        hasModifiedInSession = true
         _hiddenPackages.value = emptySet()
         _hiddenChannels.value = emptySet()
         prefs?.edit()?.clear()?.apply()
@@ -186,6 +193,60 @@ object NotificationBlacklistManager {
                     // Ignore
                 }
             }
+        }
+    }
+
+    fun exportBackupJson(context: Context): org.json.JSONObject {
+        init(context)
+        val obj = org.json.JSONObject()
+        val pkgArray = org.json.JSONArray()
+        _hiddenPackages.value.sorted().forEach { pkgArray.put(it) }
+        val chArray = org.json.JSONArray()
+        _hiddenChannels.value.sorted().forEach { chArray.put(it) }
+        obj.put("hidden_packages", pkgArray)
+        obj.put("hidden_channels", chArray)
+        return obj
+    }
+
+    suspend fun importBackupJson(context: Context, json: org.json.JSONObject) {
+        val app = context.applicationContext
+        init(app)
+        hasModifiedInSession = true
+
+        val pkgs = mutableSetOf<String>()
+        val pkgArr = json.optJSONArray("hidden_packages")
+        if (pkgArr != null) {
+            for (i in 0 until pkgArr.length()) {
+                val p = pkgArr.optString(i, "")
+                if (p.isNotBlank()) pkgs.add(p)
+            }
+        }
+
+        val chs = mutableSetOf<String>()
+        val chArr = json.optJSONArray("hidden_channels")
+        if (chArr != null) {
+            for (i in 0 until chArr.length()) {
+                val c = chArr.optString(i, "")
+                if (c.isNotBlank()) chs.add(c)
+            }
+        }
+
+        _hiddenPackages.value = pkgs
+        _hiddenChannels.value = chs
+
+        val p = prefs ?: app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also { prefs = it }
+        p.edit()
+            .clear()
+            .putStringSet(KEY_HIDDEN_PACKAGES_PREF, pkgs)
+            .putStringSet(KEY_HIDDEN_CHANNELS_PREF, chs)
+            .commit()
+
+        try {
+            app.dataStore.edit { preferences ->
+                preferences[DS_KEY_HIDDEN_PACKAGES] = pkgs
+                preferences[DS_KEY_HIDDEN_CHANNELS] = chs
+            }
+        } catch (_: Exception) {
         }
     }
 }

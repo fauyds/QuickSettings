@@ -23,6 +23,15 @@ class TileRepository(private val tileDao: TileDao) {
 
     suspend fun deleteById(id: String) = tileDao.deleteById(id)
 
+    suspend fun getAllTilesOnce(): List<TileEntity> = tileDao.getAllTilesOnce()
+
+    suspend fun getAllPreferencesOnce(): List<AppPreferenceEntity> = tileDao.getAllPreferencesOnce()
+
+    suspend fun replaceAllBackupData(
+        tiles: List<TileEntity>?,
+        preferences: List<AppPreferenceEntity>?
+    ) = tileDao.replaceAllBackupData(tiles, preferences)
+
     fun getPreference(key: String): Flow<String?> = tileDao.getPreference(key)
 
     suspend fun setPreference(key: String, value: String) {

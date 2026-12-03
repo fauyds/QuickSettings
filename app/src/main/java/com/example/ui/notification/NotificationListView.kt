@@ -750,8 +750,8 @@ class NotificationListView @JvmOverloads constructor(
         val rawContainerBlur = PanelPreferences.enableContainerBlur.value && glassSupported
         val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
         val enableContainerBlur = rawContainerBlur
-        val containerBlurTransparency = PanelPreferences.containerBlurTransparency.value
-        val frostedAlpha = 1f - containerBlurTransparency.coerceIn(0f, 0.95f)
+        val notificationTransparency = PanelPreferences.notificationTransparency.value
+        val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
         val rawCardBg = panelCardBackgroundColor ?: MonetThemeHelper.getCardBackground(context, isDark)
         val cardBg = if (enableContainerBlur) {
             ColorUtils.setAlphaComponent(rawCardBg, (frostedAlpha * 255).toInt())
@@ -761,6 +761,7 @@ class NotificationListView @JvmOverloads constructor(
         val permDrawable = MonetThemeHelper.createMonetCardDrawable(context, isDark, cardRadius, showStroke = false, customBgColor = cardBg)
         val enableGlassRefraction = PanelPreferences.isLiquidGlassActive()
         val glassRefractionSensitivity = PanelPreferences.glassRefractionSensitivity.value
+        val glassBevelSensitivity = PanelPreferences.glassBevelSensitivity.value
         val enablePanelTopRim = PanelPreferences.enablePanelTopRim.value
         CustomShadowHelper.applyCustomShadowBackground(
             flPermissionCard,
@@ -772,9 +773,10 @@ class NotificationListView @JvmOverloads constructor(
             customOffsetY = shadowOffsetY,
             enableTopRimBackground = enablePanelTopRim,
             enableFrostedGlass = rawContainerBlur && enableNotificationBlur,
-            frostedTransparency = containerBlurTransparency,
+            frostedTransparency = notificationTransparency,
             enableGlassRefraction = enableGlassRefraction,
-            glassRefractionSensitivity = glassRefractionSensitivity
+            glassRefractionSensitivity = glassRefractionSensitivity,
+            glassBevelSensitivity = glassBevelSensitivity
         )
         CustomShadowHelper.applyPanelTopRimForeground(
             flPermissionCard,
@@ -820,9 +822,10 @@ class NotificationListView @JvmOverloads constructor(
                 customOffsetY = shadowOffsetY,
                 enableTopRimBackground = enablePanelTopRim,
                 enableFrostedGlass = rawContainerBlur && enableNotificationBlur,
-                frostedTransparency = containerBlurTransparency,
+                frostedTransparency = notificationTransparency,
                 enableGlassRefraction = enableGlassRefraction,
-                glassRefractionSensitivity = glassRefractionSensitivity
+                glassRefractionSensitivity = glassRefractionSensitivity,
+                glassBevelSensitivity = glassBevelSensitivity
             )
             CustomShadowHelper.applyPanelTopRimForeground(
                 flEmptyCard,
@@ -991,9 +994,10 @@ class NotificationListView @JvmOverloads constructor(
                 PanelPreferences.clearAllFabSize.value,
                 rawContainerBlur,
                 enableNotificationBlur,
-                containerBlurTransparency,
+                notificationTransparency,
                 enableGlassRefraction,
-                glassRefractionSensitivity
+                glassRefractionSensitivity,
+                glassBevelSensitivity
             ).hashCode()
             val visualChanged = lastVisualSignature != null && lastVisualSignature != visualSignature
             lastVisualSignature = visualSignature
