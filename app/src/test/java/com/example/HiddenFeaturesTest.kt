@@ -58,8 +58,12 @@ class HiddenFeaturesTest {
             .edit()
             .clear()
             .commit()
-        PanelPreferences.init(context)
-        ThemeManager.init(context)
+        context.getSharedPreferences("quickpanel_saved_themes_store", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        PanelPreferences.init(context, forceRefresh = true)
+        ThemeManager.init(context, forceRefresh = true)
         PanelPreferences.setPinnedFeatures(context, emptyList())
         PanelPreferences.unhideAllFeatures(context)
     }
@@ -95,7 +99,7 @@ class HiddenFeaturesTest {
             .assertCountEquals(0)
 
         // Simulate app restart via PanelPreferences.init
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         composeTestRule.waitForIdle()
         assertTrue(PanelPreferences.isFeatureHidden("heads_up_edge_to_edge_card"))
         composeTestRule.onAllNodesWithTag("heads_up_edge_to_edge_card", useUnmergedTree = true)

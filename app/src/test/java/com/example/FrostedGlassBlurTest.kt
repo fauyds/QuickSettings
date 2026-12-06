@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,12 @@ class FrostedGlassBlurTest {
             .edit()
             .clear()
             .commit()
-        PanelPreferences.init(context)
+        context.getSharedPreferences("quickpanel_saved_themes_store", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        PanelPreferences.init(context, forceRefresh = true)
+        ThemeManager.init(context, forceRefresh = true)
     }
 
     @Test
@@ -189,13 +195,13 @@ class FrostedGlassBlurTest {
         assertTrue(PanelPreferences.blurOnlyBehindQsCard.value)
 
         // Simulate app restart re-reading SharedPreferences
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         assertTrue(PanelPreferences.enableContainerBlur.value)
         assertTrue(PanelPreferences.blurOnlyBehindQsCard.value)
 
         PanelPreferences.setEnableContainerBlur(context, false)
         PanelPreferences.setBlurOnlyBehindQsCard(context, false)
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         assertFalse(PanelPreferences.enableContainerBlur.value)
         assertFalse(PanelPreferences.blurOnlyBehindQsCard.value)
     }
@@ -357,21 +363,32 @@ class FrostedGlassBlurTest {
         val minAlpha = frostedContainerColor(baseColor, enableBlur = true, isDark = true, transparency = 1.0f)
         assertEquals(0.05f, minAlpha.alpha, 0.005f)
 
-        // Disabled blur ignores transparency
-        assertEquals(baseColor, frostedContainerColor(baseColor, enableBlur = false, isDark = true, transparency = 0.75f))
+        // Disabled blur still honors explicit transparency when no glass effect is applied,
+        // and stays fully opaque when transparency is 0f or null
+        assertEquals(baseColor, frostedContainerColor(baseColor, enableBlur = false, isDark = true, transparency = 0f))
+        assertEquals(baseColor, frostedContainerColor(baseColor, enableBlur = false, isDark = true, transparency = null))
+        assertEquals(
+            0.25f,
+            frostedContainerColor(baseColor, enableBlur = false, isDark = true, transparency = 0.75f).alpha,
+            0.005f
+        )
     }
 
     @Test
     fun `containerBlurRadiusDp and containerBlurTransparency persist and sync with ThemeManager`() {
         assertEquals(24f, PanelPreferences.containerBlurRadiusDp.value, 0.01f)
-        assertEquals(0.40f, PanelPreferences.containerBlurTransparency.value, 0.01f)
+        assertEquals(0f, PanelPreferences.containerBlurTransparency.value, 0.01f)
 
-        PanelPreferences.setEnableContainerBlur(context, true)
+        // Enabling Frosted glass defaults transparency to 40% when not yet customized
+        PanelPreferences.setGlassBackdropMode(context, GlassBackdropMode.FROSTED)
+        assertEquals(0.40f, PanelPreferences.qsTransparency.value, 0.01f)
+        assertEquals(0.40f, PanelPreferences.notificationTransparency.value, 0.01f)
+
         PanelPreferences.setContainerBlurRadiusDp(context, 42f)
         PanelPreferences.setContainerBlurTransparency(context, 0.70f)
 
         // Reload preferences cleanly
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         assertEquals(42f, PanelPreferences.containerBlurRadiusDp.value, 0.01f)
         assertEquals(0.70f, PanelPreferences.containerBlurTransparency.value, 0.01f)
 
@@ -388,7 +405,7 @@ class FrostedGlassBlurTest {
 
         // Verify minimum blur radius goes all the way down to 0% (0f dp)
         PanelPreferences.setContainerBlurRadiusDp(context, 0f)
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         assertEquals(0f, PanelPreferences.containerBlurRadiusDp.value, 0.001f)
 
         PanelPreferences.setContainerBlurRadiusDp(context, -5f)
@@ -410,7 +427,8 @@ class FrostedGlassBlurTest {
         }
         composeTestRule.waitForIdle()
 
-        // Initially hidden while blur is disabled
+        // Initially blur slider is hidden while glass is OFF,
+        // but QS and Notification transparency sliders remain available
         assertEquals(
             0,
             composeTestRule.onAllNodes(
@@ -418,13 +436,12 @@ class FrostedGlassBlurTest {
                 useUnmergedTree = true
             ).fetchSemanticsNodes().size
         )
-        assertEquals(
-            0,
-            composeTestRule.onAllNodes(
-                androidx.compose.ui.test.hasTestTag("frosted_glass_transparency_slider"),
-                useUnmergedTree = true
-            ).fetchSemanticsNodes().size
-        )
+        composeTestRule.onNodeWithTag("qs_transparency_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notification_transparency_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
 
         // Enable Frosted Glass mode
         composeTestRule.onNodeWithTag("glass_mode_frosted")
@@ -434,7 +451,7 @@ class FrostedGlassBlurTest {
         assertTrue(PanelPreferences.enableContainerBlur.value)
         assertEquals(GlassBackdropMode.FROSTED, PanelPreferences.glassBackdropMode.value)
 
-        // Both sliders and value readouts appear when blur is enabled
+        // Blur and both transparency sliders appear when blur is enabled
         composeTestRule.onNodeWithTag("frosted_glass_blur_sensitivity_value", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
@@ -444,7 +461,10 @@ class FrostedGlassBlurTest {
         composeTestRule.onNodeWithTag("frosted_glass_transparency_value", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-        composeTestRule.onNodeWithTag("frosted_glass_transparency_slider")
+        composeTestRule.onNodeWithTag("qs_transparency_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notification_transparency_slider")
             .performScrollTo()
             .assertIsDisplayed()
 
@@ -916,7 +936,7 @@ class FrostedGlassBlurTest {
         assertTrue(PanelPreferences.enableNotificationBlur.value)
 
         PanelPreferences.setEnableNotificationBlur(context, false)
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         assertFalse(PanelPreferences.enableNotificationBlur.value)
 
         val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Notif Blur Off")
@@ -2077,13 +2097,17 @@ class FrostedGlassBlurTest {
             .performScrollTo()
             .performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("frosted_glass_transparency_slider").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("qs_transparency_slider").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("notification_transparency_slider").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("frosted_glass_transparency_header")
             .performScrollTo()
             .performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("frosted_glass_transparency_slider")
+        composeTestRule.onNodeWithTag("qs_transparency_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notification_transparency_slider")
             .performScrollTo()
             .assertIsDisplayed()
 
@@ -2146,5 +2170,352 @@ class FrostedGlassBlurTest {
         } finally {
             capturedBitmap.recycle()
         }
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun `Android 15 and below expose standalone QS and Notification transparency sliders without glass effect`() {
+        assertFalse(com.example.ui.customizer.HiddenFeatureCatalog.isCardHidden("container_transparency_card", emptyList()))
+        assertFalse(
+            com.example.ui.customizer.HiddenFeatureCatalog.isSearchFeatureHidden(
+                com.example.ui.customizer.FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY,
+                emptyList()
+            )
+        )
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.customizer.QsDesignSection()
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("container_transparency_card")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("qs_transparency_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notification_transparency_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `ShadowOutlineDrawable getDirtyBounds expands past view bounds for elevation and negative or positive offsetY`() {
+        val density = com.example.ui.notification.ShadowOutlineDrawable.cachedDensity
+        val positiveOffsetShadow = com.example.ui.notification.ShadowOutlineDrawable(
+            cornerRadius = 24f,
+            elevation = 12f,
+            isDark = true,
+            customOffsetY = 20f
+        ).apply {
+            setBounds(0, 0, 300, 120)
+        }
+        val posDirty = positiveOffsetShadow.dirtyBounds
+        assertTrue("Expected left expansion for blur", posDirty.left < 0)
+        assertTrue("Expected right expansion for blur", posDirty.right > 300)
+        assertTrue("Expected top expansion for blur", posDirty.top < 0)
+        val minExpectedBottom = (120 + (20f + 12f * 2.4f) * density).toInt()
+        assertTrue(
+            "Expected generous bottom expansion (> $minExpectedBottom) for blur + positive offset, got ${posDirty.bottom}",
+            posDirty.bottom > minExpectedBottom
+        )
+
+        val negativeOffsetShadow = com.example.ui.notification.ShadowOutlineDrawable(
+            cornerRadius = 24f,
+            elevation = 12f,
+            isDark = true,
+            customOffsetY = -24f
+        ).apply {
+            setBounds(0, 0, 300, 120)
+        }
+        val negDirty = negativeOffsetShadow.dirtyBounds
+        assertTrue("Expected extra top expansion when offsetY is negative", negDirty.top < posDirty.top)
+        assertTrue("Expected bottom expansion for blur", negDirty.bottom > 120)
+    }
+
+    @Test
+    fun `HeaderClockStyle persists, syncs with ThemeManager, switches in QsDesignSection, and renders in QsHeaderBar`() {
+        assertEquals(com.example.data.HeaderClockStyle.DEFAULT, PanelPreferences.headerClockStyle.value)
+        com.example.data.HeaderClockCategory.entries.forEach { cat ->
+            val expectedCount = when (cat) {
+                com.example.data.HeaderClockCategory.ANALOG -> 12
+                com.example.data.HeaderClockCategory.CAPSULES -> 8
+                else -> 4
+            }
+            assertEquals(expectedCount, com.example.data.HeaderClockStyle.entries.count { it.category == cat })
+        }
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.customizer.QsDesignSection()
+                    com.example.ui.overlay.QsHeaderBar(currentStage = com.example.ui.overlay.QsExpansionStage.QQS)
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("header_clock_design_card")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        com.example.data.HeaderClockStyle.entries.forEach { style ->
+            val catStyles = com.example.data.HeaderClockStyle.entries.filter { it.category == style.category }
+            val subIdx = catStyles.indexOf(style) / 4
+            composeTestRule.onNodeWithTag("header_clock_tab_${style.category.id}")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
+            if (catStyles.size > 4) {
+                composeTestRule.onNodeWithTag("header_clock_tab_subpage_$subIdx")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.waitForIdle()
+            }
+            composeTestRule.onNodeWithTag("header_clock_style_${style.id}")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(style, PanelPreferences.headerClockStyle.value)
+            composeTestRule.onNodeWithTag("qqs_header_time", useUnmergedTree = true)
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+
+        // Verify persistence and ThemeManager round-trip
+        PanelPreferences.setHeaderClockStyle(context, com.example.data.HeaderClockStyle.ANALOG_ORBIT)
+        PanelPreferences.init(context, forceRefresh = true)
+        assertEquals(com.example.data.HeaderClockStyle.ANALOG_ORBIT, PanelPreferences.headerClockStyle.value)
+
+        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Clock Style Theme")
+        PanelPreferences.setHeaderClockStyle(context, com.example.data.HeaderClockStyle.DEFAULT)
+        assertEquals(com.example.data.HeaderClockStyle.DEFAULT, PanelPreferences.headerClockStyle.value)
+
+        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+        assertEquals(com.example.data.HeaderClockStyle.ANALOG_ORBIT, PanelPreferences.headerClockStyle.value)
+    }
+
+    @Test
+    fun `HeaderDateStyle persists, syncs with ThemeManager, switches in QsDesignSection, and renders in QsHeaderBar`() {
+        assertEquals(com.example.data.HeaderDateStyle.DEFAULT, PanelPreferences.headerDateStyle.value)
+        com.example.data.HeaderDateCategory.entries.forEach { cat ->
+            val expectedCount = if (cat == com.example.data.HeaderDateCategory.BADGES) 8 else 4
+            assertEquals(expectedCount, com.example.data.HeaderDateStyle.entries.count { it.category == cat })
+        }
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.customizer.QsDesignSection()
+                    com.example.ui.overlay.QsHeaderBar(currentStage = com.example.ui.overlay.QsExpansionStage.QQS)
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("header_date_design_card")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        com.example.data.HeaderDateStyle.entries.forEach { style ->
+            val catStyles = com.example.data.HeaderDateStyle.entries.filter { it.category == style.category }
+            val subIdx = catStyles.indexOf(style) / 4
+            composeTestRule.onNodeWithTag("header_date_tab_${style.category.id}")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
+            if (catStyles.size > 4) {
+                composeTestRule.onNodeWithTag("header_date_tab_subpage_$subIdx")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.waitForIdle()
+            }
+            composeTestRule.onNodeWithTag("header_date_style_${style.id}")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(style, PanelPreferences.headerDateStyle.value)
+            composeTestRule.onNodeWithTag("qqs_header_date_inline", useUnmergedTree = true)
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+
+        // Verify persistence and ThemeManager round-trip
+        PanelPreferences.setHeaderDateStyle(context, com.example.data.HeaderDateStyle.WEEK_PROGRESS)
+        PanelPreferences.init(context, forceRefresh = true)
+        assertEquals(com.example.data.HeaderDateStyle.WEEK_PROGRESS, PanelPreferences.headerDateStyle.value)
+
+        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Date Style Theme")
+        PanelPreferences.setHeaderDateStyle(context, com.example.data.HeaderDateStyle.DEFAULT)
+        assertEquals(com.example.data.HeaderDateStyle.DEFAULT, PanelPreferences.headerDateStyle.value)
+
+        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+        assertEquals(com.example.data.HeaderDateStyle.WEEK_PROGRESS, PanelPreferences.headerDateStyle.value)
+    }
+
+    @Test
+    fun `Header clock and date size sliders clamp, persist, sync with ThemeManager, and render in QsDesignSection`() {
+        assertEquals(1.0f, PanelPreferences.headerClockSizeScale.value, 0.001f)
+        assertEquals(1.0f, PanelPreferences.headerDateSizeScale.value, 0.001f)
+
+        PanelPreferences.setHeaderClockSizeScale(context, 0.2f)
+        assertEquals(0.65f, PanelPreferences.headerClockSizeScale.value, 0.001f)
+        PanelPreferences.setHeaderClockSizeScale(context, 2.5f)
+        assertEquals(1.50f, PanelPreferences.headerClockSizeScale.value, 0.001f)
+        PanelPreferences.setHeaderClockSizeScale(context, 1.28f)
+
+        PanelPreferences.setHeaderDateSizeScale(context, 0.1f)
+        assertEquals(0.65f, PanelPreferences.headerDateSizeScale.value, 0.001f)
+        PanelPreferences.setHeaderDateSizeScale(context, 3.0f)
+        assertEquals(1.50f, PanelPreferences.headerDateSizeScale.value, 0.001f)
+        PanelPreferences.setHeaderDateSizeScale(context, 0.85f)
+
+        PanelPreferences.init(context, forceRefresh = true)
+        assertEquals(1.28f, PanelPreferences.headerClockSizeScale.value, 0.001f)
+        assertEquals(0.85f, PanelPreferences.headerDateSizeScale.value, 0.001f)
+
+        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Header Size Theme")
+        PanelPreferences.setHeaderClockSizeScale(context, 1.0f)
+        PanelPreferences.setHeaderDateSizeScale(context, 1.0f)
+        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+        assertEquals(1.28f, PanelPreferences.headerClockSizeScale.value, 0.001f)
+        assertEquals(0.85f, PanelPreferences.headerDateSizeScale.value, 0.001f)
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.customizer.QsDesignSection()
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("header_clock_size_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("header_date_size_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `headerAnalogShowDigital persists, syncs with ThemeManager, toggles in QsDesignSection, and pairs digital time beside analog dials`() {
+        assertFalse(PanelPreferences.headerAnalogShowDigital.value)
+
+        PanelPreferences.setHeaderAnalogShowDigital(context, true)
+        PanelPreferences.init(context, forceRefresh = true)
+        assertTrue(PanelPreferences.headerAnalogShowDigital.value)
+
+        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Analog Digital Theme")
+        PanelPreferences.setHeaderAnalogShowDigital(context, false)
+        assertFalse(PanelPreferences.headerAnalogShowDigital.value)
+
+        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+        assertTrue(PanelPreferences.headerAnalogShowDigital.value)
+
+        PanelPreferences.setHeaderAnalogShowDigital(context, false)
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                val showDigital by PanelPreferences.headerAnalogShowDigital.collectAsState()
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.overlay.HeaderClockDisplay(
+                        hours = "12",
+                        minutes = "35",
+                        amPm = "PM",
+                        is24Hour = false,
+                        style = com.example.data.HeaderClockStyle.ANALOG_MINIMAL,
+                        textColor = androidx.compose.ui.graphics.Color.White,
+                        accentColor = androidx.compose.ui.graphics.Color.Cyan,
+                        pillPrimaryColor = androidx.compose.ui.graphics.Color.Cyan,
+                        pillPrimaryTextColor = androidx.compose.ui.graphics.Color.Black,
+                        pillSecondaryColor = androidx.compose.ui.graphics.Color.Gray,
+                        pillSecondaryTextColor = androidx.compose.ui.graphics.Color.White,
+                        showDigitalWithAnalog = showDigital,
+                        modifier = Modifier.testTag("analog_digital_pair_preview")
+                    )
+                    com.example.ui.customizer.QsDesignSection()
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("analog_digital_pair_preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("12:35").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("header_analog_show_digital_switch")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(PanelPreferences.headerAnalogShowDigital.value)
+        composeTestRule.onNodeWithText("12:35").assertIsDisplayed()
+    }
+
+    @Test
+    fun `headerClockDateSpacingDp persists, syncs with ThemeManager, renders slider, and adjusts QsHeaderBar spacing`() {
+        assertEquals(4f, PanelPreferences.headerClockDateSpacingDp.value, 0.001f)
+
+        PanelPreferences.setHeaderClockDateSpacingDp(context, -5f)
+        assertEquals(0f, PanelPreferences.headerClockDateSpacingDp.value, 0.001f)
+        PanelPreferences.setHeaderClockDateSpacingDp(context, 90f)
+        assertEquals(32f, PanelPreferences.headerClockDateSpacingDp.value, 0.001f)
+        PanelPreferences.setHeaderClockDateSpacingDp(context, 18f)
+
+        PanelPreferences.init(context, forceRefresh = true)
+        assertEquals(18f, PanelPreferences.headerClockDateSpacingDp.value, 0.001f)
+
+        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Clock Date Spacing Theme")
+        PanelPreferences.setHeaderClockDateSpacingDp(context, 4f)
+        assertEquals(4f, PanelPreferences.headerClockDateSpacingDp.value, 0.001f)
+
+        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+        assertEquals(18f, PanelPreferences.headerClockDateSpacingDp.value, 0.001f)
+
+        PanelPreferences.setDatePosition(context, com.example.data.DatePosition.NEXT_TO_TIME)
+        PanelPreferences.setHeaderClockDateSpacingDp(context, 4f)
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.overlay.QsHeaderBar(currentStage = com.example.ui.overlay.QsExpansionStage.QQS)
+                    com.example.ui.customizer.QsDesignSection()
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val tightClockBounds = composeTestRule.onNodeWithTag("qqs_header_time", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val tightDateBounds = composeTestRule.onNodeWithTag("qqs_header_date_inline", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val tightGapDp = (tightDateBounds.left - tightClockBounds.right).value
+
+        PanelPreferences.setHeaderClockDateSpacingDp(context, 24f)
+        composeTestRule.waitForIdle()
+
+        val wideClockBounds = composeTestRule.onNodeWithTag("qqs_header_time", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val wideDateBounds = composeTestRule.onNodeWithTag("qqs_header_date_inline", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val wideGapDp = (wideDateBounds.left - wideClockBounds.right).value
+
+        assertTrue("Expected wider clock-date gap at 24dp ($wideGapDp) than 4dp ($tightGapDp)", wideGapDp > tightGapDp + 15f)
+
+        composeTestRule.onNodeWithTag("header_clock_date_spacing_slider")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }

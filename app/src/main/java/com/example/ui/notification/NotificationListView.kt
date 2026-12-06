@@ -150,17 +150,27 @@ class NotificationListView @JvmOverloads constructor(
         rvNotifications.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
         rvNotifications.isNestedScrollingEnabled = false
         rvNotifications.overScrollMode = View.OVER_SCROLL_NEVER
-        rvNotifications.clipToPadding = true
-        rvNotifications.clipChildren = true
-        this.clipToPadding = true
-        this.clipChildren = true
+        rvNotifications.clipToPadding = false
+        rvNotifications.clipChildren = false
+        this.clipToPadding = false
+        this.clipChildren = false
         flPermissionCard.clipChildren = false
         flPermissionCard.clipToPadding = false
+        flPermissionCard.clipToOutline = false
+        flPermissionCard.outlineProvider = null
         flEmptyCard.clipChildren = false
         flEmptyCard.clipToPadding = false
+        flEmptyCard.clipToOutline = false
+        flEmptyCard.outlineProvider = null
+        flFloatingClearAllContainer.clipChildren = false
+        flFloatingClearAllContainer.clipToPadding = false
+        flFloatingClearAllContainer.clipToOutline = false
+        flFloatingClearAllContainer.outlineProvider = null
+        btnFloatingClearAllFab.clipToOutline = false
+        btnFloatingClearAllFab.outlineProvider = null
         root.findViewById<ViewGroup>(R.id.ll_notif_list_container)?.apply {
-            clipChildren = true
-            clipToPadding = true
+            clipChildren = false
+            clipToPadding = false
             if (PanelPreferences.isAndroidOreoStyle(context) || PanelPreferences.isAndroidMarshmallowStyle(context) || PanelPreferences.isAndroidKitKatStyle(context)) {
                 setPadding(0, 0, 0, 0)
             }
@@ -195,8 +205,20 @@ class NotificationListView @JvmOverloads constructor(
         }
     }
 
+    private fun ensureParentsDoNotClip() {
+        var current: android.view.ViewParent? = parent
+        var depth = 0
+        while (current is ViewGroup && depth < 4) {
+            current.clipChildren = false
+            current.clipToPadding = false
+            current = current.parent
+            depth++
+        }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        ensureParentsDoNotClip()
         updatePreDrawListenerRegistration()
     }
 
@@ -717,6 +739,7 @@ class NotificationListView @JvmOverloads constructor(
         adapter?.isDark = isDark
         adapter?.customPrimaryColor = primaryAccent
         adapter?.customCardBackgroundColor = panelCardBackgroundColor
+        ensureParentsDoNotClip()
         adapter?.disableMonetNotifText = disableNotifMonet
         adapter?.mediaSessions = mediaSessions
         adapter?.isMediaCardShown = hasMediaCards
@@ -753,7 +776,7 @@ class NotificationListView @JvmOverloads constructor(
         val notificationTransparency = PanelPreferences.notificationTransparency.value
         val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
         val rawCardBg = panelCardBackgroundColor ?: MonetThemeHelper.getCardBackground(context, isDark)
-        val cardBg = if (enableContainerBlur) {
+        val cardBg = if (enableContainerBlur || notificationTransparency > 0f) {
             ColorUtils.setAlphaComponent(rawCardBg, (frostedAlpha * 255).toInt())
         } else {
             rawCardBg
@@ -985,6 +1008,8 @@ class NotificationListView @JvmOverloads constructor(
                 PanelPreferences.enablePanelTopRim.value,
                 PanelPreferences.topRimAlpha.value,
                 PanelPreferences.panelShadowElevation.value,
+                PanelPreferences.panelShadowOffsetY.value,
+                PanelPreferences.panelShadowAlpha.value,
                 PanelPreferences.mediaNotificationStyle.value,
                 PanelPreferences.disableClearAllBackground.value,
                 PanelPreferences.useClearAllFab.value,

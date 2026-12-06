@@ -52,6 +52,8 @@ import androidx.compose.material3.ripple
 import androidx.compose.foundation.border
 import com.example.data.TileShape
 import com.example.data.GlassBackdropMode
+import com.example.data.HeaderClockStyle
+import com.example.data.HeaderDateStyle
 import com.example.data.ProgressBarStyle
 import com.example.data.QsPageIndicatorStyle
 import com.example.data.BatteryPercentageLocation
@@ -117,7 +119,13 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -253,11 +261,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -1524,13 +1534,24 @@ fun QsHeaderBar(
         }
     }
 
-    val currentTime = remember {
-        val sdf = SimpleDateFormat("h:mm", Locale.getDefault())
-        sdf.format(Date())
+    val clockStyle by PanelPreferences.headerClockStyle.collectAsState()
+    val dateStyle by PanelPreferences.headerDateStyle.collectAsState()
+    val clockSizeScale by PanelPreferences.headerClockSizeScale.collectAsState()
+    val dateSizeScale by PanelPreferences.headerDateSizeScale.collectAsState()
+    val analogShowDigital by PanelPreferences.headerAnalogShowDigital.collectAsState()
+    val clockDateSpacingDp by PanelPreferences.headerClockDateSpacingDp.collectAsState()
+    val context = LocalContext.current
+    val is24Hour = remember(context) { android.text.format.DateFormat.is24HourFormat(context) }
+
+    val now = remember { Date() }
+    val currentHours = remember(now, is24Hour) {
+        SimpleDateFormat(if (is24Hour) "HH" else "h", Locale.getDefault()).format(now)
     }
-    val currentDate = remember {
-        val sdf = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-        sdf.format(Date())
+    val currentMinutes = remember(now) {
+        SimpleDateFormat("mm", Locale.getDefault()).format(now)
+    }
+    val currentAmPm = remember(now) {
+        SimpleDateFormat("a", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
     }
 
     Row(
@@ -1541,12 +1562,13 @@ fun QsHeaderBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(if (clockBgEnabled || dateBgEnabled) 4.dp else 0.dp)
+            verticalArrangement = Arrangement.spacedBy(clockDateSpacingDp.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(clockDateSpacingDp.dp)
             ) {
+                val resolvedClockTextColor = if (clockBgEnabled) badgeContentColor else headerTextColor
                 Box(
                     modifier = Modifier
                         .pillSurfaceWithRim(
@@ -1566,14 +1588,24 @@ fun QsHeaderBar(
                         .testTag("qqs_header_time"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = currentTime,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (clockBgEnabled) badgeContentColor else headerTextColor
+                    HeaderClockDisplay(
+                        hours = currentHours,
+                        minutes = currentMinutes,
+                        amPm = currentAmPm,
+                        is24Hour = is24Hour,
+                        style = clockStyle,
+                        textColor = resolvedClockTextColor,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        pillPrimaryColor = MaterialTheme.colorScheme.primary,
+                        pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                        pillSecondaryColor = resolvedClockTextColor.copy(alpha = 0.16f),
+                        pillSecondaryTextColor = resolvedClockTextColor,
+                        sizeScale = clockSizeScale,
+                        showDigitalWithAnalog = analogShowDigital
                     )
                 }
                 if (effectiveDatePos == com.example.data.DatePosition.NEXT_TO_TIME) {
+                    val resolvedDateColor = if (dateBgEnabled) badgeContentColor else headerTextColor
                     Box(
                         modifier = Modifier
                             .pillSurfaceWithRim(
@@ -1593,11 +1625,18 @@ fun QsHeaderBar(
                             .testTag("qqs_header_date_inline"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (clockBgEnabled || dateBgEnabled) currentDate else "•  $currentDate",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (dateBgEnabled) badgeContentColor else headerTextColor
+                        HeaderDateDisplay(
+                            date = now,
+                            style = dateStyle,
+                            textColor = resolvedDateColor,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            pillPrimaryColor = MaterialTheme.colorScheme.primary,
+                            pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                            pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
+                            baseFontSize = 14.sp,
+                            baseFontWeight = FontWeight.Medium,
+                            leadingDotForDefault = !(clockBgEnabled || dateBgEnabled),
+                            sizeScale = dateSizeScale
                         )
                     }
                 }
@@ -1608,6 +1647,7 @@ fun QsHeaderBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    val resolvedDateColor = if (dateBgEnabled) badgeContentColor else headerTextColor
                     Box(
                         modifier = Modifier
                             .pillSurfaceWithRim(
@@ -1627,11 +1667,17 @@ fun QsHeaderBar(
                             .testTag("qqs_header_date_below"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = currentDate,
-                            fontSize = 12.sp,
-                            color = if (dateBgEnabled) badgeContentColor else headerTextColor,
-                            fontWeight = FontWeight.Medium
+                        HeaderDateDisplay(
+                            date = now,
+                            style = dateStyle,
+                            textColor = resolvedDateColor,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            pillPrimaryColor = MaterialTheme.colorScheme.primary,
+                            pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                            pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
+                            baseFontSize = 12.sp,
+                            baseFontWeight = FontWeight.Medium,
+                            sizeScale = dateSizeScale
                         )
                     }
                 }
@@ -1643,6 +1689,7 @@ fun QsHeaderBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (effectiveDatePos == com.example.data.DatePosition.HEADER_RIGHT) {
+                val resolvedDateColor = if (dateBgEnabled) badgeContentColor else headerSecondaryTextColor
                 Box(
                     modifier = Modifier
                         .pillSurfaceWithRim(
@@ -1666,11 +1713,17 @@ fun QsHeaderBar(
                         .testTag("qqs_header_date_right"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = currentDate,
-                        fontSize = 13.sp,
-                        color = if (dateBgEnabled) badgeContentColor else headerSecondaryTextColor,
-                        fontWeight = FontWeight.Medium
+                    HeaderDateDisplay(
+                        date = now,
+                        style = dateStyle,
+                        textColor = resolvedDateColor,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        pillPrimaryColor = MaterialTheme.colorScheme.primary,
+                        pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                        pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
+                        baseFontSize = 13.sp,
+                        baseFontWeight = FontWeight.Medium,
+                        sizeScale = dateSizeScale
                     )
                 }
             }
@@ -1743,6 +1796,2444 @@ fun QsHeaderBar(
                         tint = headerIconTint,
                         modifier = Modifier.size(20.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HeaderClockDisplay(
+    hours: String,
+    minutes: String,
+    amPm: String,
+    is24Hour: Boolean,
+    style: HeaderClockStyle,
+    textColor: Color,
+    accentColor: Color,
+    pillPrimaryColor: Color,
+    pillPrimaryTextColor: Color,
+    pillSecondaryColor: Color,
+    pillSecondaryTextColor: Color,
+    isPreview: Boolean = false,
+    sizeScale: Float = 1f,
+    showDigitalWithAnalog: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val s = if (isPreview) 1f else sizeScale.coerceIn(0.65f, 1.50f)
+    val compactStyle = TextStyle(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
+    when (style) {
+        HeaderClockStyle.DEFAULT -> {
+            Text(
+                text = "$hours:$minutes",
+                fontSize = (if (isPreview) 20f else 24f * s).sp,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                modifier = modifier
+            )
+        }
+
+        HeaderClockStyle.EDITORIAL -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+            ) {
+                Text(
+                    text = hours,
+                    fontSize = (if (isPreview) 21f else 26f * s).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Serif,
+                    color = textColor,
+                    style = compactStyle
+                )
+                Text(
+                    text = ":",
+                    fontSize = (if (isPreview) 19f else 23f * s).sp,
+                    fontWeight = FontWeight.Black,
+                    color = accentColor,
+                    modifier = Modifier.padding(bottom = (1f * s).dp),
+                    style = compactStyle
+                )
+                Text(
+                    text = minutes,
+                    fontSize = (if (isPreview) 17f else 21f * s).sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.SansSerif,
+                    color = textColor.copy(alpha = 0.90f),
+                    modifier = Modifier.padding(bottom = (1f * s).dp),
+                    style = compactStyle
+                )
+                if (!is24Hour && amPm.isNotBlank()) {
+                    Text(
+                        text = amPm,
+                        fontSize = (if (isPreview) 8.5f else 10f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(start = (2f * s).dp, bottom = (2f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.SPLIT_PILLS -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((3f * s).dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = (12f * s).dp,
+                        bottomStart = (12f * s).dp,
+                        topEnd = (4f * s).dp,
+                        bottomEnd = (4f * s).dp
+                    ),
+                    color = pillPrimaryColor
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillPrimaryTextColor,
+                        modifier = Modifier.padding(
+                            horizontal = (if (isPreview) 7f else 9f * s).dp,
+                            vertical = (if (isPreview) 3f else 4f * s).dp
+                        ),
+                        style = compactStyle
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = (4f * s).dp,
+                        bottomStart = (4f * s).dp,
+                        topEnd = (12f * s).dp,
+                        bottomEnd = (12f * s).dp
+                    ),
+                    color = pillSecondaryColor
+                ) {
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pillSecondaryTextColor,
+                        modifier = Modifier.padding(
+                            horizontal = (if (isPreview) 7f else 9f * s).dp,
+                            vertical = (if (isPreview) 3f else 4f * s).dp
+                        ),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.STACKED_BAR -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((if (isPreview) 5f else 6f * s).dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width((if (isPreview) 3f else 3.5f * s).dp)
+                        .height((if (isPreview) 24f else 28f * s).dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy((1f * s).dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 12.5f else 15f * s).sp,
+                        lineHeight = (if (isPreview) 13f else 15f * s).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        style = compactStyle
+                    )
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 12.5f else 15f * s).sp,
+                        lineHeight = (if (isPreview) 13f else 15f * s).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor.copy(alpha = 0.85f),
+                        style = compactStyle
+                    )
+                }
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (9f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.MONO_TERMINAL -> {
+            val monoCompact = compactStyle.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum"
+            )
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+            ) {
+                Text(
+                    text = "[",
+                    fontSize = (if (isPreview) 16f else 19f * s).sp,
+                    fontWeight = FontWeight.Light,
+                    color = accentColor.copy(alpha = 0.72f),
+                    style = monoCompact
+                )
+                Text(
+                    text = hours,
+                    fontSize = (if (isPreview) 17f else 20f * s).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    style = monoCompact
+                )
+                Text(
+                    text = ":",
+                    fontSize = (if (isPreview) 16f else 19f * s).sp,
+                    fontWeight = FontWeight.Black,
+                    color = accentColor,
+                    style = monoCompact
+                )
+                Text(
+                    text = minutes,
+                    fontSize = (if (isPreview) 17f else 20f * s).sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor.copy(alpha = 0.86f),
+                    style = monoCompact
+                )
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm.lowercase(),
+                        fontSize = (10f * s).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        modifier = Modifier.padding(start = (2f * s).dp, top = (3f * s).dp),
+                        style = monoCompact
+                    )
+                }
+                Text(
+                    text = "]",
+                    fontSize = (if (isPreview) 16f else 19f * s).sp,
+                    fontWeight = FontWeight.Light,
+                    color = accentColor.copy(alpha = 0.72f),
+                    style = monoCompact
+                )
+            }
+        }
+
+        HeaderClockStyle.ACCENT_UNDERLINE -> {
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy((if (isPreview) 3f else 4f * s).dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 18f else 22f * s).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        style = compactStyle
+                    )
+                    Text(
+                        text = ":",
+                        fontSize = (if (isPreview) 17f else 21f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        style = compactStyle
+                    )
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 18f else 22f * s).sp,
+                        fontWeight = FontWeight.Normal,
+                        color = textColor.copy(alpha = 0.90f),
+                        style = compactStyle
+                    )
+                    if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                        Text(
+                            text = amPm,
+                            fontSize = (9.5f * s).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            modifier = Modifier.padding(start = (3f * s).dp, bottom = (2f * s).dp),
+                            style = compactStyle
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.width((if (isPreview) 46f else 56f * s).dp),
+                    horizontalArrangement = Arrangement.spacedBy((2f * s).dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.65f)
+                            .height((if (isPreview) 2.5f else 3f * s).dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.35f)
+                            .height((if (isPreview) 2.5f else 3f * s).dp)
+                            .clip(CircleShape)
+                            .background(textColor.copy(alpha = 0.25f))
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.TWO_TONE_TYPO -> {
+            val duoStyle = compactStyle.copy(
+                letterSpacing = (-0.8f * s).sp,
+                fontFeatureSettings = "tnum"
+            )
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((1.5f * s).dp)
+            ) {
+                Text(
+                    text = hours,
+                    fontSize = (if (isPreview) 21f else 25f * s).sp,
+                    fontWeight = FontWeight.Black,
+                    color = textColor,
+                    style = duoStyle
+                )
+                Text(
+                    text = minutes,
+                    fontSize = (if (isPreview) 21f else 25f * s).sp,
+                    fontWeight = FontWeight.Light,
+                    color = accentColor,
+                    style = duoStyle
+                )
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (9f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(start = (2f * s).dp, bottom = (6f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_MINIMAL -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val rimStroke = (1.4f * s).dp.toPx()
+                    drawCircle(
+                        color = pillSecondaryColor.copy(alpha = 0.55f),
+                        radius = r - rimStroke / 2f
+                    )
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.34f),
+                        radius = r - rimStroke / 2f,
+                        style = Stroke(width = rimStroke)
+                    )
+                    for (i in 0 until 4) {
+                        val tickAngle = Math.toRadians((i * 90.0) - 90.0)
+                        val tickInner = if (i == 0) r * 0.66f else r * 0.74f
+                        val tickOuter = r * 0.88f
+                        drawLine(
+                            color = if (i == 0) accentColor else textColor.copy(alpha = 0.48f),
+                            start = Offset(
+                                center.x + (tickInner * cos(tickAngle)).toFloat(),
+                                center.y + (tickInner * sin(tickAngle)).toFloat()
+                            ),
+                            end = Offset(
+                                center.x + (tickOuter * cos(tickAngle)).toFloat(),
+                                center.y + (tickOuter * sin(tickAngle)).toFloat()
+                            ),
+                            strokeWidth = (if (i == 0) 2.0f * s else 1.4f * s).dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.50f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.50f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.6f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.74f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.74f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.7f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = textColor, radius = (2.4f * s).dp.toPx())
+                    drawCircle(color = accentColor, radius = (1.3f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_SWISS -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val rimStroke = (1.2f * s).dp.toPx()
+                    drawCircle(
+                        color = pillSecondaryColor.copy(alpha = 0.72f),
+                        radius = r - rimStroke / 2f
+                    )
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.25f),
+                        radius = r - rimStroke / 2f,
+                        style = Stroke(width = rimStroke)
+                    )
+                    for (i in 0 until 12) {
+                        val isQuarter = i % 3 == 0
+                        val tickAngle = Math.toRadians((i * 30.0) - 90.0)
+                        val tickInner = if (isQuarter) r * 0.68f else r * 0.76f
+                        val tickOuter = r * 0.89f
+                        drawLine(
+                            color = if (isQuarter) textColor.copy(alpha = 0.88f) else textColor.copy(alpha = 0.40f),
+                            start = Offset(
+                                center.x + (tickInner * cos(tickAngle)).toFloat(),
+                                center.y + (tickInner * sin(tickAngle)).toFloat()
+                            ),
+                            end = Offset(
+                                center.x + (tickOuter * cos(tickAngle)).toFloat(),
+                                center.y + (tickOuter * sin(tickAngle)).toFloat()
+                            ),
+                            strokeWidth = (if (isQuarter) 1.7f * s else 1.0f * s).dp.toPx(),
+                            cap = StrokeCap.Butt
+                        )
+                    }
+                    drawLine(
+                        color = textColor,
+                        start = Offset(
+                            center.x - (r * 0.16f * cos(hourAngleRad)).toFloat(),
+                            center.y - (r * 0.16f * sin(hourAngleRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (r * 0.48f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.48f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.6f * s).dp.toPx(),
+                        cap = StrokeCap.Butt
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = Offset(
+                            center.x - (r * 0.22f * cos(minuteAngleRad)).toFloat(),
+                            center.y - (r * 0.22f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (r * 0.72f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.72f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.4f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = accentColor,
+                        radius = (2.2f * s).dp.toPx(),
+                        center = Offset(
+                            center.x + (r * 0.56f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.56f * sin(minuteAngleRad)).toFloat()
+                        )
+                    )
+                    drawCircle(color = textColor, radius = (1.9f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_SQUIRCLE -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val borderStroke = (1.2f * s).dp.toPx()
+                    val cr = CornerRadius(r * 0.56f, r * 0.56f)
+                    drawRoundRect(
+                        color = pillSecondaryColor.copy(alpha = 0.65f),
+                        topLeft = Offset(borderStroke / 2f, borderStroke / 2f),
+                        size = Size(size.width - borderStroke, size.height - borderStroke),
+                        cornerRadius = cr
+                    )
+                    drawRoundRect(
+                        color = textColor.copy(alpha = 0.24f),
+                        topLeft = Offset(borderStroke / 2f, borderStroke / 2f),
+                        size = Size(size.width - borderStroke, size.height - borderStroke),
+                        cornerRadius = cr,
+                        style = Stroke(width = borderStroke)
+                    )
+                    val trackInset = (3.6f * s).dp.toPx()
+                    val trackSize = Size(size.width - trackInset * 2f, size.height - trackInset * 2f)
+                    val trackStroke = (1.8f * s).dp.toPx()
+                    drawArc(
+                        color = textColor.copy(alpha = 0.14f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(trackInset, trackInset),
+                        size = trackSize,
+                        style = Stroke(width = trackStroke, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = accentColor.copy(alpha = 0.85f),
+                        startAngle = -90f,
+                        sweepAngle = (minuteInt * 6f).coerceAtLeast(10f),
+                        useCenter = false,
+                        topLeft = Offset(trackInset, trackInset),
+                        size = trackSize,
+                        style = Stroke(width = trackStroke, cap = StrokeCap.Round)
+                    )
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.42f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.42f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.5f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.58f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.58f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.6f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = accentColor, radius = (2.1f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_COMBO -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((if (isPreview) 6f else 8f * s).dp)
+            ) {
+                Canvas(
+                    modifier = Modifier.size((if (isPreview) 24f else 30f * s).dp)
+                ) {
+                    val r = size.minDimension / 2f
+                    val ringStroke = (1.6f * s).dp.toPx()
+                    drawCircle(
+                        color = pillSecondaryColor.copy(alpha = 0.45f),
+                        radius = r - ringStroke
+                    )
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.85f),
+                        radius = r - ringStroke / 2f,
+                        style = Stroke(width = ringStroke)
+                    )
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.48f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.48f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.1f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.72f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.72f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.4f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = textColor, radius = (1.7f * s).dp.toPx())
+                }
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+                ) {
+                    Text(
+                        text = "$hours:$minutes",
+                        fontSize = (if (isPreview) 14.5f else 18f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                    if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                        Text(
+                            text = amPm,
+                            fontSize = (9f * s).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            modifier = Modifier.padding(start = (1f * s).dp, bottom = (1.5f * s).dp),
+                            style = compactStyle
+                        )
+                    }
+                }
+            }
+        }
+
+        HeaderClockStyle.OUTLINE_CAPSULE -> {
+            Surface(
+                modifier = modifier,
+                shape = CircleShape,
+                color = pillSecondaryColor.copy(alpha = 0.28f),
+                border = BorderStroke((if (isPreview) 1.2f else 1.4f * s).dp, accentColor.copy(alpha = 0.85f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = (if (isPreview) 9f else 11f * s).dp,
+                        vertical = (if (isPreview) 3.5f else 4.5f * s).dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 15f else 18f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = ":",
+                        fontSize = (if (isPreview) 14.5f else 17.5f * s).sp,
+                        fontWeight = FontWeight.Black,
+                        color = accentColor,
+                        style = compactStyle
+                    )
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 15f else 18f * s).sp,
+                        fontWeight = FontWeight.Medium,
+                        color = textColor.copy(alpha = 0.90f),
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                    if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                        Text(
+                            text = amPm,
+                            fontSize = (9f * s).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            modifier = Modifier.padding(start = (2f * s).dp),
+                            style = compactStyle
+                        )
+                    }
+                }
+            }
+        }
+
+        HeaderClockStyle.SOLID_CAPSULE -> {
+            Surface(
+                modifier = modifier,
+                shape = CircleShape,
+                color = pillPrimaryColor
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = (if (isPreview) 10f else 12f * s).dp,
+                        vertical = (if (isPreview) 4f else 5f * s).dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((2.5f * s).dp)
+                ) {
+                    Text(
+                        text = "$hours:$minutes",
+                        fontSize = (if (isPreview) 15f else 18f * s).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillPrimaryTextColor,
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                    if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                        Text(
+                            text = amPm,
+                            fontSize = (8.5f * s).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pillPrimaryTextColor.copy(alpha = 0.80f),
+                            modifier = Modifier.padding(start = (1.5f * s).dp, top = (1f * s).dp),
+                            style = compactStyle
+                        )
+                    }
+                }
+            }
+        }
+
+        HeaderClockStyle.NESTED_CAPSULE -> {
+            Surface(
+                modifier = modifier,
+                shape = CircleShape,
+                color = pillSecondaryColor
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = (if (isPreview) 3f else 3.5f * s).dp,
+                        end = (if (isPreview) 8.5f else 10.5f * s).dp,
+                        top = (if (isPreview) 3f else 3.5f * s).dp,
+                        bottom = (if (isPreview) 3f else 3.5f * s).dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((5.5f * s).dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = pillPrimaryColor
+                    ) {
+                        Text(
+                            text = hours,
+                            fontSize = (if (isPreview) 13.5f else 16.5f * s).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = pillPrimaryTextColor,
+                            modifier = Modifier.padding(
+                                horizontal = (if (isPreview) 6.5f else 8f * s).dp,
+                                vertical = (if (isPreview) 2f else 2.8f * s).dp
+                            ),
+                            style = compactStyle.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 14.5f else 17.5f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                    if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                        Text(
+                            text = amPm,
+                            fontSize = (8.5f * s).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            style = compactStyle
+                        )
+                    }
+                }
+            }
+        }
+
+        HeaderClockStyle.MERIDIAN_CAPSULE -> {
+            val tagLabel = if (is24Hour || amPm.isBlank()) "24H" else amPm
+            Surface(
+                modifier = modifier,
+                shape = CircleShape,
+                color = pillSecondaryColor
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = (if (isPreview) 8.5f else 10.5f * s).dp,
+                        end = (if (isPreview) 3f else 3.5f * s).dp,
+                        top = (if (isPreview) 3f else 3.5f * s).dp,
+                        bottom = (if (isPreview) 3f else 3.5f * s).dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+                ) {
+                    Text(
+                        text = "$hours:$minutes",
+                        fontSize = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = pillPrimaryColor
+                    ) {
+                        Text(
+                            text = tagLabel,
+                            fontSize = (if (isPreview) 8.5f else 9.5f * s).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = pillPrimaryTextColor,
+                            modifier = Modifier.padding(
+                                horizontal = (if (isPreview) 5f else 6f * s).dp,
+                                vertical = (if (isPreview) 2f else 2.5f * s).dp
+                            ),
+                            style = compactStyle
+                        )
+                    }
+                }
+            }
+        }
+
+        HeaderClockStyle.OUTLINED_SPLIT_PILLS -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((3f * s).dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = (12f * s).dp,
+                        bottomStart = (12f * s).dp,
+                        topEnd = (4f * s).dp,
+                        bottomEnd = (4f * s).dp
+                    ),
+                    color = pillPrimaryColor
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillPrimaryTextColor,
+                        modifier = Modifier.padding(
+                            horizontal = (if (isPreview) 7f else 9f * s).dp,
+                            vertical = (if (isPreview) 3f else 4f * s).dp
+                        ),
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = (4f * s).dp,
+                        bottomStart = (4f * s).dp,
+                        topEnd = (12f * s).dp,
+                        bottomEnd = (12f * s).dp
+                    ),
+                    color = Color.Transparent,
+                    border = BorderStroke((if (isPreview) 1.2f else 1.4f * s).dp, accentColor.copy(alpha = 0.85f))
+                ) {
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        modifier = Modifier.padding(
+                            horizontal = (if (isPreview) 7f else 9f * s).dp,
+                            vertical = (if (isPreview) 2.2f else 3.2f * s).dp
+                        ),
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (8.5f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(start = (1.5f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.VERTICAL_STACK -> {
+            val stackStyle = compactStyle.copy(fontFeatureSettings = "tnum")
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((4f * s).dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy((-1f * s).dp)
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 14.5f else 17f * s).sp,
+                        lineHeight = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.Black,
+                        color = textColor,
+                        style = stackStyle
+                    )
+                    Text(
+                        text = minutes,
+                        fontSize = (if (isPreview) 14.5f else 17f * s).sp,
+                        lineHeight = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        style = stackStyle
+                    )
+                }
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (8.5f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor.copy(alpha = 0.72f),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.SLASH_DIGITAL -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((2.5f * s).dp)
+            ) {
+                Text(
+                    text = hours,
+                    fontSize = (if (isPreview) 19f else 23f * s).sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textColor,
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+                Text(
+                    text = "/",
+                    fontSize = (if (isPreview) 19f else 23f * s).sp,
+                    fontWeight = FontWeight.Light,
+                    color = accentColor,
+                    style = compactStyle
+                )
+                Text(
+                    text = minutes,
+                    fontSize = (if (isPreview) 19f else 23f * s).sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor.copy(alpha = 0.86f),
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (9f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(start = (2f * s).dp, top = (4f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.SERIF_DISPLAY -> {
+            val serifStyle = compactStyle.copy(fontFamily = FontFamily.Serif)
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((4f * s).dp)
+            ) {
+                Text(
+                    text = hours,
+                    fontSize = (if (isPreview) 20f else 24f * s).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    style = serifStyle
+                )
+                Box(
+                    modifier = Modifier
+                        .size((if (isPreview) 4f else 4.5f * s).dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = minutes,
+                    fontSize = (if (isPreview) 20f else 24f * s).sp,
+                    fontWeight = FontWeight.Normal,
+                    color = textColor.copy(alpha = 0.90f),
+                    style = serifStyle
+                )
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm.lowercase(),
+                        fontSize = (10f * s).sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accentColor,
+                        modifier = Modifier.padding(start = (1.5f * s).dp, top = (3f * s).dp),
+                        style = serifStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.BADGE_DUO -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((4.5f * s).dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape((7.5f * s).dp),
+                    color = pillPrimaryColor
+                ) {
+                    Text(
+                        text = hours,
+                        fontSize = (if (isPreview) 14f else 17f * s).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillPrimaryTextColor,
+                        modifier = Modifier.padding(
+                            horizontal = (if (isPreview) 6.5f else 8f * s).dp,
+                            vertical = (if (isPreview) 2.5f else 3.5f * s).dp
+                        ),
+                        style = compactStyle.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                Text(
+                    text = minutes,
+                    fontSize = (if (isPreview) 18.5f else 22f * s).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (9f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(top = (4f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_BAUHAUS -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val rimStroke = (1.1f * s).dp.toPx()
+                    drawCircle(color = pillSecondaryColor.copy(alpha = 0.65f), radius = r - rimStroke)
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.25f),
+                        radius = r - rimStroke / 2f,
+                        style = Stroke(width = rimStroke)
+                    )
+                    drawCircle(
+                        color = accentColor,
+                        radius = (1.9f * s).dp.toPx(),
+                        center = Offset(center.x, center.y - r * 0.72f)
+                    )
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.55f),
+                        radius = (1.4f * s).dp.toPx(),
+                        center = Offset(center.x, center.y + r * 0.72f)
+                    )
+                    drawLine(
+                        color = textColor.copy(alpha = 0.75f),
+                        start = Offset(center.x + r * 0.60f, center.y),
+                        end = Offset(center.x + r * 0.80f, center.y),
+                        strokeWidth = (1.8f * s).dp.toPx(),
+                        cap = StrokeCap.Butt
+                    )
+                    drawLine(
+                        color = textColor.copy(alpha = 0.75f),
+                        start = Offset(center.x - r * 0.80f, center.y),
+                        end = Offset(center.x - r * 0.60f, center.y),
+                        strokeWidth = (1.8f * s).dp.toPx(),
+                        cap = StrokeCap.Butt
+                    )
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.48f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.48f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.8f * s).dp.toPx(),
+                        cap = StrokeCap.Butt
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.72f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.72f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.8f * s).dp.toPx(),
+                        cap = StrokeCap.Butt
+                    )
+                    drawCircle(color = pillPrimaryTextColor, radius = (2.2f * s).dp.toPx())
+                    drawCircle(
+                        color = textColor,
+                        radius = (2.2f * s).dp.toPx(),
+                        style = Stroke(width = (1.2f * s).dp.toPx())
+                    )
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_DIVER -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val bezelStroke = (3.0f * s).dp.toPx()
+                    drawCircle(color = pillSecondaryColor.copy(alpha = 0.48f), radius = r - bezelStroke)
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.24f),
+                        radius = r - bezelStroke / 2f,
+                        style = Stroke(width = bezelStroke)
+                    )
+                    val pipPath = Path().apply {
+                        moveTo(center.x, center.y - r * 0.62f)
+                        lineTo(center.x - (2.3f * s).dp.toPx(), center.y - r * 0.90f)
+                        lineTo(center.x + (2.3f * s).dp.toPx(), center.y - r * 0.90f)
+                        close()
+                    }
+                    drawPath(path = pipPath, color = accentColor)
+                    for (i in 1..3) {
+                        val a = Math.toRadians((i * 90.0) - 90.0)
+                        drawLine(
+                            color = textColor.copy(alpha = 0.65f),
+                            start = Offset(center.x + (r * 0.56f * cos(a)).toFloat(), center.y + (r * 0.56f * sin(a)).toFloat()),
+                            end = Offset(center.x + (r * 0.72f * cos(a)).toFloat(), center.y + (r * 0.72f * sin(a)).toFloat()),
+                            strokeWidth = (2.0f * s).dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.44f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.44f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (3.0f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.66f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.66f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.0f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = textColor, radius = (2.3f * s).dp.toPx())
+                    drawCircle(color = accentColor, radius = (1.1f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_OCTAGON -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f - (1.0f * s).dp.toPx()
+                    val octPath = Path().apply {
+                        for (i in 0 until 8) {
+                            val a = Math.toRadians((i * 45.0) + 22.5)
+                            val px = center.x + (r * cos(a)).toFloat()
+                            val py = center.y + (r * sin(a)).toFloat()
+                            if (i == 0) moveTo(px, py) else lineTo(px, py)
+                        }
+                        close()
+                    }
+                    drawPath(path = octPath, color = pillSecondaryColor.copy(alpha = 0.68f))
+                    drawPath(
+                        path = octPath,
+                        color = textColor.copy(alpha = 0.42f),
+                        style = Stroke(width = (1.4f * s).dp.toPx(), join = StrokeJoin.Round)
+                    )
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.36f),
+                        radius = r * 0.74f,
+                        style = Stroke(width = (0.8f * s).dp.toPx())
+                    )
+                    for (i in 0 until 12) {
+                        val a = Math.toRadians((i * 30.0) - 90.0)
+                        val dotR = if (i % 3 == 0) (1.1f * s).dp.toPx() else (0.7f * s).dp.toPx()
+                        drawCircle(
+                            color = if (i == 0) accentColor else textColor.copy(alpha = 0.55f),
+                            radius = dotR,
+                            center = Offset(center.x + (r * 0.64f * cos(a)).toFloat(), center.y + (r * 0.64f * sin(a)).toFloat())
+                        )
+                    }
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.44f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.44f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.4f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.66f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.66f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.5f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = textColor, radius = (1.8f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_ORBIT -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val outerOrbit = r * 0.80f
+                    val innerOrbit = r * 0.46f
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.22f),
+                        radius = outerOrbit,
+                        style = Stroke(width = (1.0f * s).dp.toPx())
+                    )
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.30f),
+                        radius = innerOrbit,
+                        style = Stroke(width = (1.0f * s).dp.toPx())
+                    )
+                    val hx = center.x + (innerOrbit * cos(hourAngleRad)).toFloat()
+                    val hy = center.y + (innerOrbit * sin(hourAngleRad)).toFloat()
+                    val mx = center.x + (outerOrbit * cos(minuteAngleRad)).toFloat()
+                    val my = center.y + (outerOrbit * sin(minuteAngleRad)).toFloat()
+                    drawLine(
+                        color = textColor.copy(alpha = 0.25f),
+                        start = center,
+                        end = Offset(hx, hy),
+                        strokeWidth = (1.0f * s).dp.toPx()
+                    )
+                    drawLine(
+                        color = accentColor.copy(alpha = 0.30f),
+                        start = center,
+                        end = Offset(mx, my),
+                        strokeWidth = (0.9f * s).dp.toPx()
+                    )
+                    drawCircle(color = accentColor.copy(alpha = 0.28f), radius = (3.4f * s).dp.toPx())
+                    drawCircle(color = textColor, radius = (2.4f * s).dp.toPx(), center = Offset(hx, hy))
+                    drawCircle(color = accentColor, radius = (2.8f * s).dp.toPx(), center = Offset(mx, my))
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_SKELETON -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleDeg = ((hourInt + minuteInt / 60.0) * 30.0).toFloat()
+            val minuteAngleDeg = (minuteInt * 6f)
+            val hourAngleRad = Math.toRadians(hourAngleDeg - 90.0)
+            val minuteAngleRad = Math.toRadians(minuteAngleDeg - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val outerPad = (2.0f * s).dp.toPx()
+                    val innerPad = (6.2f * s).dp.toPx()
+                    val outerSize = Size(size.width - outerPad * 2f, size.height - outerPad * 2f)
+                    val innerSize = Size(size.width - innerPad * 2f, size.height - innerPad * 2f)
+                    drawArc(
+                        color = textColor.copy(alpha = 0.14f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(outerPad, outerPad),
+                        size = outerSize,
+                        style = Stroke(width = (2.0f * s).dp.toPx())
+                    )
+                    drawArc(
+                        color = textColor.copy(alpha = 0.14f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(innerPad, innerPad),
+                        size = innerSize,
+                        style = Stroke(width = (1.8f * s).dp.toPx())
+                    )
+                    drawArc(
+                        color = accentColor,
+                        startAngle = -90f,
+                        sweepAngle = minuteAngleDeg.coerceAtLeast(8f),
+                        useCenter = false,
+                        topLeft = Offset(outerPad, outerPad),
+                        size = outerSize,
+                        style = Stroke(width = (2.2f * s).dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = textColor.copy(alpha = 0.85f),
+                        startAngle = -90f,
+                        sweepAngle = hourAngleDeg.coerceAtLeast(10f),
+                        useCenter = false,
+                        topLeft = Offset(innerPad, innerPad),
+                        size = innerSize,
+                        style = Stroke(width = (2.0f * s).dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.46f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.46f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.9f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.72f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.72f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.4f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = textColor, radius = (1.7f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_NEO_DUO -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val inset = (1.0f * s).dp.toPx()
+                    val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                    drawCircle(color = pillSecondaryColor.copy(alpha = 0.50f), radius = r - inset)
+                    drawArc(
+                        color = accentColor.copy(alpha = 0.28f),
+                        startAngle = -90f,
+                        sweepAngle = (minuteInt * 6f).coerceAtLeast(15f),
+                        useCenter = true,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize
+                    )
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.75f),
+                        radius = r - inset,
+                        style = Stroke(width = (1.3f * s).dp.toPx())
+                    )
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.48f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.48f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.6f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.78f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.78f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.6f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = accentColor, radius = (2.0f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_DRESS -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    drawCircle(color = pillSecondaryColor.copy(alpha = 0.62f), radius = r - (0.6f * s).dp.toPx())
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.42f),
+                        radius = r - (0.8f * s).dp.toPx(),
+                        style = Stroke(width = (1.0f * s).dp.toPx())
+                    )
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.18f),
+                        radius = r * 0.74f,
+                        style = Stroke(width = (0.7f * s).dp.toPx())
+                    )
+                    for (i in 0 until 12) {
+                        val a = Math.toRadians((i * 30.0) - 90.0)
+                        val inner = if (i == 0) r * 0.64f else r * 0.74f
+                        val outer = r * 0.90f
+                        drawLine(
+                            color = if (i == 0) accentColor else textColor.copy(alpha = 0.65f),
+                            start = Offset(center.x + (inner * cos(a)).toFloat(), center.y + (inner * sin(a)).toFloat()),
+                            end = Offset(center.x + (outer * cos(a)).toFloat(), center.y + (outer * sin(a)).toFloat()),
+                            strokeWidth = (if (i == 0) 2.2f * s else 0.9f * s).dp.toPx(),
+                            cap = StrokeCap.Butt
+                        )
+                    }
+                    drawLine(
+                        color = textColor,
+                        start = Offset(
+                            center.x - (r * 0.14f * cos(hourAngleRad)).toFloat(),
+                            center.y - (r * 0.14f * sin(hourAngleRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (r * 0.48f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.48f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.0f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = Offset(
+                            center.x - (r * 0.18f * cos(minuteAngleRad)).toFloat(),
+                            center.y - (r * 0.18f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (r * 0.72f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.72f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.3f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = textColor, radius = (1.6f * s).dp.toPx())
+                }
+            }
+        }
+
+        HeaderClockStyle.ANALOG_COMPASS -> {
+            val hourInt = (hours.toIntOrNull() ?: 12) % 12
+            val minuteInt = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val hourAngleRad = Math.toRadians(((hourInt + minuteInt / 60.0) * 30.0) - 90.0)
+            val minuteAngleRad = Math.toRadians((minuteInt * 6.0) - 90.0)
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                Canvas(modifier = dialModifier) {
+                    val r = size.minDimension / 2f
+                    val stroke = (1.3f * s).dp.toPx()
+                    drawCircle(color = pillSecondaryColor.copy(alpha = 0.48f), radius = r - stroke)
+                    drawCircle(
+                        color = textColor.copy(alpha = 0.36f),
+                        radius = r - stroke / 2f,
+                        style = Stroke(width = stroke)
+                    )
+                    drawLine(
+                        color = textColor.copy(alpha = 0.15f),
+                        start = Offset(center.x - r * 0.72f, center.y),
+                        end = Offset(center.x + r * 0.72f, center.y),
+                        strokeWidth = (0.8f * s).dp.toPx()
+                    )
+                    drawLine(
+                        color = textColor.copy(alpha = 0.15f),
+                        start = Offset(center.x, center.y - r * 0.72f),
+                        end = Offset(center.x, center.y + r * 0.72f),
+                        strokeWidth = (0.8f * s).dp.toPx()
+                    )
+                    for (i in 1 until 8) {
+                        val a = Math.toRadians((i * 45.0) - 90.0)
+                        val inner = if (i % 2 == 0) r * 0.70f else r * 0.78f
+                        drawLine(
+                            color = textColor.copy(alpha = 0.50f),
+                            start = Offset(center.x + (inner * cos(a)).toFloat(), center.y + (inner * sin(a)).toFloat()),
+                            end = Offset(center.x + (r * 0.90f * cos(a)).toFloat(), center.y + (r * 0.90f * sin(a)).toFloat()),
+                            strokeWidth = (if (i % 2 == 0) 1.3f * s else 0.9f * s).dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    val northTri = Path().apply {
+                        moveTo(center.x, center.y - r * 0.90f)
+                        lineTo(center.x - (2.2f * s).dp.toPx(), center.y - r * 0.64f)
+                        lineTo(center.x + (2.2f * s).dp.toPx(), center.y - r * 0.64f)
+                        close()
+                    }
+                    drawPath(northTri, color = accentColor)
+                    drawLine(
+                        color = textColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.46f * cos(hourAngleRad)).toFloat(),
+                            center.y + (r * 0.46f * sin(hourAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (2.4f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accentColor,
+                        start = center,
+                        end = Offset(
+                            center.x + (r * 0.70f * cos(minuteAngleRad)).toFloat(),
+                            center.y + (r * 0.70f * sin(minuteAngleRad)).toFloat()
+                        ),
+                        strokeWidth = (1.5f * s).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = accentColor, radius = (1.9f * s).dp.toPx())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderAnalogDialBlock(
+    hours: String,
+    minutes: String,
+    amPm: String,
+    is24Hour: Boolean,
+    showDigitalWithAnalog: Boolean,
+    isPreview: Boolean,
+    s: Float,
+    textColor: Color,
+    accentColor: Color,
+    compactStyle: TextStyle,
+    modifier: Modifier = Modifier,
+    dialContent: @Composable (Modifier) -> Unit
+) {
+    val spokenTime = if (is24Hour || amPm.isBlank()) "$hours:$minutes" else "$hours:$minutes $amPm"
+    val dialSize = if (showDigitalWithAnalog) {
+        (if (isPreview) 24f else 30f * s).dp
+    } else {
+        (if (isPreview) 32f else 38f * s).dp
+    }
+    if (showDigitalWithAnalog) {
+        Row(
+            modifier = modifier.semantics { contentDescription = spokenTime },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy((if (isPreview) 6f else 8f * s).dp)
+        ) {
+            dialContent(Modifier.size(dialSize))
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+            ) {
+                Text(
+                    text = "$hours:$minutes",
+                    fontSize = (if (isPreview) 14.5f else 18f * s).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+                if (!is24Hour && amPm.isNotBlank() && !isPreview) {
+                    Text(
+                        text = amPm,
+                        fontSize = (9f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(start = (1f * s).dp, bottom = (1.5f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+    } else {
+        dialContent(
+            modifier
+                .size(dialSize)
+                .semantics { contentDescription = spokenTime }
+        )
+    }
+}
+
+@Composable
+fun HeaderDateDisplay(
+    date: Date,
+    style: HeaderDateStyle,
+    textColor: Color,
+    accentColor: Color,
+    pillPrimaryColor: Color,
+    pillPrimaryTextColor: Color,
+    pillSecondaryColor: Color,
+    baseFontSize: TextUnit = 13.sp,
+    baseFontWeight: FontWeight = FontWeight.Medium,
+    leadingDotForDefault: Boolean = false,
+    sizeScale: Float = 1f,
+    isPreview: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val s = if (isPreview) 1f else sizeScale.coerceIn(0.65f, 1.50f)
+    val effSp = baseFontSize.value * s
+    val compactStyle = TextStyle(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
+    val locale = Locale.getDefault()
+    val shortDate = remember(date, locale) { SimpleDateFormat("EEE, MMM d", locale).format(date) }
+    val shortWeekday = remember(date, locale) { SimpleDateFormat("EEE", locale).format(date) }
+    val fullWeekday = remember(date, locale) { SimpleDateFormat("EEEE", locale).format(date) }
+    val monthDay = remember(date, locale) { SimpleDateFormat("MMM d", locale).format(date) }
+    val shortMonth = remember(date, locale) { SimpleDateFormat("MMM", locale).format(date) }
+    val dayNumber = remember(date, locale) { SimpleDateFormat("d", locale).format(date) }
+    val numericMonthDay = remember(date, locale) { SimpleDateFormat("MM/dd", locale).format(date) }
+    val isoYear = remember(date) { SimpleDateFormat("yyyy", Locale.US).format(date) }
+    val isoMonth = remember(date) { SimpleDateFormat("MM", Locale.US).format(date) }
+    val isoDay = remember(date) { SimpleDateFormat("dd", Locale.US).format(date) }
+    val monthNumeric = remember(date, locale) { SimpleDateFormat("M", locale).format(date) }
+    val dayOfMonthInt = remember(date) {
+        java.util.Calendar.getInstance().apply { time = date }.get(java.util.Calendar.DAY_OF_MONTH)
+    }
+    val ordinalSuffix = remember(dayOfMonthInt) {
+        if (dayOfMonthInt in 11..13) "th"
+        else when (dayOfMonthInt % 10) {
+            1 -> "st"
+            2 -> "nd"
+            3 -> "rd"
+            else -> "th"
+        }
+    }
+    val weekDayIndexZeroMon = remember(date) {
+        val calDow = java.util.Calendar.getInstance().apply { time = date }.get(java.util.Calendar.DAY_OF_WEEK)
+        (calDow + 5) % 7
+    }
+
+    when (style) {
+        HeaderDateStyle.DEFAULT -> {
+            Text(
+                text = if (leadingDotForDefault) "•  $shortDate" else shortDate,
+                fontSize = effSp.sp,
+                fontWeight = baseFontWeight,
+                color = textColor,
+                modifier = modifier
+            )
+        }
+
+        HeaderDateStyle.DAY_CAPSULE -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillPrimaryColor
+                ) {
+                    Text(
+                        text = shortWeekday.uppercase(locale),
+                        fontSize = (effSp * 0.74f).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillPrimaryTextColor,
+                        modifier = Modifier.padding(
+                            horizontal = (6f * s).dp,
+                            vertical = (2f * s).dp
+                        ),
+                        style = compactStyle
+                    )
+                }
+                Text(
+                    text = monthDay,
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.CALENDAR_CHIP -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((6f * s).dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .size((if (isPreview) 19f else 20f * s).dp)
+                        .clip(RoundedCornerShape((4.5f * s).dp))
+                        .background(pillSecondaryColor)
+                        .border(0.8.dp, textColor.copy(alpha = 0.24f), RoundedCornerShape((4.5f * s).dp)),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height((if (isPreview) 4f else 4.5f * s).dp)
+                            .background(accentColor)
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = dayNumber,
+                            fontSize = (if (isPreview) 9f else 9.5f * s).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = textColor,
+                            style = compactStyle.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+                Text(
+                    text = "$shortWeekday · $shortMonth",
+                    fontSize = effSp.sp,
+                    fontWeight = baseFontWeight,
+                    color = textColor,
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.FULL_EDITORIAL -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((4.5f * s).dp)
+            ) {
+                Text(
+                    text = fullWeekday,
+                    fontSize = effSp.sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    style = compactStyle
+                )
+                Box(
+                    modifier = Modifier
+                        .size((3.5f * s).dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = monthDay,
+                    fontSize = (effSp * 0.94f).sp,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor.copy(alpha = 0.88f),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.UPPERCASE_TRACKED -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+            ) {
+                Text(
+                    text = shortWeekday.uppercase(locale),
+                    fontSize = (effSp * 0.85f).sp,
+                    letterSpacing = (1.1f * s).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    style = compactStyle
+                )
+                Box(
+                    modifier = Modifier
+                        .size((3f * s).dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = monthDay.uppercase(locale),
+                    fontSize = (effSp * 0.85f).sp,
+                    letterSpacing = (1.1f * s).sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor.copy(alpha = 0.85f),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.SLASH_COMPACT -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((4f * s).dp)
+            ) {
+                Text(
+                    text = shortWeekday,
+                    fontSize = (effSp * 0.90f).sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor.copy(alpha = 0.78f),
+                    style = compactStyle
+                )
+                Text(
+                    text = "|",
+                    fontSize = (effSp * 0.88f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    style = compactStyle
+                )
+                Text(
+                    text = numericMonthDay,
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+            }
+        }
+
+        HeaderDateStyle.WEEKDAY_SPLIT -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((4.5f * s).dp)
+            ) {
+                Text(
+                    text = shortWeekday,
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textColor,
+                    style = compactStyle
+                )
+                Text(
+                    text = monthDay,
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.Light,
+                    color = textColor.copy(alpha = 0.78f),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.SOFT_PILL -> {
+            Surface(
+                modifier = modifier,
+                shape = CircleShape,
+                color = pillSecondaryColor
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = (8f * s).dp,
+                        vertical = (3f * s).dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size((4.5f * s).dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Text(
+                        text = shortDate,
+                        fontSize = (effSp * 0.90f).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                        maxLines = 1,
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderDateStyle.OUTLINED_TAG -> {
+            Surface(
+                modifier = modifier,
+                shape = RoundedCornerShape((7.5f * s).dp),
+                color = Color.Transparent,
+                border = BorderStroke((1.1f * s).dp, accentColor.copy(alpha = 0.80f))
+            ) {
+                Text(
+                    text = "$shortWeekday · $monthDay".uppercase(locale),
+                    fontSize = (effSp * 0.78f).sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (0.6f * s).sp,
+                    color = textColor,
+                    maxLines = 1,
+                    modifier = Modifier.padding(
+                        horizontal = (7f * s).dp,
+                        vertical = (2.8f * s).dp
+                    ),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.ISO_MONO -> {
+            val isoStyle = compactStyle.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum"
+            )
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((1f * s).dp)
+            ) {
+                Text(text = isoYear, fontSize = (effSp * 0.86f).sp, fontWeight = FontWeight.Medium, color = textColor.copy(alpha = 0.82f), style = isoStyle)
+                Text(text = "-", fontSize = (effSp * 0.86f).sp, fontWeight = FontWeight.Bold, color = accentColor, style = isoStyle)
+                Text(text = isoMonth, fontSize = (effSp * 0.86f).sp, fontWeight = FontWeight.Bold, color = textColor, style = isoStyle)
+                Text(text = "-", fontSize = (effSp * 0.86f).sp, fontWeight = FontWeight.Bold, color = accentColor, style = isoStyle)
+                Text(text = isoDay, fontSize = (effSp * 0.86f).sp, fontWeight = FontWeight.Bold, color = textColor, style = isoStyle)
+            }
+        }
+
+        HeaderDateStyle.SLASH_DAY_NUM -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((2.5f * s).dp)
+            ) {
+                Text(
+                    text = dayNumber,
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textColor,
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+                Text(
+                    text = "/",
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.Light,
+                    color = accentColor,
+                    style = compactStyle
+                )
+                Text(
+                    text = monthNumeric,
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor.copy(alpha = 0.88f),
+                    style = compactStyle.copy(fontFeatureSettings = "tnum")
+                )
+                Text(
+                    text = shortWeekday.uppercase(locale),
+                    fontSize = (effSp * 0.78f).sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (0.7f * s).sp,
+                    color = textColor.copy(alpha = 0.70f),
+                    modifier = Modifier.padding(start = (3.5f * s).dp),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.STACKED_DATE -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width((2.5f * s).dp)
+                        .height((if (isPreview) 22f else 23f * s).dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy((1f * s).dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = fullWeekday.uppercase(locale),
+                        fontSize = (effSp * 0.62f).sp,
+                        letterSpacing = (0.7f * s).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        maxLines = 1,
+                        style = compactStyle
+                    )
+                    Text(
+                        text = monthDay,
+                        fontSize = (effSp * 0.96f).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        maxLines = 1,
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderDateStyle.DUO_DATE_PILLS -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((3.5f * s).dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = (10f * s).dp,
+                        bottomStart = (10f * s).dp,
+                        topEnd = (4f * s).dp,
+                        bottomEnd = (4f * s).dp
+                    ),
+                    color = pillPrimaryColor
+                ) {
+                    Text(
+                        text = shortWeekday.uppercase(locale),
+                        fontSize = (effSp * 0.72f).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillPrimaryTextColor,
+                        modifier = Modifier.padding(horizontal = (6f * s).dp, vertical = (2.5f * s).dp),
+                        style = compactStyle
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = (4f * s).dp,
+                        bottomStart = (4f * s).dp,
+                        topEnd = (10f * s).dp,
+                        bottomEnd = (10f * s).dp
+                    ),
+                    color = pillSecondaryColor
+                ) {
+                    Text(
+                        text = monthDay,
+                        fontSize = (effSp * 0.80f).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                        modifier = Modifier.padding(horizontal = (6.5f * s).dp, vertical = (2.5f * s).dp),
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderDateStyle.DAY_CIRCLE_BADGE -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((5.5f * s).dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillPrimaryColor,
+                    modifier = Modifier.size((if (isPreview) 20f else 21f * s).dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = dayNumber,
+                            fontSize = (effSp * 0.76f).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = pillPrimaryTextColor,
+                            style = compactStyle.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+                Text(
+                    text = "$shortWeekday · $shortMonth",
+                    fontSize = effSp.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    maxLines = 1,
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.RIBBON_FLAG -> {
+            Surface(
+                modifier = modifier,
+                shape = RoundedCornerShape(
+                    topStart = (12f * s).dp,
+                    bottomStart = (12f * s).dp,
+                    topEnd = (4f * s).dp,
+                    bottomEnd = (4f * s).dp
+                ),
+                color = pillSecondaryColor
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = (7.5f * s).dp,
+                        end = (7f * s).dp,
+                        top = (3f * s).dp,
+                        bottom = (3f * s).dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((4.5f * s).dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width((2.5f * s).dp)
+                            .height((effSp * 0.90f).dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Text(
+                        text = shortWeekday,
+                        fontSize = (effSp * 0.85f).sp,
+                        fontWeight = FontWeight.Medium,
+                        color = textColor.copy(alpha = 0.80f),
+                        style = compactStyle
+                    )
+                    Text(
+                        text = monthDay.uppercase(locale),
+                        fontSize = (effSp * 0.86f).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        maxLines = 1,
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderDateStyle.DOT_MATRIX_CHIP -> {
+            Surface(
+                modifier = modifier,
+                shape = CircleShape,
+                color = Color.Transparent,
+                border = BorderStroke((1.0f * s).dp, textColor.copy(alpha = 0.28f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = (7.5f * s).dp, vertical = (2.8f * s).dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size((8f * s).dp)
+                            .clip(CircleShape)
+                            .background(accentColor.copy(alpha = 0.24f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size((4f * s).dp)
+                                .clip(CircleShape)
+                                .background(accentColor)
+                        )
+                    }
+                    Text(
+                        text = shortDate,
+                        fontSize = (effSp * 0.86f).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                        maxLines = 1,
+                        style = compactStyle
+                    )
+                }
+            }
+        }
+
+        HeaderDateStyle.STAMP_POSTAL -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape((5f * s).dp),
+                    color = Color.Transparent,
+                    border = BorderStroke((1.0f * s).dp, accentColor.copy(alpha = 0.80f))
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .background(pillPrimaryColor)
+                                .padding(horizontal = (5f * s).dp, vertical = (2f * s).dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = shortMonth.uppercase(locale),
+                                fontSize = (effSp * 0.68f).sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = pillPrimaryTextColor,
+                                style = compactStyle
+                            )
+                        }
+                        Text(
+                            text = dayNumber,
+                            fontSize = (effSp * 0.80f).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            modifier = Modifier.padding(horizontal = (5f * s).dp, vertical = (2f * s).dp),
+                            style = compactStyle.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+                Text(
+                    text = shortWeekday.uppercase(locale),
+                    fontSize = (effSp * 0.78f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor.copy(alpha = 0.78f),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.UNDERLINE_DATE -> {
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy((2.5f * s).dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((4f * s).dp)
+                ) {
+                    Text(
+                        text = shortWeekday,
+                        fontSize = (effSp * 0.92f).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        style = compactStyle
+                    )
+                    Text(
+                        text = monthDay,
+                        fontSize = (effSp * 0.94f).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                        maxLines = 1,
+                        style = compactStyle
+                    )
+                }
+                Row(
+                    modifier = Modifier.width((if (isPreview) 52f else 58f * s).dp),
+                    horizontalArrangement = Arrangement.spacedBy((2f * s).dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.65f)
+                            .height((2.2f * s).dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.35f)
+                            .height((2.2f * s).dp)
+                            .clip(CircleShape)
+                            .background(textColor.copy(alpha = 0.24f))
+                    )
+                }
+            }
+        }
+
+        HeaderDateStyle.ORDINAL_SERIF -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy((1.5f * s).dp)
+            ) {
+                Text(
+                    text = "$shortWeekday, $shortMonth ",
+                    fontSize = (effSp * 0.94f).sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor.copy(alpha = 0.90f),
+                    maxLines = 1,
+                    style = compactStyle
+                )
+                Text(
+                    text = dayNumber,
+                    fontSize = (effSp * 0.96f).sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    style = compactStyle
+                )
+                Text(
+                    text = ordinalSuffix,
+                    fontSize = (effSp * 0.64f).sp,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    modifier = Modifier.padding(top = (1f * s).dp),
+                    style = compactStyle
+                )
+            }
+        }
+
+        HeaderDateStyle.WEEK_PROGRESS -> {
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy((3f * s).dp)
+            ) {
+                Text(
+                    text = shortDate,
+                    fontSize = (effSp * 0.92f).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    maxLines = 1,
+                    style = compactStyle
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy((2f * s).dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (dayIdx in 0 until 7) {
+                        val isToday = dayIdx == weekDayIndexZeroMon
+                        Box(
+                            modifier = Modifier
+                                .width((if (isToday) 12f else 6.5f * s).dp)
+                                .height((2.4f * s).dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isToday) accentColor
+                                    else if (dayIdx < weekDayIndexZeroMon) textColor.copy(alpha = 0.42f)
+                                    else textColor.copy(alpha = 0.16f)
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -6223,9 +8714,9 @@ fun UnifiedQsPanel(
                         val editButtonPosition by PanelPreferences.editButtonPosition.collectAsState()
                         val showEditPencil = editButtonPosition != com.example.data.EditButtonPosition.NONE
 
-                        val currentDate = remember {
-                            SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
-                        }
+                        val dateStyleOreo by PanelPreferences.headerDateStyle.collectAsState()
+                        val dateSizeScaleOreo by PanelPreferences.headerDateSizeScale.collectAsState()
+                        val oreoNow = remember { Date() }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -6234,6 +8725,7 @@ fun UnifiedQsPanel(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             if (showDate) {
+                                val resolvedOreoDateColor = if (dateBgEnabled) statusBadgeContentColor else subheaderTextColor
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -6253,11 +8745,17 @@ fun UnifiedQsPanel(
                                             onClosePanel()
                                         }
                                 ) {
-                                    Text(
-                                        text = currentDate,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (dateBgEnabled) statusBadgeContentColor else subheaderTextColor
+                                    HeaderDateDisplay(
+                                        date = oreoNow,
+                                        style = dateStyleOreo,
+                                        textColor = resolvedOreoDateColor,
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        pillPrimaryColor = MaterialTheme.colorScheme.primary,
+                                        pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                                        pillSecondaryColor = resolvedOreoDateColor.copy(alpha = 0.16f),
+                                        baseFontSize = 13.sp,
+                                        baseFontWeight = FontWeight.Bold,
+                                        sizeScale = dateSizeScaleOreo
                                     )
                                 }
                             } else {
@@ -6703,10 +9201,9 @@ fun UnifiedQsPanel(
                                 ) {
                                     val textColor = if (isDark) Color.LightGray.copy(alpha = 0.9f) else Color(0xFF333333)
                                     if (isQqsDate) {
-                                        val currentDate = remember {
-                                            val sdf = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-                                            sdf.format(Date())
-                                        }
+                                        val dateStyleTop by PanelPreferences.headerDateStyle.collectAsState()
+                                        val dateSizeScaleTop by PanelPreferences.headerDateSizeScale.collectAsState()
+                                        val topDateNow = remember { Date() }
                                         val resolvedDateColor = if (dateBgEnabled) statusBadgeContentColor else textColor
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -6730,17 +9227,28 @@ fun UnifiedQsPanel(
                                                     }
                                                 )
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarToday,
-                                                contentDescription = "Date",
-                                                tint = resolvedDateColor,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = currentDate,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = resolvedDateColor
+                                            if (dateStyleTop != HeaderDateStyle.CALENDAR_CHIP &&
+                                                dateStyleTop != HeaderDateStyle.DAY_CIRCLE_BADGE &&
+                                                dateStyleTop != HeaderDateStyle.STAMP_POSTAL
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CalendarToday,
+                                                    contentDescription = "Date",
+                                                    tint = resolvedDateColor,
+                                                    modifier = Modifier.size((13f * dateSizeScaleTop.coerceIn(0.65f, 1.50f)).dp)
+                                                )
+                                            }
+                                            HeaderDateDisplay(
+                                                date = topDateNow,
+                                                style = dateStyleTop,
+                                                textColor = resolvedDateColor,
+                                                accentColor = MaterialTheme.colorScheme.primary,
+                                                pillPrimaryColor = MaterialTheme.colorScheme.primary,
+                                                pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                                                pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
+                                                baseFontSize = 13.sp,
+                                                baseFontWeight = FontWeight.SemiBold,
+                                                sizeScale = dateSizeScaleTop
                                             )
                                         }
                                         if (showInlineCarrier && !dateBgEnabled && !carrierBgEnabled) {
@@ -7780,16 +10288,17 @@ fun UnifiedQsPanel(
             AnimatedVisibility(
                 visible = isNotificationsVisible,
                 enter = fadeIn(animationSpec = tween(220)) + expandVertically(
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f)
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
+                    clip = false
                 ),
                 exit = fadeOut(animationSpec = tween(180)) + shrinkVertically(
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f)
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
+                    clip = false
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (isNotificationsVisible) Modifier.weight(1f, fill = true) else Modifier)
                     .then(if (isAndroidMarshmallowStyle && !isFullQs) Modifier.padding(top = 8.dp) else Modifier)
-                    .clipToBounds()
             ) {
                 notificationsContent()
             }
@@ -8037,14 +10546,13 @@ fun NotificationsCard(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clipToBounds()
             .testTag("notifications_card")
     ) {
         AndroidView(
             factory = { ctx ->
                 com.example.ui.notification.NotificationListView(ctx).apply {
-                    clipChildren = true
-                    clipToPadding = true
+                    clipChildren = false
+                    clipToPadding = false
                     this.composeHostView = hostView
                     this.onNotificationBlurRegionsChanged = onNotificationBlurRegionsChanged
                     this.setBlurRegionReportingEnabled(reportPerNotifBlur)
@@ -8064,8 +10572,8 @@ fun NotificationsCard(
                 val _catSync = Triple(categorySortingEnabled, customCategories, categoryExpandedStates)
                 val _glassSync = Triple(enableNotificationBlur, isLiquidGlass, glassRefractionSensitivity)
                 val _glassExtraSync = glassBevelSensitivity to notificationTransparency
-                view.clipChildren = true
-                view.clipToPadding = true
+                view.clipChildren = false
+                view.clipToPadding = false
                 view.composeHostView = hostView
                 view.onNotificationBlurRegionsChanged = onNotificationBlurRegionsChanged
                 view.setBlurRegionReportingEnabled(reportPerNotifBlur)
@@ -8083,13 +10591,12 @@ fun NotificationsCard(
                     isPermissionGranted = isPermissionGranted,
                     isDark = isDark,
                     primaryColor = primaryColor,
-                    panelCardBackgroundColor = if (enableContainerBlur) resolvedNotifBgColor.toArgb() else notifBgColorInt,
+                    panelCardBackgroundColor = if (enableContainerBlur || notificationTransparency > 0f) resolvedNotifBgColor.toArgb() else notifBgColorInt,
                     mediaSessions = activeMediaSessions
                 )
             },
             modifier = Modifier
                 .fillMaxSize()
-                .clipToBounds()
         )
     }
 }
@@ -9992,6 +12499,9 @@ fun BlurredContainerCard(
 
     val shadowModifier = if (enablePanelShadows && panelShadowElevation > 0f) {
         Modifier
+            .graphicsLayer {
+                clip = false
+            }
             .drawBehind {
                 val elevationPx = panelShadowElevation.dp.toPx()
                 if (elevationPx <= 0.5f || size.width <= 0f || size.height <= 0f) return@drawBehind
@@ -10039,9 +12549,6 @@ fun BlurredContainerCard(
                     canvas.drawOutline(outline = outline, paint = paint)
                     canvas.restore()
                 }
-            }
-            .graphicsLayer {
-                clip = false
             }
     } else {
         Modifier

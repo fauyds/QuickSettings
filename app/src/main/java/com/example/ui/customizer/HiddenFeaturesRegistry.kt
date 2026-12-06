@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BorderStyle
 import androidx.compose.material.icons.filled.BrightnessHigh
@@ -161,8 +162,11 @@ object HiddenFeatureCatalog {
         "custom_header_monet_gradient_card" to CardMeta("Header Monet Gradient", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_MONET_GRADIENT.id),
         "element_colors_preference_card" to CardMeta("Per-Element Accent Colors", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens, FavoriteFeature.DESIGN_ELEMENT_COLORS.id),
         "header_status_background_card" to CardMeta("Header & Status Backgrounds", CustomizeCategory.QS_DESIGN, Icons.Default.RoundedCorner, FavoriteFeature.DESIGN_HEADER_STATUS_BACKGROUNDS.id),
+        "header_clock_design_card" to CardMeta("Header Clock Style", CustomizeCategory.QS_DESIGN, Icons.Default.Timer, FavoriteFeature.DESIGN_HEADER_CLOCK.id),
+        "header_date_design_card" to CardMeta("Header Date Style", CustomizeCategory.QS_DESIGN, Icons.Default.CalendarToday, FavoriteFeature.DESIGN_HEADER_DATE.id),
         "footer_icon_background_card" to CardMeta("Footer Icon Backgrounds", CustomizeCategory.QS_DESIGN, Icons.Default.CropSquare, FavoriteFeature.DESIGN_FOOTER_ICON_BACKGROUNDS.id),
         "frosted_glass_panel_card" to CardMeta("Glass Backdrop Effect", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_FROSTED_GLASS.id),
+        "container_transparency_card" to CardMeta("QS & Notification Transparency", CustomizeCategory.QS_DESIGN, Icons.Default.Layers, FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY.id),
         "header_complication_tiles_card" to CardMeta("Complication QS Tiles", CustomizeCategory.QS_DESIGN, Icons.Default.Apps),
         "move_brightness_bottom_card" to CardMeta("Move Brightness to Bottom", CustomizeCategory.QS_DESIGN, Icons.Default.Tune, FavoriteFeature.DESIGN_BRIGHTNESS_BOTTOM.id),
         "brightness_in_qqs_card" to CardMeta("Brightness Slider in QQS", CustomizeCategory.QS_DESIGN, Icons.Default.Tune, FavoriteFeature.DESIGN_BRIGHTNESS_QQS.id),
@@ -266,6 +270,9 @@ object HiddenFeatureCatalog {
         if (cardId == "frosted_glass_panel_card" && !com.example.ui.overlay.isAndroid16FrostedGlassSupported()) {
             return true
         }
+        if (cardId == "container_transparency_card" && com.example.ui.overlay.isAndroid16FrostedGlassSupported()) {
+            return true
+        }
         if (hiddenIds.contains(cardId)) return true
         val aliases = cardAliases[cardId]
         if (aliases != null && aliases.any { hiddenIds.contains(it) }) return true
@@ -280,6 +287,9 @@ object HiddenFeatureCatalog {
 
     fun isSearchFeatureHidden(feature: FavoriteFeature, hiddenIds: List<String>): Boolean {
         if (feature == FavoriteFeature.DESIGN_FROSTED_GLASS && !com.example.ui.overlay.isAndroid16FrostedGlassSupported()) {
+            return true
+        }
+        if (feature == FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY && com.example.ui.overlay.isAndroid16FrostedGlassSupported()) {
             return true
         }
         if (hiddenIds.contains(feature.id)) return true

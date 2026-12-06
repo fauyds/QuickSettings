@@ -524,7 +524,7 @@ class NotificationAdapter(
             } else {
                 customCardBackgroundColor ?: MonetThemeHelper.getCardBackground(context, isDark)
             }
-            val cardBg = if (enableContainerBlur) {
+            val cardBg = if (enableContainerBlur || notificationTransparency > 0f) {
                 ColorUtils.setAlphaComponent(rawCardBg, (frostedAlpha * 255).toInt())
             } else {
                 rawCardBg
@@ -576,6 +576,10 @@ class NotificationAdapter(
             )
             flRoot.elevation = 0f
             flRoot.translationY = 0f
+            flRoot.clipChildren = false
+            flRoot.clipToPadding = false
+            flRoot.clipToOutline = false
+            flRoot.outlineProvider = null
 
             val lp = flRoot.layoutParams as? ViewGroup.MarginLayoutParams
             if (lp != null) {
@@ -672,8 +676,12 @@ class NotificationAdapter(
 
             llFooterRoot.clipChildren = false
             llFooterRoot.clipToPadding = false
+            llFooterRoot.clipToOutline = false
+            llFooterRoot.outlineProvider = null
             btnClearAll.clipChildren = false
             btnClearAll.clipToPadding = false
+            btnClearAll.clipToOutline = false
+            btnClearAll.outlineProvider = null
 
             if (!useFab) {
                 // When FAB button is disabled: "Clear All" button remains on right side anyway
@@ -930,7 +938,7 @@ class NotificationAdapter(
                 rawCardBgColorInt = fallbackBg
                 accentColorInt = fallbackAccent
             }
-            val cardBgColorInt = if (enableContainerBlur) {
+            val cardBgColorInt = if (enableContainerBlur || notificationTransparency > 0f) {
                 ColorUtils.setAlphaComponent(rawCardBgColorInt, (frostedAlpha * 255).toInt())
             } else {
                 rawCardBgColorInt
@@ -1388,7 +1396,7 @@ class NotificationAdapter(
             } else {
                 customCardBackgroundColor ?: MonetThemeHelper.getCardBackground(context, isDarkTheme)
             }
-            val cardBg = if (enableContainerBlur) {
+            val cardBg = if (enableContainerBlur || notificationTransparency > 0f) {
                 ColorUtils.setAlphaComponent(rawCardBg, (frostedAlpha * 255).toInt())
             } else {
                 rawCardBg
@@ -1597,7 +1605,7 @@ class NotificationAdapter(
             } else {
                 customCardBackgroundColor ?: MonetThemeHelper.getCardBackground(context, isDark)
             }
-            val cardBg = if (enableContainerBlur) {
+            val cardBg = if (enableContainerBlur || notificationTransparency > 0f) {
                 ColorUtils.setAlphaComponent(rawCardBg, (frostedAlpha * 255).toInt())
             } else {
                 rawCardBg

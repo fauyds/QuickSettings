@@ -179,6 +179,28 @@ class ShadowOutlineDrawable(
         shadowPaint.colorFilter = colorFilter
     }
 
+    private val cachedDirtyBounds = Rect()
+
+    override fun getDirtyBounds(): Rect {
+        val b = bounds
+        if (elevation <= 0.2f || b.width() <= 0 || b.height() <= 0) {
+            return super.getDirtyBounds()
+        }
+        val density = if (cachedDensity > 0f) cachedDensity else 2.625f
+        val elevationPx = elevation * density
+        val userOffsetPx = (customOffsetY ?: 0f) * density
+        val blurPad = kotlin.math.ceil(elevationPx * 2.4f).toInt()
+        val offsetTopExtra = kotlin.math.ceil(maxOf(0f, -(userOffsetPx + elevationPx * 0.15f))).toInt()
+        val offsetBottomExtra = kotlin.math.ceil(maxOf(0f, userOffsetPx + elevationPx * 0.65f)).toInt()
+        cachedDirtyBounds.set(
+            b.left - blurPad,
+            b.top - blurPad - offsetTopExtra,
+            b.right + blurPad,
+            b.bottom + blurPad + offsetBottomExtra
+        )
+        return cachedDirtyBounds
+    }
+
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
@@ -220,6 +242,8 @@ object CustomShadowHelper {
         glassBevelSensitivity: Float = PanelPreferences.glassBevelSensitivity.value
     ) {
         view.elevation = 0f
+        view.clipToOutline = false
+        view.outlineProvider = null
         val density = view.resources.displayMetrics.density
         ShadowOutlineDrawable.cachedDensity = density
 

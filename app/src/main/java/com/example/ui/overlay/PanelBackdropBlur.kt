@@ -1558,11 +1558,12 @@ fun frostedContainerColor(
     isDark: Boolean,
     transparency: Float? = null
 ): Color {
-    if (!enableBlur) return baseColor
     val frostedAlpha = if (transparency != null) {
         (1f - transparency.coerceIn(0f, 0.95f))
-    } else {
+    } else if (enableBlur) {
         if (isDark) 0.56f else 0.68f
+    } else {
+        baseColor.alpha
     }
     return baseColor.copy(alpha = frostedAlpha)
 }

@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.Build
@@ -588,6 +589,22 @@ enum class FavoriteFeature(
         icon = Icons.Default.RoundedCorner,
         keywords = "date battery clock carrier pill background corner"
     ),
+    DESIGN_HEADER_CLOCK(
+        id = "design_header_clock",
+        title = "Header Clock Style",
+        category = CustomizeCategory.QS_DESIGN,
+        description = "Choose from 28 digital, capsule, display, and analog clock styles across categorized 2x2 tabs, pair digital time with analog, and adjust clock size",
+        icon = Icons.Default.Timer,
+        keywords = "clock time style size scale font tabs header editorial split pills stacked terminal underline dual tone outline solid inset meridian dual frame capsule tall stack slash serif badge analog dial swiss rail squircle chronograph bauhaus diver octagon orbit skeleton dress compass analog digital pair date distance spacing gap"
+    ),
+    DESIGN_HEADER_DATE(
+        id = "design_header_date",
+        title = "Header Date Style",
+        category = CustomizeCategory.QS_DESIGN,
+        description = "Choose from 20 typographic, badge, compact, and journal date styles across categorized 2x2 tabs, adjust date size, and set distance from clock",
+        icon = Icons.Default.CalendarToday,
+        keywords = "date calendar day header style size scale distance spacing gap clock font tabs badge card editorial micro caps tabular numeric split pill outline iso mono slash stacked stamp underline ordinal week bar ribbon circle"
+    ),
     DESIGN_FOOTER_ICON_BACKGROUNDS(
         id = "design_footer_icon_backgrounds",
         title = "Footer Icon Backgrounds",
@@ -603,6 +620,14 @@ enum class FavoriteFeature(
         description = "Choose between Frosted Glass blur or optical Liquid Glass refraction for QS panels, notifications, and surface cards",
         icon = Icons.Default.AutoAwesome,
         keywords = "frosted liquid glass blur refraction bevel edge dispersion container backdrop translucent qs notification transparency sensitivity radius qs qqs only grid ribbed hex hammer voronoi chevron wavy diamond scales louvre plasma octagon scan tile curvature hammer depth shard tilt chevron width facet depth crossed cut scallop curve prism ramp molten warp raster shift style"
+    ),
+    DESIGN_CONTAINER_TRANSPARENCY(
+        id = "design_container_transparency",
+        title = "QS & Notification Transparency",
+        category = CustomizeCategory.QS_DESIGN,
+        description = "Adjust Quick Settings and notification card transparency levels independently",
+        icon = Icons.Default.Layers,
+        keywords = "transparency translucent opacity qs notification container alpha"
     ),
     DESIGN_BRIGHTNESS_BOTTOM(
         id = "design_brightness_bottom",

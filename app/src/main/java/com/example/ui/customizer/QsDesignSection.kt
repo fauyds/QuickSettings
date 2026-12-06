@@ -64,8 +64,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.example.data.PanelPreferences
 import com.example.data.GlassBackdropMode
+import com.example.data.HeaderClockCategory
+import com.example.data.HeaderClockStyle
+import com.example.data.HeaderDateCategory
+import com.example.data.HeaderDateStyle
 import com.example.data.RefractionStyle
 import com.example.data.ProgressBarStyle
 import com.example.data.QsPageIndicatorStyle
@@ -74,6 +83,8 @@ import com.example.data.TileShape
 import com.example.data.ClearAllFabPosition
 import com.example.data.ClearAllFabShape
 import com.example.data.ClearAllFabIcon
+import com.example.ui.overlay.HeaderClockDisplay
+import com.example.ui.overlay.HeaderDateDisplay
 import com.example.ui.overlay.isAndroid16FrostedGlassSupported
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -125,7 +136,9 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.RoundedCorner
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Layers
 import com.example.data.ComplicationCommandRepository
@@ -5000,19 +5013,10 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                     var transparencyExpanded by rememberSaveable { mutableStateOf(true) }
 
                     AnimatedVisibility(
-                        visible = glassMode != GlassBackdropMode.OFF,
+                        visible = glassMode == GlassBackdropMode.LIQUID,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            AnimatedVisibility(
-                                visible = glassMode == GlassBackdropMode.LIQUID,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically()
-                            ) {
                                 // Refraction Style Selector Grid (Liquid + 13 patterned optical styles)
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
@@ -5113,13 +5117,18 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                             }
 
                             val hasLiquidControls = glassMode == GlassBackdropMode.LIQUID
+                            val hasBlurControls = glassMode != GlassBackdropMode.OFF
                             val refractionCardShape = ExpressiveCardShapes.TopCard
                             val blurCardShape = if (hasLiquidControls) {
                                 ExpressiveCardShapes.CenterCard
                             } else {
                                 ExpressiveCardShapes.TopCard
                             }
-                            val transparencyCardShape = ExpressiveCardShapes.BottomCard
+                            val transparencyCardShape = if (!hasBlurControls) {
+                                ExpressiveCardShapes.SingleCard
+                            } else {
+                                ExpressiveCardShapes.BottomCard
+                            }
 
                             // Grouped expandable/collapsible slider cards (4dp spacing, 16dp outer / 4dp inner corners)
                             Column(
@@ -5445,84 +5454,90 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                     }
                                 }
 
-                                // Blur Sensitivity Card
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(blurCardShape)
-                                        .background(ExpressiveTheme.colors.nestedElementSurface)
-                                        .testTag("frosted_glass_blur_sensitivity_card")
+                                AnimatedVisibility(
+                                    visible = hasBlurControls,
+                                    enter = fadeIn() + expandVertically(),
+                                    exit = fadeOut() + shrinkVertically()
                                 ) {
-                                    Row(
+                                    // Blur Sensitivity Card
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .clickable { blurSensitivityExpanded = !blurSensitivityExpanded }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                                            .testTag("frosted_glass_blur_sensitivity_header"),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .clip(blurCardShape)
+                                            .background(ExpressiveTheme.colors.nestedElementSurface)
+                                            .testTag("frosted_glass_blur_sensitivity_card")
                                     ) {
-                                        SettingsTitleDescription(
-                                            title = "Blur Sensitivity",
-                                            description = "Backdrop blur intensity (0% – 100%)",
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 8.dp),
-                                            titleFontSize = 13.sp,
-                                            descriptionFontSize = 11.sp
-                                        )
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "$blurPercent%",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.testTag("frosted_glass_blur_sensitivity_value")
-                                            )
-                                            Icon(
-                                                imageVector = if (blurSensitivityExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                contentDescription = if (blurSensitivityExpanded) {
-                                                    "Collapse blur sensitivity"
-                                                } else {
-                                                    "Expand blur sensitivity"
-                                                },
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-
-                                    AnimatedVisibility(
-                                        visible = blurSensitivityExpanded,
-                                        enter = fadeIn() + expandVertically(),
-                                        exit = fadeOut() + shrinkVertically()
-                                    ) {
-                                        Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                                                .heightIn(min = 48.dp)
+                                                .clickable { blurSensitivityExpanded = !blurSensitivityExpanded }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .testTag("frosted_glass_blur_sensitivity_header"),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Slider(
-                                                value = blurPercent.toFloat(),
-                                                onValueChange = {
-                                                    PanelPreferences.setContainerBlurRadiusDp(
-                                                        context,
-                                                        (kotlin.math.round(it).coerceIn(0f, 100f) / 100f) * 60f
-                                                    )
-                                                },
-                                                valueRange = 0f..100f,
+                                            SettingsTitleDescription(
+                                                title = "Blur Sensitivity",
+                                                description = "Backdrop blur intensity (0% – 100%)",
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(end = 8.dp),
+                                                titleFontSize = 13.sp,
+                                                descriptionFontSize = 11.sp
+                                            )
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "$blurPercent%",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.testTag("frosted_glass_blur_sensitivity_value")
+                                                )
+                                                Icon(
+                                                    imageVector = if (blurSensitivityExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                    contentDescription = if (blurSensitivityExpanded) {
+                                                        "Collapse blur sensitivity"
+                                                    } else {
+                                                        "Expand blur sensitivity"
+                                                    },
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+
+                                        AnimatedVisibility(
+                                            visible = blurSensitivityExpanded,
+                                            enter = fadeIn() + expandVertically(),
+                                            exit = fadeOut() + shrinkVertically()
+                                        ) {
+                                            Column(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .testTag("frosted_glass_blur_sensitivity_slider"),
-                                                colors = SliderDefaults.colors(
-                                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                                            ) {
+                                                Slider(
+                                                    value = blurPercent.toFloat(),
+                                                    onValueChange = {
+                                                        PanelPreferences.setContainerBlurRadiusDp(
+                                                            context,
+                                                            (kotlin.math.round(it).coerceIn(0f, 100f) / 100f) * 60f
+                                                        )
+                                                    },
+                                                    valueRange = 0f..100f,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("frosted_glass_blur_sensitivity_slider"),
+                                                    colors = SliderDefaults.colors(
+                                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                                    )
                                                 )
-                                            )
+                                            }
                                         }
                                     }
                                 }
@@ -5678,68 +5693,8 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                 }
                             }
 
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                SettingsTitleDescription(
-                                    title = "Blur Behind QS/QQS Only",
-                                    description = "Keep the rest of the screen sharp and apply blur only directly underneath the QS/QQS panel.",
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 12.dp),
-                                    titleFontSize = 13.sp,
-                                    titleFontWeight = FontWeight.Medium,
-                                    descriptionFontSize = 11.5.sp
-                                )
-                                Switch(
-                                    checked = blurOnlyBehindQsCard,
-                                    onCheckedChange = { PanelPreferences.setBlurOnlyBehindQsCard(context, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier.testTag("frosted_glass_qs_only_toggle")
-                                )
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                SettingsTitleDescription(
-                                    title = "Optimize Glass & Blur",
-                                    description = "Performance mode — downscale blur passes, skip zero blur, and cache static frames to reduce GPU load.",
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 12.dp),
-                                    titleFontSize = 13.sp,
-                                    titleFontWeight = FontWeight.Medium,
-                                    descriptionFontSize = 11.5.sp
-                                )
-                                Switch(
-                                    checked = glassPerformanceMode,
-                                    onCheckedChange = { PanelPreferences.setGlassPerformanceMode(context, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier.testTag("glass_performance_mode_toggle")
-                                )
-                            }
-
                             AnimatedVisibility(
-                                visible = glassMode == GlassBackdropMode.LIQUID || blurOnlyBehindQsCard,
+                                visible = hasBlurControls,
                                 enter = fadeIn() + expandVertically(),
                                 exit = fadeOut() + shrinkVertically()
                             ) {
@@ -5755,12 +5710,8 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         SettingsTitleDescription(
-                                            title = "Notification Card Blur",
-                                            description = if (glassMode == GlassBackdropMode.LIQUID) {
-                                                "Apply optical liquid glass refraction and bounded blur behind individual notification cards."
-                                            } else {
-                                                "Apply frosted glass and bounded backdrop blur directly behind individual notification cards."
-                                            },
+                                            title = "Blur Behind QS/QQS Only",
+                                            description = "Keep the rest of the screen sharp and apply blur only directly underneath the QS/QQS panel.",
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .padding(end = 12.dp),
@@ -5769,24 +5720,548 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                             descriptionFontSize = 11.5.sp
                                         )
                                         Switch(
-                                            checked = notificationBlurEnabled,
-                                            onCheckedChange = { PanelPreferences.setEnableNotificationBlur(context, it) },
+                                            checked = blurOnlyBehindQsCard,
+                                            onCheckedChange = { PanelPreferences.setBlurOnlyBehindQsCard(context, it) },
                                             colors = SwitchDefaults.colors(
                                                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                                                 uncheckedThumbColor = MaterialTheme.colorScheme.outline,
                                                 uncheckedTrackColor = MaterialTheme.colorScheme.surface
                                             ),
-                                            modifier = Modifier.testTag("notification_card_blur_toggle")
+                                            modifier = Modifier.testTag("frosted_glass_qs_only_toggle")
                                         )
                                     }
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        SettingsTitleDescription(
+                                            title = "Optimize Glass & Blur",
+                                            description = "Performance mode — downscale blur passes, skip zero blur, and cache static frames to reduce GPU load.",
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 12.dp),
+                                            titleFontSize = 13.sp,
+                                            titleFontWeight = FontWeight.Medium,
+                                            descriptionFontSize = 11.5.sp
+                                        )
+                                        Switch(
+                                            checked = glassPerformanceMode,
+                                            onCheckedChange = { PanelPreferences.setGlassPerformanceMode(context, it) },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                                            ),
+                                            modifier = Modifier.testTag("glass_performance_mode_toggle")
+                                        )
+                                    }
+
+                                    AnimatedVisibility(
+                                        visible = glassMode == GlassBackdropMode.LIQUID || blurOnlyBehindQsCard,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                SettingsTitleDescription(
+                                                    title = "Notification Card Blur",
+                                                    description = if (glassMode == GlassBackdropMode.LIQUID) {
+                                                        "Apply optical liquid glass refraction and bounded blur behind individual notification cards."
+                                                    } else {
+                                                        "Apply frosted glass and bounded backdrop blur directly behind individual notification cards."
+                                                    },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(end = 12.dp),
+                                                    titleFontSize = 13.sp,
+                                                    titleFontWeight = FontWeight.Medium,
+                                                    descriptionFontSize = 11.5.sp
+                                                )
+                                                Switch(
+                                                    checked = notificationBlurEnabled,
+                                                    onCheckedChange = { PanelPreferences.setEnableNotificationBlur(context, it) },
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                                                    ),
+                                                    modifier = Modifier.testTag("notification_card_blur_toggle")
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
+                            }
+                    }
+                }
+            }
+        }
+    }
+
+    val containerTransparencyCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        if (!isAndroid16FrostedGlassSupported()) {
+            PinnableCardWrapper("container_transparency_card", CustomizeCategory.QS_DESIGN, "QS & Notification Transparency") {
+                SettingsCard(
+                    shape = shape,
+                    modifier = Modifier.testTag("container_transparency_card")
+                ) {
+                    val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
+                    val notificationTransparency by PanelPreferences.notificationTransparency.collectAsState()
+                    val qsTransparencyPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
+                    val notificationTransparencyPercent = kotlin.math.round(notificationTransparency * 100f).toInt().coerceIn(0, 95)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Layers,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "QS & Notification Transparency",
+                                description = "Adjust transparency for QS containers and notification cards independently (0% – 95%).",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(ExpressiveCardShapes.SingleCard)
+                                .background(ExpressiveTheme.colors.nestedElementSurface)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SettingsTitleDescription(
+                                        title = "QS Transparency",
+                                        description = "Quick Settings panel, header, and control container see-through (0% – 95%)",
+                                        modifier = Modifier.weight(1f),
+                                        titleFontSize = 13.sp,
+                                        descriptionFontSize = 11.sp
+                                    )
+                                    Text(
+                                        text = "$qsTransparencyPercent%",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.testTag("qs_transparency_value")
+                                    )
+                                }
+                                Slider(
+                                    value = qsTransparencyPercent.toFloat(),
+                                    onValueChange = {
+                                        PanelPreferences.setQsTransparency(
+                                            context,
+                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                        )
+                                    },
+                                    valueRange = 0f..95f,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("qs_transparency_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                    )
+                                )
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SettingsTitleDescription(
+                                        title = "Notification Transparency",
+                                        description = "Notification cards and shade media see-through (0% – 95%)",
+                                        modifier = Modifier.weight(1f),
+                                        titleFontSize = 13.sp,
+                                        descriptionFontSize = 11.sp
+                                    )
+                                    Text(
+                                        text = "$notificationTransparencyPercent%",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.testTag("notification_transparency_value")
+                                    )
+                                }
+                                Slider(
+                                    value = notificationTransparencyPercent.toFloat(),
+                                    onValueChange = {
+                                        PanelPreferences.setNotificationTransparency(
+                                            context,
+                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                        )
+                                    },
+                                    valueRange = 0f..95f,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("notification_transparency_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                    )
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    val headerClockDesignCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("header_clock_design_card", CustomizeCategory.QS_DESIGN, "Header Clock Style") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("header_clock_design_card")
+            ) {
+                val clockStyle by PanelPreferences.headerClockStyle.collectAsState()
+                val clockSizeScale by PanelPreferences.headerClockSizeScale.collectAsState()
+                val analogShowDigital by PanelPreferences.headerAnalogShowDigital.collectAsState()
+                val clockSizePercent = Math.round(clockSizeScale * 100f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Timer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Header Clock Style",
+                            description = "Choose a layout and typography design for the Quick Settings header clock.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    TabbedHeaderClockChooser(
+                        selectedStyle = clockStyle,
+                        onSelectStyle = { PanelPreferences.setHeaderClockStyle(context, it) },
+                        tabTagPrefix = "header_clock_tab",
+                        pagerTag = "header_clock_pager",
+                        itemTagPrefix = "header_clock_style",
+                        showDigitalWithAnalog = analogShowDigital
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsTitleDescription(
+                            title = "Digital Time With Analog",
+                            description = "Show digital time alongside analog clock dials.",
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            titleFontSize = 13.sp,
+                            descriptionFontSize = 11.5.sp
+                        )
+                        Switch(
+                            checked = analogShowDigital,
+                            onCheckedChange = { PanelPreferences.setHeaderAnalogShowDigital(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("header_analog_show_digital_switch")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Header Clock Size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (clockSizePercent != 100) {
+                                    TextButton(
+                                        onClick = { PanelPreferences.setHeaderClockSizeScale(context, 1.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$clockSizePercent%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = clockSizeScale,
+                            onValueChange = { PanelPreferences.setHeaderClockSizeScale(context, it) },
+                            valueRange = 0.65f..1.50f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("header_clock_size_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val headerDateDesignCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("header_date_design_card", CustomizeCategory.QS_DESIGN, "Header Date Style") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("header_date_design_card")
+            ) {
+                val dateStyle by PanelPreferences.headerDateStyle.collectAsState()
+                val dateSizeScale by PanelPreferences.headerDateSizeScale.collectAsState()
+                val clockDateSpacing by PanelPreferences.headerClockDateSpacingDp.collectAsState()
+                val dateSizePercent = Math.round(dateSizeScale * 100f)
+                val clockDateSpacingInt = Math.round(clockDateSpacing)
+                val previewDate = remember {
+                    java.util.Calendar.getInstance().apply {
+                        set(2026, java.util.Calendar.DECEMBER, 3, 12, 35, 0)
+                    }.time
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarToday,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Header Date Style",
+                            description = "Choose how the date renders and scale its size in your Quick Settings header.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    TabbedHeaderDateChooser(
+                        selectedStyle = dateStyle,
+                        onSelectStyle = { PanelPreferences.setHeaderDateStyle(context, it) },
+                        previewDate = previewDate,
+                        tabTagPrefix = "header_date_tab",
+                        pagerTag = "header_date_pager",
+                        itemTagPrefix = "header_date_style"
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Header Date Size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (dateSizePercent != 100) {
+                                    TextButton(
+                                        onClick = { PanelPreferences.setHeaderDateSizeScale(context, 1.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$dateSizePercent%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = dateSizeScale,
+                            onValueChange = { PanelPreferences.setHeaderDateSizeScale(context, it) },
+                            valueRange = 0.65f..1.50f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("header_date_size_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Date & Clock Distance",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (clockDateSpacingInt != 4) {
+                                    TextButton(
+                                        onClick = { PanelPreferences.setHeaderClockDateSpacingDp(context, 4.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$clockDateSpacingInt dp",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = clockDateSpacing,
+                            onValueChange = { PanelPreferences.setHeaderClockDateSpacingDp(context, Math.round(it).toFloat()) },
+                            valueRange = 0f..32f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("header_clock_date_spacing_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -6457,8 +6932,11 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         "custom_header_monet_gradient_card" to customHeaderMonetGradientCard,
         "element_colors_preference_card" to elementColorsPreferenceCard,
         "header_status_background_card" to headerStatusBackgroundCard,
+        "header_clock_design_card" to headerClockDesignCard,
+        "header_date_design_card" to headerDateDesignCard,
         "footer_icon_background_card" to footerIconBackgroundCard,
         "frosted_glass_panel_card" to frostedGlassCard,
+        "container_transparency_card" to containerTransparencyCard,
         "header_complication_tiles_card" to headerComplicationTilesCard,
         "move_brightness_bottom_card" to moveBrightnessBottomCard,
         "brightness_in_qqs_card" to brightnessInQqsCard,
@@ -6473,6 +6951,8 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         add("header_complication_tiles_card")
         if (!isAndroid16FrostedGlassSupported()) {
             add("frosted_glass_panel_card")
+        } else {
+            add("container_transparency_card")
         }
         if (isAndroidOreoStyle) {
             val list = mutableListOf(
@@ -6587,8 +7067,11 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         if (!hiddenDesignIds.contains("custom_header_monet_gradient_card") && !isUserHidden("custom_header_monet_gradient_card") && !pinnedIds.contains("custom_header_monet_gradient_card")) unpinnedHeader.add(customHeaderMonetGradientCard)
         if (!hiddenDesignIds.contains("element_colors_preference_card") && !isUserHidden("element_colors_preference_card") && !pinnedIds.contains("element_colors_preference_card")) unpinnedHeader.add(elementColorsPreferenceCard)
         if (!hiddenDesignIds.contains("header_status_background_card") && !isUserHidden("header_status_background_card") && !pinnedIds.contains("header_status_background_card")) unpinnedHeader.add(headerStatusBackgroundCard)
+        if (!hiddenDesignIds.contains("header_clock_design_card") && !isUserHidden("header_clock_design_card") && !pinnedIds.contains("header_clock_design_card")) unpinnedHeader.add(headerClockDesignCard)
+        if (!hiddenDesignIds.contains("header_date_design_card") && !isUserHidden("header_date_design_card") && !pinnedIds.contains("header_date_design_card")) unpinnedHeader.add(headerDateDesignCard)
         if (!hiddenDesignIds.contains("footer_icon_background_card") && !isUserHidden("footer_icon_background_card") && !pinnedIds.contains("footer_icon_background_card")) unpinnedHeader.add(footerIconBackgroundCard)
         if (!hiddenDesignIds.contains("frosted_glass_panel_card") && !isUserHidden("frosted_glass_panel_card") && !pinnedIds.contains("frosted_glass_panel_card")) unpinnedHeader.add(frostedGlassCard)
+        if (!hiddenDesignIds.contains("container_transparency_card") && !isUserHidden("container_transparency_card") && !pinnedIds.contains("container_transparency_card")) unpinnedHeader.add(containerTransparencyCard)
         if (!hiddenDesignIds.contains("header_complication_tiles_card") && !isUserHidden("header_complication_tiles_card") && !pinnedIds.contains("header_complication_tiles_card")) unpinnedHeader.add(headerComplicationTilesCard)
 
         if (unpinnedHeader.isNotEmpty()) {
@@ -7329,6 +7812,540 @@ fun ImportXmlShapeDialog(
                             Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Save Shape")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TabbedHeaderClockChooser(
+    selectedStyle: HeaderClockStyle,
+    onSelectStyle: (HeaderClockStyle) -> Unit,
+    tabTagPrefix: String,
+    pagerTag: String,
+    itemTagPrefix: String,
+    showDigitalWithAnalog: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val categories = HeaderClockCategory.entries
+    val pages = remember {
+        categories.flatMap { cat ->
+            HeaderClockStyle.entries
+                .filter { it.category == cat }
+                .chunked(4)
+                .map { cat to it }
+        }
+    }
+    val initialPage = remember { pages.indexOfFirst { selectedStyle in it.second }.coerceAtLeast(0) }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pages.size })
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(selectedStyle) {
+        val targetPage = pages.indexOfFirst { selectedStyle in it.second }
+        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+
+    val targetPageSafe = pagerState.targetPage.coerceIn(0, pages.lastIndex)
+    val activeCategory = pages[targetPageSafe].first
+    val activeCategoryPageIndices = remember(activeCategory) {
+        pages.mapIndexedNotNull { idx, (cat, _) -> if (cat == activeCategory) idx else null }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            categories.forEachIndexed { idx, category ->
+                val isTabActive = activeCategory == category
+                val ownsSelectedStyle = selectedStyle.category == category
+                val tabColor by animateColorAsState(
+                    targetValue = if (isTabActive) {
+                        ExpressiveTheme.colors.selectorSelected
+                    } else {
+                        ExpressiveTheme.colors.nestedElementSurface
+                    },
+                    label = "clock_tab_bg_${category.id}"
+                )
+                val tabTextColor by animateColorAsState(
+                    targetValue = if (isTabActive) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    label = "clock_tab_fg_${category.id}"
+                )
+                Surface(
+                    onClick = {
+                        val catPages = pages.mapIndexedNotNull { pIdx, (c, _) -> if (c == category) pIdx else null }
+                        if (catPages.isNotEmpty()) {
+                            val nextTarget = if (isTabActive && catPages.size > 1) {
+                                val curSub = catPages.indexOf(targetPageSafe)
+                                catPages[(curSub + 1) % catPages.size]
+                            } else {
+                                catPages.first()
+                            }
+                            scope.launch { pagerState.animateScrollToPage(nextTarget) }
+                        }
+                    },
+                    shape = SegmentedButtonShapes.getShape(idx, categories.size, isTabActive),
+                    color = tabColor,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 42.dp)
+                        .testTag("${tabTagPrefix}_${category.id}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isTabActive && ownsSelectedStyle) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                        Text(
+                            text = category.label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isTabActive) FontWeight.Bold else FontWeight.Medium,
+                            color = tabTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            pageSpacing = 8.dp,
+            beyondViewportPageCount = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(pagerTag)
+        ) { pageIndex ->
+            val pageStyles = pages[pageIndex].second
+            val rows = remember(pageStyles) { pageStyles.chunked(2) }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                rows.forEachIndexed { rowIndex, rowStyles ->
+                    val isFirstRow = rowIndex == 0
+                    val isLastRow = rowIndex == rows.lastIndex
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowStyles.forEachIndexed { colIndex, style ->
+                            val isSelected = selectedStyle == style
+                            val isFirstCol = colIndex == 0
+                            val isLastCol = colIndex == rowStyles.lastIndex
+                            val tileShape = if (isSelected) {
+                                CircleShape
+                            } else {
+                                RoundedCornerShape(
+                                    topStart = if (isFirstRow && isFirstCol) 16.dp else 4.dp,
+                                    topEnd = if (isFirstRow && isLastCol) 16.dp else 4.dp,
+                                    bottomStart = if (isLastRow && isFirstCol) 16.dp else 4.dp,
+                                    bottomEnd = if (isLastRow && isLastCol) 16.dp else 4.dp
+                                )
+                            }
+                            Surface(
+                                onClick = { onSelectStyle(style) },
+                                shape = tileShape,
+                                color = if (isSelected) {
+                                    ExpressiveTheme.colors.selectorSelected
+                                } else {
+                                    ExpressiveTheme.colors.nestedElementSurface
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 84.dp)
+                                    .testTag("${itemTagPrefix}_${style.id}")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                                ) {
+                                    val previewTextColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                    val previewAccentColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                    HeaderClockDisplay(
+                                        hours = "12",
+                                        minutes = "35",
+                                        amPm = "PM",
+                                        is24Hour = false,
+                                        style = style,
+                                        textColor = previewTextColor,
+                                        accentColor = previewAccentColor,
+                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                        pillSecondaryColor = previewTextColor.copy(alpha = 0.16f),
+                                        pillSecondaryTextColor = previewTextColor,
+                                        isPreview = true,
+                                        showDigitalWithAnalog = showDigitalWithAnalog
+                                    )
+                                    Text(
+                                        text = style.label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activeCategoryPageIndices.size > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                activeCategoryPageIndices.forEachIndexed { subIdx, globalPageIdx ->
+                    val isSubActive = targetPageSafe == globalPageIdx
+                    val ownsStyleOnSubPage = selectedStyle in pages[globalPageIdx].second
+                    Surface(
+                        onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
+                        shape = SegmentedButtonShapes.getShape(subIdx, activeCategoryPageIndices.size, isSubActive),
+                        color = if (isSubActive) {
+                            ExpressiveTheme.colors.selectorSelected
+                        } else {
+                            ExpressiveTheme.colors.nestedElementSurface
+                        },
+                        modifier = Modifier
+                            .widthIn(min = 56.dp)
+                            .heightIn(min = 32.dp)
+                            .testTag("${tabTagPrefix}_subpage_${subIdx}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isSubActive && ownsStyleOnSubPage) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                            Text(
+                                text = "${subIdx + 1}",
+                                fontSize = 11.sp,
+                                fontWeight = if (isSubActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSubActive) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TabbedHeaderDateChooser(
+    selectedStyle: HeaderDateStyle,
+    onSelectStyle: (HeaderDateStyle) -> Unit,
+    previewDate: java.util.Date,
+    tabTagPrefix: String,
+    pagerTag: String,
+    itemTagPrefix: String,
+    modifier: Modifier = Modifier
+) {
+    val categories = HeaderDateCategory.entries
+    val pages = remember {
+        categories.flatMap { cat ->
+            HeaderDateStyle.entries
+                .filter { it.category == cat }
+                .chunked(4)
+                .map { cat to it }
+        }
+    }
+    val initialPage = remember { pages.indexOfFirst { selectedStyle in it.second }.coerceAtLeast(0) }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pages.size })
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(selectedStyle) {
+        val targetPage = pages.indexOfFirst { selectedStyle in it.second }
+        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+
+    val targetPageSafe = pagerState.targetPage.coerceIn(0, pages.lastIndex)
+    val activeCategory = pages[targetPageSafe].first
+    val activeCategoryPageIndices = remember(activeCategory) {
+        pages.mapIndexedNotNull { idx, (cat, _) -> if (cat == activeCategory) idx else null }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            categories.forEachIndexed { idx, category ->
+                val isTabActive = activeCategory == category
+                val ownsSelectedStyle = selectedStyle.category == category
+                val tabColor by animateColorAsState(
+                    targetValue = if (isTabActive) {
+                        ExpressiveTheme.colors.selectorSelected
+                    } else {
+                        ExpressiveTheme.colors.nestedElementSurface
+                    },
+                    label = "date_tab_bg_${category.id}"
+                )
+                val tabTextColor by animateColorAsState(
+                    targetValue = if (isTabActive) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    label = "date_tab_fg_${category.id}"
+                )
+                Surface(
+                    onClick = {
+                        val catPages = pages.mapIndexedNotNull { pIdx, (c, _) -> if (c == category) pIdx else null }
+                        if (catPages.isNotEmpty()) {
+                            val nextTarget = if (isTabActive && catPages.size > 1) {
+                                val curSub = catPages.indexOf(targetPageSafe)
+                                catPages[(curSub + 1) % catPages.size]
+                            } else {
+                                catPages.first()
+                            }
+                            scope.launch { pagerState.animateScrollToPage(nextTarget) }
+                        }
+                    },
+                    shape = SegmentedButtonShapes.getShape(idx, categories.size, isTabActive),
+                    color = tabColor,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 42.dp)
+                        .testTag("${tabTagPrefix}_${category.id}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isTabActive && ownsSelectedStyle) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                        Text(
+                            text = category.label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isTabActive) FontWeight.Bold else FontWeight.Medium,
+                            color = tabTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            pageSpacing = 8.dp,
+            beyondViewportPageCount = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(pagerTag)
+        ) { pageIndex ->
+            val pageStyles = pages[pageIndex].second
+            val rows = remember(pageStyles) { pageStyles.chunked(2) }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                rows.forEachIndexed { rowIndex, rowStyles ->
+                    val isFirstRow = rowIndex == 0
+                    val isLastRow = rowIndex == rows.lastIndex
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowStyles.forEachIndexed { colIndex, style ->
+                            val isSelected = selectedStyle == style
+                            val isFirstCol = colIndex == 0
+                            val isLastCol = colIndex == rowStyles.lastIndex
+                            val tileShape = if (isSelected) {
+                                CircleShape
+                            } else {
+                                RoundedCornerShape(
+                                    topStart = if (isFirstRow && isFirstCol) 16.dp else 4.dp,
+                                    topEnd = if (isFirstRow && isLastCol) 16.dp else 4.dp,
+                                    bottomStart = if (isLastRow && isFirstCol) 16.dp else 4.dp,
+                                    bottomEnd = if (isLastRow && isLastCol) 16.dp else 4.dp
+                                )
+                            }
+                            Surface(
+                                onClick = { onSelectStyle(style) },
+                                shape = tileShape,
+                                color = if (isSelected) {
+                                    ExpressiveTheme.colors.selectorSelected
+                                } else {
+                                    ExpressiveTheme.colors.nestedElementSurface
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 76.dp)
+                                    .testTag("${itemTagPrefix}_${style.id}")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                                ) {
+                                    val previewTextColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                    val previewAccentColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                    HeaderDateDisplay(
+                                        date = previewDate,
+                                        style = style,
+                                        textColor = previewTextColor,
+                                        accentColor = previewAccentColor,
+                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                        pillSecondaryColor = previewTextColor.copy(alpha = 0.16f),
+                                        baseFontSize = 13.sp,
+                                        isPreview = true
+                                    )
+                                    Text(
+                                        text = style.label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activeCategoryPageIndices.size > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                activeCategoryPageIndices.forEachIndexed { subIdx, globalPageIdx ->
+                    val isSubActive = targetPageSafe == globalPageIdx
+                    val ownsStyleOnSubPage = selectedStyle in pages[globalPageIdx].second
+                    Surface(
+                        onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
+                        shape = SegmentedButtonShapes.getShape(subIdx, activeCategoryPageIndices.size, isSubActive),
+                        color = if (isSubActive) {
+                            ExpressiveTheme.colors.selectorSelected
+                        } else {
+                            ExpressiveTheme.colors.nestedElementSurface
+                        },
+                        modifier = Modifier
+                            .widthIn(min = 56.dp)
+                            .heightIn(min = 32.dp)
+                            .testTag("${tabTagPrefix}_subpage_${subIdx}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isSubActive && ownsStyleOnSubPage) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                            Text(
+                                text = "${subIdx + 1}",
+                                fontSize = 11.sp,
+                                fontWeight = if (isSubActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSubActive) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            )
                         }
                     }
                 }

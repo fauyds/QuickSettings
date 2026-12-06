@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,6 +77,9 @@ import com.example.data.ClearAllFabIcon
 import com.example.data.ClearAllFabPosition
 import com.example.data.DatePosition
 import com.example.data.EditButtonPosition
+import com.example.data.GlassBackdropMode
+import com.example.data.HeaderClockStyle
+import com.example.data.HeaderDateStyle
 import com.example.data.HeadsUpAction
 import com.example.data.MediaNotificationStyle
 import com.example.data.PanelPreferences
@@ -92,7 +96,11 @@ import com.example.service.HeadsUpSnoozeManager
 import com.example.service.QuickPanelNotificationListenerService
 import com.example.system.NativeTileManager
 import com.example.system.PrivilegeEngine
+import com.example.ui.overlay.HeaderClockDisplay
+import com.example.ui.overlay.HeaderDateDisplay
+import com.example.ui.overlay.isAndroid16FrostedGlassSupported
 import com.example.ui.shape.QsShapeManager
+import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.getSettingsScreenBackgroundColor
@@ -1432,6 +1440,178 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                 if (carrierBg) {
                     FeatureSliderBlock("Carrier Pill Corner", "${carrierCorner.roundToInt()} dp", carrierCorner, { PanelPreferences.setCarrierBackgroundCorner(context, it) }, 0f..24f)
                 }
+            }
+        }
+
+        FavoriteFeature.DESIGN_HEADER_CLOCK -> {
+            val clockStyle by PanelPreferences.headerClockStyle.collectAsState()
+            val clockSizeScale by PanelPreferences.headerClockSizeScale.collectAsState()
+            val analogShowDigital by PanelPreferences.headerAnalogShowDigital.collectAsState()
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TabbedHeaderClockChooser(
+                    selectedStyle = clockStyle,
+                    onSelectStyle = { PanelPreferences.setHeaderClockStyle(context, it) },
+                    tabTagPrefix = "feature_header_clock_tab",
+                    pagerTag = "feature_header_clock_pager",
+                    itemTagPrefix = "feature_header_clock",
+                    showDigitalWithAnalog = analogShowDigital
+                )
+                FeatureSwitchRow(
+                    label = "Digital Time With Analog",
+                    subtitle = "Show digital time alongside analog dials",
+                    checked = analogShowDigital,
+                    onCheckedChange = { PanelPreferences.setHeaderAnalogShowDigital(context, it) },
+                    switchTestTag = "feature_header_analog_show_digital_switch"
+                )
+                FeatureSliderBlock(
+                    label = "Header Clock Size",
+                    valueText = "${(clockSizeScale * 100f).roundToInt()}%",
+                    value = clockSizeScale,
+                    onValueChange = { PanelPreferences.setHeaderClockSizeScale(context, it) },
+                    valueRange = 0.65f..1.50f,
+                    sliderTestTag = "feature_header_clock_size_slider"
+                )
+            }
+        }
+
+        FavoriteFeature.DESIGN_HEADER_DATE -> {
+            val dateStyle by PanelPreferences.headerDateStyle.collectAsState()
+            val dateSizeScale by PanelPreferences.headerDateSizeScale.collectAsState()
+            val clockDateSpacing by PanelPreferences.headerClockDateSpacingDp.collectAsState()
+            val previewDate = remember {
+                java.util.Calendar.getInstance().apply {
+                    set(2026, java.util.Calendar.DECEMBER, 3, 12, 35, 0)
+                }.time
+            }
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TabbedHeaderDateChooser(
+                    selectedStyle = dateStyle,
+                    onSelectStyle = { PanelPreferences.setHeaderDateStyle(context, it) },
+                    previewDate = previewDate,
+                    tabTagPrefix = "feature_header_date_tab",
+                    pagerTag = "feature_header_date_pager",
+                    itemTagPrefix = "feature_header_date"
+                )
+                FeatureSliderBlock(
+                    label = "Header Date Size",
+                    valueText = "${(dateSizeScale * 100f).roundToInt()}%",
+                    value = dateSizeScale,
+                    onValueChange = { PanelPreferences.setHeaderDateSizeScale(context, it) },
+                    valueRange = 0.65f..1.50f,
+                    sliderTestTag = "feature_header_date_size_slider"
+                )
+                FeatureSliderBlock(
+                    label = "Date & Clock Distance",
+                    valueText = "${clockDateSpacing.roundToInt()} dp",
+                    value = clockDateSpacing,
+                    onValueChange = { PanelPreferences.setHeaderClockDateSpacingDp(context, it) },
+                    valueRange = 0f..32f,
+                    sliderTestTag = "feature_header_clock_date_spacing_slider"
+                )
+            }
+        }
+
+        FavoriteFeature.DESIGN_FROSTED_GLASS -> {
+            val glassMode by PanelPreferences.glassBackdropMode.collectAsState()
+            val containerBlurRadiusDp by PanelPreferences.containerBlurRadiusDp.collectAsState()
+            val bevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
+            val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
+            val notifTransparency by PanelPreferences.notificationTransparency.collectAsState()
+            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
+            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 95)
+            val blurPercent = kotlin.math.round((containerBlurRadiusDp / 60f) * 100f).toInt().coerceIn(0, 100)
+            val bevelPercent = kotlin.math.round(bevelSensitivity * 100f).toInt().coerceIn(0, 100)
+
+            Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isAndroid16FrostedGlassSupported()) {
+                    FeatureSegmentedChooser(
+                        items = GlassBackdropMode.entries,
+                        selectedItem = glassMode,
+                        itemLabel = { it.label },
+                        onSelect = { PanelPreferences.setGlassBackdropMode(context, it) },
+                        testTagPrefix = "feature_glass_mode_",
+                        itemId = { it.id }
+                    )
+                    if (glassMode == GlassBackdropMode.LIQUID) {
+                        FeatureSliderBlock(
+                            label = "Bevel Sensitivity",
+                            valueText = "$bevelPercent%",
+                            value = bevelPercent.toFloat(),
+                            onValueChange = {
+                                PanelPreferences.setGlassBevelSensitivity(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
+                            },
+                            valueRange = 0f..100f,
+                            sliderTestTag = "feature_glass_bevel_slider"
+                        )
+                    }
+                    if (glassMode != GlassBackdropMode.OFF) {
+                        FeatureSliderBlock(
+                            label = "Blur Sensitivity",
+                            valueText = "$blurPercent%",
+                            value = blurPercent.toFloat(),
+                            onValueChange = {
+                                PanelPreferences.setContainerBlurRadiusDp(context, (kotlin.math.round(it).coerceIn(0f, 100f) / 100f) * 60f)
+                            },
+                            valueRange = 0f..100f,
+                            sliderTestTag = "feature_glass_blur_slider"
+                        )
+                    }
+                }
+                FeatureSliderBlock(
+                    label = "QS Transparency",
+                    valueText = "$qsPercent%",
+                    value = qsPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                    },
+                    valueRange = 0f..95f,
+                    sliderTestTag = "feature_qs_transparency_slider"
+                )
+                FeatureSliderBlock(
+                    label = "Notification Transparency",
+                    valueText = "$notifPercent%",
+                    value = notifPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                    },
+                    valueRange = 0f..95f,
+                    sliderTestTag = "feature_notif_transparency_slider"
+                )
+            }
+        }
+
+        FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY -> {
+            val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
+            val notifTransparency by PanelPreferences.notificationTransparency.collectAsState()
+            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
+            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 95)
+            Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FeatureSliderBlock(
+                    label = "QS Transparency",
+                    valueText = "$qsPercent%",
+                    value = qsPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                    },
+                    valueRange = 0f..95f,
+                    sliderTestTag = "feature_qs_transparency_slider"
+                )
+                FeatureSliderBlock(
+                    label = "Notification Transparency",
+                    valueText = "$notifPercent%",
+                    value = notifPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                    },
+                    valueRange = 0f..95f,
+                    sliderTestTag = "feature_notif_transparency_slider"
+                )
             }
         }
 

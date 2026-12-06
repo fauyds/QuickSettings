@@ -480,6 +480,9 @@ fun AdaptiveMediaPlayerCard(
 
     val shadowModifier = if (!isClassicStyle && enablePanelShadows && panelShadowElevation > 0f) {
         Modifier
+            .graphicsLayer {
+                clip = false
+            }
             .drawBehind {
                 val elevationPx = panelShadowElevation.dp.toPx()
                 if (elevationPx <= 0.5f || size.width <= 0f || size.height <= 0f) return@drawBehind
@@ -527,9 +530,6 @@ fun AdaptiveMediaPlayerCard(
                     canvas.drawOutline(outline = outline, paint = paint)
                     canvas.restore()
                 }
-            }
-            .graphicsLayer {
-                clip = false
             }
     } else {
         Modifier

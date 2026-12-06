@@ -238,6 +238,100 @@ enum class DatePosition(val id: String, val label: String) {
     }
 }
 
+enum class HeaderClockCategory(val id: String, val label: String) {
+    CLASSIC("classic", "Classic"),
+    CAPSULES("capsules", "Capsules"),
+    DISPLAY("display", "Display"),
+    ANALOG("analog", "Analog");
+}
+
+enum class HeaderClockStyle(
+    val id: String,
+    val label: String,
+    val description: String,
+    val category: HeaderClockCategory
+) {
+    DEFAULT("default", "Classic", "Clean bold digits matching standard header typography", HeaderClockCategory.CLASSIC),
+    EDITORIAL("editorial", "Editorial", "Serif hours paired with an accent colon and Sans minutes badge", HeaderClockCategory.CLASSIC),
+    ACCENT_UNDERLINE("accent_underline", "Underline", "Modern display digits anchored on a two-tone accent bar", HeaderClockCategory.CLASSIC),
+    TWO_TONE_TYPO("two_tone_typo", "Dual Tone", "Tight-tracked heavy hours beside Monet-tinted light minutes", HeaderClockCategory.CLASSIC),
+
+    SPLIT_PILLS("split_pills", "Split Pills", "Dual modular capsules separating hours and minutes", HeaderClockCategory.CAPSULES),
+    STACKED_BAR("stacked_bar", "Stacked Bar", "Slender Monet accent bar alongside stacked digits", HeaderClockCategory.CAPSULES),
+    MONO_TERMINAL("mono_terminal", "Terminal", "Tabular monospace digits framed in crisp accent brackets", HeaderClockCategory.CAPSULES),
+    OUTLINE_CAPSULE("outline_capsule", "Outline Pill", "Crisp accented border capsule housing tabular digits", HeaderClockCategory.CAPSULES),
+    SOLID_CAPSULE("solid_capsule", "Solid Pill", "Full Monet-filled pill housing crisp high-contrast tabular time", HeaderClockCategory.CAPSULES),
+    NESTED_CAPSULE("nested_capsule", "Inset Duo", "Tactile outer soft pill cradling a solid Monet hour capsule", HeaderClockCategory.CAPSULES),
+    MERIDIAN_CAPSULE("meridian_capsule", "AM/PM Pill", "Soft time capsule paired with a docked solid meridian badge", HeaderClockCategory.CAPSULES),
+    OUTLINED_SPLIT_PILLS("outlined_split_pills", "Dual Frame", "Solid Monet hour capsule paired beside a framed minute capsule", HeaderClockCategory.CAPSULES),
+
+    VERTICAL_STACK("vertical_stack", "Tall Stack", "Oversized stacked hours above accented minutes", HeaderClockCategory.DISPLAY),
+    SLASH_DIGITAL("slash_digital", "Slash Time", "Diagonal accent slash dividing bold hours and crisp minutes", HeaderClockCategory.DISPLAY),
+    SERIF_DISPLAY("serif_display", "Grand Serif", "Editorial serif numerals separated by a warm Monet jewel dot", HeaderClockCategory.DISPLAY),
+    BADGE_DUO("badge_duo", "Badge Duo", "Monet-filled hour pill paired beside lightweight minute numerals", HeaderClockCategory.DISPLAY),
+
+    ANALOG_MINIMAL("analog_minimal", "Minimal Dial", "Clean circular analog dial with cardinal markers and Monet hands", HeaderClockCategory.ANALOG),
+    ANALOG_SWISS("analog_swiss", "Swiss Rail", "High-contrast 12-tick watch face with a lollipop minute hand", HeaderClockCategory.ANALOG),
+    ANALOG_SQUIRCLE("analog_squircle", "Squircle Dial", "Rounded-square Expressive dial with a minute progress arc", HeaderClockCategory.ANALOG),
+    ANALOG_COMBO("analog_combo", "Chronograph", "Compact analog dial paired side-by-side with bold digital time", HeaderClockCategory.ANALOG),
+    ANALOG_BAUHAUS("analog_bauhaus", "Bauhaus", "Geometric modernist watch face with quarter accent indices and baton hands", HeaderClockCategory.ANALOG),
+    ANALOG_DIVER("analog_diver", "Diver Bezel", "Thick outer bezel with 12-o'clock triangle marker and bold hands", HeaderClockCategory.ANALOG),
+    ANALOG_OCTAGON("analog_octagon", "Octagon Case", "Chamfered octagonal bezel framing a precision brushed inner dial", HeaderClockCategory.ANALOG),
+    ANALOG_ORBIT("analog_orbit", "Orbit Track", "Concentric orbital tracks with gliding hour and minute planet spheres", HeaderClockCategory.ANALOG),
+    ANALOG_SKELETON("analog_skeleton", "Sweep Arc", "Ringless dial tracing live Monet sweep arcs for both hour and minute", HeaderClockCategory.ANALOG),
+    ANALOG_NEO_DUO("analog_neo_duo", "Split Face", "Two-tone pie-sector dial shaded to the minute with inverted hands", HeaderClockCategory.ANALOG),
+    ANALOG_DRESS("analog_dress", "Dress Ring", "Double-ring classic dress watch with 12 indices and slender hands", HeaderClockCategory.ANALOG),
+    ANALOG_COMPASS("analog_compass", "Field Compass", "Tactical crosshair field dial with triangular north 12-o'clock index", HeaderClockCategory.ANALOG);
+
+    companion object {
+        fun fromId(id: String?): HeaderClockStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+enum class HeaderDateCategory(val id: String, val label: String) {
+    TYPOGRAPHY("typography", "Type"),
+    BADGES("badges", "Badges"),
+    COMPACT("compact", "Compact"),
+    JOURNAL("journal", "Journal");
+}
+
+enum class HeaderDateStyle(
+    val id: String,
+    val label: String,
+    val description: String,
+    val category: HeaderDateCategory
+) {
+    DEFAULT("default", "Classic", "Clean weekday, month, and day matching standard header typography", HeaderDateCategory.TYPOGRAPHY),
+    FULL_EDITORIAL("full_editorial", "Editorial", "Serif weekday paired with accent dot and sans-serif date", HeaderDateCategory.TYPOGRAPHY),
+    UPPERCASE_TRACKED("uppercase_tracked", "Micro Caps", "Wide-tracked uppercase weekday and month with accent dot", HeaderDateCategory.TYPOGRAPHY),
+    WEEKDAY_SPLIT("weekday_split", "Split Weight", "Bold weekday alongside light translucent month and day", HeaderDateCategory.TYPOGRAPHY),
+
+    DAY_CAPSULE("day_capsule", "Day Badge", "Monet accent badge for weekday beside bold month and day", HeaderDateCategory.BADGES),
+    CALENDAR_CHIP("calendar_chip", "Day Card", "Mini calendar card showing day number beside weekday and month", HeaderDateCategory.BADGES),
+    SOFT_PILL("soft_pill", "Tinted Pill", "Rounded pill capsule with Monet indicator dot and date", HeaderDateCategory.BADGES),
+    OUTLINED_TAG("outlined_tag", "Outline Tag", "Stroked minimalist tag framing uppercase weekday and date", HeaderDateCategory.BADGES),
+    DUO_DATE_PILLS("duo_date_pills", "Dual Pills", "Monet weekday pill paired beside a soft month-day capsule", HeaderDateCategory.BADGES),
+    DAY_CIRCLE_BADGE("day_circle_badge", "Day Circle", "Circular Monet day badge paired with weekday and month", HeaderDateCategory.BADGES),
+    RIBBON_FLAG("ribbon_flag", "Banner Tag", "Expressive asymmetric flag badge highlighting weekday and date", HeaderDateCategory.BADGES),
+    DOT_MATRIX_CHIP("dot_matrix_chip", "Status Chip", "Outlined capsule with double-ring Monet indicator dot and date", HeaderDateCategory.BADGES),
+
+    SLASH_COMPACT("slash_compact", "Tabular", "Compact weekday label paired with tabular numeric date", HeaderDateCategory.COMPACT),
+    ISO_MONO("iso_mono", "ISO Mono", "Monospace tabular YYYY-MM-DD readout with accent dashes", HeaderDateCategory.COMPACT),
+    SLASH_DAY_NUM("slash_day_num", "Slash Date", "Day-month slash format paired with compact weekday label", HeaderDateCategory.COMPACT),
+    STACKED_DATE("stacked_date", "Stacked", "Monet accent bar beside micro weekday stacked over bold date", HeaderDateCategory.COMPACT),
+
+    STAMP_POSTAL("stamp_postal", "Date Stamp", "Framed dual-cell calendar stamp beside compact weekday label", HeaderDateCategory.JOURNAL),
+    UNDERLINE_DATE("underline_date", "Underline", "Crisp date display anchored on a two-tone Monet accent bar", HeaderDateCategory.JOURNAL),
+    ORDINAL_SERIF("ordinal_serif", "Ordinal", "Literary serif weekday and ordinal day suffix in high contrast", HeaderDateCategory.JOURNAL),
+    WEEK_PROGRESS("week_progress", "Week Bar", "Date readout above a 7-day weekly progress indicator bar", HeaderDateCategory.JOURNAL);
+
+    companion object {
+        fun fromId(id: String?): HeaderDateStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
 enum class BatteryPercentageLocation(val id: String, val label: String) {
     HEADER("header", "In Header"),
     QQS_RIGHT("qqs_right", "In QQS (Right)"),
@@ -657,6 +751,12 @@ object PanelPreferences {
     private const val KEY_BATTERY_BACKGROUND_CORNER = "battery_background_corner"
     private const val KEY_CLOCK_BACKGROUND_ENABLED = "clock_background_enabled"
     private const val KEY_CLOCK_BACKGROUND_CORNER = "clock_background_corner"
+    private const val KEY_HEADER_CLOCK_STYLE = "header_clock_style"
+    private const val KEY_HEADER_DATE_STYLE = "header_date_style"
+    private const val KEY_HEADER_CLOCK_SIZE_SCALE = "header_clock_size_scale"
+    private const val KEY_HEADER_DATE_SIZE_SCALE = "header_date_size_scale"
+    private const val KEY_HEADER_ANALOG_SHOW_DIGITAL = "header_analog_show_digital"
+    private const val KEY_HEADER_CLOCK_DATE_SPACING_DP = "header_clock_date_spacing_dp"
     private const val KEY_CARRIER_BACKGROUND_ENABLED = "carrier_background_enabled"
     private const val KEY_CARRIER_BACKGROUND_CORNER = "carrier_background_corner"
     private const val KEY_QS_PAGE_INDICATOR_STYLE = "qs_page_indicator_style"
@@ -709,6 +809,24 @@ object PanelPreferences {
 
     private val _clockBackgroundCorner = MutableStateFlow(10.0f)
     val clockBackgroundCorner: StateFlow<Float> = _clockBackgroundCorner.asStateFlow()
+
+    private val _headerClockStyle = MutableStateFlow(HeaderClockStyle.DEFAULT)
+    val headerClockStyle: StateFlow<HeaderClockStyle> = _headerClockStyle.asStateFlow()
+
+    private val _headerDateStyle = MutableStateFlow(HeaderDateStyle.DEFAULT)
+    val headerDateStyle: StateFlow<HeaderDateStyle> = _headerDateStyle.asStateFlow()
+
+    private val _headerClockSizeScale = MutableStateFlow(1.0f)
+    val headerClockSizeScale: StateFlow<Float> = _headerClockSizeScale.asStateFlow()
+
+    private val _headerDateSizeScale = MutableStateFlow(1.0f)
+    val headerDateSizeScale: StateFlow<Float> = _headerDateSizeScale.asStateFlow()
+
+    private val _headerAnalogShowDigital = MutableStateFlow(false)
+    val headerAnalogShowDigital: StateFlow<Boolean> = _headerAnalogShowDigital.asStateFlow()
+
+    private val _headerClockDateSpacingDp = MutableStateFlow(4.0f)
+    val headerClockDateSpacingDp: StateFlow<Float> = _headerClockDateSpacingDp.asStateFlow()
 
     private val _carrierBackgroundEnabled = MutableStateFlow(false)
     val carrierBackgroundEnabled: StateFlow<Boolean> = _carrierBackgroundEnabled.asStateFlow()
@@ -2077,13 +2195,13 @@ object PanelPreferences {
     private val _containerBlurRadiusDp = MutableStateFlow(24f)
     val containerBlurRadiusDp: StateFlow<Float> = _containerBlurRadiusDp.asStateFlow()
 
-    private val _containerBlurTransparency = MutableStateFlow(0.40f)
+    private val _containerBlurTransparency = MutableStateFlow(0f)
     val containerBlurTransparency: StateFlow<Float> = _containerBlurTransparency.asStateFlow()
 
-    private val _qsTransparency = MutableStateFlow(0.40f)
+    private val _qsTransparency = MutableStateFlow(0f)
     val qsTransparency: StateFlow<Float> = _qsTransparency.asStateFlow()
 
-    private val _notificationTransparency = MutableStateFlow(0.40f)
+    private val _notificationTransparency = MutableStateFlow(0f)
     val notificationTransparency: StateFlow<Float> = _notificationTransparency.asStateFlow()
 
     private val _glassPerformanceMode = MutableStateFlow(false)
@@ -2279,6 +2397,12 @@ object PanelPreferences {
         _batteryBackgroundCorner.value = prefs.getFloat(KEY_BATTERY_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
         _clockBackgroundEnabled.value = prefs.getBoolean(KEY_CLOCK_BACKGROUND_ENABLED, false)
         _clockBackgroundCorner.value = prefs.getFloat(KEY_CLOCK_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _headerClockStyle.value = HeaderClockStyle.fromId(getSafeString(prefs, KEY_HEADER_CLOCK_STYLE, HeaderClockStyle.DEFAULT.id))
+        _headerDateStyle.value = HeaderDateStyle.fromId(getSafeString(prefs, KEY_HEADER_DATE_STYLE, HeaderDateStyle.DEFAULT.id))
+        _headerClockSizeScale.value = prefs.getFloat(KEY_HEADER_CLOCK_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
+        _headerDateSizeScale.value = prefs.getFloat(KEY_HEADER_DATE_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
+        _headerAnalogShowDigital.value = prefs.getBoolean(KEY_HEADER_ANALOG_SHOW_DIGITAL, false)
+        _headerClockDateSpacingDp.value = Math.round(prefs.getFloat(KEY_HEADER_CLOCK_DATE_SPACING_DP, 4.0f).coerceIn(0f, 32f)).toFloat()
         _carrierBackgroundEnabled.value = prefs.getBoolean(KEY_CARRIER_BACKGROUND_ENABLED, false)
         _carrierBackgroundCorner.value = prefs.getFloat(KEY_CARRIER_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
         _qsPageIndicatorStyle.value = QsPageIndicatorStyle.fromId(prefs.getString(KEY_QS_PAGE_INDICATOR_STYLE, null))
@@ -2323,11 +2447,26 @@ object PanelPreferences {
         }
         _progressBarStyle.value = resolvedStyle
         _wavyProgressBars.value = (resolvedStyle == ProgressBarStyle.WAVY)
-        _enableContainerBlur.value = prefs.getBoolean(KEY_ENABLE_CONTAINER_BLUR, false)
+        val savedGlassModeRaw = getSafeString(prefs, KEY_GLASS_BACKDROP_MODE, null)
+        val resolvedGlassMode = if (savedGlassModeRaw != null) {
+            GlassBackdropMode.fromId(savedGlassModeRaw)
+        } else {
+            val legacyBlur = prefs.getBoolean(KEY_ENABLE_CONTAINER_BLUR, false)
+            val legacyRefraction = prefs.getBoolean(KEY_ENABLE_GLASS_REFRACTION, false)
+            when {
+                !legacyBlur -> GlassBackdropMode.OFF
+                legacyRefraction -> GlassBackdropMode.LIQUID
+                else -> GlassBackdropMode.FROSTED
+            }
+        }
+        _glassBackdropMode.value = resolvedGlassMode
+        _enableContainerBlur.value = resolvedGlassMode != GlassBackdropMode.OFF
+        _enableGlassRefraction.value = resolvedGlassMode == GlassBackdropMode.LIQUID
         _blurOnlyBehindQsCard.value = prefs.getBoolean(KEY_BLUR_ONLY_BEHIND_QS_CARD, false)
         _enableNotificationBlur.value = prefs.getBoolean(KEY_ENABLE_NOTIFICATION_BLUR, true)
         _containerBlurRadiusDp.value = prefs.getFloat(KEY_CONTAINER_BLUR_SENSITIVITY_DP, 24f).coerceIn(0f, 60f)
-        val legacyTransparency = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, 0.40f).coerceIn(0f, 0.95f)
+        val defaultTransparency = if (resolvedGlassMode != GlassBackdropMode.OFF && isGlassBackdropSupported()) 0.40f else 0f
+        val legacyTransparency = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, defaultTransparency).coerceIn(0f, 0.95f)
         val resolvedQsTransparency = prefs.getFloat(KEY_QS_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 0.95f)
         val resolvedNotifTransparency = prefs.getFloat(KEY_NOTIFICATION_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 0.95f)
         _qsTransparency.value = resolvedQsTransparency
@@ -2426,21 +2565,6 @@ object PanelPreferences {
         _customHeaderMonetGradientHeight.value = prefs.getFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, 85f)
         _showMonetSurfaceBackground.value = prefs.getBoolean(KEY_SHOW_MONET_SURFACE_BACKGROUND, false)
         _monetSurfaceTransparency.value = prefs.getFloat(KEY_MONET_SURFACE_TRANSPARENCY, 0.0f).coerceIn(0f, 0.95f)
-        val savedGlassModeRaw = getSafeString(prefs, KEY_GLASS_BACKDROP_MODE, null)
-        val resolvedGlassMode = if (savedGlassModeRaw != null) {
-            GlassBackdropMode.fromId(savedGlassModeRaw)
-        } else {
-            val legacyBlur = prefs.getBoolean(KEY_ENABLE_CONTAINER_BLUR, false)
-            val legacyRefraction = prefs.getBoolean(KEY_ENABLE_GLASS_REFRACTION, false)
-            when {
-                !legacyBlur -> GlassBackdropMode.OFF
-                legacyRefraction -> GlassBackdropMode.LIQUID
-                else -> GlassBackdropMode.FROSTED
-            }
-        }
-        _glassBackdropMode.value = resolvedGlassMode
-        _enableContainerBlur.value = resolvedGlassMode != GlassBackdropMode.OFF
-        _enableGlassRefraction.value = resolvedGlassMode == GlassBackdropMode.LIQUID
         val activeRefStyle = RefractionStyle.fromId(getSafeString(prefs, KEY_REFRACTION_STYLE, RefractionStyle.LIQUID.id))
         _refractionStyle.value = activeRefStyle
         val legacySens = prefs.getFloat(KEY_GLASS_REFRACTION_SENSITIVITY, RefractionStyle.LIQUID.defaultSensitivity).coerceIn(0.1f, 1.0f)
@@ -3598,6 +3722,45 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setHeaderClockStyle(context: Context, style: HeaderClockStyle) {
+        _headerClockStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADER_CLOCK_STYLE, style.id).apply()
+    }
+
+    fun setHeaderDateStyle(context: Context, style: HeaderDateStyle) {
+        _headerDateStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADER_DATE_STYLE, style.id).apply()
+    }
+
+    fun setHeaderClockSizeScale(context: Context, scale: Float) {
+        val clamped = Math.round(scale.coerceIn(0.65f, 1.50f) * 100f) / 100f
+        _headerClockSizeScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_HEADER_CLOCK_SIZE_SCALE, clamped).apply()
+    }
+
+    fun setHeaderDateSizeScale(context: Context, scale: Float) {
+        val clamped = Math.round(scale.coerceIn(0.65f, 1.50f) * 100f) / 100f
+        _headerDateSizeScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_HEADER_DATE_SIZE_SCALE, clamped).apply()
+    }
+
+    fun setHeaderAnalogShowDigital(context: Context, enabled: Boolean) {
+        _headerAnalogShowDigital.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_HEADER_ANALOG_SHOW_DIGITAL, enabled).apply()
+    }
+
+    fun setHeaderClockDateSpacingDp(context: Context, spacingDp: Float) {
+        val clamped = Math.round(spacingDp.coerceIn(0f, 32f)).toFloat()
+        _headerClockDateSpacingDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_HEADER_CLOCK_DATE_SPACING_DP, clamped).apply()
+    }
+
     fun setBatteryPercentageLocation(context: Context, location: BatteryPercentageLocation) {
         _batteryPercentageLocation.value = location
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -4332,6 +4495,15 @@ object PanelPreferences {
         _enableContainerBlur.value = blurActive
         _enableGlassRefraction.value = refractionActive
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val hasCustomContainer = prefs.contains(KEY_CONTAINER_BLUR_TRANSPARENCY)
+        if (!prefs.contains(KEY_QS_BLUR_TRANSPARENCY) && !hasCustomContainer) {
+            val defaultTrans = if (blurActive && isGlassBackdropSupported()) 0.40f else 0f
+            _qsTransparency.value = defaultTrans
+            _containerBlurTransparency.value = defaultTrans
+        }
+        if (!prefs.contains(KEY_NOTIFICATION_BLUR_TRANSPARENCY) && !hasCustomContainer) {
+            _notificationTransparency.value = if (blurActive && isGlassBackdropSupported()) 0.40f else 0f
+        }
         prefs.edit()
             .putString(KEY_GLASS_BACKDROP_MODE, mode.id)
             .putBoolean(KEY_ENABLE_CONTAINER_BLUR, blurActive)
@@ -6346,6 +6518,12 @@ object PanelPreferences {
         KEY_BATTERY_BACKGROUND_CORNER,
         KEY_CLOCK_BACKGROUND_ENABLED,
         KEY_CLOCK_BACKGROUND_CORNER,
+        KEY_HEADER_CLOCK_STYLE,
+        KEY_HEADER_DATE_STYLE,
+        KEY_HEADER_CLOCK_SIZE_SCALE,
+        KEY_HEADER_DATE_SIZE_SCALE,
+        KEY_HEADER_ANALOG_SHOW_DIGITAL,
+        KEY_HEADER_CLOCK_DATE_SPACING_DP,
         KEY_CARRIER_BACKGROUND_ENABLED,
         KEY_CARRIER_BACKGROUND_CORNER,
         // Page Indicator Style & Geometry
@@ -6608,6 +6786,12 @@ object PanelPreferences {
         settingsJson.put(KEY_BATTERY_BACKGROUND_CORNER, _batteryBackgroundCorner.value.toDouble())
         settingsJson.put(KEY_CLOCK_BACKGROUND_ENABLED, _clockBackgroundEnabled.value)
         settingsJson.put(KEY_CLOCK_BACKGROUND_CORNER, _clockBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_HEADER_CLOCK_STYLE, _headerClockStyle.value.id)
+        settingsJson.put(KEY_HEADER_DATE_STYLE, _headerDateStyle.value.id)
+        settingsJson.put(KEY_HEADER_CLOCK_SIZE_SCALE, _headerClockSizeScale.value.toDouble())
+        settingsJson.put(KEY_HEADER_DATE_SIZE_SCALE, _headerDateSizeScale.value.toDouble())
+        settingsJson.put(KEY_HEADER_ANALOG_SHOW_DIGITAL, _headerAnalogShowDigital.value)
+        settingsJson.put(KEY_HEADER_CLOCK_DATE_SPACING_DP, _headerClockDateSpacingDp.value.toDouble())
         settingsJson.put(KEY_CARRIER_BACKGROUND_ENABLED, _carrierBackgroundEnabled.value)
         settingsJson.put(KEY_CARRIER_BACKGROUND_CORNER, _carrierBackgroundCorner.value.toDouble())
 

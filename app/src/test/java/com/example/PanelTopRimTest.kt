@@ -86,7 +86,16 @@ class PanelTopRimTest {
     @Before
     fun setup() {
         context = ApplicationProvider.getApplicationContext()
-        PanelPreferences.init(context)
+        context.getSharedPreferences(PanelPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        context.getSharedPreferences("quickpanel_saved_themes_store", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        PanelPreferences.init(context, forceRefresh = true)
+        ThemeManager.init(context, forceRefresh = true)
         PanelPreferences.setPanelStyle(context, QsPanelStyle.DEFAULT)
         PanelPreferences.setEnablePanelTopRim(context, false)
         PanelPreferences.setEnableTileTopRim(context, false)
@@ -838,7 +847,8 @@ class PanelTopRimTest {
         PanelPreferences.setShowBrightnessPlusMinus(context, true)
         PanelPreferences.setEnableQqsComplicationsRow(context, true)
         PanelPreferences.setQqs2x1TileHeightDp(context, 64)
-        PanelPreferences.setQsPanelBackgroundColor(context, Color.BLUE)
+        PanelPreferences.setQsTransparency(context, 0.35f)
+        PanelPreferences.setNotificationTransparency(context, 0.25f)
 
         val richTheme = ThemeManager.saveCurrentSettingsAsTheme(context, "Rich Design")
 
@@ -850,11 +860,11 @@ class PanelTopRimTest {
         assertTrue(previewConfig.hideBrightnessPercentage)
         assertTrue(previewConfig.hideBrightnessIcon)
         assertTrue(previewConfig.showBrightnessPlusMinus)
-        org.junit.Assert.assertEquals(Color.BLUE, previewConfig.qsPanelBackgroundColor)
 
         // Switching back to Clean Defaults must reset ALL modified QS Design & Tweaks cleanly
+        // without clobbering Basic Settings like ThemeMode
         assertTrue(ThemeManager.applyTheme(context, defaultTheme))
-        org.junit.Assert.assertEquals(ThemeMode.SYSTEM, PanelPreferences.themeMode.value)
+        org.junit.Assert.assertEquals(ThemeMode.DARK, PanelPreferences.themeMode.value)
         org.junit.Assert.assertEquals(QsGridLayout.DEFAULT, PanelPreferences.gridLayout.value)
         org.junit.Assert.assertEquals(6, PanelPreferences.qqsTileCount.value)
         org.junit.Assert.assertEquals(48, PanelPreferences.qqsTileSize.value)
@@ -889,7 +899,8 @@ class PanelTopRimTest {
         assertFalse(PanelPreferences.hideBrightnessIcon.value)
         assertFalse(PanelPreferences.showBrightnessPlusMinus.value)
         assertFalse(PanelPreferences.enableQqsComplicationsRow.value)
-        org.junit.Assert.assertEquals(null, PanelPreferences.qsPanelBackgroundColor.value)
+        org.junit.Assert.assertEquals(0f, PanelPreferences.qsTransparency.value, 0.001f)
+        org.junit.Assert.assertEquals(0f, PanelPreferences.notificationTransparency.value, 0.001f)
 
         // Export & import Rich Design, then apply imported theme
         val exportedJson = ThemeManager.exportThemeToJson(richTheme)
@@ -899,8 +910,7 @@ class PanelTopRimTest {
         assertTrue(ThemeManager.applyTheme(context, importedTheme))
 
         // Verify all restored values match Rich Design + survive subsequent PanelPreferences.init
-        PanelPreferences.init(context)
-        org.junit.Assert.assertEquals(ThemeMode.DARK, PanelPreferences.themeMode.value)
+        PanelPreferences.init(context, forceRefresh = true)
         org.junit.Assert.assertEquals(QsGridLayout.GRID_4X3, PanelPreferences.gridLayout.value)
         org.junit.Assert.assertEquals(4, PanelPreferences.qqsTileCount.value)
         org.junit.Assert.assertEquals(56, PanelPreferences.qqsTileSize.value)
@@ -941,6 +951,7 @@ class PanelTopRimTest {
         assertTrue(PanelPreferences.showBrightnessPlusMinus.value)
         assertTrue(PanelPreferences.enableQqsComplicationsRow.value)
         org.junit.Assert.assertEquals(64, PanelPreferences.qqs2x1TileHeightDp.value)
-        org.junit.Assert.assertEquals(Color.BLUE, PanelPreferences.qsPanelBackgroundColor.value)
+        org.junit.Assert.assertEquals(0.35f, PanelPreferences.qsTransparency.value, 0.001f)
+        org.junit.Assert.assertEquals(0.25f, PanelPreferences.notificationTransparency.value, 0.001f)
     }
 }
