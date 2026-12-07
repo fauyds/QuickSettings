@@ -70,6 +70,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.example.data.PanelPreferences
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.text.style.TextAlign
 import com.example.data.GlassBackdropMode
 import com.example.data.HeaderClockCategory
 import com.example.data.HeaderClockStyle
@@ -1017,128 +1023,26 @@ fun QsDesignSection(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                         // Enabled Tile Shape
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsTitleDescription(
-                        title = "Enabled Tile Shape",
-                        description = "Choose the shape when a tile is active/ON",
-                        descriptionFontSize = 12.sp
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        allShapes.forEach { shape ->
-                            val selected = (currentEnabledTileShapeId == shape.id)
-                            val chipShape = SegmentedButtonShapes.getShape(
-                                item = shape,
-                                items = allShapes,
-                                selectedItem = allShapes.firstOrNull { it.id == currentEnabledTileShapeId }
-                            )
-                            val composeShape = remember(shape.id) {
-                                QsShapeManager.getComposeShape(shape.id)
-                            }
-                            FilterChip(
-                                selected = selected,
-                                onClick = { PanelPreferences.setEnabledTileShapeId(context, shape.id) },
-                                shape = chipShape,
-                                border = null,
-                                label = {
-                                    Text(
-                                        text = shape.label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(composeShape)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.onPrimary
-                                                else MaterialTheme.colorScheme.primary
-                                            )
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.background,
-                                    labelColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                modifier = Modifier.testTag("enabled_tile_shape_${shape.id}")
-                            )
-                        }
-                    }
-                }
+                        ShapeSelectorRow(
+                            title = "Enabled Tile Shape",
+                            description = "Choose the shape when a tile is active/ON",
+                            currentShapeId = currentEnabledTileShapeId,
+                            onSelectShape = { PanelPreferences.setEnabledTileShapeId(context, it) },
+                            allShapes = allShapes,
+                            testTagPrefix = "enabled_tile_shape"
+                        )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                 // Disabled Tile Shape
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsTitleDescription(
-                        title = "Disabled Tile Shape",
-                        description = "Choose the shape when a tile is inactive/OFF",
-                        descriptionFontSize = 12.sp
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        allShapes.forEach { shape ->
-                            val selected = (currentDisabledTileShapeId == shape.id)
-                            val chipShape = SegmentedButtonShapes.getShape(
-                                item = shape,
-                                items = allShapes,
-                                selectedItem = allShapes.firstOrNull { it.id == currentDisabledTileShapeId }
-                            )
-                            val composeShape = remember(shape.id) {
-                                QsShapeManager.getComposeShape(shape.id)
-                            }
-                            FilterChip(
-                                selected = selected,
-                                onClick = { PanelPreferences.setDisabledTileShapeId(context, shape.id) },
-                                shape = chipShape,
-                                border = null,
-                                label = {
-                                    Text(
-                                        text = shape.label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(composeShape)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.onPrimary
-                                                else MaterialTheme.colorScheme.primary
-                                            )
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.background,
-                                    labelColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                modifier = Modifier.testTag("disabled_tile_shape_${shape.id}")
-                            )
-                        }
-                    }
-                }
+                ShapeSelectorRow(
+                    title = "Disabled Tile Shape",
+                    description = "Choose the shape when a tile is inactive/OFF",
+                    currentShapeId = currentDisabledTileShapeId,
+                    onSelectShape = { PanelPreferences.setDisabledTileShapeId(context, it) },
+                    allShapes = allShapes,
+                    testTagPrefix = "disabled_tile_shape"
+                )
 
                 // Custom Imported Shapes Management
                 val customShapes = allShapes.filter { it.isCustom }
@@ -1317,128 +1221,26 @@ fun QsDesignSection(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                             // Active Complication Tile Shape
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsTitleDescription(
-                                    title = "Complication Tile Shape",
-                                    description = "Choose the shape when a complication is active/ON",
-                                    descriptionFontSize = 12.sp
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    allShapes.forEach { shapeItem ->
-                                        val selected = (currentComplicationShapeId == shapeItem.id)
-                                        val chipShape = SegmentedButtonShapes.getShape(
-                                            item = shapeItem,
-                                            items = allShapes,
-                                            selectedItem = allShapes.firstOrNull { it.id == currentComplicationShapeId }
-                                        )
-                                        val composeShape = remember(shapeItem.id) {
-                                            QsShapeManager.getComposeShape(shapeItem.id)
-                                        }
-                                        FilterChip(
-                                            selected = selected,
-                                            onClick = { PanelPreferences.setComplicationTileShapeId(context, shapeItem.id) },
-                                            shape = chipShape,
-                                            border = null,
-                                            label = {
-                                                Text(
-                                                    text = shapeItem.label,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(16.dp)
-                                                        .clip(composeShape)
-                                                        .background(
-                                                            if (selected) MaterialTheme.colorScheme.onPrimary
-                                                            else MaterialTheme.colorScheme.primary
-                                                        )
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                                containerColor = MaterialTheme.colorScheme.background,
-                                                labelColor = MaterialTheme.colorScheme.onSurface
-                                            ),
-                                            modifier = Modifier.testTag("complication_tile_shape_${shapeItem.id}")
-                                        )
-                                    }
-                                }
-                            }
+                            ShapeSelectorRow(
+                                title = "Complication Tile Shape",
+                                description = "Choose the shape when a complication is active/ON",
+                                currentShapeId = currentComplicationShapeId,
+                                onSelectShape = { PanelPreferences.setComplicationTileShapeId(context, it) },
+                                allShapes = allShapes,
+                                testTagPrefix = "complication_tile_shape"
+                            )
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                             // Inactive Complication Shape
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsTitleDescription(
-                                    title = "Inactive Complication Shape",
-                                    description = "Choose the shape when a complication is inactive/OFF",
-                                    descriptionFontSize = 12.sp
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    allShapes.forEach { shapeItem ->
-                                        val selected = (currentInactiveComplicationShapeId == shapeItem.id)
-                                        val chipShape = SegmentedButtonShapes.getShape(
-                                            item = shapeItem,
-                                            items = allShapes,
-                                            selectedItem = allShapes.firstOrNull { it.id == currentInactiveComplicationShapeId }
-                                        )
-                                        val composeShape = remember(shapeItem.id) {
-                                            QsShapeManager.getComposeShape(shapeItem.id)
-                                        }
-                                        FilterChip(
-                                            selected = selected,
-                                            onClick = { PanelPreferences.setInactiveComplicationTileShapeId(context, shapeItem.id) },
-                                            shape = chipShape,
-                                            border = null,
-                                            label = {
-                                                Text(
-                                                    text = shapeItem.label,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(16.dp)
-                                                        .clip(composeShape)
-                                                        .background(
-                                                            if (selected) MaterialTheme.colorScheme.onPrimary
-                                                            else MaterialTheme.colorScheme.primary
-                                                        )
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                                containerColor = MaterialTheme.colorScheme.background,
-                                                labelColor = MaterialTheme.colorScheme.onSurface
-                                            ),
-                                            modifier = Modifier.testTag("inactive_complication_tile_shape_${shapeItem.id}")
-                                        )
-                                    }
-                                }
-                            }
+                            ShapeSelectorRow(
+                                title = "Inactive Complication Shape",
+                                description = "Choose the shape when a complication is inactive/OFF",
+                                currentShapeId = currentInactiveComplicationShapeId,
+                                onSelectShape = { PanelPreferences.setInactiveComplicationTileShapeId(context, it) },
+                                allShapes = allShapes,
+                                testTagPrefix = "inactive_complication_tile_shape"
+                            )
 
                             val customShapes = allShapes.filter { it.isCustom }
                             if (customShapes.isNotEmpty()) {
@@ -4703,57 +4505,14 @@ fun QsDesignSection(
                                             )
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        allShapes.forEach { shape ->
-                                            val isSelected = (clearAllFabShapeId == shape.id)
-                                            val chipShape = SegmentedButtonShapes.getShape(
-                                                item = shape,
-                                                items = allShapes,
-                                                selectedItem = allShapes.firstOrNull { it.id == clearAllFabShapeId }
-                                            )
-                                            val composeShape = remember(shape.id) {
-                                                QsShapeManager.getComposeShape(shape.id)
-                                            }
-                                            FilterChip(
-                                                selected = isSelected,
-                                                onClick = { PanelPreferences.setClearAllFabShapeId(context, shape.id) },
-                                                label = {
-                                                    Text(
-                                                        text = shape.label,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(14.dp)
-                                                            .clip(composeShape)
-                                                            .background(
-                                                                if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                                                else MaterialTheme.colorScheme.primary
-                                                            )
-                                                    )
-                                                },
-                                                shape = chipShape,
-                                                border = null,
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                                    containerColor = MaterialTheme.colorScheme.background,
-                                                    labelColor = MaterialTheme.colorScheme.onSurface
-                                                ),
-                                                modifier = Modifier.testTag("clear_all_fab_shape_${shape.id}")
-                                            )
-                                        }
-                                    }
+                                    ShapeSelectorRow(
+                                        title = "",
+                                        description = "",
+                                        currentShapeId = clearAllFabShapeId,
+                                        onSelectShape = { PanelPreferences.setClearAllFabShapeId(context, it) },
+                                        allShapes = allShapes,
+                                        testTagPrefix = "clear_all_fab_shape"
+                                    )
                                 }
                             }
 
@@ -4767,44 +4526,31 @@ fun QsDesignSection(
                                     titleFontSize = 13.sp,
                                     descriptionFontSize = 11.sp
                                 )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val allIcons = ClearAllFabIcon.entries
-                                    allIcons.forEach { iconItem ->
-                                        val isSelected = clearAllFabIcon == iconItem
-                                        val chipShape = SegmentedButtonShapes.getShape(
-                                            item = iconItem,
-                                            items = allIcons,
-                                            selectedItem = clearAllFabIcon
-                                        )
-                                        FilterChip(
-                                            selected = isSelected,
-                                            onClick = { PanelPreferences.setClearAllFabIcon(context, iconItem) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    painter = androidx.compose.ui.res.painterResource(id = iconItem.drawableRes),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp),
-                                                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-                                                )
-                                            },
-                                            label = { Text(iconItem.label, fontSize = 11.sp) },
-                                            shape = chipShape,
-                                            border = null,
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                                containerColor = MaterialTheme.colorScheme.background,
-                                                labelColor = MaterialTheme.colorScheme.onSurface,
-                                                iconColor = MaterialTheme.colorScheme.primary
+                                val allIcons = ClearAllFabIcon.entries
+                                ExpressiveFourColScrollChooser(
+                                    items = allIcons,
+                                    selectedItem = clearAllFabIcon,
+                                    itemKey = { it.id },
+                                    itemLabel = { it.label },
+                                    itemTestTag = { "clear_all_icon_choice_${it.id}" },
+                                    onSelect = { PanelPreferences.setClearAllFabIcon(context, it) },
+                                    listTestTag = "clear_all_icon_chooser_row"
+                                ) { iconItem, isSelected ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                                else MaterialTheme.colorScheme.primaryContainer
                                             ),
-                                            modifier = Modifier.testTag("clear_all_icon_choice_${iconItem.id}")
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = iconItem.drawableRes),
+                                            contentDescription = iconItem.label,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
                                 }
@@ -6865,78 +6611,136 @@ fun QsDesignSection(
                     val piActiveSlidingThickness by PanelPreferences.piActiveSlidingThickness.collectAsState()
                     val piInactiveSlidingThickness by PanelPreferences.piInactiveSlidingThickness.collectAsState()
 
-                    // Live interactive preview of the selected indicator style
-                    var previewPage by remember { mutableIntStateOf(0) }
-                    val animatedPreviewPos by animateFloatAsState(
-                        targetValue = previewPage.toFloat(),
-                        animationSpec = tween(durationMillis = 240),
-                        label = "preview_page_indicator"
-                    )
+                    var demoPage by remember { mutableIntStateOf(0) }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.background)
-                            .pinnableClickable { previewPage = (previewPage + 1) % 3 }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Preview (tap)",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        QsPageIndicator(
-                            pageCount = 3,
-                            scrollPosition = animatedPreviewPos,
-                            style = pageIndicatorStyle,
-                            activeColor = MaterialTheme.colorScheme.primary,
-                            inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f),
-                            onPageClick = { previewPage = it },
-                            modifier = Modifier.testTag("page_indicator_preview"),
-                            activeLineThickness = piActiveLineThickness,
-                            inactiveLineThickness = piInactiveLineThickness,
-                            activeLineWidth = piActiveLineWidth,
-                            inactiveLineWidth = piInactiveLineWidth,
-                            activeDotRadius = piActiveDotRadius,
-                            inactiveDotRadius = piInactiveDotRadius,
-                            activeSlidingThickness = piActiveSlidingThickness,
-                            inactiveSlidingThickness = piInactiveSlidingThickness
-                        )
+                    fun remap(v: Float, inMin: Float, inMax: Float, outMin: Float, outMax: Float): Float {
+                        val t = ((v - inMin) / (inMax - inMin)).coerceIn(0f, 1f)
+                        return outMin + t * (outMax - outMin)
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val allIndicatorStyles = QsPageIndicatorStyle.entries
-                        allIndicatorStyles.forEach { style ->
-                            val isSelected = pageIndicatorStyle == style
-                            val chipShape = SegmentedButtonShapes.getShape(
-                                item = style,
-                                items = allIndicatorStyles,
-                                selectedItem = pageIndicatorStyle
-                            )
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { PanelPreferences.setQsPageIndicatorStyle(context, style) },
-                                label = { Text(style.label, fontSize = 11.sp) },
-                                shape = chipShape,
-                                border = null,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.background,
-                                    labelColor = MaterialTheme.colorScheme.onSurface
+                    val previewActiveDotDiam = remap(piActiveDotRadius, 1.5f, 8f, 3.5f, 9.5f).dp
+                    val previewInactiveDotDiam = remap(piInactiveDotRadius, 1f, 6f, 2.5f, 7.0f).dp
+                    val previewActiveLineW = remap(piActiveLineWidth, 8f, 48f, 6.0f, 14.0f).dp
+                    val previewInactiveLineW = remap(piInactiveLineWidth, 4f, 32f, 3.0f, 7.0f).dp
+                    val previewActiveLineT = remap(piActiveLineThickness, 1f, 10f, 2.0f, 6.5f).dp
+                    val previewInactiveLineT = remap(piInactiveLineThickness, 1f, 10f, 1.5f, 5.5f).dp
+                    val previewActiveSlidingT = remap(piActiveSlidingThickness, 1f, 12f, 2.0f, 7.5f).dp
+                    val previewInactiveSlidingT = remap(piInactiveSlidingThickness, 1f, 12f, 1.5f, 7.5f).dp
+
+                    val allIndicatorStyles = QsPageIndicatorStyle.entries
+                    ExpressiveFourColScrollChooser(
+                        items = allIndicatorStyles,
+                        selectedItem = pageIndicatorStyle,
+                        itemKey = { it.id },
+                        itemLabel = { it.label },
+                        itemTestTag = { "page_indicator_style_${it.id}" },
+                        onSelect = { style ->
+                            if (style == pageIndicatorStyle) {
+                                demoPage = (demoPage + 1) % 3
+                            } else {
+                                PanelPreferences.setQsPageIndicatorStyle(context, style)
+                                demoPage = 0
+                            }
+                        },
+                        listTestTag = "page_indicator_style_chooser_row"
+                    ) { style, isSelected ->
+                        val activeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
+                        val inactiveTint = activeTint.copy(alpha = 0.35f)
+                        val activePos = if (isSelected) demoPage.toFloat() else 0f
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.primaryContainer
                                 ),
-                                modifier = Modifier.testTag("page_indicator_style_${style.id}")
-                            )
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when (style) {
+                                QsPageIndicatorStyle.DOTS -> {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        repeat(3) { idx ->
+                                            val progress = (1f - kotlin.math.abs(idx - activePos)).coerceIn(0f, 1f)
+                                            val dotSize = androidx.compose.ui.unit.lerp(previewInactiveDotDiam, previewActiveDotDiam, progress)
+                                            val dotColor = androidx.compose.ui.graphics.lerp(inactiveTint, activeTint, progress)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(dotSize)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                            )
+                                        }
+                                    }
+                                }
+                                QsPageIndicatorStyle.HORIZONTAL_LINES -> {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        repeat(3) { idx ->
+                                            val progress = (1f - kotlin.math.abs(idx - activePos)).coerceIn(0f, 1f)
+                                            val lineW = androidx.compose.ui.unit.lerp(previewInactiveLineW, previewActiveLineW, progress)
+                                            val lineH = androidx.compose.ui.unit.lerp(previewInactiveLineT, previewActiveLineT, progress)
+                                            val lineColor = androidx.compose.ui.graphics.lerp(inactiveTint, activeTint, progress)
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(lineW)
+                                                    .height(lineH)
+                                                    .clip(CircleShape)
+                                                    .background(lineColor)
+                                            )
+                                        }
+                                    }
+                                }
+                                QsPageIndicatorStyle.DOTS_WITH_ACTIVE_LINE -> {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        repeat(3) { idx ->
+                                            val progress = (1f - kotlin.math.abs(idx - activePos)).coerceIn(0f, 1f)
+                                            val itemW = androidx.compose.ui.unit.lerp(previewInactiveDotDiam, previewActiveLineW, progress)
+                                            val itemH = androidx.compose.ui.unit.lerp(previewInactiveDotDiam, previewActiveLineT, progress)
+                                            val itemColor = androidx.compose.ui.graphics.lerp(inactiveTint, activeTint, progress)
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(itemW)
+                                                    .height(itemH)
+                                                    .clip(CircleShape)
+                                                    .background(itemColor)
+                                            )
+                                        }
+                                    }
+                                }
+                                QsPageIndicatorStyle.SLIDING_TRACK -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(28.dp)
+                                            .height(maxOf(previewActiveSlidingT, previewInactiveSlidingT)),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(28.dp)
+                                                .height(previewInactiveSlidingT)
+                                                .clip(CircleShape)
+                                                .background(inactiveTint)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = 8.5.dp * activePos)
+                                                .width(11.dp)
+                                                .height(previewActiveSlidingT)
+                                                .clip(CircleShape)
+                                                .background(activeTint)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -8703,3 +8507,351 @@ internal fun TabbedHeaderDateChooser(
         }
     }
 }
+
+@Composable
+fun ShapeSelectorRow(
+    title: String,
+    description: String,
+    currentShapeId: String,
+    onSelectShape: (String) -> Unit,
+    allShapes: List<QsShapeItem>,
+    testTagPrefix: String
+) {
+    val builtInShapes = remember(allShapes) { allShapes.filter { !it.isCustom } }
+    val customShapes = remember(allShapes) { allShapes.filter { it.isCustom } }
+
+    val categories = listOf(
+        Pair("builtin", "Built-In (${builtInShapes.size})"),
+        Pair("custom", "Custom (${customShapes.size})")
+    )
+
+    val selectedShapeItem = remember(currentShapeId, allShapes) {
+        allShapes.firstOrNull {
+            it.id.equals(currentShapeId, ignoreCase = true) ||
+                (it.id == "pill" && (currentShapeId.equals("12dp_square", true) || currentShapeId.equals("12dp", true)))
+        } ?: allShapes.firstOrNull()
+    }
+
+    var activeCategory by rememberSaveable(testTagPrefix) {
+        mutableStateOf(if (selectedShapeItem?.isCustom == true) "custom" else "builtin")
+    }
+
+    LaunchedEffect(selectedShapeItem?.id) {
+        if (selectedShapeItem != null) {
+            activeCategory = if (selectedShapeItem.isCustom) "custom" else "builtin"
+        }
+    }
+
+    val displayedShapes = if (activeCategory == "custom") customShapes else builtInShapes
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(activeCategory, selectedShapeItem?.id) {
+        if (selectedShapeItem != null) {
+            val idx = displayedShapes.indexOfFirst { it.id == selectedShapeItem.id }
+            if (idx >= 0) {
+                listState.animateScrollToItem(idx)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (title.isNotEmpty()) {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (description.isNotEmpty()) {
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // Category Tabs (Built-In vs Custom)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            categories.forEachIndexed { idx, (catId, catLabel) ->
+                val isTabActive = activeCategory == catId
+                val ownsSelectedShape = selectedShapeItem != null &&
+                    ((catId == "custom" && selectedShapeItem.isCustom) ||
+                        (catId == "builtin" && !selectedShapeItem.isCustom))
+                val tabColor by animateColorAsState(
+                    targetValue = if (isTabActive) {
+                        ExpressiveTheme.colors.selectorSelected
+                    } else {
+                        ExpressiveTheme.colors.nestedElementSurface
+                    },
+                    label = "shape_tab_bg_$catId"
+                )
+                val tabTextColor by animateColorAsState(
+                    targetValue = if (isTabActive) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    label = "shape_tab_fg_$catId"
+                )
+                Surface(
+                    onClick = { activeCategory = catId },
+                    shape = SegmentedButtonShapes.getShape(idx, categories.size, isTabActive),
+                    color = tabColor,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 42.dp)
+                        .testTag("${testTagPrefix}_tab_$catId")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isTabActive && ownsSelectedShape) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                        Text(
+                            text = catLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isTabActive) FontWeight.Bold else FontWeight.Medium,
+                            color = tabTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    }
+                }
+            }
+        }
+
+        // Scrollable 4x1 Shape Chooser
+        if (displayedShapes.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = ExpressiveTheme.colors.nestedElementSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 96.dp)
+                    .testTag("${testTagPrefix}_empty")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No custom shapes imported yet. Tap + above to paste XML or path data.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                }
+            }
+        } else {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val itemWidth = ((maxWidth - 12.dp) / 4f).coerceAtLeast(64.dp)
+                LazyRow(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("${testTagPrefix}_pager"),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    itemsIndexed(displayedShapes, key = { _, item -> item.id }) { index, shape ->
+                        val isSelected = selectedShapeItem?.id == shape.id
+                        val isFirst = index == 0
+                        val isLast = index == displayedShapes.lastIndex
+                        val tileShape = if (isSelected) {
+                            RoundedCornerShape(12.dp)
+                        } else {
+                            RoundedCornerShape(
+                                topStart = if (isFirst) 16.dp else 4.dp,
+                                bottomStart = if (isFirst) 16.dp else 4.dp,
+                                topEnd = if (isLast) 16.dp else 4.dp,
+                                bottomEnd = if (isLast) 16.dp else 4.dp
+                            )
+                        }
+
+                        val shapeCompose = remember(shape.id) {
+                            QsShapeManager.getComposeShape(shape.id)
+                        }
+
+                        Surface(
+                            onClick = { onSelectShape(shape.id) },
+                            shape = tileShape,
+                            color = if (isSelected) {
+                                ExpressiveTheme.colors.selectorSelected
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            modifier = Modifier
+                                .width(itemWidth)
+                                .heightIn(min = 96.dp)
+                                .testTag("${testTagPrefix}_${shape.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                            ) {
+                                // 44.dp Shape Preview Box
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(shapeCompose)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.primaryContainer
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (shape.drawableRes != null) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = shape.drawableRes),
+                                            contentDescription = shape.label,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = shape.label.take(2).uppercase(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+
+                                // Label text at bottom
+                                Text(
+                                    text = shape.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> ExpressiveFourColScrollChooser(
+    items: List<T>,
+    selectedItem: T,
+    itemKey: (T) -> Any,
+    itemLabel: (T) -> String,
+    itemTestTag: (T) -> String,
+    onSelect: (T) -> Unit,
+    listTestTag: String,
+    previewContent: @Composable (item: T, isSelected: Boolean) -> Unit
+) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(selectedItem) {
+        val idx = items.indexOf(selectedItem)
+        if (idx >= 0) {
+            listState.animateScrollToItem(idx)
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val itemWidth = ((maxWidth - 12.dp) / 4f).coerceAtLeast(64.dp)
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(listTestTag),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            itemsIndexed(items, key = { _, item -> itemKey(item) }) { index, item ->
+                val isSelected = item == selectedItem
+                val isFirst = index == 0
+                val isLast = index == items.lastIndex
+                val tileShape = if (isSelected) {
+                    RoundedCornerShape(12.dp)
+                } else {
+                    RoundedCornerShape(
+                        topStart = if (isFirst) 16.dp else 4.dp,
+                        bottomStart = if (isFirst) 16.dp else 4.dp,
+                        topEnd = if (isLast) 16.dp else 4.dp,
+                        bottomEnd = if (isLast) 16.dp else 4.dp
+                    )
+                }
+
+                Surface(
+                    onClick = { onSelect(item) },
+                    shape = tileShape,
+                    color = if (isSelected) {
+                        ExpressiveTheme.colors.selectorSelected
+                    } else {
+                        ExpressiveTheme.colors.nestedElementSurface
+                    },
+                    modifier = Modifier
+                        .width(itemWidth)
+                        .heightIn(min = 96.dp)
+                        .testTag(itemTestTag(item))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                    ) {
+                        previewContent(item, isSelected)
+
+                        Text(
+                            text = itemLabel(item),
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+

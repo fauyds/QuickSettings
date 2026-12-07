@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -210,6 +211,7 @@ fun SettingsCard(
     featureId: String? = feature?.id,
     featureTitle: String? = feature?.title,
     canPin: Boolean = true,
+    fillHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -250,10 +252,12 @@ fun SettingsCard(
         }
     }
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier,
+        propagateMinConstraints = fillHeight
+    ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = (if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .combinedClickable(
                     onClick = { onClick?.invoke() },
                     onLongClick = cardLongClickHandler

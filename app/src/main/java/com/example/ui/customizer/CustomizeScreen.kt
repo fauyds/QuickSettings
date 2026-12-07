@@ -325,19 +325,15 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 4.dp)
                         )
-                        pinnedCategories.forEachIndexed { index, category ->
-                            val cardShape = CustomizeCardShapes.getShapeForIndex(index, pinnedCategories.size)
-                            CategoryButton(
-                                category = category,
-                                itemCount = 1,
-                                shape = cardShape,
-                                onClick = {
-                                    selectedDesignSubPage = null
-                                    selectedTweaksSubPage = null
-                                    selectedCategory = category
-                                }
-                            )
-                        }
+                        CustomizeCategoryBentoGrid(
+                            categories = pinnedCategories,
+                            onSelectCategory = { category ->
+                                selectedDesignSubPage = null
+                                selectedTweaksSubPage = null
+                                selectedCategory = category
+                            },
+                            gridTestTag = "pinned_customize_bento_grid"
+                        )
                     }
 
                     if (pinnedCategories.isEmpty() && unpinnedCategories.isEmpty()) {
@@ -401,19 +397,15 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp)
                             )
                         }
-                        unpinnedCategories.forEachIndexed { index, category ->
-                            val cardShape = CustomizeCardShapes.getShapeForIndex(index, unpinnedCategories.size)
-                            CategoryButton(
-                                category = category,
-                                itemCount = 1,
-                                shape = cardShape,
-                                onClick = {
-                                    selectedDesignSubPage = null
-                                    selectedTweaksSubPage = null
-                                    selectedCategory = category
-                                }
-                            )
-                        }
+                        CustomizeCategoryBentoGrid(
+                            categories = unpinnedCategories,
+                            onSelectCategory = { category ->
+                                selectedDesignSubPage = null
+                                selectedTweaksSubPage = null
+                                selectedCategory = category
+                            },
+                            gridTestTag = "customize_bento_grid"
+                        )
                     }
                 }
 
