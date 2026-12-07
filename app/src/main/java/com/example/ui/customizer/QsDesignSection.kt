@@ -161,12 +161,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Star
 import com.example.ui.shape.QsShapeItem
 import com.example.ui.shape.QsShapeManager
 import com.example.ui.shape.insideShapeBorder
 
 @Composable
-fun QsDesignSection(modifier: Modifier = Modifier) {
+fun QsDesignSection(
+    modifier: Modifier = Modifier,
+    subPage: QsDesignSubPage? = null
+) {
     val context = LocalContext.current
     val qqsTileSizeValue by PanelPreferences.qqsTileSize.collectAsState()
     val qqsTileCount by PanelPreferences.qqsTileCount.collectAsState()
@@ -218,6 +222,7 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
     val enableLegacyTileShapes by PanelPreferences.enableLegacyTileShapes.collectAsState()
 
     var tileShapesExpanded by rememberSaveable { mutableStateOf(false) }
+    var complicationShapesExpanded by rememberSaveable { mutableStateOf(false) }
     var progressBarSliderExpanded by rememberSaveable { mutableStateOf(false) }
     var panelCornersExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -251,6 +256,7 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
     }
 
     var showImportDialog by remember { mutableStateOf(false) }
+    var showComplicationImportDialog by remember { mutableStateOf(false) }
     var showFabImportDialog by remember { mutableStateOf(false) }
 
     val pinnedIds by PinnedCardsManager.getPinnedCardIds(CustomizeCategory.QS_DESIGN, context).collectAsState()
@@ -1134,134 +1140,6 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                // Complication Tile Shape
-                val currentComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
-                val currentInactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsTitleDescription(
-                        title = "Complication Tile Shape",
-                        description = "Choose the shape when a complication is active/ON",
-                        descriptionFontSize = 12.sp
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        allShapes.forEach { shape ->
-                            val selected = (currentComplicationShapeId == shape.id)
-                            val chipShape = SegmentedButtonShapes.getShape(
-                                item = shape,
-                                items = allShapes,
-                                selectedItem = allShapes.firstOrNull { it.id == currentComplicationShapeId }
-                            )
-                            val composeShape = remember(shape.id) {
-                                QsShapeManager.getComposeShape(shape.id)
-                            }
-                            FilterChip(
-                                selected = selected,
-                                onClick = { PanelPreferences.setComplicationTileShapeId(context, shape.id) },
-                                shape = chipShape,
-                                border = null,
-                                label = {
-                                    Text(
-                                        text = shape.label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(composeShape)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.onPrimary
-                                                else MaterialTheme.colorScheme.primary
-                                            )
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.background,
-                                    labelColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                modifier = Modifier.testTag("complication_tile_shape_${shape.id}")
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                // Inactive Complication Shape
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsTitleDescription(
-                        title = "Inactive Complication Shape",
-                        description = "Choose the shape when a complication is inactive/OFF",
-                        descriptionFontSize = 12.sp
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        allShapes.forEach { shape ->
-                            val selected = (currentInactiveComplicationShapeId == shape.id)
-                            val chipShape = SegmentedButtonShapes.getShape(
-                                item = shape,
-                                items = allShapes,
-                                selectedItem = allShapes.firstOrNull { it.id == currentInactiveComplicationShapeId }
-                            )
-                            val composeShape = remember(shape.id) {
-                                QsShapeManager.getComposeShape(shape.id)
-                            }
-                            FilterChip(
-                                selected = selected,
-                                onClick = { PanelPreferences.setInactiveComplicationTileShapeId(context, shape.id) },
-                                shape = chipShape,
-                                border = null,
-                                label = {
-                                    Text(
-                                        text = shape.label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(composeShape)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.onPrimary
-                                                else MaterialTheme.colorScheme.primary
-                                            )
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.background,
-                                    labelColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                modifier = Modifier.testTag("inactive_complication_tile_shape_${shape.id}")
-                            )
-                        }
-                    }
-                }
-
                 // Custom Imported Shapes Management
                 val customShapes = allShapes.filter { it.isCustom }
                 if (customShapes.isNotEmpty()) {
@@ -1319,12 +1197,6 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                         if (currentDisabledTileShapeId == customShape.id) {
                                             PanelPreferences.setDisabledTileShapeId(context, "circle")
                                         }
-                                        if (currentComplicationShapeId == customShape.id) {
-                                            PanelPreferences.setComplicationTileShapeId(context, "circle")
-                                        }
-                                        if (currentInactiveComplicationShapeId == customShape.id) {
-                                            PanelPreferences.setInactiveComplicationTileShapeId(context, "circle")
-                                        }
                                         Toast.makeText(context, "Removed shape \"${customShape.label}\"", Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.size(32.dp)
@@ -1345,6 +1217,305 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         }
     }
     }
+    }
+
+    // 3b. Complication Tile Shape Customization (XML Paths — Complications Only)
+    val complicationTileShapeSelectionCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        val currentComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
+        val currentInactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
+        PinnableCardWrapper("complication_tile_shape_selection_card", CustomizeCategory.QS_DESIGN, "Complication Shapes (XML Paths)") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("complication_tile_shape_selection_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { complicationShapesExpanded = !complicationShapesExpanded } else Modifier
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Complication Shapes (XML Paths)",
+                                description = "Active and inactive complication tile shapes rendered via vector XML paths.",
+                                titleFontSize = 15.sp,
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            IconButton(
+                                onClick = { showComplicationImportDialog = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(com.example.ui.theme.getSettingsScreenBackgroundColor(isSystemInDarkTheme()))
+                                    .testTag("import_complication_xml_shape_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add Complication Shape",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (collapseExpandOptions) {
+                                IconButton(
+                                    onClick = { complicationShapesExpanded = !complicationShapesExpanded },
+                                    modifier = Modifier.size(36.dp).testTag("toggle_expand_complication_tile_shapes")
+                                ) {
+                                    Icon(
+                                        imageVector = if (complicationShapesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (complicationShapesExpanded) "Collapse" else "Expand",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || complicationShapesExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                            // Active Complication Tile Shape
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsTitleDescription(
+                                    title = "Complication Tile Shape",
+                                    description = "Choose the shape when a complication is active/ON",
+                                    descriptionFontSize = 12.sp
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    allShapes.forEach { shapeItem ->
+                                        val selected = (currentComplicationShapeId == shapeItem.id)
+                                        val chipShape = SegmentedButtonShapes.getShape(
+                                            item = shapeItem,
+                                            items = allShapes,
+                                            selectedItem = allShapes.firstOrNull { it.id == currentComplicationShapeId }
+                                        )
+                                        val composeShape = remember(shapeItem.id) {
+                                            QsShapeManager.getComposeShape(shapeItem.id)
+                                        }
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { PanelPreferences.setComplicationTileShapeId(context, shapeItem.id) },
+                                            shape = chipShape,
+                                            border = null,
+                                            label = {
+                                                Text(
+                                                    text = shapeItem.label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clip(composeShape)
+                                                        .background(
+                                                            if (selected) MaterialTheme.colorScheme.onPrimary
+                                                            else MaterialTheme.colorScheme.primary
+                                                        )
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                                                containerColor = MaterialTheme.colorScheme.background,
+                                                labelColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            modifier = Modifier.testTag("complication_tile_shape_${shapeItem.id}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                            // Inactive Complication Shape
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsTitleDescription(
+                                    title = "Inactive Complication Shape",
+                                    description = "Choose the shape when a complication is inactive/OFF",
+                                    descriptionFontSize = 12.sp
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    allShapes.forEach { shapeItem ->
+                                        val selected = (currentInactiveComplicationShapeId == shapeItem.id)
+                                        val chipShape = SegmentedButtonShapes.getShape(
+                                            item = shapeItem,
+                                            items = allShapes,
+                                            selectedItem = allShapes.firstOrNull { it.id == currentInactiveComplicationShapeId }
+                                        )
+                                        val composeShape = remember(shapeItem.id) {
+                                            QsShapeManager.getComposeShape(shapeItem.id)
+                                        }
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { PanelPreferences.setInactiveComplicationTileShapeId(context, shapeItem.id) },
+                                            shape = chipShape,
+                                            border = null,
+                                            label = {
+                                                Text(
+                                                    text = shapeItem.label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clip(composeShape)
+                                                        .background(
+                                                            if (selected) MaterialTheme.colorScheme.onPrimary
+                                                            else MaterialTheme.colorScheme.primary
+                                                        )
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                                                containerColor = MaterialTheme.colorScheme.background,
+                                                labelColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            modifier = Modifier.testTag("inactive_complication_tile_shape_${shapeItem.id}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            val customShapes = allShapes.filter { it.isCustom }
+                            if (customShapes.isNotEmpty()) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "Imported Custom Shapes (${customShapes.size})",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+
+                                    customShapes.forEach { customShape ->
+                                        val customComposeShape = remember(customShape.id) {
+                                            QsShapeManager.getComposeShape(customShape.id)
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(24.dp)
+                                                        .clip(customComposeShape)
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                                SettingsTitleDescription(
+                                                    title = customShape.label,
+                                                    description = "Viewport: ${customShape.viewportWidth.toInt()}x${customShape.viewportHeight.toInt()}",
+                                                    titleFontSize = 13.sp,
+                                                    titleFontWeight = FontWeight.Medium,
+                                                    descriptionFontSize = 11.sp
+                                                )
+                                            }
+
+                                            IconButton(
+                                                onClick = {
+                                                    QsShapeManager.deleteImportedShape(context, customShape.id)
+                                                    if (currentComplicationShapeId == customShape.id) {
+                                                        PanelPreferences.setComplicationTileShapeId(context, "circle")
+                                                    }
+                                                    if (currentInactiveComplicationShapeId == customShape.id) {
+                                                        PanelPreferences.setInactiveComplicationTileShapeId(context, "circle")
+                                                    }
+                                                    Toast.makeText(context, "Removed shape \"${customShape.label}\"", Toast.LENGTH_SHORT).show()
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Delete custom shape",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // 3.5. Complication Arc Thickness Card
@@ -1460,185 +1631,131 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         }
     }
 
-    // 4. Tile Outline Card
+    // 4. Tile Outline Card (Basic Tiles Only)
     val tileOutlineCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
-        val complicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
         val formattedThickness = remember(tileOutlineThicknessDp) {
             String.format(java.util.Locale.US, "%.1f dp", tileOutlineThicknessDp)
         }
-        PinnableCardWrapper("tile_outline_card", CustomizeCategory.QS_DESIGN, "QS Tile Outline") {
+        PinnableCardWrapper("tile_outline_card", CustomizeCategory.QS_DESIGN, "Tile Outline") {
             SettingsCard(
                 shape = shape,
                 modifier = Modifier.testTag("tile_outline_card")
             ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CropFree,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        SettingsTitleDescription(
-                            title = "Tile Outline",
-                            description = "Enable a stroke outline on Quick Settings tiles with the inner background hidden.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
-                    }
-
-                    Switch(
-                        checked = tileOutlineEnabled,
-                        onCheckedChange = { PanelPreferences.setTileOutlineEnabled(context, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier.testTag("tile_outline_toggle")
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                // Separate Complication Outline toggle
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Speed,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        SettingsTitleDescription(
-                            title = "Complication Outline",
-                            description = "Show an inside stroke outline instead of a filled background on complications.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
-                    }
-
-                    Switch(
-                        checked = complicationOutlineEnabled,
-                        onCheckedChange = { PanelPreferences.setComplicationOutlineEnabled(context, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier.testTag("complication_outline_toggle")
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = tileOutlineEnabled || complicationOutlineEnabled,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    val enabledComposeShape = remember(currentEnabledTileShapeId) {
-                        QsShapeManager.getComposeShape(currentEnabledTileShapeId)
-                    }
-                    val disabledComposeShape = remember(currentDisabledTileShapeId) {
-                        QsShapeManager.getComposeShape(currentDisabledTileShapeId)
-                    }
-                    val complicationComposeShape = remember(complicationShapeId) {
-                        QsShapeManager.getComposeShape(complicationShapeId)
-                    }
-                    val isDark = isSystemInDarkTheme()
-
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Outline Thickness",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = formattedThickness,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Slider(
-                                value = tileOutlineThicknessDp,
-                                onValueChange = { PanelPreferences.setTileOutlineThicknessDp(context, it) },
-                                valueRange = 0.5f..6.0f,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("tile_outline_thickness_slider"),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
-                                )
-                            )
-                        }
-
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (tileOutlineEnabled) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CropFree,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Tile Outline",
+                                description = "Enable a stroke outline on Quick Settings tiles with the inner background hidden.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+
+                        Switch(
+                            checked = tileOutlineEnabled,
+                            onCheckedChange = { PanelPreferences.setTileOutlineEnabled(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("tile_outline_toggle")
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = tileOutlineEnabled,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        val enabledComposeShape = remember(currentEnabledTileShapeId) {
+                            QsShapeManager.getComposeShape(currentEnabledTileShapeId)
+                        }
+                        val disabledComposeShape = remember(currentDisabledTileShapeId) {
+                            QsShapeManager.getComposeShape(currentDisabledTileShapeId)
+                        }
+                        val isDark = isSystemInDarkTheme()
+
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Outline Thickness",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = formattedThickness,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = tileOutlineThicknessDp,
+                                    onValueChange = { PanelPreferences.setTileOutlineThicknessDp(context, it) },
+                                    valueRange = 0.5f..6.0f,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("tile_outline_thickness_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                    )
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 // Active Tile Preview
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1705,11 +1822,137 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
-                            if (complicationOutlineEnabled) {
-                                // Complication Outline Preview
-                                val previewPrimary = MaterialTheme.colorScheme.primary
-                                val previewTrack = previewPrimary.copy(alpha = 0.22f)
+    // 4b. Complication Outline Card (Complications Only)
+    val complicationOutlineCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        val complicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
+        val formattedThickness = remember(tileOutlineThicknessDp) {
+            String.format(java.util.Locale.US, "%.1f dp", tileOutlineThicknessDp)
+        }
+        PinnableCardWrapper("complication_outline_card", CustomizeCategory.QS_DESIGN, "Complication Outline") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("complication_outline_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Complication Outline",
+                                description = "Show an inside stroke outline instead of a filled background on complications.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+
+                        Switch(
+                            checked = complicationOutlineEnabled,
+                            onCheckedChange = { PanelPreferences.setComplicationOutlineEnabled(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("complication_outline_toggle")
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = complicationOutlineEnabled,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        val complicationComposeShape = remember(complicationShapeId) {
+                            QsShapeManager.getComposeShape(complicationShapeId)
+                        }
+                        val previewPrimary = MaterialTheme.colorScheme.primary
+                        val previewTrack = previewPrimary.copy(alpha = 0.22f)
+
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Outline Thickness",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = formattedThickness,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = tileOutlineThicknessDp,
+                                    onValueChange = { PanelPreferences.setTileOutlineThicknessDp(context, it) },
+                                    valueRange = 0.5f..6.0f,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("complication_outline_thickness_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                    )
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1772,7 +2015,6 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                 }
             }
         }
-    }
     }
 
     // 5. QS Tile Diagonal Gradient Card
@@ -2137,117 +2379,129 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                         )
                     }
                 }
+            }
+        }
+    }
+    }
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
+    // Solid Monet Surface Card (Standalone in QQS)
+    val solidMonetSurfaceCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        val monetSurfaceTransparency by PanelPreferences.monetSurfaceTransparency.collectAsState()
+        val monetSurfaceTransparencyPercent = kotlin.math.round(monetSurfaceTransparency * 100f).toInt().coerceIn(0, 95)
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        PinnableCardWrapper("solid_monet_surface_card", CustomizeCategory.QS_DESIGN, "Solid Monet Surface") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("solid_monet_surface_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Layers,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Layers,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Solid Monet Surface",
+                                description = "Enables dynamic Monet color on the surface behind everything and removes transparency.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Solid Monet Surface",
-                            description = "Enables dynamic Monet color on the surface behind everything and removes transparency.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
+                        Switch(
+                            checked = showMonetSurfaceBackground,
+                            onCheckedChange = { PanelPreferences.setShowMonetSurfaceBackground(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("monet_surface_background_toggle")
                         )
                     }
 
-                    Switch(
-                        checked = showMonetSurfaceBackground,
-                        onCheckedChange = { PanelPreferences.setShowMonetSurfaceBackground(context, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier.testTag("monet_surface_background_toggle")
-                    )
-                }
-
-                val monetSurfaceTransparency by PanelPreferences.monetSurfaceTransparency.collectAsState()
-                val monetSurfaceTransparencyPercent = kotlin.math.round(monetSurfaceTransparency * 100f).toInt().coerceIn(0, 95)
-
-                AnimatedVisibility(
-                    visible = showMonetSurfaceBackground,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(ExpressiveTheme.colors.nestedElementSurface)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    AnimatedVisibility(
+                        visible = showMonetSurfaceBackground,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SettingsTitleDescription(
-                                title = "Solid Monet Transparency",
-                                description = "See-through amount for Monet background surface (0% – 95%)",
-                                modifier = Modifier.weight(1f),
-                                titleFontSize = 13.sp,
-                                descriptionFontSize = 11.sp
-                            )
-                            Text(
-                                text = "$monetSurfaceTransparencyPercent%",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.testTag("monet_surface_transparency_value")
-                            )
-                        }
-                        Slider(
-                            value = monetSurfaceTransparencyPercent.toFloat(),
-                            onValueChange = {
-                                PanelPreferences.setMonetSurfaceTransparency(
-                                    context,
-                                    kotlin.math.round(it).coerceIn(0f, 95f) / 100f
-                                )
-                            },
-                            valueRange = 0f..95f,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("monet_surface_transparency_slider"),
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(ExpressiveTheme.colors.nestedElementSurface)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SettingsTitleDescription(
+                                    title = "Solid Monet Transparency",
+                                    description = "See-through amount for Monet background surface (0% – 95%)",
+                                    modifier = Modifier.weight(1f),
+                                    titleFontSize = 13.sp,
+                                    descriptionFontSize = 11.sp
+                                )
+                                Text(
+                                    text = "$monetSurfaceTransparencyPercent%",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.testTag("monet_surface_transparency_value")
+                                )
+                            }
+                            Slider(
+                                value = monetSurfaceTransparencyPercent.toFloat(),
+                                onValueChange = {
+                                    PanelPreferences.setMonetSurfaceTransparency(
+                                        context,
+                                        kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                    )
+                                },
+                                valueRange = 0f..95f,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("monet_surface_transparency_slider"),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
         }
-    }
     }
 
     // Per-Element Accent Colors Preference Card
@@ -6921,8 +7175,10 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         "qqs_complications_row_card" to qqsComplicationsRowCard,
         "legacy_tile_shapes_support_card" to legacyTileShapesSupportCard,
         "tile_shape_selection_card" to tileShapeSelectionCard,
+        "complication_tile_shape_selection_card" to complicationTileShapeSelectionCard,
         "complication_arc_thickness_card" to complicationArcThicknessCard,
         "tile_outline_card" to tileOutlineCard,
+        "complication_outline_card" to complicationOutlineCard,
         "qs_tile_gradient_card" to qsTileGradientCard,
         "qs_page_indicator_style_card" to pageIndicatorStyleCard,
         "clear_all_fab_card" to clearAllFabCard,
@@ -6930,6 +7186,7 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         "compact_media_notification_card" to compactMediaNotificationCard,
         "custom_header_image_card" to customHeaderImageCard,
         "custom_header_monet_gradient_card" to customHeaderMonetGradientCard,
+        "solid_monet_surface_card" to solidMonetSurfaceCard,
         "element_colors_preference_card" to elementColorsPreferenceCard,
         "header_status_background_card" to headerStatusBackgroundCard,
         "header_clock_design_card" to headerClockDesignCard,
@@ -6947,6 +7204,7 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         "panel_top_rim_card" to panelTopRimCard,
         "tile_top_rim_card" to tileTopRimCard
     )
+
     val hiddenDesignIds = buildSet {
         add("header_complication_tiles_card")
         if (!isAndroid16FrostedGlassSupported()) {
@@ -6957,17 +7215,20 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         if (isAndroidOreoStyle) {
             val list = mutableListOf(
                 "tile_outline_card",
+                "complication_outline_card",
                 "qs_tile_gradient_card",
                 "panel_corner_styling_card"
             )
             if (!enableLegacyTileShapes) {
                 list.add("tile_shape_selection_card")
+                list.add("complication_tile_shape_selection_card")
             }
             addAll(list)
         }
         if (isAndroidMarshmallowStyle) {
             val list = mutableListOf(
                 "tile_outline_card",
+                "complication_outline_card",
                 "qs_tile_gradient_card",
                 "qqs_icon_size_card",
                 "qqs_icon_quantity_card",
@@ -6976,12 +7237,14 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
             )
             if (!enableLegacyTileShapes) {
                 list.add("tile_shape_selection_card")
+                list.add("complication_tile_shape_selection_card")
             }
             addAll(list)
         }
         if (isAndroidKitKatStyle) {
             val list = mutableListOf(
                 "tile_outline_card",
+                "complication_outline_card",
                 "qs_tile_gradient_card",
                 "qqs_icon_size_card",
                 "qqs_icon_quantity_card",
@@ -6989,14 +7252,17 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
                 "qs_page_indicator_style_card",
                 "clear_all_fab_card",
                 "custom_header_monet_gradient_card",
+                "solid_monet_surface_card",
                 "element_colors_preference_card"
             )
             if (!enableLegacyTileShapes) {
                 list.add("tile_shape_selection_card")
+                list.add("complication_tile_shape_selection_card")
             }
             addAll(list)
         }
     }
+
     val canonicalPinKey: (String) -> String = { id ->
         when (id) {
             "android_oreo_style_card" -> "panel_style_card"
@@ -7004,8 +7270,105 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
             else -> id
         }
     }
+
+    val subPageForCardId: (String) -> QsDesignSubPage? = { id ->
+        when (canonicalPinKey(id)) {
+            "qqs_icon_size_card",
+            "qqs_icon_quantity_card",
+            "legacy_tile_shapes_support_card",
+            "tile_shape_selection_card",
+            "tile_outline_card",
+            "qs_tile_gradient_card" -> QsDesignSubPage.QS_QQS_ICONS
+
+            "qqs_complications_row_card",
+            "complication_tile_shape_selection_card",
+            "complication_arc_thickness_card",
+            "complication_outline_card" -> QsDesignSubPage.QS_QQS_COMPLICATIONS
+
+            "qs_page_indicator_style_card",
+            "show_media_in_notif_container_card",
+            "panel_style_card" -> QsDesignSubPage.QS
+
+            "clear_all_fab_card",
+            "custom_header_image_card",
+            "custom_header_monet_gradient_card",
+            "solid_monet_surface_card",
+            "header_status_background_card",
+            "header_clock_design_card",
+            "header_date_design_card",
+            "footer_icon_background_card",
+            "brightness_in_qqs_card" -> QsDesignSubPage.QQS
+
+            "element_colors_preference_card",
+            "frosted_glass_panel_card",
+            "container_transparency_card",
+            "progress_bar_slider_style_card",
+            "move_brightness_bottom_card",
+            "brightness_gradient_card",
+            "show_brightness_controls_background_card",
+            "panel_corner_styling_card",
+            "panel_top_rim_card",
+            "tile_top_rim_card" -> QsDesignSubPage.OVERALL
+
+            else -> null
+        }
+    }
+
+    val isVisibleUnpinned: (String, String?) -> Boolean = { cardId, aliasId ->
+        val pinned = pinnedIds.contains(cardId) || (aliasId != null && pinnedIds.contains(aliasId))
+        val sysHidden = hiddenDesignIds.contains(cardId) || (aliasId != null && hiddenDesignIds.contains(aliasId))
+        !sysHidden && !isUserHidden(cardId) && !pinned
+    }
+
+    val unpinnedIcons = buildList {
+        if (isVisibleUnpinned("qqs_icon_size_card", null)) add(qqsIconSizeCard)
+        if (isVisibleUnpinned("qqs_icon_quantity_card", null)) add(qqsIconQuantityCard)
+        if (isVisibleUnpinned("legacy_tile_shapes_support_card", null)) add(legacyTileShapesSupportCard)
+        if (isVisibleUnpinned("tile_shape_selection_card", null)) add(tileShapeSelectionCard)
+        if (isVisibleUnpinned("tile_outline_card", null)) add(tileOutlineCard)
+        if (isVisibleUnpinned("qs_tile_gradient_card", null)) add(qsTileGradientCard)
+    }
+
+    val unpinnedComplications = buildList {
+        if (isVisibleUnpinned("qqs_complications_row_card", null)) add(qqsComplicationsRowCard)
+        if (isVisibleUnpinned("complication_tile_shape_selection_card", null)) add(complicationTileShapeSelectionCard)
+        if (isVisibleUnpinned("complication_arc_thickness_card", null)) add(complicationArcThicknessCard)
+        if (isVisibleUnpinned("complication_outline_card", null)) add(complicationOutlineCard)
+    }
+
+    val unpinnedQs = buildList {
+        if (isVisibleUnpinned("qs_page_indicator_style_card", null)) add(pageIndicatorStyleCard)
+        if (isVisibleUnpinned("show_media_in_notif_container_card", "compact_media_notification_card")) add(showMediaInNotifContainerCard)
+        if (isVisibleUnpinned("panel_style_card", "android_oreo_style_card")) add(panelStyleCard)
+    }
+
+    val unpinnedQqs = buildList {
+        if (isVisibleUnpinned("clear_all_fab_card", null)) add(clearAllFabCard)
+        if (isVisibleUnpinned("custom_header_image_card", null)) add(customHeaderImageCard)
+        if (isVisibleUnpinned("custom_header_monet_gradient_card", null)) add(customHeaderMonetGradientCard)
+        if (isVisibleUnpinned("solid_monet_surface_card", null)) add(solidMonetSurfaceCard)
+        if (isVisibleUnpinned("header_status_background_card", null)) add(headerStatusBackgroundCard)
+        if (isVisibleUnpinned("header_clock_design_card", null)) add(headerClockDesignCard)
+        if (isVisibleUnpinned("header_date_design_card", null)) add(headerDateDesignCard)
+        if (isVisibleUnpinned("footer_icon_background_card", null)) add(footerIconBackgroundCard)
+        if (isVisibleUnpinned("brightness_in_qqs_card", null)) add(brightnessInQqsCard)
+    }
+
+    val unpinnedOverall = buildList {
+        if (isVisibleUnpinned("element_colors_preference_card", null)) add(elementColorsPreferenceCard)
+        if (isVisibleUnpinned("frosted_glass_panel_card", null)) add(frostedGlassCard)
+        if (isVisibleUnpinned("container_transparency_card", null)) add(containerTransparencyCard)
+        if (isVisibleUnpinned("progress_bar_slider_style_card", null)) add(progressBarSliderStyleCard)
+        if (isVisibleUnpinned("move_brightness_bottom_card", null)) add(moveBrightnessBottomCard)
+        if (isVisibleUnpinned("brightness_gradient_card", null)) add(brightnessGradientCard)
+        if (isVisibleUnpinned("show_brightness_controls_background_card", null)) add(showBrightnessControlsBackgroundCard)
+        if (!isAndroidOreoStyle && isVisibleUnpinned("panel_corner_styling_card", null)) add(panelCornerStylingCard)
+        if (isVisibleUnpinned("panel_top_rim_card", null)) add(panelTopRimCard)
+        if (isVisibleUnpinned("tile_top_rim_card", null)) add(tileTopRimCard)
+    }
+
     val pinnedCards = pinnedIds
-        .filter { !hiddenDesignIds.contains(it) && !isUserHidden(it) }
+        .filter { !hiddenDesignIds.contains(it) && !isUserHidden(it) && (subPage == null || subPageForCardId(it) == subPage) }
         .distinctBy(canonicalPinKey)
         .mapNotNull { pinnedCardsMap[it] }
 
@@ -7013,7 +7376,6 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
     ) {
-        // 1. Pinned Cards at the very top of Quick Settings Design
         if (pinnedCards.isNotEmpty()) {
             ListSubheader(
                 text = "Pinned",
@@ -7024,109 +7386,87 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
             }
         }
 
-        // 2. Tile Shapes & Layout
-        val unpinnedTileShapes = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!hiddenDesignIds.contains("panel_style_card") &&
-            !hiddenDesignIds.contains("android_oreo_style_card") &&
-            !isUserHidden("panel_style_card") &&
-            !pinnedIds.contains("panel_style_card") &&
-            !pinnedIds.contains("android_oreo_style_card")
-        ) unpinnedTileShapes.add(panelStyleCard)
-        if (!hiddenDesignIds.contains("qqs_icon_size_card") && !isUserHidden("qqs_icon_size_card") && !pinnedIds.contains("qqs_icon_size_card")) unpinnedTileShapes.add(qqsIconSizeCard)
-        if (!hiddenDesignIds.contains("qqs_icon_quantity_card") && !isUserHidden("qqs_icon_quantity_card") && !pinnedIds.contains("qqs_icon_quantity_card")) unpinnedTileShapes.add(qqsIconQuantityCard)
-        if (!hiddenDesignIds.contains("qqs_complications_row_card") && !isUserHidden("qqs_complications_row_card") && !pinnedIds.contains("qqs_complications_row_card")) unpinnedTileShapes.add(qqsComplicationsRowCard)
-        if (!hiddenDesignIds.contains("legacy_tile_shapes_support_card") && !isUserHidden("legacy_tile_shapes_support_card") && !pinnedIds.contains("legacy_tile_shapes_support_card")) unpinnedTileShapes.add(legacyTileShapesSupportCard)
-        if (!hiddenDesignIds.contains("tile_shape_selection_card") && !isUserHidden("tile_shape_selection_card") && !pinnedIds.contains("tile_shape_selection_card")) unpinnedTileShapes.add(tileShapeSelectionCard)
-        if (!hiddenDesignIds.contains("complication_arc_thickness_card") && !isUserHidden("complication_arc_thickness_card") && !pinnedIds.contains("complication_arc_thickness_card")) unpinnedTileShapes.add(complicationArcThicknessCard)
-        if (!hiddenDesignIds.contains("tile_outline_card") && !isUserHidden("tile_outline_card") && !pinnedIds.contains("tile_outline_card")) unpinnedTileShapes.add(tileOutlineCard)
-        if (!hiddenDesignIds.contains("qs_tile_gradient_card") && !isUserHidden("qs_tile_gradient_card") && !pinnedIds.contains("qs_tile_gradient_card")) unpinnedTileShapes.add(qsTileGradientCard)
-        if (!hiddenDesignIds.contains("tile_top_rim_card") && !isUserHidden("tile_top_rim_card") && !pinnedIds.contains("tile_top_rim_card")) unpinnedTileShapes.add(tileTopRimCard)
-        if (!hiddenDesignIds.contains("qs_page_indicator_style_card") && !isUserHidden("qs_page_indicator_style_card") && !pinnedIds.contains("qs_page_indicator_style_card")) unpinnedTileShapes.add(pageIndicatorStyleCard)
-        if (!hiddenDesignIds.contains("clear_all_fab_card") && !isUserHidden("clear_all_fab_card") && !pinnedIds.contains("clear_all_fab_card")) unpinnedTileShapes.add(clearAllFabCard)
-        if (!hiddenDesignIds.contains("show_media_in_notif_container_card") &&
-            !hiddenDesignIds.contains("compact_media_notification_card") &&
-            !isUserHidden("show_media_in_notif_container_card") &&
-            !pinnedIds.contains("show_media_in_notif_container_card") &&
-            !pinnedIds.contains("compact_media_notification_card")
-        ) unpinnedTileShapes.add(showMediaInNotifContainerCard)
+        if (subPage != null) {
+            val activeUnpinned = when (subPage) {
+                QsDesignSubPage.QS_QQS_ICONS -> unpinnedIcons
+                QsDesignSubPage.QS_QQS_COMPLICATIONS -> unpinnedComplications
+                QsDesignSubPage.QS -> unpinnedQs
+                QsDesignSubPage.QQS -> unpinnedQqs
+                QsDesignSubPage.OVERALL -> unpinnedOverall
+            }
 
-        if (unpinnedTileShapes.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Tile Shapes & Layout",
-                icon = Icons.Default.Apps
-            ) {
-                unpinnedTileShapes.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedTileShapes.size))
+            if (activeUnpinned.isNotEmpty()) {
+                activeUnpinned.forEachIndexed { index, card ->
+                    card(CustomizeCardShapes.getShapeForIndex(index, activeUnpinned.size))
+                }
+            } else if (pinnedCards.isEmpty()) {
+                AllSectionFeaturesHiddenCard(sectionTitle = subPage.title)
+            }
+        } else {
+            if (unpinnedIcons.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsDesignSubPage.QS_QQS_ICONS.title,
+                    icon = QsDesignSubPage.QS_QQS_ICONS.icon
+                ) {
+                    unpinnedIcons.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedIcons.size))
+                    }
                 }
             }
-        }
 
-        // 3. Header & Backgrounds
-        val unpinnedHeader = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!hiddenDesignIds.contains("custom_header_image_card") && !isUserHidden("custom_header_image_card") && !pinnedIds.contains("custom_header_image_card")) unpinnedHeader.add(customHeaderImageCard)
-        if (!hiddenDesignIds.contains("custom_header_monet_gradient_card") && !isUserHidden("custom_header_monet_gradient_card") && !pinnedIds.contains("custom_header_monet_gradient_card")) unpinnedHeader.add(customHeaderMonetGradientCard)
-        if (!hiddenDesignIds.contains("element_colors_preference_card") && !isUserHidden("element_colors_preference_card") && !pinnedIds.contains("element_colors_preference_card")) unpinnedHeader.add(elementColorsPreferenceCard)
-        if (!hiddenDesignIds.contains("header_status_background_card") && !isUserHidden("header_status_background_card") && !pinnedIds.contains("header_status_background_card")) unpinnedHeader.add(headerStatusBackgroundCard)
-        if (!hiddenDesignIds.contains("header_clock_design_card") && !isUserHidden("header_clock_design_card") && !pinnedIds.contains("header_clock_design_card")) unpinnedHeader.add(headerClockDesignCard)
-        if (!hiddenDesignIds.contains("header_date_design_card") && !isUserHidden("header_date_design_card") && !pinnedIds.contains("header_date_design_card")) unpinnedHeader.add(headerDateDesignCard)
-        if (!hiddenDesignIds.contains("footer_icon_background_card") && !isUserHidden("footer_icon_background_card") && !pinnedIds.contains("footer_icon_background_card")) unpinnedHeader.add(footerIconBackgroundCard)
-        if (!hiddenDesignIds.contains("frosted_glass_panel_card") && !isUserHidden("frosted_glass_panel_card") && !pinnedIds.contains("frosted_glass_panel_card")) unpinnedHeader.add(frostedGlassCard)
-        if (!hiddenDesignIds.contains("container_transparency_card") && !isUserHidden("container_transparency_card") && !pinnedIds.contains("container_transparency_card")) unpinnedHeader.add(containerTransparencyCard)
-        if (!hiddenDesignIds.contains("header_complication_tiles_card") && !isUserHidden("header_complication_tiles_card") && !pinnedIds.contains("header_complication_tiles_card")) unpinnedHeader.add(headerComplicationTilesCard)
-
-        if (unpinnedHeader.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Header & Backgrounds",
-                icon = Icons.Default.Image
-            ) {
-                unpinnedHeader.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedHeader.size))
+            if (unpinnedComplications.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsDesignSubPage.QS_QQS_COMPLICATIONS.title,
+                    icon = QsDesignSubPage.QS_QQS_COMPLICATIONS.icon
+                ) {
+                    unpinnedComplications.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedComplications.size))
+                    }
                 }
             }
-        }
 
-        // 4. Brightness & Sliders
-        val unpinnedBrightness = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!isUserHidden("move_brightness_bottom_card") && !pinnedIds.contains("move_brightness_bottom_card")) unpinnedBrightness.add(moveBrightnessBottomCard)
-        if (!isUserHidden("brightness_in_qqs_card") && !pinnedIds.contains("brightness_in_qqs_card")) unpinnedBrightness.add(brightnessInQqsCard)
-        if (!isUserHidden("brightness_gradient_card") && !pinnedIds.contains("brightness_gradient_card")) unpinnedBrightness.add(brightnessGradientCard)
-        if (!isUserHidden("show_brightness_controls_background_card") && !pinnedIds.contains("show_brightness_controls_background_card")) unpinnedBrightness.add(showBrightnessControlsBackgroundCard)
-        if (!isUserHidden("progress_bar_slider_style_card") && !pinnedIds.contains("progress_bar_slider_style_card")) unpinnedBrightness.add(progressBarSliderStyleCard)
-
-        if (unpinnedBrightness.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Brightness & Sliders",
-                icon = Icons.Default.BrightnessMedium
-            ) {
-                unpinnedBrightness.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedBrightness.size))
+            if (unpinnedQs.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsDesignSubPage.QS.title,
+                    icon = QsDesignSubPage.QS.icon
+                ) {
+                    unpinnedQs.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedQs.size))
+                    }
                 }
             }
-        }
 
-        // 5. Panel Corner Styling
-        val unpinnedCorners = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!isAndroidOreoStyle && !isUserHidden("panel_corner_styling_card") && !pinnedIds.contains("panel_corner_styling_card")) unpinnedCorners.add(panelCornerStylingCard)
-        if (!isUserHidden("panel_top_rim_card") && !pinnedIds.contains("panel_top_rim_card")) unpinnedCorners.add(panelTopRimCard)
-
-        if (unpinnedCorners.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Panel Corner Styling",
-                icon = Icons.Default.RoundedCorner
-            ) {
-                unpinnedCorners.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedCorners.size))
+            if (unpinnedQqs.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsDesignSubPage.QQS.title,
+                    icon = QsDesignSubPage.QQS.icon
+                ) {
+                    unpinnedQqs.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedQqs.size))
+                    }
                 }
             }
-        }
 
-        if (pinnedCards.isEmpty() &&
-            unpinnedTileShapes.isEmpty() &&
-            unpinnedHeader.isEmpty() &&
-            unpinnedBrightness.isEmpty() &&
-            unpinnedCorners.isEmpty()
-        ) {
-            AllSectionFeaturesHiddenCard(sectionTitle = "Quick Settings Design")
+            if (unpinnedOverall.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsDesignSubPage.OVERALL.title,
+                    icon = QsDesignSubPage.OVERALL.icon
+                ) {
+                    unpinnedOverall.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedOverall.size))
+                    }
+                }
+            }
+
+            if (pinnedCards.isEmpty() &&
+                unpinnedIcons.isEmpty() &&
+                unpinnedComplications.isEmpty() &&
+                unpinnedQs.isEmpty() &&
+                unpinnedQqs.isEmpty() &&
+                unpinnedOverall.isEmpty()
+            ) {
+                AllSectionFeaturesHiddenCard(sectionTitle = "Quick Settings Design")
+            }
         }
     }
 
@@ -7136,6 +7476,16 @@ fun QsDesignSection(modifier: Modifier = Modifier) {
             onShapeImported = { importedItem ->
                 PanelPreferences.setEnabledTileShapeId(context, importedItem.id)
                 showImportDialog = false
+            }
+        )
+    }
+
+    if (showComplicationImportDialog) {
+        ImportXmlShapeDialog(
+            onDismiss = { showComplicationImportDialog = false },
+            onShapeImported = { importedItem ->
+                PanelPreferences.setComplicationTileShapeId(context, importedItem.id)
+                showComplicationImportDialog = false
             }
         )
     }

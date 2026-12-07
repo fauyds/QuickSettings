@@ -98,7 +98,10 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.HorizontalDivider
 
 @Composable
-fun QsTweaksSection(modifier: Modifier = Modifier) {
+fun QsTweaksSection(
+    modifier: Modifier = Modifier,
+    subPage: QsTweaksSubPage? = null
+) {
     val context = LocalContext.current
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
@@ -145,7 +148,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val gridDensityCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("qs_grid_density_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("qs_grid_density_card")
             ) {
             Column(
                 modifier = Modifier
@@ -273,7 +277,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val dragHandleLengthCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("qs_drag_handle_length_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("qs_drag_handle_length_card")
             ) {
             Column(
                 modifier = Modifier
@@ -346,6 +351,39 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
                         inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                     )
                 )
+
+                if (!isUserHidden("hide_qqs_drag_handle_card")) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsTitleDescription(
+                            title = "Hide QQS Drag Handle",
+                            description = "Hide the visual drag pill indicator at the bottom of the compact QQS panel.",
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            titleFontSize = 13.sp,
+                            titleFontWeight = FontWeight.SemiBold,
+                            descriptionFontSize = 11.5.sp
+                        )
+
+                        Switch(
+                            checked = hideQqsDragHandle,
+                            onCheckedChange = { PanelPreferences.setHideQqsDragHandle(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("hide_qqs_drag_handle_toggle")
+                        )
+                    }
+                }
             }
         }
     }
@@ -463,6 +501,39 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
                         }
                     }
                 }
+
+                if (!isClassicStyle && !isUserHidden("hide_date_in_expanded_card")) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsTitleDescription(
+                            title = "Hide Date in Expanded QS",
+                            description = "Hide the date display when the Quick Settings panel is fully expanded.",
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            titleFontSize = 13.sp,
+                            titleFontWeight = FontWeight.SemiBold,
+                            descriptionFontSize = 11.5.sp
+                        )
+
+                        Switch(
+                            checked = hideDateInExpanded,
+                            onCheckedChange = { PanelPreferences.setHideDateInExpanded(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("hide_date_in_expanded_toggle")
+                        )
+                    }
+                }
             }
         }
     }
@@ -471,7 +542,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val editPencilLocationCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("edit_pencil_location_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("edit_pencil_location_card")
             ) {
             Column(
                 modifier = Modifier
@@ -1021,171 +1093,39 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-            }
-        }
-    }
-}
 
-    val hideDateInExpandedCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
-        PinnableCardWrapper("hide_date_in_expanded_card", CustomizeCategory.QS_TWEAKS) {
-            SettingsCard(
-                shape = shape
-            ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
+                if (!isUserHidden("disable_labels_in_expanded_card")) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.EventBusy,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
+                        SettingsTitleDescription(
+                            title = "Disable Labels in Expanded QS",
+                            description = "Hide text labels in expanded QS panel and scale tiles bigger automatically.",
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            titleFontSize = 13.sp,
+                            titleFontWeight = FontWeight.SemiBold,
+                            descriptionFontSize = 11.5.sp
+                        )
+
+                        Switch(
+                            checked = disableLabelsInExpanded,
+                            onCheckedChange = { PanelPreferences.setDisableLabelsInExpanded(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("disable_labels_in_expanded_toggle")
                         )
                     }
-
-                    SettingsTitleDescription(
-                        title = "Hide Date in Expanded QS",
-                        description = "Hide the date display when the Quick Settings panel is fully expanded.",
-                        descriptionFontSize = 12.sp
-                    )
                 }
-
-                Switch(
-                    checked = hideDateInExpanded,
-                    onCheckedChange = { PanelPreferences.setHideDateInExpanded(context, it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier.testTag("hide_date_in_expanded_toggle")
-                )
-            }
-        }
-    }
-}
-
-    val disableLabelsInExpandedCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
-        PinnableCardWrapper("disable_labels_in_expanded_card", CustomizeCategory.QS_TWEAKS) {
-            SettingsCard(
-                shape = shape
-            ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.VisibilityOff,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    SettingsTitleDescription(
-                        title = "Disable Labels in Expanded QS",
-                        description = "Hide text labels in expanded QS panel and scale tiles bigger automatically.",
-                        descriptionFontSize = 12.sp
-                    )
-                }
-
-                Switch(
-                    checked = disableLabelsInExpanded,
-                    onCheckedChange = { PanelPreferences.setDisableLabelsInExpanded(context, it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier.testTag("disable_labels_in_expanded_toggle")
-                )
-            }
-        }
-    }
-}
-
-    val hideQqsDragHandleCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
-        PinnableCardWrapper("hide_qqs_drag_handle_card", CustomizeCategory.QS_TWEAKS) {
-            SettingsCard(
-                shape = shape
-            ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Remove,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    SettingsTitleDescription(
-                        title = "Hide QQS Drag Handle",
-                        description = "Hide the visual drag pill indicator at the bottom of the compact QQS panel.",
-                        descriptionFontSize = 12.sp
-                    )
-                }
-
-                Switch(
-                    checked = hideQqsDragHandle,
-                    onCheckedChange = { PanelPreferences.setHideQqsDragHandle(context, it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier.testTag("hide_qqs_drag_handle_toggle")
-                )
             }
         }
     }
@@ -1194,7 +1134,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val hideQqsEmptyNotifLabelsCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("hide_qqs_empty_notif_labels_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("hide_qqs_empty_notif_labels_card")
             ) {
             Row(
                 modifier = Modifier
@@ -1249,7 +1190,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val hideBrightnessPercentageCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("hide_brightness_percentage_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("hide_brightness_percentage_card")
             ) {
             Row(
                 modifier = Modifier
@@ -1304,7 +1246,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val hideBrightnessIconCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("hide_brightness_icon_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("hide_brightness_icon_card")
             ) {
             Row(
                 modifier = Modifier
@@ -1359,7 +1302,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val showBrightnessPlusMinusCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("show_brightness_plus_minus_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("show_brightness_plus_minus_card")
             ) {
             Row(
                 modifier = Modifier
@@ -1412,68 +1356,13 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
 }
 
     val disableClearAllBgCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
-        PinnableCardWrapper("disable_clear_all_bg_card", CustomizeCategory.QS_TWEAKS) {
-            SettingsCard(
-                shape = shape
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.NotificationsOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        SettingsTitleDescription(
-                            title = "Disable Clear All Background",
-                            description = "Remove the background container tint from the notification clear all button.",
-                            descriptionFontSize = 12.sp
-                        )
-                    }
-
-                    Switch(
-                        checked = disableClearAllBackground,
-                        onCheckedChange = { PanelPreferences.setDisableClearAllBackground(context, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier.testTag("disable_clear_all_bg_toggle")
-                    )
-                }
-            }
-        }
-    }
-
-    val disableClearAllLabelCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         val disableClearAllLabel by PanelPreferences.disableClearAllLabel.collectAsState()
         val clearAllIconSize by PanelPreferences.clearAllIconSize.collectAsState()
 
-        PinnableCardWrapper("disable_clear_all_label_card", CustomizeCategory.QS_TWEAKS, "Disable Clear All Label") {
+        PinnableCardWrapper("disable_clear_all_bg_card", CustomizeCategory.QS_TWEAKS, "Disable Clear All Background") {
             SettingsCard(
                 shape = shape,
-                modifier = Modifier.testTag("disable_clear_all_label_card")
+                modifier = Modifier.testTag("disable_clear_all_bg_card")
             ) {
                 Column(
                     modifier = Modifier
@@ -1507,67 +1396,102 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
                             }
 
                             SettingsTitleDescription(
-                                title = "Disable Clear All Label",
-                                description = "Hide the 'Clear All' text label, remove pill background, and keep only the clear icon.",
+                                title = "Disable Clear All Background",
+                                description = "Remove the background container tint from the notification clear all button.",
                                 descriptionFontSize = 12.sp
                             )
                         }
 
                         Switch(
-                            checked = disableClearAllLabel,
-                            onCheckedChange = { PanelPreferences.setDisableClearAllLabel(context, it) },
+                            checked = disableClearAllBackground,
+                            onCheckedChange = { PanelPreferences.setDisableClearAllBackground(context, it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                                 uncheckedThumbColor = MaterialTheme.colorScheme.outline,
                                 uncheckedTrackColor = MaterialTheme.colorScheme.surface
                             ),
-                            modifier = Modifier.testTag("disable_clear_all_label_toggle")
+                            modifier = Modifier.testTag("disable_clear_all_bg_toggle")
                         )
                     }
 
-                    AnimatedVisibility(
-                        visible = disableClearAllLabel,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
+                    if (!isUserHidden("disable_clear_all_label_card")) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("disable_clear_all_label_card"),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SettingsTitleDescription(
+                                    title = "Disable Clear All Label",
+                                    description = "Hide the 'Clear All' text label, remove pill background, and keep only the clear icon.",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp),
+                                    titleFontSize = 13.sp,
+                                    titleFontWeight = FontWeight.SemiBold,
+                                    descriptionFontSize = 11.5.sp
+                                )
 
-                            // 1. Icon Size Slider
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
+                                Switch(
+                                    checked = disableClearAllLabel,
+                                    onCheckedChange = { PanelPreferences.setDisableClearAllLabel(context, it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    modifier = Modifier.testTag("disable_clear_all_label_toggle")
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = disableClearAllLabel,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(
-                                        text = "Clear All Icon Size",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "${clearAllIconSize}dp",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Clear All Icon Size",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${clearAllIconSize}dp",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Slider(
+                                        value = clearAllIconSize.toFloat(),
+                                        onValueChange = { PanelPreferences.setClearAllIconSize(context, kotlin.math.round(it).toInt()) },
+                                        valueRange = 16f..48f,
+                                        steps = 31,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                            activeTrackColor = MaterialTheme.colorScheme.primary
+                                        ),
+                                        modifier = Modifier.testTag("clear_all_icon_size_slider")
                                     )
                                 }
-                                Slider(
-                                    value = clearAllIconSize.toFloat(),
-                                    onValueChange = { PanelPreferences.setClearAllIconSize(context, kotlin.math.round(it).toInt()) },
-                                    valueRange = 16f..48f,
-                                    steps = 31,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = MaterialTheme.colorScheme.primary,
-                                        activeTrackColor = MaterialTheme.colorScheme.primary
-                                    ),
-                                    modifier = Modifier.testTag("clear_all_icon_size_slider")
-                                )
                             }
                         }
                     }
@@ -1582,7 +1506,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
     val showCarrierCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("show_carrier_card", CustomizeCategory.QS_TWEAKS, "Show SIM Card Carrier") {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("show_carrier_card")
             ) {
                 Row(
                     modifier = Modifier
@@ -1793,7 +1718,8 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
         var panelShadowsExpanded by rememberSaveable { mutableStateOf(false) }
         PinnableCardWrapper("enable_panel_shadows_card", CustomizeCategory.QS_TWEAKS) {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("enable_panel_shadows_card")
             ) {
                 Column(
                     modifier = Modifier
@@ -2026,9 +1952,10 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
 
     val clearAllFabOffsetsCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         var clearAllFabOffsetsExpanded by rememberSaveable { mutableStateOf(false) }
-        PinnableCardWrapper("clear_all_fab_offset_card", CustomizeCategory.QS_TWEAKS) {
+        PinnableCardWrapper("clear_all_fab_offset_card", CustomizeCategory.QS_TWEAKS, "Clear All FAB Button & Size") {
             SettingsCard(
-                shape = shape
+                shape = shape,
+                modifier = Modifier.testTag("clear_all_fab_offset_card")
             ) {
                 Column(
                     modifier = Modifier
@@ -2067,7 +1994,7 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
                             }
 
                             SettingsTitleDescription(
-                                title = "Clear All FAB Position & Size",
+                                title = "Clear All FAB Button & Size",
                                 description = "Adjust the horizontal position, vertical position, and size of the floating Clear All button.",
                                 descriptionFontSize = 12.sp
                             )
@@ -2299,189 +2226,188 @@ fun QsTweaksSection(modifier: Modifier = Modifier) {
         }
     }
 
+    val pinnedCardsMap = mapOf<String, @Composable (androidx.compose.ui.graphics.Shape) -> Unit>(
+        "qs_drag_handle_length_card" to dragHandleLengthCard,
+        "move_collapse_to_qqs_footer_card" to moveCollapseToQqsFooterCard,
+        "disable_clear_all_bg_card" to disableClearAllBgCard,
+        "clear_all_fab_offset_card" to clearAllFabOffsetsCard,
+        "show_carrier_card" to showCarrierCard,
+        "carrier_divider_card" to carrierDividerCard,
+        "hide_qqs_empty_notif_labels_card" to hideQqsEmptyNotifLabelsCard,
+        "enable_qqs_horizontal_scroll_card" to enableQqsHorizontalScrollCard,
+        "hide_carrier_in_expanded_card" to hideCarrierInExpandedCard,
+        "qs_grid_density_card" to gridDensityCard,
+        "qs_tile_font_size_card" to tileFontSizeCard,
+        "date_position_card" to datePositionCard,
+        "battery_percentage_location_card" to batteryPercentageLocationCard,
+        "settings_icon_location_card" to settingsIconLocationCard,
+        "edit_pencil_location_card" to editPencilLocationCard,
+        "enable_panel_shadows_card" to enablePanelShadowsCard,
+        "hide_brightness_percentage_card" to hideBrightnessPercentageCard,
+        "hide_brightness_icon_card" to hideBrightnessIconCard,
+        "show_brightness_plus_minus_card" to showBrightnessPlusMinusCard
+    )
+
+    val hiddenInOreoTweakIds = buildSet {
+        if (isClassicStyle) {
+            add("qs_drag_handle_length_card")
+        }
+        if (isAndroidOreoStyle) {
+            add("show_carrier_card")
+            add("carrier_divider_card")
+            add("hide_carrier_in_expanded_card")
+        }
+        if (isAndroidKitKatStyle || isAndroidMarshmallowStyle) {
+            add("qs_grid_density_card")
+            add("enable_qqs_horizontal_scroll_card")
+            add("move_collapse_to_qqs_footer_card")
+        }
+        if (isAndroidKitKatStyle) {
+            add("battery_percentage_location_card")
+            add("settings_icon_location_card")
+            add("edit_pencil_location_card")
+            add("enable_panel_shadows_card")
+            add("disable_clear_all_bg_card")
+            add("clear_all_fab_offset_card")
+            add("carrier_divider_card")
+            add("hide_carrier_in_expanded_card")
+        }
+    }
+
+    val subPageForCardId: (String) -> QsTweaksSubPage? = { id ->
+        when (id) {
+            "qs_drag_handle_length_card",
+            "move_collapse_to_qqs_footer_card",
+            "disable_clear_all_bg_card",
+            "clear_all_fab_offset_card",
+            "show_carrier_card",
+            "carrier_divider_card",
+            "hide_qqs_empty_notif_labels_card" -> QsTweaksSubPage.QQS
+
+            "enable_qqs_horizontal_scroll_card",
+            "hide_carrier_in_expanded_card",
+            "qs_grid_density_card" -> QsTweaksSubPage.QS
+
+            "qs_tile_font_size_card",
+            "date_position_card",
+            "battery_percentage_location_card",
+            "settings_icon_location_card",
+            "edit_pencil_location_card",
+            "enable_panel_shadows_card",
+            "hide_brightness_percentage_card",
+            "hide_brightness_icon_card",
+            "show_brightness_plus_minus_card" -> QsTweaksSubPage.OVERALL
+
+            else -> null
+        }
+    }
+
+    val isVisibleUnpinned: (String) -> Boolean = { cardId ->
+        !hiddenInOreoTweakIds.contains(cardId) && !isUserHidden(cardId) && !pinnedIds.contains(cardId)
+    }
+
+    val unpinnedQqs = buildList {
+        if (isVisibleUnpinned("qs_drag_handle_length_card")) add(dragHandleLengthCard)
+        if (isVisibleUnpinned("move_collapse_to_qqs_footer_card")) add(moveCollapseToQqsFooterCard)
+        if (isVisibleUnpinned("disable_clear_all_bg_card")) add(disableClearAllBgCard)
+        if (isVisibleUnpinned("clear_all_fab_offset_card")) add(clearAllFabOffsetsCard)
+        if (isVisibleUnpinned("show_carrier_card")) add(showCarrierCard)
+        if (isVisibleUnpinned("carrier_divider_card")) add(carrierDividerCard)
+        if (isVisibleUnpinned("hide_qqs_empty_notif_labels_card")) add(hideQqsEmptyNotifLabelsCard)
+    }
+
+    val unpinnedQs = buildList {
+        if (isVisibleUnpinned("enable_qqs_horizontal_scroll_card")) add(enableQqsHorizontalScrollCard)
+        if (isVisibleUnpinned("hide_carrier_in_expanded_card")) add(hideCarrierInExpandedCard)
+        if (isVisibleUnpinned("qs_grid_density_card")) add(gridDensityCard)
+    }
+
+    val unpinnedOverall = buildList {
+        if (isVisibleUnpinned("qs_tile_font_size_card")) add(tileFontSizeCard)
+        if (isVisibleUnpinned("date_position_card")) add(datePositionCard)
+        if (isVisibleUnpinned("battery_percentage_location_card")) add(batteryPercentageLocationCard)
+        if (isVisibleUnpinned("settings_icon_location_card")) add(settingsIconLocationCard)
+        if (isVisibleUnpinned("edit_pencil_location_card")) add(editPencilLocationCard)
+        if (isVisibleUnpinned("enable_panel_shadows_card")) add(enablePanelShadowsCard)
+        if (isVisibleUnpinned("hide_brightness_percentage_card")) add(hideBrightnessPercentageCard)
+        if (isVisibleUnpinned("hide_brightness_icon_card")) add(hideBrightnessIconCard)
+        if (isVisibleUnpinned("show_brightness_plus_minus_card")) add(showBrightnessPlusMinusCard)
+    }
+
+    val pinnedCards = pinnedIds
+        .filter { !hiddenInOreoTweakIds.contains(it) && !isUserHidden(it) && (subPage == null || subPageForCardId(it) == subPage) }
+        .distinct()
+        .mapNotNull { pinnedCardsMap[it] }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
     ) {
-        // 1. Pinned Cards at the very top of Quick Settings Tweaks
-        val hiddenInOreoTweakIds = buildSet {
-            if (isClassicStyle) {
-                add("qs_drag_handle_length_card")
-                add("hide_date_in_expanded_card")
-                add("hide_qqs_drag_handle_card")
-            }
-            if (isAndroidOreoStyle) {
-                add("show_carrier_card")
-                add("carrier_divider_card")
-                add("hide_carrier_in_expanded_card")
-            }
-            if (isAndroidKitKatStyle || isAndroidMarshmallowStyle) {
-                add("qs_grid_density_card")
-                add("enable_qqs_horizontal_scroll_card")
-                add("move_collapse_to_qqs_footer_card")
-            }
-            if (isAndroidKitKatStyle) {
-                add("battery_percentage_location_card")
-                add("settings_icon_location_card")
-                add("edit_pencil_location_card")
-                add("enable_panel_shadows_card")
-                add("disable_clear_all_bg_card")
-                add("clear_all_fab_offset_card")
-                add("carrier_divider_card")
-                add("hide_carrier_in_expanded_card")
-            }
-        }
-        val pinnedCards = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!hiddenInOreoTweakIds.contains("qs_grid_density_card") && !isUserHidden("qs_grid_density_card") && pinnedIds.contains("qs_grid_density_card")) pinnedCards.add(gridDensityCard)
-        if (!hiddenInOreoTweakIds.contains("enable_qqs_horizontal_scroll_card") && !isUserHidden("enable_qqs_horizontal_scroll_card") && pinnedIds.contains("enable_qqs_horizontal_scroll_card")) pinnedCards.add(enableQqsHorizontalScrollCard)
-        if (!hiddenInOreoTweakIds.contains("qs_drag_handle_length_card") && !isUserHidden("qs_drag_handle_length_card") && pinnedIds.contains("qs_drag_handle_length_card")) pinnedCards.add(dragHandleLengthCard)
-        if (!hiddenInOreoTweakIds.contains("date_position_card") && !isUserHidden("date_position_card") && pinnedIds.contains("date_position_card")) pinnedCards.add(datePositionCard)
-        if (!hiddenInOreoTweakIds.contains("battery_percentage_location_card") && !isUserHidden("battery_percentage_location_card") && pinnedIds.contains("battery_percentage_location_card")) pinnedCards.add(batteryPercentageLocationCard)
-        if (!hiddenInOreoTweakIds.contains("settings_icon_location_card") && !isUserHidden("settings_icon_location_card") && pinnedIds.contains("settings_icon_location_card")) pinnedCards.add(settingsIconLocationCard)
-        if (!hiddenInOreoTweakIds.contains("edit_pencil_location_card") && !isUserHidden("edit_pencil_location_card") && pinnedIds.contains("edit_pencil_location_card")) pinnedCards.add(editPencilLocationCard)
-        if (!hiddenInOreoTweakIds.contains("move_collapse_to_qqs_footer_card") && !isUserHidden("move_collapse_to_qqs_footer_card") && pinnedIds.contains("move_collapse_to_qqs_footer_card")) pinnedCards.add(moveCollapseToQqsFooterCard)
-        if (!hiddenInOreoTweakIds.contains("qs_tile_font_size_card") && !isUserHidden("qs_tile_font_size_card") && pinnedIds.contains("qs_tile_font_size_card")) pinnedCards.add(tileFontSizeCard)
-        if (!hiddenInOreoTweakIds.contains("hide_date_in_expanded_card") && !isUserHidden("hide_date_in_expanded_card") && pinnedIds.contains("hide_date_in_expanded_card")) pinnedCards.add(hideDateInExpandedCard)
-        if (!hiddenInOreoTweakIds.contains("disable_labels_in_expanded_card") && !isUserHidden("disable_labels_in_expanded_card") && pinnedIds.contains("disable_labels_in_expanded_card")) pinnedCards.add(disableLabelsInExpandedCard)
-        if (!hiddenInOreoTweakIds.contains("hide_qqs_drag_handle_card") && !isUserHidden("hide_qqs_drag_handle_card") && pinnedIds.contains("hide_qqs_drag_handle_card")) pinnedCards.add(hideQqsDragHandleCard)
-        if (!hiddenInOreoTweakIds.contains("hide_qqs_empty_notif_labels_card") && !isUserHidden("hide_qqs_empty_notif_labels_card") && pinnedIds.contains("hide_qqs_empty_notif_labels_card")) pinnedCards.add(hideQqsEmptyNotifLabelsCard)
-        if (!hiddenInOreoTweakIds.contains("hide_brightness_percentage_card") && !isUserHidden("hide_brightness_percentage_card") && pinnedIds.contains("hide_brightness_percentage_card")) pinnedCards.add(hideBrightnessPercentageCard)
-        if (!hiddenInOreoTweakIds.contains("hide_brightness_icon_card") && !isUserHidden("hide_brightness_icon_card") && pinnedIds.contains("hide_brightness_icon_card")) pinnedCards.add(hideBrightnessIconCard)
-        if (!hiddenInOreoTweakIds.contains("show_brightness_plus_minus_card") && !isUserHidden("show_brightness_plus_minus_card") && pinnedIds.contains("show_brightness_plus_minus_card")) pinnedCards.add(showBrightnessPlusMinusCard)
-        if (!hiddenInOreoTweakIds.contains("enable_panel_shadows_card") && !isUserHidden("enable_panel_shadows_card") && pinnedIds.contains("enable_panel_shadows_card")) pinnedCards.add(enablePanelShadowsCard)
-        if (!hiddenInOreoTweakIds.contains("disable_clear_all_bg_card") && !isUserHidden("disable_clear_all_bg_card") && pinnedIds.contains("disable_clear_all_bg_card")) pinnedCards.add(disableClearAllBgCard)
-        if (!hiddenInOreoTweakIds.contains("disable_clear_all_label_card") && !isUserHidden("disable_clear_all_label_card") && pinnedIds.contains("disable_clear_all_label_card")) pinnedCards.add(disableClearAllLabelCard)
-        if (!hiddenInOreoTweakIds.contains("clear_all_fab_offset_card") && !isUserHidden("clear_all_fab_offset_card") && pinnedIds.contains("clear_all_fab_offset_card")) pinnedCards.add(clearAllFabOffsetsCard)
-        if (!hiddenInOreoTweakIds.contains("show_carrier_card") && !isUserHidden("show_carrier_card") && pinnedIds.contains("show_carrier_card")) pinnedCards.add(showCarrierCard)
-        if (!hiddenInOreoTweakIds.contains("carrier_divider_card") && !isUserHidden("carrier_divider_card") && pinnedIds.contains("carrier_divider_card")) pinnedCards.add(carrierDividerCard)
-        if (!hiddenInOreoTweakIds.contains("hide_carrier_in_expanded_card") && !isUserHidden("hide_carrier_in_expanded_card") && pinnedIds.contains("hide_carrier_in_expanded_card")) pinnedCards.add(hideCarrierInExpandedCard)
-
         if (pinnedCards.isNotEmpty()) {
             ListSubheader(
                 text = "Pinned",
-                icon = androidx.compose.material.icons.Icons.Default.PushPin
+                icon = Icons.Default.PushPin
             )
             pinnedCards.forEachIndexed { index, card ->
                 card(CustomizeCardShapes.getShapeForIndex(index, pinnedCards.size))
             }
         }
 
-        // 2. Unpinned Grid & Tile Density
-        val unpinnedGridDensity = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!hiddenInOreoTweakIds.contains("qs_grid_density_card") && !isUserHidden("qs_grid_density_card") && !pinnedIds.contains("qs_grid_density_card")) unpinnedGridDensity.add(gridDensityCard)
-        if (!hiddenInOreoTweakIds.contains("enable_qqs_horizontal_scroll_card") && !isUserHidden("enable_qqs_horizontal_scroll_card") && !pinnedIds.contains("enable_qqs_horizontal_scroll_card")) unpinnedGridDensity.add(enableQqsHorizontalScrollCard)
+        if (subPage != null) {
+            val activeUnpinned = when (subPage) {
+                QsTweaksSubPage.QQS -> unpinnedQqs
+                QsTweaksSubPage.QS -> unpinnedQs
+                QsTweaksSubPage.OVERALL -> unpinnedOverall
+            }
 
-        if (unpinnedGridDensity.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Grid & Tile Density",
-                icon = androidx.compose.material.icons.Icons.Default.GridView
-            ) {
-                unpinnedGridDensity.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedGridDensity.size))
+            if (activeUnpinned.isNotEmpty()) {
+                activeUnpinned.forEachIndexed { index, card ->
+                    card(CustomizeCardShapes.getShapeForIndex(index, activeUnpinned.size))
+                }
+            } else if (pinnedCards.isEmpty()) {
+                AllSectionFeaturesHiddenCard(sectionTitle = subPage.title)
+            }
+        } else {
+            if (unpinnedQqs.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsTweaksSubPage.QQS.title,
+                    icon = QsTweaksSubPage.QQS.icon
+                ) {
+                    unpinnedQqs.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedQqs.size))
+                    }
                 }
             }
-        }
 
-        // 3. Unpinned Drag Handle Options
-        val showDragHandle = !isClassicStyle && !isUserHidden("qs_drag_handle_length_card") && !pinnedIds.contains("qs_drag_handle_length_card")
-        if (showDragHandle) {
-            CollapsibleSubheaderSection(
-                title = "Drag Handle Options",
-                icon = androidx.compose.material.icons.Icons.Default.DragHandle
-            ) {
-                dragHandleLengthCard(CustomizeCardShapes.SingleCard)
-            }
-        }
-
-        // 4. Unpinned Header & Controls
-        val unpinnedHeaderControls = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!hiddenInOreoTweakIds.contains("date_position_card") && !isUserHidden("date_position_card") && !pinnedIds.contains("date_position_card")) unpinnedHeaderControls.add(datePositionCard)
-        if (!hiddenInOreoTweakIds.contains("battery_percentage_location_card") && !isUserHidden("battery_percentage_location_card") && !pinnedIds.contains("battery_percentage_location_card")) unpinnedHeaderControls.add(batteryPercentageLocationCard)
-        if (!hiddenInOreoTweakIds.contains("settings_icon_location_card") && !isUserHidden("settings_icon_location_card") && !pinnedIds.contains("settings_icon_location_card")) unpinnedHeaderControls.add(settingsIconLocationCard)
-        if (!hiddenInOreoTweakIds.contains("edit_pencil_location_card") && !isUserHidden("edit_pencil_location_card") && !pinnedIds.contains("edit_pencil_location_card")) unpinnedHeaderControls.add(editPencilLocationCard)
-        if (!hiddenInOreoTweakIds.contains("move_collapse_to_qqs_footer_card") && !isUserHidden("move_collapse_to_qqs_footer_card") && !pinnedIds.contains("move_collapse_to_qqs_footer_card")) unpinnedHeaderControls.add(moveCollapseToQqsFooterCard)
-        if (!hiddenInOreoTweakIds.contains("enable_panel_shadows_card") && !isUserHidden("enable_panel_shadows_card") && !pinnedIds.contains("enable_panel_shadows_card")) unpinnedHeaderControls.add(enablePanelShadowsCard)
-        if (!hiddenInOreoTweakIds.contains("disable_clear_all_bg_card") && !isUserHidden("disable_clear_all_bg_card") && !pinnedIds.contains("disable_clear_all_bg_card")) unpinnedHeaderControls.add(disableClearAllBgCard)
-        if (!hiddenInOreoTweakIds.contains("disable_clear_all_label_card") && !isUserHidden("disable_clear_all_label_card") && !pinnedIds.contains("disable_clear_all_label_card")) unpinnedHeaderControls.add(disableClearAllLabelCard)
-        if (!hiddenInOreoTweakIds.contains("clear_all_fab_offset_card") && !isUserHidden("clear_all_fab_offset_card") && !pinnedIds.contains("clear_all_fab_offset_card")) unpinnedHeaderControls.add(clearAllFabOffsetsCard)
-
-        if (unpinnedHeaderControls.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Header & Controls",
-                icon = androidx.compose.material.icons.Icons.Default.Tune
-            ) {
-                unpinnedHeaderControls.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedHeaderControls.size))
+            if (unpinnedQs.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsTweaksSubPage.QS.title,
+                    icon = QsTweaksSubPage.QS.icon
+                ) {
+                    unpinnedQs.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedQs.size))
+                    }
                 }
             }
-        }
 
-        // 5. SIM Card Carrier
-        val unpinnedCarrier = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!hiddenInOreoTweakIds.contains("show_carrier_card")) {
-            if (!isUserHidden("show_carrier_card") && !pinnedIds.contains("show_carrier_card")) unpinnedCarrier.add(showCarrierCard)
-            if (showCarrier) {
-                if (!hiddenInOreoTweakIds.contains("carrier_divider_card") && !isUserHidden("carrier_divider_card") && !pinnedIds.contains("carrier_divider_card")) unpinnedCarrier.add(carrierDividerCard)
-                if (!hiddenInOreoTweakIds.contains("hide_carrier_in_expanded_card") && !isUserHidden("hide_carrier_in_expanded_card") && !pinnedIds.contains("hide_carrier_in_expanded_card")) unpinnedCarrier.add(hideCarrierInExpandedCard)
-            }
-        }
-
-        if (unpinnedCarrier.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "SIM Card Carrier",
-                icon = Icons.Default.SimCard
-            ) {
-                unpinnedCarrier.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedCarrier.size))
+            if (unpinnedOverall.isNotEmpty()) {
+                CollapsibleSubheaderSection(
+                    title = QsTweaksSubPage.OVERALL.title,
+                    icon = QsTweaksSubPage.OVERALL.icon
+                ) {
+                    unpinnedOverall.forEachIndexed { index, card ->
+                        card(CustomizeCardShapes.getShapeForIndex(index, unpinnedOverall.size))
+                    }
                 }
             }
-        }
 
-        // 6. Brightness Controls
-        val unpinnedBrightnessControls = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!isUserHidden("hide_brightness_percentage_card") && !pinnedIds.contains("hide_brightness_percentage_card")) unpinnedBrightnessControls.add(hideBrightnessPercentageCard)
-        if (!isUserHidden("hide_brightness_icon_card") && !pinnedIds.contains("hide_brightness_icon_card")) unpinnedBrightnessControls.add(hideBrightnessIconCard)
-        if (!isUserHidden("show_brightness_plus_minus_card") && !pinnedIds.contains("show_brightness_plus_minus_card")) unpinnedBrightnessControls.add(showBrightnessPlusMinusCard)
-
-        if (unpinnedBrightnessControls.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Brightness Controls",
-                icon = androidx.compose.material.icons.Icons.Default.BrightnessMedium
+            if (pinnedCards.isEmpty() &&
+                unpinnedQqs.isEmpty() &&
+                unpinnedQs.isEmpty() &&
+                unpinnedOverall.isEmpty()
             ) {
-                unpinnedBrightnessControls.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedBrightnessControls.size))
-                }
+                AllSectionFeaturesHiddenCard(sectionTitle = "Quick Settings Tweaks")
             }
-        }
-
-        // 7. Unpinned Typography & Font Sizes
-        val unpinnedTypography = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
-        if (!isUserHidden("qs_tile_font_size_card") && !pinnedIds.contains("qs_tile_font_size_card")) unpinnedTypography.add(tileFontSizeCard)
-        if (!isClassicStyle && !isUserHidden("hide_date_in_expanded_card") && !pinnedIds.contains("hide_date_in_expanded_card")) unpinnedTypography.add(hideDateInExpandedCard)
-        if (!isUserHidden("disable_labels_in_expanded_card") && !pinnedIds.contains("disable_labels_in_expanded_card")) unpinnedTypography.add(disableLabelsInExpandedCard)
-        if (!isClassicStyle && !isUserHidden("hide_qqs_drag_handle_card") && !pinnedIds.contains("hide_qqs_drag_handle_card")) unpinnedTypography.add(hideQqsDragHandleCard)
-        if (!isUserHidden("hide_qqs_empty_notif_labels_card") && !pinnedIds.contains("hide_qqs_empty_notif_labels_card")) unpinnedTypography.add(hideQqsEmptyNotifLabelsCard)
-
-        if (unpinnedTypography.isNotEmpty()) {
-            CollapsibleSubheaderSection(
-                title = "Typography & Font Sizes",
-                icon = androidx.compose.material.icons.Icons.Default.TextFields
-            ) {
-                unpinnedTypography.forEachIndexed { index, card ->
-                    card(CustomizeCardShapes.getShapeForIndex(index, unpinnedTypography.size))
-                }
-            }
-        }
-
-        if (pinnedCards.isEmpty() &&
-            unpinnedGridDensity.isEmpty() &&
-            !showDragHandle &&
-            unpinnedHeaderControls.isEmpty() &&
-            unpinnedCarrier.isEmpty() &&
-            unpinnedBrightnessControls.isEmpty() &&
-            unpinnedTypography.isEmpty()
-        ) {
-            AllSectionFeaturesHiddenCard(sectionTitle = "Quick Settings Tweaks")
         }
     }
 }

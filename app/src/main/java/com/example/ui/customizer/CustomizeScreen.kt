@@ -70,10 +70,24 @@ import androidx.compose.material3.LocalTextStyle
 fun CustomizeScreen(modifier: Modifier = Modifier) {
     // null means user is on the Category Buttons Hub screen
     var selectedCategory by remember { mutableStateOf<CustomizeCategory?>(null) }
+    var selectedDesignSubPage by remember { mutableStateOf<QsDesignSubPage?>(null) }
+    var selectedTweaksSubPage by remember { mutableStateOf<QsTweaksSubPage?>(null) }
 
-    // Intercept back button when inside a category to return to the category buttons hub
+    // Intercept back button cleanly across 3 levels: Sub-page -> Category Bento Hub -> Main Categories
     BackHandler(enabled = selectedCategory != null) {
-        selectedCategory = null
+        when {
+            selectedCategory == CustomizeCategory.QS_DESIGN && selectedDesignSubPage != null -> {
+                selectedDesignSubPage = null
+            }
+            selectedCategory == CustomizeCategory.QS_TWEAKS && selectedTweaksSubPage != null -> {
+                selectedTweaksSubPage = null
+            }
+            else -> {
+                selectedCategory = null
+                selectedDesignSubPage = null
+                selectedTweaksSubPage = null
+            }
+        }
     }
 
     CompositionLocalProvider(
@@ -317,7 +331,11 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                                 category = category,
                                 itemCount = 1,
                                 shape = cardShape,
-                                onClick = { selectedCategory = category }
+                                onClick = {
+                                    selectedDesignSubPage = null
+                                    selectedTweaksSubPage = null
+                                    selectedCategory = category
+                                }
                             )
                         }
                     }
@@ -389,7 +407,11 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                                 category = category,
                                 itemCount = 1,
                                 shape = cardShape,
-                                onClick = { selectedCategory = category }
+                                onClick = {
+                                    selectedDesignSubPage = null
+                                    selectedTweaksSubPage = null
+                                    selectedCategory = category
+                                }
                             )
                         }
                     }
@@ -402,8 +424,35 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
             // SCREEN 2: DEDICATED CATEGORY VIEW (NO TABS)
             // ==========================================
             val activeCategory = selectedCategory!!
+            val activeDesignSubPage = if (activeCategory == CustomizeCategory.QS_DESIGN) selectedDesignSubPage else null
+            val activeTweaksSubPage = if (activeCategory == CustomizeCategory.QS_TWEAKS) selectedTweaksSubPage else null
+            val currentScreenTitle = activeDesignSubPage?.title ?: activeTweaksSubPage?.title ?: activeCategory.title
+            val currentBreadcrumb = when {
+                activeDesignSubPage != null -> activeCategory.title.uppercase()
+                activeTweaksSubPage != null -> activeCategory.title.uppercase()
+                else -> null
+            }
             val categoryScrollState = rememberScrollState()
+            androidx.compose.runtime.LaunchedEffect(activeCategory, activeDesignSubPage, activeTweaksSubPage) {
+                categoryScrollState.scrollTo(0)
+            }
             val isScrolledToTop = categoryScrollState.value == 0
+
+            val navigateBackOneLevel: () -> Unit = {
+                when {
+                    activeCategory == CustomizeCategory.QS_DESIGN && selectedDesignSubPage != null -> {
+                        selectedDesignSubPage = null
+                    }
+                    activeCategory == CustomizeCategory.QS_TWEAKS && selectedTweaksSubPage != null -> {
+                        selectedTweaksSubPage = null
+                    }
+                    else -> {
+                        selectedCategory = null
+                        selectedDesignSubPage = null
+                        selectedTweaksSubPage = null
+                    }
+                }
+            }
 
             // Top Header: Back Button and Dynamic Title
             // When scrolled down, title appears in the top app bar row beside the back button (like Android Settings)
@@ -428,7 +477,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                             .size(42.dp)
                             .clip(CircleShape)
                             .background(com.example.ui.theme.getSettingsCardBackgroundColor(isDark))
-                            .clickable(onClick = { selectedCategory = null })
+                            .clickable(onClick = navigateBackOneLevel)
                             .testTag("back_to_categories_btn"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -448,7 +497,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                             exit = fadeOut()
                         ) {
                             Text(
-                                text = activeCategory.title,
+                                text = currentScreenTitle,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 lineHeight = 26.sp,
@@ -497,11 +546,21 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        if (currentBreadcrumb != null) {
+                            Text(
+                                text = currentBreadcrumb,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.1.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         // Large Category Title (as seen in Android Settings)
                         Text(
-                            text = activeCategory.title,
+                            text = currentScreenTitle,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp,
@@ -525,8 +584,24 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     CustomizeCategory.HEADS_UP -> HeadsUpSection()
                     CustomizeCategory.HEADS_UP_DESIGN -> HeadsUpDesignSection()
                     CustomizeCategory.BASIC -> BasicSettingsSection()
-                    CustomizeCategory.QS_DESIGN -> QsDesignSection()
-                    CustomizeCategory.QS_TWEAKS -> QsTweaksSection()
+                    CustomizeCategory.QS_DESIGN -> {
+                        if (activeDesignSubPage == null) {
+                            QsDesignBentoHub(
+                                onSelectSubPage = { selectedDesignSubPage = it }
+                            )
+                        } else {
+                            QsDesignSection(subPage = activeDesignSubPage)
+                        }
+                    }
+                    CustomizeCategory.QS_TWEAKS -> {
+                        if (activeTweaksSubPage == null) {
+                            QsTweaksBentoHub(
+                                onSelectSubPage = { selectedTweaksSubPage = it }
+                            )
+                        } else {
+                            QsTweaksSection(subPage = activeTweaksSubPage)
+                        }
+                    }
                     CustomizeCategory.THEMES -> ThemesSection()
                     CustomizeCategory.MISCELLANEOUS -> MiscellaneousSection()
                     CustomizeCategory.ABOUT -> AboutSection()

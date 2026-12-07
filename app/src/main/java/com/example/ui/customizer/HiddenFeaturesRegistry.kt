@@ -149,10 +149,12 @@ object HiddenFeatureCatalog {
         "qqs_icon_quantity_card" to CardMeta("QQS Icon Quantity", CustomizeCategory.QS_DESIGN, Icons.Default.GridView, FavoriteFeature.DESIGN_QQS_QUANTITY.id),
         "qqs_complications_row_card" to CardMeta("QQS 2x1 Complications Row", CustomizeCategory.QS_DESIGN, Icons.Default.ViewAgenda, FavoriteFeature.DESIGN_QQS_2X1_COMPLICATIONS.id),
         "legacy_tile_shapes_support_card" to CardMeta("QS Tile Background Support", CustomizeCategory.QS_DESIGN, Icons.Default.CropSquare, FavoriteFeature.DESIGN_LEGACY_TILE_SHAPES.id),
-        "tile_shape_selection_card" to CardMeta("Tile Shape Customization", CustomizeCategory.QS_DESIGN, Icons.Default.Star),
+        "tile_shape_selection_card" to CardMeta("Tile Shapes (XML Paths)", CustomizeCategory.QS_DESIGN, Icons.Default.Star),
+        "complication_tile_shape_selection_card" to CardMeta("Complication Shapes (XML Paths)", CustomizeCategory.QS_DESIGN, Icons.Default.Star),
         "complication_arc_thickness_card" to CardMeta("Complication Arc Thickness", CustomizeCategory.QS_DESIGN, Icons.Default.LinearScale, FavoriteFeature.DESIGN_COMPLICATION_ARC_THICKNESS.id),
-        "tile_outline_card" to CardMeta("QS Tile Outline", CustomizeCategory.QS_DESIGN, Icons.Default.BorderStyle, FavoriteFeature.DESIGN_TILE_STROKE.id),
-        "qs_tile_gradient_card" to CardMeta("Tile Gradient", CustomizeCategory.QS_DESIGN, Icons.Default.Gradient, FavoriteFeature.DESIGN_TILE_GRADIENT.id),
+        "tile_outline_card" to CardMeta("Tile Outline", CustomizeCategory.QS_DESIGN, Icons.Default.BorderStyle, FavoriteFeature.DESIGN_TILE_STROKE.id),
+        "complication_outline_card" to CardMeta("Complication Outline", CustomizeCategory.QS_DESIGN, Icons.Default.Speed),
+        "qs_tile_gradient_card" to CardMeta("QS Tile Diagonal Gradient", CustomizeCategory.QS_DESIGN, Icons.Default.Gradient, FavoriteFeature.DESIGN_TILE_GRADIENT.id),
         "tile_top_rim_card" to CardMeta("Tile & Complication Top Rim", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_TILE_TOP_RIM.id),
         "qs_page_indicator_style_card" to CardMeta("QS Page Indicator Style", CustomizeCategory.QS_DESIGN, Icons.Default.LinearScale, FavoriteFeature.DESIGN_PAGE_INDICATOR.id),
         "clear_all_fab_card" to CardMeta("Clear All FAB Button", CustomizeCategory.QS_DESIGN, Icons.Default.Clear, FavoriteFeature.DESIGN_CLEAR_ALL_FAB.id),
@@ -160,6 +162,7 @@ object HiddenFeatureCatalog {
         "compact_media_notification_card" to CardMeta("Compact Media Notification", CustomizeCategory.QS_DESIGN, Icons.Default.Notifications, FavoriteFeature.DESIGN_MEDIA_STYLE.id),
         "custom_header_image_card" to CardMeta("Custom Header Image", CustomizeCategory.QS_DESIGN, Icons.Default.Image, FavoriteFeature.DESIGN_HEADER_IMAGE.id),
         "custom_header_monet_gradient_card" to CardMeta("Header Monet Gradient", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_MONET_GRADIENT.id),
+        "solid_monet_surface_card" to CardMeta("Solid Monet Surface", CustomizeCategory.QS_DESIGN, Icons.Default.Layers),
         "element_colors_preference_card" to CardMeta("Per-Element Accent Colors", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens, FavoriteFeature.DESIGN_ELEMENT_COLORS.id),
         "header_status_background_card" to CardMeta("Header & Status Backgrounds", CustomizeCategory.QS_DESIGN, Icons.Default.RoundedCorner, FavoriteFeature.DESIGN_HEADER_STATUS_BACKGROUNDS.id),
         "header_clock_design_card" to CardMeta("Header Clock Style", CustomizeCategory.QS_DESIGN, Icons.Default.Timer, FavoriteFeature.DESIGN_HEADER_CLOCK.id),
@@ -199,7 +202,7 @@ object HiddenFeatureCatalog {
         "carrier_divider_card" to CardMeta("Carrier Divider", CustomizeCategory.QS_TWEAKS, Icons.Default.LinearScale, FavoriteFeature.DESIGN_CARRIER_DIVIDER.id),
         "hide_carrier_in_expanded_card" to CardMeta("Hide Carrier in Expanded QS", CustomizeCategory.QS_TWEAKS, Icons.Default.VisibilityOff, FavoriteFeature.TWEAKS_HIDE_CARRIER_EXPANDED.id),
         "enable_panel_shadows_card" to CardMeta("Panel Depth Shadows", CustomizeCategory.QS_TWEAKS, Icons.Default.Layers, FavoriteFeature.TWEAKS_PANEL_SHADOWS.id),
-        "clear_all_fab_offset_card" to CardMeta("Clear All FAB Offsets", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_CLEAR_ALL_FAB_OFFSETS.id),
+        "clear_all_fab_offset_card" to CardMeta("Clear All FAB Button & Size", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_CLEAR_ALL_FAB_OFFSETS.id),
 
         // THEMES
         "save_theme_card" to CardMeta("Save Current Settings", CustomizeCategory.THEMES, Icons.Default.Save, FavoriteFeature.THEMES_SAVE.id),
@@ -258,8 +261,8 @@ object HiddenFeatureCatalog {
     private val multiSearchFeaturesToCard: Map<String, String> = mapOf(
         FavoriteFeature.DESIGN_ACTIVE_SHAPE.id to "tile_shape_selection_card",
         FavoriteFeature.DESIGN_INACTIVE_SHAPE.id to "tile_shape_selection_card",
-        FavoriteFeature.DESIGN_COMPLICATION_ACTIVE_SHAPE.id to "tile_shape_selection_card",
-        FavoriteFeature.DESIGN_COMPLICATION_INACTIVE_SHAPE.id to "tile_shape_selection_card"
+        FavoriteFeature.DESIGN_COMPLICATION_ACTIVE_SHAPE.id to "complication_tile_shape_selection_card",
+        FavoriteFeature.DESIGN_COMPLICATION_INACTIVE_SHAPE.id to "complication_tile_shape_selection_card"
     )
 
     fun isCategoryHidden(category: CustomizeCategory, hiddenIds: List<String>): Boolean {
