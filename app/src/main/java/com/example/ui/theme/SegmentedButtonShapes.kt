@@ -84,4 +84,64 @@ object SegmentedButtonShapes {
             else -> RoundedCornerShape(innerCorner)
         }
     }
+
+    @androidx.compose.runtime.Composable
+    fun animateShape(
+        index: Int,
+        count: Int,
+        isSelected: Boolean,
+        pressProgress: Float = 0f,
+        innerCorner: Dp = InnerCorner,
+        outerCorner: Dp = OuterCorner,
+        pressedCorner: Dp = 12.dp
+    ): Shape {
+        val isFirst = (index == 0)
+        val isLast = (index == count - 1)
+        val ts: Dp
+        val te: Dp
+        val be: Dp
+        val bs: Dp
+        if (isSelected || count <= 1) {
+            ts = outerCorner
+            te = outerCorner
+            be = outerCorner
+            bs = outerCorner
+        } else {
+            ts = if (isFirst) outerCorner else innerCorner
+            bs = if (isFirst) outerCorner else innerCorner
+            te = if (isLast) outerCorner else innerCorner
+            be = if (isLast) outerCorner else innerCorner
+        }
+        return animateExpressiveFourCornerShape(
+            topStart = ts,
+            topEnd = te,
+            bottomEnd = be,
+            bottomStart = bs,
+            pressProgress = pressProgress,
+            pressedCorner = pressedCorner
+        )
+    }
+
+    @androidx.compose.runtime.Composable
+    fun <T> animateShape(
+        item: T,
+        items: List<T>,
+        selectedItem: T?,
+        pressProgress: Float = 0f,
+        innerCorner: Dp = InnerCorner,
+        outerCorner: Dp = OuterCorner,
+        pressedCorner: Dp = 12.dp
+    ): Shape {
+        val isSelected = (item == selectedItem)
+        val index = items.indexOf(item).coerceAtLeast(0)
+        return animateShape(
+            index = index,
+            count = items.size,
+            isSelected = isSelected,
+            pressProgress = pressProgress,
+            innerCorner = innerCorner,
+            outerCorner = outerCorner,
+            pressedCorner = pressedCorner
+        )
+    }
 }

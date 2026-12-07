@@ -2,9 +2,11 @@ package com.example.ui.scanner
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -61,6 +64,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.TileCommandRepository
 import com.example.model.CommandExecutionMode
@@ -71,9 +75,15 @@ import com.example.system.ExternalTileScanner
 import com.example.ui.customizer.SettingsTitleDescription
 import com.example.ui.customizer.SettingsTypographyDefaults
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveSurfaceButton
 import com.example.ui.theme.MonetOnPrimary
 import com.example.ui.theme.MonetPrimary
 import com.example.ui.theme.MonetTertiary
+import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.rememberExpressivePressProgress
 import kotlinx.coroutines.launch
 
 @Composable
@@ -136,7 +146,7 @@ fun ExternalTilesScreen(
                     if (isScanning) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MonetPrimary, strokeWidth = 2.dp)
                     } else {
-                        IconButton(
+                        ExpressiveIconButton(
                             onClick = { scope.launch { scanner.scanThirdPartyTiles() } },
                             modifier = Modifier
                                 .size(36.dp)
@@ -193,9 +203,10 @@ fun ExternalTilesScreen(
                             fontSize = 13.sp,
                             color = Color.Gray
                         )
-                        Surface(
+                        ExpressiveSurfaceButton(
                             onClick = { scope.launch { scanner.scanThirdPartyTiles() } },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
                             color = MonetPrimary.copy(alpha = 0.15f),
                             border = androidx.compose.foundation.BorderStroke(1.dp, MonetPrimary.copy(alpha = 0.4f))
                         ) {
@@ -318,7 +329,7 @@ fun ExternalTileCardItem(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
+                ExpressiveIconButton(
                     onClick = { isExpanded = !isExpanded },
                     modifier = Modifier.size(32.dp).testTag("override_btn_${tile.id}")
                 ) {
@@ -330,17 +341,18 @@ fun ExternalTileCardItem(
                     )
                 }
 
-                IconButton(onClick = onAppInfo, modifier = Modifier.size(32.dp)) {
+                ExpressiveIconButton(onClick = onAppInfo, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.Info, contentDescription = "App Info", tint = Color.LightGray, modifier = Modifier.size(16.dp))
                 }
 
-                IconButton(onClick = onLaunchApp, modifier = Modifier.size(32.dp)) {
+                ExpressiveIconButton(onClick = onLaunchApp, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.OpenInNew, contentDescription = "Launch", tint = MonetPrimary, modifier = Modifier.size(16.dp))
                 }
 
-                Surface(
+                ExpressiveSurfaceButton(
                     onClick = onAdd,
-                    shape = CircleShape,
+                    restingCorner = 50.dp,
+                    pressedCorner = 10.dp,
                     color = MonetPrimary,
                     modifier = Modifier.testTag("add_external_${tile.id}")
                 ) {
@@ -461,14 +473,37 @@ fun ExternalTileCardItem(
 
                     // Execution Mode Selector
                     Text("Execution Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MonetTertiary)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CommandExecutionMode.entries.forEach { mode ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val execModes = CommandExecutionMode.entries
+                        execModes.forEach { mode ->
                             val isSelected = config.executionMode == mode
+                            val modeInteraction = remember { MutableInteractionSource() }
+                            val pressProgress = rememberExpressivePressProgress(modeInteraction)
+                            val modeShape = SegmentedButtonShapes.animateShape(
+                                item = mode,
+                                items = execModes,
+                                selectedItem = config.executionMode,
+                                pressProgress = pressProgress,
+                                innerCorner = 4.dp,
+                                pressedCorner = 10.dp
+                            )
+                            val modeColor by animateColorAsState(
+                                targetValue = if (isSelected) MonetPrimary else Color.White.copy(alpha = 0.05f),
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "ext_mode_bg"
+                            )
+                            val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                             Surface(
                                 onClick = { onConfigChange(config.copy(executionMode = mode)) },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) MonetPrimary else Color.White.copy(alpha = 0.05f),
-                                modifier = Modifier.weight(1f)
+                                shape = modeShape,
+                                color = modeColor,
+                                interactionSource = modeInteraction,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                    }
                             ) {
                                 Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                     Text(
@@ -603,12 +638,13 @@ fun ExternalTileCardItem(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        OutlinedButton(
+                        ExpressiveOutlinedButton(
                             onClick = {
                                 isExpanded = false
                                 Toast.makeText(context, "Action override saved for ${tile.label}", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            restingCorner = 12.dp,
+                            pressedCorner = 8.dp,
                             border = androidx.compose.foundation.BorderStroke(1.dp, MonetPrimary)
                         ) {
                             Text("Done", fontSize = 11.sp, color = MonetPrimary)

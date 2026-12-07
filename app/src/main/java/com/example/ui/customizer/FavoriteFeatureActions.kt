@@ -5,9 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,9 +63,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -72,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.example.data.BatteryPercentageLocation
 import com.example.data.ClearAllFabIcon
 import com.example.data.ClearAllFabPosition
@@ -100,10 +105,18 @@ import com.example.ui.overlay.HeaderClockDisplay
 import com.example.ui.overlay.HeaderDateDisplay
 import com.example.ui.overlay.isAndroid16FrostedGlassSupported
 import com.example.ui.shape.QsShapeManager
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveSegmentedFilterChip
+import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.getSettingsScreenBackgroundColor
+import com.example.ui.theme.rememberExpressivePressProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -241,11 +254,6 @@ internal fun <T> FeatureSegmentedChooser(
         ) {
             items.forEachIndexed { index, item ->
                 val isSelected = (item == selectedItem)
-                val chipShape = SegmentedButtonShapes.getShape(
-                    index = index,
-                    count = items.size,
-                    isSelected = isSelected
-                )
                 val useTertiary = isSelected && isTertiarySelected(item)
                 val selectedContainer = if (useTertiary) {
                     MaterialTheme.colorScheme.tertiaryContainer
@@ -262,11 +270,11 @@ internal fun <T> FeatureSegmentedChooser(
                 } else {
                     Modifier
                 }
-                FilterChip(
+                ExpressiveSegmentedFilterChip(
                     selected = isSelected,
                     onClick = { onSelect(item) },
-                    shape = chipShape,
-                    border = null,
+                    index = index,
+                    count = items.size,
                     leadingIcon = leadingIcon?.let { iconContent -> { iconContent(item, isSelected) } },
                     label = {
                         Text(
@@ -306,18 +314,38 @@ internal fun RenderBasicFeatureActions(feature: FavoriteFeature, modifier: Modif
             ) {
                 modes.forEachIndexed { index, mode ->
                     val isSelected = themeMode == mode
-                    val buttonShape = SegmentedButtonShapes.getShape(
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressProgress = rememberExpressivePressProgress(interactionSource)
+                    val buttonShape = SegmentedButtonShapes.animateShape(
                         index = index,
                         count = modes.size,
                         isSelected = isSelected,
-                        innerCorner = 8.dp
+                        pressProgress = pressProgress,
+                        innerCorner = 8.dp,
+                        pressedCorner = 12.dp
                     )
+                    val bgColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else getSettingsScreenBackgroundColor(isDark),
+                        animationSpec = ExpressiveMotion.effectsFast(),
+                        label = "fav_theme_bg"
+                    )
+                    val fgColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        animationSpec = ExpressiveMotion.effectsFast(),
+                        label = "fav_theme_fg"
+                    )
+                    val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                     Surface(
                         onClick = { PanelPreferences.setThemeMode(context, mode) },
                         shape = buttonShape,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else getSettingsScreenBackgroundColor(isDark),
+                        color = bgColor,
+                        interactionSource = interactionSource,
                         modifier = Modifier
                             .weight(1f)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
                             .testTag("feature_theme_mode_${mode.name.lowercase()}")
                     ) {
                         Box(
@@ -333,7 +361,7 @@ internal fun RenderBasicFeatureActions(feature: FavoriteFeature, modifier: Modif
                                     ThemeMode.DARK -> Icons.Default.DarkMode
                                 },
                                 contentDescription = mode.displayName,
-                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                tint = fgColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -371,7 +399,7 @@ internal fun RenderBasicFeatureActions(feature: FavoriteFeature, modifier: Modif
                 modifier = modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                ExpressiveButton(
                     onClick = { showExportDialog = true },
                     modifier = Modifier
                         .weight(1f)
@@ -381,7 +409,7 @@ internal fun RenderBasicFeatureActions(feature: FavoriteFeature, modifier: Modif
                     Spacer(Modifier.width(6.dp))
                     Text("Export", fontSize = 12.sp)
                 }
-                FilledTonalButton(
+                ExpressiveFilledTonalButton(
                     onClick = { showImportDialog = true },
                     modifier = Modifier
                         .weight(1f)
@@ -440,7 +468,7 @@ internal fun RenderHeadsUpFeatureActions(feature: FavoriteFeature, modifier: Mod
                     fontWeight = FontWeight.SemiBold,
                     color = if (isGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
-                Button(
+                ExpressiveButton(
                     onClick = { QuickPanelNotificationListenerService.openPermissionSettings(context) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -456,7 +484,7 @@ internal fun RenderHeadsUpFeatureActions(feature: FavoriteFeature, modifier: Mod
                 modifier = modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                ExpressiveButton(
                     onClick = { HeadsUpOverlayManager.showTestHeadsUp(context) },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
@@ -465,7 +493,7 @@ internal fun RenderHeadsUpFeatureActions(feature: FavoriteFeature, modifier: Mod
                 ) {
                     Text("Notif", fontSize = 12.sp)
                 }
-                FilledTonalButton(
+                ExpressiveFilledTonalButton(
                     onClick = { HeadsUpOverlayManager.showTestAlarmHeadsUp(context) },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
@@ -474,7 +502,7 @@ internal fun RenderHeadsUpFeatureActions(feature: FavoriteFeature, modifier: Mod
                 ) {
                     Text("Alarm", fontSize = 12.sp)
                 }
-                FilledTonalButton(
+                ExpressiveFilledTonalButton(
                     onClick = { HeadsUpOverlayManager.showTestCallHeadsUp(context) },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
@@ -608,7 +636,7 @@ internal fun RenderHeadsUpFeatureActions(feature: FavoriteFeature, modifier: Mod
                     sliderTestTag = "feature_hu_snooze_slider"
                 )
                 if (hasActiveSnooze) {
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = {
                             HeadsUpSnoozeManager.clearSnooze()
                             snoozeTick++
@@ -623,7 +651,7 @@ internal fun RenderHeadsUpFeatureActions(feature: FavoriteFeature, modifier: Mod
         }
 
         FavoriteFeature.HEADS_UP_DESIGN_TEST -> {
-            Button(
+            ExpressiveButton(
                 onClick = {
                     HeadsUpOverlayManager.showTestHeadsUp(context)
                     Toast.makeText(context, "Testing Heads-Up Banner...", Toast.LENGTH_SHORT).show()
@@ -1401,7 +1429,7 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
         }
 
         FavoriteFeature.DESIGN_ELEMENT_COLORS -> {
-            Button(
+            ExpressiveButton(
                 onClick = {
                     context.startActivity(Intent(context, ElementColorsActivity::class.java))
                 },
@@ -2003,7 +2031,7 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
                         onValueChange = { PanelPreferences.setPanelShadowAlpha(context, it) },
                         valueRange = 0.05f..0.8f
                     )
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = { PanelPreferences.resetPanelShadowParams(context) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2050,7 +2078,7 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
                     onValueChange = { PanelPreferences.setClearAllFabSize(context, it.roundToInt()) },
                     valueRange = 40f..96f
                 )
-                OutlinedButton(
+                ExpressiveOutlinedButton(
                     onClick = { PanelPreferences.resetClearAllFabOffsets(context) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2093,7 +2121,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                         .weight(1f)
                         .testTag("feature_theme_name_input")
                 )
-                Button(
+                ExpressiveButton(
                     onClick = {
                         val saved = ThemeManager.saveCurrentSettingsAsTheme(context, themeName)
                         Toast.makeText(context, "Saved \"${saved.name}\"", Toast.LENGTH_SHORT).show()
@@ -2119,7 +2147,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                 modifier = modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                ExpressiveButton(
                     onClick = { showImportDialog = true },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -2127,7 +2155,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                     Spacer(Modifier.width(6.dp))
                     Text("Import JSON", fontSize = 12.sp)
                 }
-                FilledTonalButton(
+                ExpressiveFilledTonalButton(
                     onClick = {
                         val target = savedThemes.firstOrNull()
                             ?: ThemeManager.saveCurrentSettingsAsTheme(context, "Quick Snapshot")
@@ -2171,7 +2199,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                         }
                     },
                     confirmButton = {
-                        Button(onClick = {
+                        ExpressiveButton(onClick = {
                             val res = ThemeManager.importThemeFromJson(context, importJson)
                             res.onSuccess { imported ->
                                 ThemeManager.applyTheme(context, imported)
@@ -2186,7 +2214,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+                        ExpressiveTextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
                     }
                 )
             }
@@ -2236,7 +2264,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    FilledTonalButton(
+                                    ExpressiveFilledTonalButton(
                                         onClick = {
                                             ThemeManager.applyTheme(context, theme)
                                             Toast.makeText(context, "Applied \"${theme.name}\"", Toast.LENGTH_SHORT).show()
@@ -2246,7 +2274,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                                     ) {
                                         Text(if (isActive) "Active" else "Apply", fontSize = 11.sp)
                                     }
-                                    IconButton(
+                                    ExpressiveIconButton(
                                         onClick = { ThemeManager.deleteTheme(context, theme.id) },
                                         modifier = Modifier.size(32.dp)
                                     ) {
@@ -2489,7 +2517,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                 modifier = modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                ExpressiveButton(
                     onClick = { runCatching { uriHandler.openUri(telegramUrl) } },
                     modifier = Modifier
                         .weight(1f)
@@ -2499,7 +2527,7 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                     Spacer(Modifier.width(6.dp))
                     Text("Join Channel", fontSize = 12.sp)
                 }
-                OutlinedButton(
+                ExpressiveOutlinedButton(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Telegram URL", telegramUrl))

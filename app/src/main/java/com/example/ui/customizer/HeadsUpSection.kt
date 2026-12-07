@@ -75,6 +75,9 @@ import com.example.data.PanelPreferences
 import com.example.service.HeadsUpOverlayManager
 import com.example.service.HeadsUpSnoozeManager
 import com.example.service.QuickPanelNotificationListenerService
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveSegmentedFilterChip
+import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.SegmentedButtonShapes
 import kotlin.math.roundToInt
 
@@ -285,11 +288,12 @@ fun HeadsUpSection(modifier: Modifier = Modifier) {
                                     style = SettingsTypographyDefaults.CompactTextStyle
                                 )
                             }
-                            Button(
+                            ExpressiveButton(
                                 onClick = {
                                     QuickPanelNotificationListenerService.openPermissionSettings(context)
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                restingCorner = 14.dp,
+                                pressedCorner = 8.dp,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = nonGrantedRed,
                                     contentColor = Color.White
@@ -370,11 +374,12 @@ fun HeadsUpSection(modifier: Modifier = Modifier) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            ExpressiveButton(
                                 onClick = {
                                     HeadsUpOverlayManager.showTestHeadsUp(context)
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                restingCorner = 14.dp,
+                                pressedCorner = 8.dp,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colorScheme.primary,
                                     contentColor = colorScheme.onPrimary
@@ -392,11 +397,12 @@ fun HeadsUpSection(modifier: Modifier = Modifier) {
                                 Text("Test Alert", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
 
-                            Button(
+                            ExpressiveButton(
                                 onClick = {
                                     HeadsUpOverlayManager.showTestAlarmHeadsUp(context)
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                restingCorner = 14.dp,
+                                pressedCorner = 8.dp,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colorScheme.secondary,
                                     contentColor = colorScheme.onSecondary
@@ -415,11 +421,12 @@ fun HeadsUpSection(modifier: Modifier = Modifier) {
                             }
                         }
 
-                        Button(
+                        ExpressiveButton(
                             onClick = {
                                 HeadsUpOverlayManager.showTestCallHeadsUp(context)
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            restingCorner = 14.dp,
+                            pressedCorner = 8.dp,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colorScheme.primaryContainer,
                                 contentColor = colorScheme.onPrimaryContainer
@@ -747,7 +754,7 @@ fun HeadsUpSection(modifier: Modifier = Modifier) {
                                 fontWeight = FontWeight.Medium,
                                 color = colorScheme.onSurfaceVariant
                             )
-                            TextButton(
+                            ExpressiveTextButton(
                                 onClick = {
                                     HeadsUpSnoozeManager.clearSnooze()
                                 }
@@ -921,17 +928,12 @@ private fun HeadsUpActionChipChooserRow(
             allActions.forEach { action ->
                 val isSelected = (action == selectedAction)
                 val isSnooze = action.isSnoozeAction
-                val chipShape = SegmentedButtonShapes.getShape(
+
+                ExpressiveSegmentedFilterChip(
                     item = action,
                     items = allActions,
-                    selectedItem = selectedAction
-                )
-
-                FilterChip(
-                    selected = isSelected,
+                    selectedItem = selectedAction,
                     onClick = { onActionSelected(action) },
-                    shape = chipShape,
-                    border = null,
                     label = {
                         Text(
                             text = action.title,

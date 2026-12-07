@@ -59,7 +59,10 @@ import androidx.compose.ui.unit.sp
 import com.example.data.NotificationCategoryManager
 import com.example.model.NotificationCategory
 import com.example.model.NotificationCategoryIcon
+import com.example.ui.theme.ExpressiveButton
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveSurfaceButton
 
 private data class CategoryPresetTemplate(
     val name: String,
@@ -223,9 +226,10 @@ fun NotificationCategoriesScreen(
                     if (categories.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        Button(
+                        ExpressiveButton(
                             onClick = { showCreateDialog = true },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             modifier = Modifier.testTag("btn_add_category")
                         ) {
@@ -270,12 +274,13 @@ fun NotificationCategoriesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        ExpressiveButton(
                             onClick = {
                                 NotificationCategoryManager.setAllCategoriesExpanded(context, true)
                                 Toast.makeText(context, "Expanded all categories in shade", Toast.LENGTH_SHORT).show()
                             },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colorScheme.tertiaryContainer.copy(alpha = 0.85f),
                                 contentColor = colorScheme.onTertiaryContainer
@@ -289,12 +294,13 @@ fun NotificationCategoriesScreen(
                             Text("Expand All", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
-                        Button(
+                        ExpressiveButton(
                             onClick = {
                                 NotificationCategoryManager.setAllCategoriesExpanded(context, false)
                                 Toast.makeText(context, "Collapsed all categories in shade", Toast.LENGTH_SHORT).show()
                             },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colorScheme.tertiaryContainer.copy(alpha = 0.85f),
                                 contentColor = colorScheme.onTertiaryContainer
@@ -383,9 +389,10 @@ fun NotificationCategoriesScreen(
                         )
                     }
 
-                    Button(
+                    ExpressiveButton(
                         onClick = { showCreateDialog = true },
-                        shape = CircleShape,
+                        restingCorner = 50.dp,
+                        pressedCorner = 12.dp,
                         modifier = Modifier.testTag("btn_empty_create_category")
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -409,10 +416,8 @@ fun NotificationCategoriesScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         StarterCategoryTemplates.forEach { preset ->
-                            Surface(
-                                shape = CircleShape,
-                                color = screenBg,
-                                modifier = Modifier.clickable {
+                            ExpressiveSurfaceButton(
+                                onClick = {
                                     NotificationCategoryManager.addCategory(
                                         context = context,
                                         name = preset.name,
@@ -421,7 +426,11 @@ fun NotificationCategoriesScreen(
                                         isExpandedByDefault = true
                                     )
                                     Toast.makeText(context, "Added '${preset.name}' category", Toast.LENGTH_SHORT).show()
-                                }
+                                },
+                                restingCorner = 50.dp,
+                                pressedCorner = 10.dp,
+                                pressedScale = 0.92f,
+                                color = screenBg
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -520,7 +529,7 @@ fun NotificationCategoriesScreen(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (categories.size > 1) {
-                                IconButton(
+                                ExpressiveIconButton(
                                     onClick = {
                                         NotificationCategoryManager.moveCategory(context, index, index - 1)
                                     },
@@ -534,7 +543,7 @@ fun NotificationCategoriesScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                IconButton(
+                                ExpressiveIconButton(
                                     onClick = {
                                         NotificationCategoryManager.moveCategory(context, index, index + 1)
                                     },
@@ -550,7 +559,7 @@ fun NotificationCategoriesScreen(
                                 }
                             }
 
-                            IconButton(
+                            ExpressiveIconButton(
                                 onClick = { editingCategory = category },
                                 modifier = Modifier.testTag("btn_edit_category_${category.id}")
                             ) {
@@ -562,7 +571,7 @@ fun NotificationCategoriesScreen(
                                 )
                             }
 
-                            IconButton(
+                            ExpressiveIconButton(
                                 onClick = {
                                     NotificationCategoryManager.deleteCategory(context, category.id)
                                     Toast.makeText(context, "Deleted '${category.name}'", Toast.LENGTH_SHORT).show()

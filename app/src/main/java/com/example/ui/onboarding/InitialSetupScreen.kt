@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -126,9 +128,19 @@ import com.example.system.ShizukuStatusState
 import com.example.ui.MainViewModel
 import com.example.ui.customizer.SettingsTitleDescription
 import com.example.ui.customizer.SettingsTypographyDefaults
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.expressivePressScale
 import com.example.ui.theme.getSettingsCardBackgroundColor
 import com.example.ui.theme.getSettingsScreenBackgroundColor
+import com.example.ui.theme.rememberExpressivePressProgress
 import kotlinx.coroutines.launch
 
 /**
@@ -233,7 +245,7 @@ fun InitialSetupScreen(
                 )
             }
 
-            TextButton(
+            ExpressiveTextButton(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("setup_top_skip_button")
             ) {
@@ -246,33 +258,43 @@ fun InitialSetupScreen(
             }
         }
 
-        // Scrollable Step Content
-        Column(
+        // Scrollable Step Content with directional M3 Expressive screen transition
+        AnimatedContent(
+            targetState = currentStep,
+            transitionSpec = {
+                ExpressiveMotion.screenTransition(isForward = targetState >= initialState)
+            },
+            label = "setup_step_transition",
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            when (currentStep) {
-                0 -> PermissionsSetupStep(
-                    viewModel = viewModel,
-                    hasOverlay = hasOverlay,
-                    hasWriteSettings = hasWriteSettings,
-                    hasDnd = hasDnd,
-                    hasAccessibility = hasAccessibility,
-                    hasLocation = hasLocation,
-                    hasNearbyDevices = hasNearbyDevices
-                )
-                1 -> PrivilegeEngineStep(viewModel = viewModel)
-                2 -> TileCommandsStep(viewModel = viewModel)
-                3 -> ComplicationCommandsStep(viewModel = viewModel)
-                4 -> TileVisibilityStep(viewModel = viewModel)
-                5 -> TriggerTogglesStep()
-            }
+        ) { step ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when (step) {
+                    0 -> PermissionsSetupStep(
+                        viewModel = viewModel,
+                        hasOverlay = hasOverlay,
+                        hasWriteSettings = hasWriteSettings,
+                        hasDnd = hasDnd,
+                        hasAccessibility = hasAccessibility,
+                        hasLocation = hasLocation,
+                        hasNearbyDevices = hasNearbyDevices
+                    )
+                    1 -> PrivilegeEngineStep(viewModel = viewModel)
+                    2 -> TileCommandsStep(viewModel = viewModel)
+                    3 -> ComplicationCommandsStep(viewModel = viewModel)
+                    4 -> TileVisibilityStep(viewModel = viewModel)
+                    5 -> TriggerTogglesStep()
+                }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
 
         // Bottom Action Bar
@@ -285,7 +307,7 @@ fun InitialSetupScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 8dp back/skip button (active on step 0 to skip entire initial setup)
-            FilledTonalButton(
+            ExpressiveFilledTonalButton(
                 onClick = {
                     if (currentStep > 0) {
                         currentStep--
@@ -294,7 +316,8 @@ fun InitialSetupScreen(
                     }
                 },
                 enabled = true,
-                shape = RoundedCornerShape(8.dp),
+                restingCorner = 8.dp,
+                pressedCorner = 14.dp,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     contentColor = MaterialTheme.colorScheme.onSurface
@@ -317,7 +340,7 @@ fun InitialSetupScreen(
             }
 
             // Rounded next button (un-nextable on first step until all permissions are accepted)
-            Button(
+            ExpressiveButton(
                 onClick = {
                     if (currentStep < totalSteps - 1) {
                         currentStep++
@@ -326,7 +349,8 @@ fun InitialSetupScreen(
                     }
                 },
                 enabled = if (currentStep == 0) allPermissionsGranted else true,
-                shape = RoundedCornerShape(24.dp),
+                restingCorner = 24.dp,
+                pressedCorner = 12.dp,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -814,9 +838,10 @@ private fun PrivilegeModeDetailCard(
 
             // Button to request root / shizuku permission: only shown when permission is NOT yet granted!
             if (!isPermissionGranted && requestButtonText != null && onRequestPermission != null) {
-                Button(
+                ExpressiveButton(
                     onClick = onRequestPermission,
-                    shape = RoundedCornerShape(10.dp),
+                    restingCorner = 12.dp,
+                    pressedCorner = 20.dp,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colorScheme.primary,
                         contentColor = colorScheme.onPrimary
@@ -867,9 +892,15 @@ private fun PrivilegeModeDetailCard(
             }
 
             // Drop-down button that opens the list of tiles - left side: tile icon, right side: its name
-            FilledTonalButton(
+            val tilesChevronRot by animateFloatAsState(
+                targetValue = if (isWorkingTilesExpanded) 180f else 0f,
+                animationSpec = ExpressiveMotion.spatialFast(),
+                label = "tiles_chevron_rot"
+            )
+            ExpressiveFilledTonalButton(
                 onClick = { isWorkingTilesExpanded = !isWorkingTilesExpanded },
-                shape = RoundedCornerShape(10.dp),
+                restingCorner = 10.dp,
+                pressedCorner = 18.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("dropdown_tiles_${mode.name.lowercase()}")
@@ -889,7 +920,7 @@ private fun PrivilegeModeDetailCard(
                         contentDescription = null,
                         modifier = Modifier
                             .size(18.dp)
-                            .rotate(if (isWorkingTilesExpanded) 180f else 0f)
+                            .rotate(tilesChevronRot)
                     )
                 }
             }
@@ -1054,20 +1085,33 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
                 // Mode switch buttons without borders; selected full round, unselected inner corners 8dp, outer corners round
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val modes = PrivilegeMode.entries
                     modes.forEachIndexed { index, mode ->
                         val isSelected = activeMode == mode
-                        val shape = if (isSelected) {
-                            CircleShape
-                        } else {
-                            when (index) {
-                                0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                                modes.size - 1 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                                else -> RoundedCornerShape(8.dp)
-                            }
-                        }
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val pressProgress = rememberExpressivePressProgress(interactionSource)
+                        val shape = SegmentedButtonShapes.animateShape(
+                            index = index,
+                            count = modes.size,
+                            isSelected = isSelected,
+                            pressProgress = pressProgress,
+                            innerCorner = 8.dp,
+                            outerCorner = 24.dp,
+                            pressedCorner = 12.dp
+                        )
+                        val containerColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "tile_mode_bg"
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "tile_mode_fg"
+                        )
+                        val scale = androidx.compose.ui.util.lerp(1f, 0.93f, pressProgress).coerceIn(0.84f, 1.07f)
 
                         Button(
                             onClick = {
@@ -1077,14 +1121,19 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
                             shape = shape,
                             border = null,
                             elevation = null,
+                            interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                containerColor = containerColor,
+                                contentColor = contentColor
                             ),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
                                 .testTag("setup_engine_btn_${mode.name.lowercase()}")
                         ) {
                             Text(
@@ -1322,7 +1371,12 @@ private fun SetupTileCommandEditorCard(
                         modifier = Modifier.testTag("setup_switch_override_${tile.id}")
                     )
 
-                    IconButton(
+                    val tileExpandRot by animateFloatAsState(
+                        targetValue = if (isExpanded) 180f else 0f,
+                        animationSpec = ExpressiveMotion.spatialFast(),
+                        label = "setup_tile_expand_rot"
+                    )
+                    ExpressiveIconButton(
                         onClick = { isExpanded = !isExpanded },
                         modifier = Modifier.size(28.dp)
                     ) {
@@ -1332,7 +1386,7 @@ private fun SetupTileCommandEditorCard(
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .size(20.dp)
-                                .rotate(if (isExpanded) 180f else 0f)
+                                .rotate(tileExpandRot)
                         )
                     }
                 }
@@ -1408,9 +1462,8 @@ private fun SetupTileCommandEditorCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            ExpressiveButton(
                                 onClick = { onTestIntent(intentActionText, intentPkgText) },
-                                shape = CircleShape,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1418,9 +1471,10 @@ private fun SetupTileCommandEditorCard(
                                 Text("Test Intent", fontSize = 11.sp)
                             }
 
-                            OutlinedButton(
+                            ExpressiveOutlinedButton(
                                 onClick = onResetDefaults,
-                                shape = RoundedCornerShape(8.dp)
+                                restingCorner = 8.dp,
+                                pressedCorner = 14.dp
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -1484,9 +1538,8 @@ private fun SetupTileCommandEditorCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            ExpressiveButton(
                                 onClick = { onTestCommand(onCmdText) },
-                                shape = CircleShape,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1494,9 +1547,8 @@ private fun SetupTileCommandEditorCard(
                                 Text("Test ON", fontSize = 11.sp)
                             }
 
-                            Button(
+                            ExpressiveButton(
                                 onClick = { onTestCommand(offCmdText) },
-                                shape = CircleShape,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1504,9 +1556,10 @@ private fun SetupTileCommandEditorCard(
                                 Text("Test OFF", fontSize = 11.sp)
                             }
 
-                            OutlinedButton(
+                            ExpressiveOutlinedButton(
                                 onClick = onResetDefaults,
-                                shape = RoundedCornerShape(8.dp)
+                                restingCorner = 8.dp,
+                                pressedCorner = 14.dp
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
@@ -1612,20 +1665,33 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val modes = PrivilegeMode.entries
                     modes.forEachIndexed { index, mode ->
                         val isSelected = activeMode == mode
-                        val shape = if (isSelected) {
-                            CircleShape
-                        } else {
-                            when (index) {
-                                0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                                modes.size - 1 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                                else -> RoundedCornerShape(8.dp)
-                            }
-                        }
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val pressProgress = rememberExpressivePressProgress(interactionSource)
+                        val shape = SegmentedButtonShapes.animateShape(
+                            index = index,
+                            count = modes.size,
+                            isSelected = isSelected,
+                            pressProgress = pressProgress,
+                            innerCorner = 8.dp,
+                            outerCorner = 24.dp,
+                            pressedCorner = 12.dp
+                        )
+                        val containerColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "comp_mode_bg"
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "comp_mode_fg"
+                        )
+                        val scale = androidx.compose.ui.util.lerp(1f, 0.93f, pressProgress).coerceIn(0.84f, 1.07f)
 
                         Button(
                             onClick = {
@@ -1635,14 +1701,19 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
                             shape = shape,
                             border = null,
                             elevation = null,
+                            interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                containerColor = containerColor,
+                                contentColor = contentColor
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
                                 .testTag("setup_comp_engine_btn_${mode.name.lowercase()}")
                         ) {
                             Text(
@@ -1914,7 +1985,7 @@ private fun SetupComplicationCommandEditorCard(
                         modifier = Modifier.testTag("setup_comp_switch_override_${definition.id}")
                     )
 
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = { isExpanded = !isExpanded },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -2080,15 +2151,27 @@ private fun SetupComplicationTriggerBlock(
         ) {
             behaviors.forEachIndexed { index, behavior ->
                 val isSelected = selectedBehavior == behavior
-                val shape = if (isSelected) {
-                    CircleShape
-                } else {
-                    when (index) {
-                        0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-                        behaviors.size - 1 -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                        else -> RoundedCornerShape(6.dp)
-                    }
-                }
+                val interactionSource = remember { MutableInteractionSource() }
+                val pressProgress = rememberExpressivePressProgress(interactionSource)
+                val shape = SegmentedButtonShapes.animateShape(
+                    index = index,
+                    count = behaviors.size,
+                    isSelected = isSelected,
+                    pressProgress = pressProgress,
+                    innerCorner = 6.dp,
+                    outerCorner = 24.dp,
+                    pressedCorner = 10.dp
+                )
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.primary else fieldContainerBg,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "comp_behavior_bg"
+                )
+                val fgColor by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "comp_behavior_fg"
+                )
                 val itemWeight = when (behavior) {
                     ComplicationTriggerBehavior.STANDARD_COMMAND -> 1.18f
                     ComplicationTriggerBehavior.SHIZUKU_COMMAND -> 1.05f
@@ -2101,12 +2184,13 @@ private fun SetupComplicationTriggerBlock(
                     modifier = Modifier
                         .weight(itemWeight)
                         .heightIn(min = 48.dp)
+                        .expressivePressScale(interactionSource, pressedScale = 0.92f)
                         .clip(shape)
-                        .background(
-                            if (isSelected) colorScheme.primary
-                            else fieldContainerBg
-                        )
-                        .clickable { onBehaviorChange(behavior) }
+                        .background(bgColor)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null
+                        ) { onBehaviorChange(behavior) }
                         .padding(horizontal = 4.dp, vertical = 8.dp)
                         .testTag("${testTagPrefix}_mode_${behavior.id}"),
                     contentAlignment = Alignment.Center
@@ -2117,7 +2201,7 @@ private fun SetupComplicationTriggerBlock(
                         maxLines = 1,
                         softWrap = false,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+                        color = fgColor
                     )
                 }
             }
@@ -2197,9 +2281,8 @@ private fun SetupComplicationTriggerBlock(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    ExpressiveButton(
                         onClick = { onTestIntent(intentAction, intentPackage, intentComponent) },
-                        shape = CircleShape,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -2210,9 +2293,10 @@ private fun SetupComplicationTriggerBlock(
                         Text("Test Intent", fontSize = 11.sp)
                     }
 
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = onReset,
-                        shape = RoundedCornerShape(8.dp),
+                        restingCorner = 8.dp,
+                        pressedCorner = 14.dp,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("${testTagPrefix}_reset")
@@ -2276,9 +2360,8 @@ private fun SetupComplicationTriggerBlock(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    ExpressiveButton(
                         onClick = { onTestShell(shellCommand, execMode) },
-                        shape = CircleShape,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -2290,9 +2373,8 @@ private fun SetupComplicationTriggerBlock(
                     }
 
                     if (showOffShellField) {
-                        Button(
+                        ExpressiveButton(
                             onClick = { onTestShell(shellCommandOff, execMode) },
-                            shape = CircleShape,
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
@@ -2304,9 +2386,10 @@ private fun SetupComplicationTriggerBlock(
                         }
                     }
 
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = onReset,
-                        shape = RoundedCornerShape(8.dp),
+                        restingCorner = 8.dp,
+                        pressedCorner = 14.dp,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("${testTagPrefix}_reset")
@@ -2476,12 +2559,13 @@ private fun TileVisibilityStep(viewModel: MainViewModel) {
                     )
                 }
 
-                FilledTonalButton(
+                ExpressiveFilledTonalButton(
                     onClick = {
                         viewModel.applySmartHideUnsupportedTiles()
                         Toast.makeText(context, "Unsupported tiles hidden for current mode", Toast.LENGTH_SHORT).show()
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    restingCorner = 10.dp,
+                    pressedCorner = 18.dp,
                     modifier = Modifier.fillMaxWidth().testTag("setup_smart_hide_btn")
                 ) {
                     Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -2684,34 +2768,52 @@ private fun TriggerTogglesStep() {
                 // Panel replacement delay buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val delayPresets = listOf(0, 50, 100, 200)
                     delayPresets.forEachIndexed { index, ms ->
                         val isSelected = panelReplacementDelayMs == ms
-                        val shape = if (isSelected) {
-                            CircleShape
-                        } else {
-                            when (index) {
-                                0 -> RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                                delayPresets.size - 1 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 50.dp, bottomEnd = 50.dp)
-                                else -> RoundedCornerShape(8.dp)
-                            }
-                        }
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val pressProgress = rememberExpressivePressProgress(interactionSource)
+                        val shape = SegmentedButtonShapes.animateShape(
+                            index = index,
+                            count = delayPresets.size,
+                            isSelected = isSelected,
+                            pressProgress = pressProgress,
+                            innerCorner = 8.dp,
+                            outerCorner = 50.dp,
+                            pressedCorner = 12.dp
+                        )
+                        val containerColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "setup_delay_bg"
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "setup_delay_fg"
+                        )
+                        val scale = androidx.compose.ui.util.lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
 
                         Button(
                             onClick = { PanelPreferences.setPanelReplacementDelayMs(context, ms) },
                             shape = shape,
                             border = null,
                             elevation = null,
+                            interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                containerColor = containerColor,
+                                contentColor = contentColor
                             ),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
                                 .testTag("setup_delay_preset_$ms")
                         ) {
                             Text(

@@ -8,11 +8,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.rememberExpressivePressProgress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,6 +218,7 @@ fun SettingsCard(
     featureTitle: String? = feature?.title,
     canPin: Boolean = true,
     fillHeight: Boolean = false,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -252,13 +259,22 @@ fun SettingsCard(
         }
     }
 
+    val isCardInteractive = onClick != null || cardLongClickHandler != null
+    val pressProgress = if (isCardInteractive) rememberExpressivePressProgress(interactionSource) else 0f
+    val pressScale = if (isCardInteractive) lerp(1f, 0.97f, pressProgress).coerceIn(0.90f, 1.05f) else 1f
+
     Box(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
         propagateMinConstraints = fillHeight
     ) {
         Card(
             modifier = (if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
                     onClick = { onClick?.invoke() },
                     onLongClick = cardLongClickHandler
                 ),
@@ -411,17 +427,24 @@ fun ListSubheader(
         }
 
         if (showExpandControls) {
-            IconButton(
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (isExpanded) 180f else 0f,
+                animationSpec = ExpressiveMotion.spatialFast(),
+                label = "subheader_chevron_$text"
+            )
+            com.example.ui.theme.ExpressiveIconButton(
                 onClick = { onToggleExpand() },
                 modifier = Modifier
                     .size(28.dp)
                     .testTag(tag)
             ) {
                 Icon(
-                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = Icons.Default.ExpandMore,
                     contentDescription = if (isExpanded) "Collapse $text" else "Expand $text",
                     tint = color,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
                 )
             }
         }
@@ -459,8 +482,8 @@ fun CollapsibleSubheaderSection(
 
         AnimatedVisibility(
             visible = !collapseExpandSubheaders || isExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = expandVertically(animationSpec = ExpressiveMotion.spatialDefault()) + fadeIn(animationSpec = ExpressiveMotion.effectsDefault()),
+            exit = shrinkVertically(animationSpec = ExpressiveMotion.spatialDefault()) + fadeOut(animationSpec = ExpressiveMotion.effectsFast())
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),

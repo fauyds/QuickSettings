@@ -29,9 +29,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -51,6 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.collectAsState
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveSurfaceButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,7 +109,18 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
         val hiddenIds by com.example.data.PanelPreferences.hiddenFeatures.collectAsState()
         var showHiddenFeaturesDialog by remember { mutableStateOf(false) }
 
-        if (selectedCategory == null) {
+        AnimatedContent(
+            targetState = selectedCategory,
+            transitionSpec = {
+                ExpressiveMotion.screenTransition(isForward = targetState != null)
+            },
+            contentKey = { it != null },
+            label = "customize_category_transition",
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) { activeCategoryState ->
+        if (activeCategoryState == null) {
             // ==========================================
             // SCREEN 1: CATEGORY BUTTONS HUB (NO TABS)
             // ==========================================
@@ -178,13 +194,15 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                             color = MaterialTheme.colorScheme.primary
                         )
 
-                        Surface(
+                        ExpressiveSurfaceButton(
                             onClick = { showHiddenFeaturesDialog = true },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.93f,
                             color = if (hiddenIds.isNotEmpty()) {
                                 com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary
                             } else {
-                                com.example.ui.theme.ExpressiveTheme.colors.cardSurface
+                                com.example.ui.theme.getSettingsCardBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current)
                             },
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 36.dp)
@@ -276,7 +294,20 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         .testTag("global_customize_search_input")
                 )
 
-                if (globalSearchQuery.isNotBlank()) {
+                AnimatedContent(
+                    targetState = globalSearchQuery.isNotBlank(),
+                    transitionSpec = {
+                        fadeIn(animationSpec = ExpressiveMotion.effectsDefault()) togetherWith
+                            fadeOut(animationSpec = ExpressiveMotion.effectsFast())
+                    },
+                    label = "customize_search_transition",
+                    modifier = Modifier.fillMaxWidth()
+                ) { isSearching ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+                ) {
+                if (isSearching) {
                     Text(
                         text = "SEARCH RESULTS (${matchingFeatures.size})",
                         fontSize = 11.sp,
@@ -363,9 +394,10 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Button(
+                                ExpressiveButton(
                                     onClick = { showHiddenFeaturesDialog = true },
-                                    shape = CircleShape,
+                                    restingCorner = 50.dp,
+                                    pressedCorner = 12.dp,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -408,6 +440,8 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         )
                     }
                 }
+                }
+                }
 
                 Spacer(modifier = Modifier.height(48.dp))
             }
@@ -415,7 +449,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
             // ==========================================
             // SCREEN 2: DEDICATED CATEGORY VIEW (NO TABS)
             // ==========================================
-            val activeCategory = selectedCategory!!
+            val activeCategory = activeCategoryState
             val activeDesignSubPage = if (activeCategory == CustomizeCategory.QS_DESIGN) selectedDesignSubPage else null
             val activeTweaksSubPage = if (activeCategory == CustomizeCategory.QS_TWEAKS) selectedTweaksSubPage else null
             val currentScreenTitle = activeDesignSubPage?.title ?: activeTweaksSubPage?.title ?: activeCategory.title
@@ -446,6 +480,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 }
             }
 
+            Column(modifier = Modifier.fillMaxSize()) {
             // Top Header: Back Button and Dynamic Title
             // When scrolled down, title appears in the top app bar row beside the back button (like Android Settings)
             // When scrolled to the very top, header expands with large title below the back button
@@ -463,22 +498,28 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-                    // Circle Back Button in corner
-                    Box(
+                    // Circle Back Button in corner with shrink, bounce, and corner morphing
+                    ExpressiveSurfaceButton(
+                        onClick = navigateBackOneLevel,
+                        restingCorner = 24.dp,
+                        pressedCorner = 10.dp,
+                        pressedScale = 0.88f,
+                        color = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(CircleShape)
-                            .background(com.example.ui.theme.getSettingsCardBackgroundColor(isDark))
-                            .clickable(onClick = navigateBackOneLevel)
-                            .testTag("back_to_categories_btn"),
-                        contentAlignment = Alignment.Center
+                            .testTag("back_to_categories_btn")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
 
                     // Collapsed title shown only when scrolled down (not at very top)
@@ -499,9 +540,11 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     }
 
                     if (hiddenIds.isNotEmpty()) {
-                        Surface(
+                        ExpressiveSurfaceButton(
                             onClick = { showHiddenFeaturesDialog = true },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.93f,
                             color = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 36.dp)
@@ -535,30 +578,38 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        if (currentBreadcrumb != null) {
+                    AnimatedContent(
+                        targetState = Pair(currentBreadcrumb, currentScreenTitle),
+                        transitionSpec = {
+                            ExpressiveMotion.tabTransition(isForward = targetState.first != null)
+                        },
+                        label = "category_title_transition"
+                    ) { (crumb, title) ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (crumb != null) {
+                                Text(
+                                    text = crumb,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.1.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            // Large Category Title (as seen in Android Settings)
                             Text(
-                                text = currentBreadcrumb,
-                                fontSize = 11.sp,
+                                text = title,
+                                fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.1.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                letterSpacing = (-0.5).sp,
+                                lineHeight = 38.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        // Large Category Title (as seen in Android Settings)
-                        Text(
-                            text = currentScreenTitle,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.5).sp,
-                            lineHeight = 38.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                     }
                 }
             }
@@ -566,7 +617,8 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
             // Scrollable Content for Active Category Only
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .verticalScroll(categoryScrollState),
                 verticalArrangement = if (activeCategory == CustomizeCategory.BASIC) Arrangement.Center else Arrangement.spacedBy(CustomizeCardShapes.CardSpacing),
@@ -577,21 +629,39 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     CustomizeCategory.HEADS_UP_DESIGN -> HeadsUpDesignSection()
                     CustomizeCategory.BASIC -> BasicSettingsSection()
                     CustomizeCategory.QS_DESIGN -> {
-                        if (activeDesignSubPage == null) {
-                            QsDesignBentoHub(
-                                onSelectSubPage = { selectedDesignSubPage = it }
-                            )
-                        } else {
-                            QsDesignSection(subPage = activeDesignSubPage)
+                        AnimatedContent(
+                            targetState = activeDesignSubPage,
+                            transitionSpec = {
+                                ExpressiveMotion.screenTransition(isForward = targetState != null)
+                            },
+                            label = "qs_design_subpage_transition",
+                            modifier = Modifier.fillMaxWidth()
+                        ) { subPage ->
+                            if (subPage == null) {
+                                QsDesignBentoHub(
+                                    onSelectSubPage = { selectedDesignSubPage = it }
+                                )
+                            } else {
+                                QsDesignSection(subPage = subPage)
+                            }
                         }
                     }
                     CustomizeCategory.QS_TWEAKS -> {
-                        if (activeTweaksSubPage == null) {
-                            QsTweaksBentoHub(
-                                onSelectSubPage = { selectedTweaksSubPage = it }
-                            )
-                        } else {
-                            QsTweaksSection(subPage = activeTweaksSubPage)
+                        AnimatedContent(
+                            targetState = activeTweaksSubPage,
+                            transitionSpec = {
+                                ExpressiveMotion.screenTransition(isForward = targetState != null)
+                            },
+                            label = "qs_tweaks_subpage_transition",
+                            modifier = Modifier.fillMaxWidth()
+                        ) { subPage ->
+                            if (subPage == null) {
+                                QsTweaksBentoHub(
+                                    onSelectSubPage = { selectedTweaksSubPage = it }
+                                )
+                            } else {
+                                QsTweaksSection(subPage = subPage)
+                            }
                         }
                     }
                     CustomizeCategory.THEMES -> ThemesSection()
@@ -607,6 +677,8 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     Spacer(modifier = Modifier.height(48.dp))
                 }
             }
+            }
+        }
         }
 
         if (showHiddenFeaturesDialog) {

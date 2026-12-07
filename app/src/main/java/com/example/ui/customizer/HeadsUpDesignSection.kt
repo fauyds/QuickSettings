@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.PanelPreferences
 import com.example.service.HeadsUpOverlayManager
+import com.example.ui.theme.ExpressiveButton
 
 @Composable
 fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
@@ -100,11 +101,12 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
                         )
                     }
 
-                    Button(
+                    ExpressiveButton(
                         onClick = {
                             HeadsUpOverlayManager.showTestHeadsUp(context)
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        restingCorner = 16.dp,
+                        pressedCorner = 8.dp,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colorScheme.primary,
                             contentColor = colorScheme.onPrimary

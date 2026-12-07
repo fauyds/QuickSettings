@@ -82,7 +82,12 @@ import com.example.data.PanelPreferences
 import com.example.data.SettingsIconLocation
 import com.example.model.QsGridLayout
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveSegmentedFilterChip
 import com.example.ui.theme.SegmentedButtonShapes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.OutlinedTextField
@@ -192,18 +197,12 @@ fun QsTweaksSection(
                 ) {
                     val allGrids = QsGridLayout.entries
                     allGrids.forEach { grid ->
-                        val isSelected = gridLayout == grid
-                        val chipShape = SegmentedButtonShapes.getShape(
+                        ExpressiveSegmentedFilterChip(
                             item = grid,
                             items = allGrids,
-                            selectedItem = gridLayout
-                        )
-                        FilterChip(
-                            selected = isSelected,
+                            selectedItem = gridLayout,
                             onClick = { PanelPreferences.setGridLayout(context, grid) },
                             label = { Text(grid.label, fontSize = 11.sp) },
-                            shape = chipShape,
-                            border = null,
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -440,14 +439,10 @@ fun QsTweaksSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         options.forEach { opt ->
-                            val isSelected = opt == selectedOption
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = opt,
                                 items = options,
-                                selectedItem = selectedOption
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = selectedOption,
                                 onClick = {
                                     if (opt == "Shown") {
                                         PanelPreferences.setDatePosition(context, DatePosition.BELOW_TIME)
@@ -456,8 +451,6 @@ fun QsTweaksSection(
                                     }
                                 },
                                 label = { Text(opt, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -478,18 +471,12 @@ fun QsTweaksSection(
                     ) {
                         val allDatePositions = DatePosition.entries
                         allDatePositions.forEach { pos ->
-                            val isSelected = datePosition == pos
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = pos,
                                 items = allDatePositions,
-                                selectedItem = datePosition
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = datePosition,
                                 onClick = { PanelPreferences.setDatePosition(context, pos) },
                                 label = { Text(pos.label, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -590,14 +577,10 @@ fun QsTweaksSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         options.forEach { opt ->
-                            val isSelected = opt == selectedOption
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = opt,
                                 items = options,
-                                selectedItem = selectedOption
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = selectedOption,
                                 onClick = {
                                     if (opt == "Shown") {
                                         PanelPreferences.setEditButtonPosition(context, EditButtonPosition.FOOTER)
@@ -606,8 +589,6 @@ fun QsTweaksSection(
                                     }
                                 },
                                 label = { Text(opt, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -628,18 +609,12 @@ fun QsTweaksSection(
                     ) {
                         val allEditPositions = EditButtonPosition.entries
                         allEditPositions.forEach { pos ->
-                            val isSelected = editButtonPosition == pos
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = pos,
                                 items = allEditPositions,
-                                selectedItem = editButtonPosition
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = editButtonPosition,
                                 onClick = { PanelPreferences.setEditButtonPosition(context, pos) },
                                 label = { Text(pos.label, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -765,14 +740,10 @@ fun QsTweaksSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         options.forEach { opt ->
-                            val isSelected = opt == selectedOption
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = opt,
                                 items = options,
-                                selectedItem = selectedOption
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = selectedOption,
                                 onClick = {
                                     if (opt == "Shown") {
                                         PanelPreferences.setBatteryPercentageLocation(context, BatteryPercentageLocation.HEADER)
@@ -781,8 +752,6 @@ fun QsTweaksSection(
                                     }
                                 },
                                 label = { Text(opt, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -803,18 +772,12 @@ fun QsTweaksSection(
                     ) {
                         val allBatteryLocs = BatteryPercentageLocation.entries
                         allBatteryLocs.forEach { loc ->
-                            val isSelected = batteryPercentageLocation == loc
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = loc,
                                 items = allBatteryLocs,
-                                selectedItem = batteryPercentageLocation
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = batteryPercentageLocation,
                                 onClick = { PanelPreferences.setBatteryPercentageLocation(context, loc) },
                                 label = { Text(loc.label, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -882,14 +845,10 @@ fun QsTweaksSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         options.forEach { opt ->
-                            val isSelected = opt == selectedOption
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = opt,
                                 items = options,
-                                selectedItem = selectedOption
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = selectedOption,
                                 onClick = {
                                     if (opt == "Shown") {
                                         PanelPreferences.setSettingsIconLocation(context, SettingsIconLocation.EXPANDED_QS)
@@ -898,8 +857,6 @@ fun QsTweaksSection(
                                     }
                                 },
                                 label = { Text(opt, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -920,18 +877,12 @@ fun QsTweaksSection(
                     ) {
                         val allSettingsLocs = SettingsIconLocation.entries
                         allSettingsLocs.forEach { loc ->
-                            val isSelected = settingsIconLocation == loc
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = loc,
                                 items = allSettingsLocs,
-                                selectedItem = settingsIconLocation
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = settingsIconLocation,
                                 onClick = { PanelPreferences.setSettingsIconLocation(context, loc) },
                                 label = { Text(loc.label, fontSize = 10.sp) },
-                                shape = chipShape,
-                                border = null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -998,14 +949,20 @@ fun QsTweaksSection(
                     }
 
                     if (collapseExpandOptions) {
-                        IconButton(
+                        val fontChevron by animateFloatAsState(
+                            targetValue = if (fontSizesExpanded) 180f else 0f,
+                            animationSpec = ExpressiveMotion.spatialFast(),
+                            label = "font_sizes_chevron"
+                        )
+                        ExpressiveIconButton(
                             onClick = { fontSizesExpanded = !fontSizesExpanded },
                             modifier = Modifier.size(36.dp).testTag("toggle_expand_font_size")
                         ) {
                             Icon(
-                                imageVector = if (fontSizesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                imageVector = Icons.Default.ExpandMore,
                                 contentDescription = if (fontSizesExpanded) "Collapse" else "Expand",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.graphicsLayer { rotationZ = fontChevron }
                             )
                         }
                     }
@@ -1768,7 +1725,7 @@ fun QsTweaksSection(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             if (enablePanelShadows && (panelShadowElevation != 8f || panelShadowOffsetY != 0f || Math.abs(panelShadowAlpha - 0.35f) > 0.01f)) {
-                                IconButton(
+                                ExpressiveIconButton(
                                     onClick = { PanelPreferences.resetPanelShadowParams(context) },
                                     modifier = Modifier
                                         .size(36.dp)
@@ -1784,16 +1741,22 @@ fun QsTweaksSection(
                             }
 
                             if (collapseExpandOptions) {
-                                IconButton(
+                                val shadowsChevron by animateFloatAsState(
+                                    targetValue = if (panelShadowsExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "panel_shadows_chevron"
+                                )
+                                ExpressiveIconButton(
                                     onClick = { panelShadowsExpanded = !panelShadowsExpanded },
                                     modifier = Modifier
                                         .size(36.dp)
                                         .testTag("toggle_expand_panel_shadows")
                                 ) {
                                     Icon(
-                                        imageVector = if (panelShadowsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = Icons.Default.ExpandMore,
                                         contentDescription = if (panelShadowsExpanded) "Collapse" else "Expand",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = shadowsChevron }
                                     )
                                 }
                             }
@@ -2005,7 +1968,7 @@ fun QsTweaksSection(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             if (clearAllFabOffsetX != 0f || clearAllFabOffsetY != 0f || clearAllFabSize != 64) {
-                                IconButton(
+                                ExpressiveIconButton(
                                     onClick = { PanelPreferences.resetClearAllFabOffsets(context) },
                                     modifier = Modifier
                                         .size(36.dp)
@@ -2021,16 +1984,22 @@ fun QsTweaksSection(
                             }
 
                             if (collapseExpandOptions) {
-                                IconButton(
+                                val fabOffsetChevron by animateFloatAsState(
+                                    targetValue = if (clearAllFabOffsetsExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "clear_fab_offset_chevron"
+                                )
+                                ExpressiveIconButton(
                                     onClick = { clearAllFabOffsetsExpanded = !clearAllFabOffsetsExpanded },
                                     modifier = Modifier
                                         .size(36.dp)
                                         .testTag("toggle_expand_clear_all_fab_offsets")
                                 ) {
                                     Icon(
-                                        imageVector = if (clearAllFabOffsetsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = Icons.Default.ExpandMore,
                                         contentDescription = if (clearAllFabOffsetsExpanded) "Collapse" else "Expand",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = fabOffsetChevron }
                                     )
                                 }
                             }
@@ -2063,18 +2032,12 @@ fun QsTweaksSection(
                                 ) {
                                     val allPositions = ClearAllFabPosition.entries
                                     allPositions.forEach { pos ->
-                                        val isSelected = clearAllFabPosition == pos
-                                        val chipShape = SegmentedButtonShapes.getShape(
+                                        ExpressiveSegmentedFilterChip(
                                             item = pos,
                                             items = allPositions,
-                                            selectedItem = clearAllFabPosition
-                                        )
-                                        FilterChip(
-                                            selected = isSelected,
+                                            selectedItem = clearAllFabPosition,
                                             onClick = { PanelPreferences.setClearAllFabPosition(context, pos) },
                                             label = { Text(pos.label, fontSize = 11.sp) },
-                                            shape = chipShape,
-                                            border = null,
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
                                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimary,

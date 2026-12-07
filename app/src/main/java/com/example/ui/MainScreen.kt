@@ -1,13 +1,18 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.ui.util.lerp
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.rememberExpressivePressProgress
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -177,44 +182,62 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 
     val showInitialSetup by viewModel.showInitialSetup.collectAsStateWithLifecycle()
-    if (showInitialSetup) {
-        com.example.ui.onboarding.InitialSetupScreen(
-            viewModel = viewModel,
-            onComplete = { viewModel.completeInitialSetup() },
-            onDismiss = { viewModel.dismissInitialSetup() }
-        )
-        return
-    }
 
-    // Handle back button when in sub-tabs
-    BackHandler(enabled = selectedTab != 0) {
-        viewModel.setSelectedTab(0)
-    }
-
-    val isDarkSettings = LocalIsDarkTheme.current
-    val settingsScreenBackgroundColor = com.example.ui.theme.getSettingsScreenBackgroundColor(isDarkSettings)
-
-    Scaffold(
-        containerColor = settingsScreenBackgroundColor,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            SettingsBottomNavigationBar(
-                selectedTab = selectedTab,
-                isOverlayRunning = isOverlayRunning,
-                isRootAvail = isRootAvail,
-                isShizukuAvail = isShizukuAvail,
-                onTabSelected = { viewModel.setSelectedTab(it) }
+    AnimatedContent(
+        targetState = showInitialSetup,
+        transitionSpec = {
+            ExpressiveMotion.screenTransition(isForward = targetState)
+        },
+        label = "initial_setup_transition",
+        modifier = Modifier.fillMaxSize()
+    ) { inSetup ->
+        if (inSetup) {
+            com.example.ui.onboarding.InitialSetupScreen(
+                viewModel = viewModel,
+                onComplete = { viewModel.completeInitialSetup() },
+                onDismiss = { viewModel.dismissInitialSetup() }
             )
-        }
-    ) { innerPadding ->
+        } else {
+            // Handle back button when in sub-tabs
+            BackHandler(enabled = selectedTab != 0) {
+                viewModel.setSelectedTab(0)
+            }
+
+            val isDarkSettings = LocalIsDarkTheme.current
+            val settingsScreenBackgroundColor = com.example.ui.theme.getSettingsScreenBackgroundColor(isDarkSettings)
+
+            Scaffold(
+                containerColor = settingsScreenBackgroundColor,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    SettingsBottomNavigationBar(
+                        selectedTab = selectedTab,
+                        isOverlayRunning = isOverlayRunning,
+                        isRootAvail = isRootAvail,
+                        isShizukuAvail = isShizukuAvail,
+                        onTabSelected = { viewModel.setSelectedTab(it) }
+                    )
+                }
+            ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            // Screen content switcher
-            when (selectedTab) {
+            // Screen content switcher with M3 Expressive directional transition
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val order = listOf(0, 9, 1, 6, 7, 2, 4, 5, 8, 11, 10)
+                    val initialIdx = order.indexOf(initialState).let { if (it >= 0) it else initialState }
+                    val targetIdx = order.indexOf(targetState).let { if (it >= 0) it else targetState }
+                    ExpressiveMotion.tabTransition(isForward = targetIdx >= initialIdx)
+                },
+                label = "main_tab_transition",
+                modifier = Modifier.fillMaxSize()
+            ) { currentTab ->
+                when (currentTab) {
                 0 -> {
                     val glassMode by PanelPreferences.glassBackdropMode.collectAsStateWithLifecycle()
                     val rawEnableContainerBlur by PanelPreferences.enableContainerBlur.collectAsStateWithLifecycle()
@@ -454,7 +477,10 @@ fun MainScreen(viewModel: MainViewModel) {
                     }
                 }
             }
+            }
         }
+    }
+}
     }
 }
 
@@ -542,58 +568,70 @@ private fun SettingsBottomNavigationBar(
             ) {
                 visibleNavItems.forEach { (label, icon, index) ->
                     val isSelected = selectedTab == index
+                    val itemInteraction = remember { MutableInteractionSource() }
+                    val pressProgress = rememberExpressivePressProgress(itemInteraction)
 
                     val pillBgColor by animateColorAsState(
                         targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = ExpressiveMotion.effectsDefault(),
                         label = "pill_bg_$index"
                     )
                     val iconTint by animateColorAsState(
                         targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = ExpressiveMotion.effectsDefault(),
                         label = "icon_tint_$index"
                     )
                     val labelColor by animateColorAsState(
                         targetValue = if (isSelected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = ExpressiveMotion.effectsDefault(),
                         label = "label_color_$index"
                     )
-                    val scale by animateFloatAsState(
+                    val baseScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.0f else 0.94f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        ),
+                        animationSpec = ExpressiveMotion.spatialDefault(),
                         label = "scale_$index"
                     )
+                    val pressScale = lerp(1f, 0.88f, pressProgress).coerceIn(0.80f, 1.08f)
+                    val finalScale = baseScale * pressScale
+                    val pillHorizontalPad by animateDpAsState(
+                        targetValue = if (isSelected) 14.dp else 10.dp,
+                        animationSpec = ExpressiveMotion.spatialFast(),
+                        label = "pill_pad_$index"
+                    )
+                    val pillCorner by animateDpAsState(
+                        targetValue = if (isSelected) 16.dp else 12.dp,
+                        animationSpec = ExpressiveMotion.spatialDefault(),
+                        label = "pill_corner_$index"
+                    )
+                    val morphedPillCorner = androidx.compose.ui.unit.lerp(pillCorner, 8.dp, pressProgress).coerceAtLeast(4.dp)
 
                     Column(
                         modifier = Modifier
                             .height(56.dp)
+                            .graphicsLayer {
+                                scaleX = finalScale
+                                scaleY = finalScale
+                            }
                             .clip(RoundedCornerShape(18.dp))
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = itemInteraction,
                                 indication = ripple(color = MaterialTheme.colorScheme.primary)
                             ) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onTabSelected(index)
                             }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            }
                             .testTag("nav_tab_$index"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(morphedPillCorner))
                                 .background(pillBgColor)
-                                .padding(horizontal = if (isSelected) 14.dp else 10.dp, vertical = 4.dp),
+                                .padding(horizontal = pillHorizontalPad, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             BadgedBox(

@@ -3,9 +3,11 @@ package com.example.ui.customizer
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +23,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.expressivePressScale
+import com.example.ui.theme.rememberExpressivePressProgress
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirplanemodeActive
 import androidx.compose.material.icons.filled.BatterySaver
@@ -266,12 +276,13 @@ fun TileCommandsScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    FilledTonalButton(
+                    ExpressiveFilledTonalButton(
                         onClick = {
                             ComplicationCommandRepository.init(context)
                             context.startActivity(Intent(context, ComplicationCommandsActivity::class.java))
                         },
-                        shape = CircleShape,
+                        restingCorner = 50.dp,
+                        pressedCorner = 12.dp,
                         modifier = Modifier.testTag("btn_open_complication_commands")
                     ) {
                         Text("Edit", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -331,9 +342,10 @@ fun TileCommandsScreen(
                             )
                         }
 
-                        Button(
+                        ExpressiveButton(
                             onClick = { showCreateDialog = true },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
                             modifier = Modifier.testTag("btn_create_custom_qs_tile")
                         ) {
                             Text("+ Create Tile", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -391,7 +403,7 @@ fun TileCommandsScreen(
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
+                                    ExpressiveIconButton(
                                         onClick = { editingConfig = cfg },
                                         modifier = Modifier.testTag("btn_edit_custom_tile_$id")
                                     ) {
@@ -403,7 +415,7 @@ fun TileCommandsScreen(
                                         )
                                     }
 
-                                    IconButton(
+                                    ExpressiveIconButton(
                                         onClick = {
                                             TileCommandRepository.deleteCustomTile(context, tileRepo, id, coroutineScope)
                                             Toast.makeText(context, "Deleted custom tile", Toast.LENGTH_SHORT).show()
@@ -552,15 +564,28 @@ fun TileCommandsScreen(
                         val modes = PrivilegeMode.entries
                         modes.forEachIndexed { index, mode ->
                             val isSelected = activeMode == mode
-                            val shape = if (isSelected) {
-                                CircleShape
-                            } else {
-                                when (index) {
-                                    0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                                    modes.size - 1 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                                    else -> RoundedCornerShape(8.dp)
-                                }
-                            }
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val pressProgress = rememberExpressivePressProgress(interactionSource)
+                            val shape = SegmentedButtonShapes.animateShape(
+                                index = index,
+                                count = modes.size,
+                                isSelected = isSelected,
+                                pressProgress = pressProgress,
+                                innerCorner = 8.dp,
+                                outerCorner = 24.dp,
+                                pressedCorner = 12.dp
+                            )
+                            val containerColor by animateColorAsState(
+                                targetValue = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "tile_cmd_mode_bg"
+                            )
+                            val contentColor by animateColorAsState(
+                                targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "tile_cmd_mode_fg"
+                            )
+                            val scale = lerp(1f, 0.93f, pressProgress).coerceIn(0.84f, 1.07f)
 
                             Button(
                                 onClick = {
@@ -569,14 +594,19 @@ fun TileCommandsScreen(
                                 shape = shape,
                                 border = null,
                                 elevation = null,
+                                interactionSource = interactionSource,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
-                                    contentColor = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+                                    containerColor = containerColor,
+                                    contentColor = contentColor
                                 ),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(38.dp)
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                    }
                                     .testTag("tile_cmd_mode_btn_${mode.name.lowercase()}")
                             ) {
                                 Text(
@@ -788,11 +818,16 @@ fun TileCommandCardItem(
                         modifier = Modifier.testTag("switch_override_${tile.id}")
                     )
 
+                    val expandInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(32.dp)
+                            .expressivePressScale(expandInteraction, pressedScale = 0.86f)
                             .clip(CircleShape)
-                            .clickable { isExpanded = !isExpanded },
+                            .clickable(
+                                interactionSource = expandInteraction,
+                                indication = null
+                            ) { isExpanded = !isExpanded },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -978,21 +1013,37 @@ fun TileCommandCardItem(
                                 val allModes = CommandExecutionMode.entries
                                 allModes.forEach { mode ->
                                     val isSelected = config.executionMode == mode
-                                    val modeShape = SegmentedButtonShapes.getShape(
+                                    val modeInteraction = remember { MutableInteractionSource() }
+                                    val pressProgress = rememberExpressivePressProgress(modeInteraction)
+                                    val modeShape = SegmentedButtonShapes.animateShape(
                                         item = mode,
                                         items = allModes,
-                                        selectedItem = config.executionMode
+                                        selectedItem = config.executionMode,
+                                        pressProgress = pressProgress,
+                                        pressedCorner = 10.dp
                                     )
+                                    val modeBg by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.primaryContainer else com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "tile_exec_mode_bg"
+                                    )
+                                    val modeFg by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "tile_exec_mode_fg"
+                                    )
+                                    val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                            }
                                             .clip(modeShape)
-                                            .background(
-                                                if (isSelected) colorScheme.primaryContainer
-                                                else com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
-                                            )
+                                            .background(modeBg)
                                             .clickable(
-                                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                                interactionSource = modeInteraction,
                                                 indication = null
                                             ) {
                                                 onConfigChange(config.copy(executionMode = mode))
@@ -1005,7 +1056,7 @@ fun TileCommandCardItem(
                                             text = mode.displayName,
                                             fontSize = 12.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                                            color = modeFg
                                         )
                                     }
                                 }
@@ -1173,7 +1224,7 @@ fun TileCommandCardItem(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                FilledTonalButton(
+                                ExpressiveFilledTonalButton(
                                     onClick = {
                                         if (config.executionMode == CommandExecutionMode.STANDARD) {
                                             if (config.customIntentAction.isNotBlank() || config.customIntentPackage.isNotBlank() || config.customIntentComponent.isNotBlank()) {
@@ -1203,7 +1254,7 @@ fun TileCommandCardItem(
                                 }
 
                                 if (config.executionMode != CommandExecutionMode.STANDARD) {
-                                    FilledTonalButton(
+                                    ExpressiveFilledTonalButton(
                                         onClick = {
                                             if (config.commandOff.isNotBlank()) {
                                                 onTestCommand(config.commandOff, config.executionMode)
@@ -1227,7 +1278,7 @@ fun TileCommandCardItem(
                                     }
                                 }
 
-                                FilledTonalButton(
+                                ExpressiveFilledTonalButton(
                                     onClick = onReset,
                                     modifier = Modifier
                                         .weight(1f)

@@ -2,6 +2,8 @@ package com.example.ui.customizer
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +65,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -70,9 +75,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.example.data.PanelPreferences
 import com.example.system.NativeTileManager
 import com.example.system.PrivilegeEngine
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.rememberExpressivePressProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -504,14 +515,20 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                             )
 
                             if (collapseExpandOptions) {
-                                IconButton(
+                                val delayChevronRot by animateFloatAsState(
+                                    targetValue = if (delayExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "misc_delay_chevron"
+                                )
+                                ExpressiveIconButton(
                                     onClick = { delayExpanded = !delayExpanded },
                                     modifier = Modifier.size(36.dp).testTag("toggle_expand_delay")
                                 ) {
                                     Icon(
-                                        imageVector = if (delayExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = Icons.Default.ExpandMore,
                                         contentDescription = if (delayExpanded) "Collapse" else "Expand",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.rotate(delayChevronRot)
                                     )
                                 }
                             }
@@ -547,7 +564,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val delayPresets = listOf(
@@ -560,27 +577,46 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                 )
                                 delayPresets.forEachIndexed { index, (delayVal, label) ->
                                     val isSelected = panelReplacementDelayMs == delayVal
-                                    val presetBtnShape = if (isSelected) {
-                                        CircleShape
-                                    } else {
-                                        when (index) {
-                                            0 -> RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                                            delayPresets.size - 1 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 50.dp, bottomEnd = 50.dp)
-                                            else -> RoundedCornerShape(8.dp)
-                                        }
-                                    }
+                                    val interactionSource = remember { MutableInteractionSource() }
+                                    val pressProgress = rememberExpressivePressProgress(interactionSource)
+                                    val presetBtnShape = SegmentedButtonShapes.animateShape(
+                                        index = index,
+                                        count = delayPresets.size,
+                                        isSelected = isSelected,
+                                        pressProgress = pressProgress,
+                                        innerCorner = 8.dp,
+                                        outerCorner = 50.dp,
+                                        pressedCorner = 12.dp
+                                    )
+                                    val containerColor by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else com.example.ui.theme.getSettingsScreenBackgroundColor(isSystemInDarkTheme()),
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "misc_delay_bg"
+                                    )
+                                    val contentColor by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "misc_delay_fg"
+                                    )
+                                    val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
 
                                     Button(
                                         onClick = { PanelPreferences.setPanelReplacementDelayMs(context, delayVal) },
                                         shape = presetBtnShape,
                                         border = null,
                                         elevation = null,
+                                        interactionSource = interactionSource,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isSelected) MaterialTheme.colorScheme.primary else com.example.ui.theme.getSettingsScreenBackgroundColor(isSystemInDarkTheme()),
-                                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            containerColor = containerColor,
+                                            contentColor = contentColor
                                         ),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.testTag("delay_preset_${delayVal}")
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                            }
+                                            .testTag("delay_preset_${delayVal}")
                                     ) {
                                         Text(
                                             text = label,
@@ -788,7 +824,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             if (stockShadeWhitelist.size > 1) {
-                                                IconButton(
+                                                ExpressiveIconButton(
                                                     onClick = {
                                                         PanelPreferences.removeStockShadeWhitelistPackage(context, pkg)
                                                     },
@@ -826,14 +862,15 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                     textStyle = TextStyle(fontSize = 12.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                                 )
 
-                                Button(
+                                ExpressiveButton(
                                     onClick = {
                                         if (newPackageInput.isNotBlank()) {
                                             PanelPreferences.addStockShadeWhitelistPackage(context, newPackageInput)
                                             newPackageInput = ""
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
+                                    restingCorner = 12.dp,
+                                    pressedCorner = 20.dp,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -885,7 +922,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                                 fontWeight = FontWeight.Medium,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
-                                            IconButton(
+                                            ExpressiveIconButton(
                                                 onClick = {
                                                     PanelPreferences.removeCustomBlacklistPackage(context, pkg)
                                                 },
@@ -918,7 +955,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                                 fontWeight = FontWeight.Medium,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
-                                            IconButton(
+                                            ExpressiveIconButton(
                                                 onClick = {
                                                     PanelPreferences.removeCustomBlacklistClass(context, cls)
                                                 },
@@ -955,7 +992,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                     textStyle = TextStyle(fontSize = 12.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                                 )
 
-                                Button(
+                                ExpressiveButton(
                                     onClick = {
                                         val input = newBlacklistInput.trim()
                                         if (input.isNotBlank()) {
@@ -967,7 +1004,8 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                             newBlacklistInput = ""
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
+                                    restingCorner = 12.dp,
+                                    pressedCorner = 20.dp,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
                                         contentColor = MaterialTheme.colorScheme.onError

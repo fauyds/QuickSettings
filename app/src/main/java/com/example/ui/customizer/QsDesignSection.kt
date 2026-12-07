@@ -96,9 +96,22 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.NotificationsOff
 import com.example.ui.components.QsProgressSlider
 import com.example.ui.overlay.QsPageIndicator
+import com.example.ui.theme.ExpressiveButton
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveFilterChip
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveSegmentedFilterChip
+import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.MonetPrimary
+import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.rememberExpressivePressProgress
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 
 import android.net.Uri
 import android.widget.Toast
@@ -316,16 +329,11 @@ fun QsDesignSection(
                     ) {
                         allStyles.forEach { style ->
                             val isSelected = (currentPanelStyle == style)
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = style,
                                 items = allStyles,
-                                selectedItem = currentPanelStyle
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = currentPanelStyle,
                                 onClick = { PanelPreferences.setPanelStyle(context, style) },
-                                shape = chipShape,
-                                border = null,
                                 label = {
                                     Text(
                                         text = style.displayName,
@@ -981,7 +989,7 @@ fun QsDesignSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        IconButton(
+                        ExpressiveIconButton(
                             onClick = { showImportDialog = true },
                             modifier = Modifier
                                 .size(36.dp)
@@ -997,14 +1005,20 @@ fun QsDesignSection(
                         }
 
                         if (collapseExpandOptions) {
-                            IconButton(
+                            val chevronRotation by animateFloatAsState(
+                                targetValue = if (tileShapesExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "tile_shapes_chevron"
+                            )
+                            ExpressiveIconButton(
                                 onClick = { tileShapesExpanded = !tileShapesExpanded },
                                 modifier = Modifier.size(36.dp).testTag("toggle_expand_tile_shapes")
                             ) {
                                 Icon(
-                                    imageVector = if (tileShapesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    imageVector = Icons.Default.ExpandMore,
                                     contentDescription = if (tileShapesExpanded) "Collapse" else "Expand",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
                                 )
                             }
                         }
@@ -1092,7 +1106,7 @@ fun QsDesignSection(
                                     )
                                 }
 
-                                IconButton(
+                                ExpressiveIconButton(
                                     onClick = {
                                         QsShapeManager.deleteImportedShape(context, customShape.id)
                                         if (currentEnabledTileShapeId == customShape.id) {
@@ -1179,7 +1193,7 @@ fun QsDesignSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            IconButton(
+                            ExpressiveIconButton(
                                 onClick = { showComplicationImportDialog = true },
                                 modifier = Modifier
                                     .size(36.dp)
@@ -1195,14 +1209,20 @@ fun QsDesignSection(
                             }
 
                             if (collapseExpandOptions) {
-                                IconButton(
+                                val compChevronRotation by animateFloatAsState(
+                                    targetValue = if (complicationShapesExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "comp_shapes_chevron"
+                                )
+                                ExpressiveIconButton(
                                     onClick = { complicationShapesExpanded = !complicationShapesExpanded },
                                     modifier = Modifier.size(36.dp).testTag("toggle_expand_complication_tile_shapes")
                                 ) {
                                     Icon(
-                                        imageVector = if (complicationShapesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = Icons.Default.ExpandMore,
                                         contentDescription = if (complicationShapesExpanded) "Collapse" else "Expand",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = compChevronRotation }
                                     )
                                 }
                             }
@@ -1289,7 +1309,7 @@ fun QsDesignSection(
                                                 )
                                             }
 
-                                            IconButton(
+                                            ExpressiveIconButton(
                                                 onClick = {
                                                     QsShapeManager.deleteImportedShape(context, customShape.id)
                                                     if (currentComplicationShapeId == customShape.id) {
@@ -1951,7 +1971,7 @@ fun QsDesignSection(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedButton(
+                            ExpressiveOutlinedButton(
                                 onClick = {
                                     imagePickerLauncher.launch("image/*")
                                 },
@@ -1967,7 +1987,7 @@ fun QsDesignSection(
                             }
 
                             if (customHeaderImageUri.isNotBlank()) {
-                                OutlinedButton(
+                                ExpressiveOutlinedButton(
                                     onClick = {
                                         PanelPreferences.setCustomHeaderImageUri(context, "")
                                         try {
@@ -2457,16 +2477,40 @@ fun QsDesignSection(
                             ) {
                                 placements.forEachIndexed { idx, placement ->
                                     val isSelected = complicationSublinePlacement == placement
-                                    val segShape = SegmentedButtonShapes.getShape(idx, placements.size, isSelected)
-                                    val segBg = if (isSelected) MaterialTheme.colorScheme.primary else com.example.ui.theme.getSettingsScreenBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current)
-                                    val segFg = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    val segInteraction = remember { MutableInteractionSource() }
+                                    val segPress = rememberExpressivePressProgress(segInteraction)
+                                    val segScale = lerp(1f, 0.93f, segPress).coerceIn(0.85f, 1.07f)
+                                    val segShape = SegmentedButtonShapes.animateShape(
+                                        index = idx,
+                                        count = placements.size,
+                                        isSelected = isSelected,
+                                        pressProgress = segPress,
+                                        pressedCorner = 10.dp
+                                    )
+                                    val segBg by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else com.example.ui.theme.getSettingsScreenBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current),
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "subline_bg"
+                                    )
+                                    val segFg by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "subline_fg"
+                                    )
 
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .graphicsLayer {
+                                                scaleX = segScale
+                                                scaleY = segScale
+                                            }
                                             .clip(segShape)
                                             .background(segBg)
-                                            .clickable {
+                                            .clickable(
+                                                interactionSource = segInteraction,
+                                                indication = null
+                                            ) {
                                                 PanelPreferences.setComplicationSublinePlacement(context, placement)
                                             }
                                             .padding(vertical = 10.dp)
@@ -2497,7 +2541,7 @@ fun QsDesignSection(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
-                                FilterChip(
+                                ExpressiveFilterChip(
                                     selected = previewInGridMode,
                                     onClick = { previewInGridMode = !previewInGridMode },
                                     label = {
@@ -2507,7 +2551,6 @@ fun QsDesignSection(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     },
-                                    shape = RoundedCornerShape(50),
                                     modifier = Modifier.testTag("chip_complication_preview_mode")
                                 )
                             }
@@ -2881,14 +2924,20 @@ fun QsDesignSection(
                     }
 
                     if (collapseExpandOptions) {
-                        IconButton(
+                        val progChevronRotation by animateFloatAsState(
+                            targetValue = if (progressBarSliderExpanded) 180f else 0f,
+                            animationSpec = ExpressiveMotion.spatialFast(),
+                            label = "prog_chevron"
+                        )
+                        ExpressiveIconButton(
                             onClick = { progressBarSliderExpanded = !progressBarSliderExpanded },
                             modifier = Modifier.size(36.dp).testTag("toggle_expand_progress_bar_slider")
                         ) {
                             Icon(
-                                imageVector = if (progressBarSliderExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                imageVector = Icons.Default.ExpandMore,
                                 contentDescription = if (progressBarSliderExpanded) "Collapse" else "Expand",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.graphicsLayer { rotationZ = progChevronRotation }
                             )
                         }
                     }
@@ -2924,7 +2973,7 @@ fun QsDesignSection(
                             )
                         )
                         if (!sliderSyncAll) {
-                            TextButton(
+                            ExpressiveTextButton(
                                 onClick = {
                                     PanelPreferences.setSliderSyncAll(context, true)
                                     Toast.makeText(context, "All sliders synced together", Toast.LENGTH_SHORT).show()
@@ -2957,16 +3006,11 @@ fun QsDesignSection(
                     ) {
                         allTargets.forEach { target ->
                             val isTargetSelected = (selectedSliderTarget == target)
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = target,
                                 items = allTargets,
-                                selectedItem = selectedSliderTarget
-                            )
-                            FilterChip(
-                                selected = isTargetSelected,
+                                selectedItem = selectedSliderTarget,
                                 onClick = { selectedSliderTarget = target },
-                                shape = chipShape,
-                                border = null,
                                 label = {
                                     Text(
                                         text = target.label,
@@ -3029,21 +3073,16 @@ fun QsDesignSection(
                 ) {
                     allStyles.forEach { style ->
                         val selected = (currentProgressBarStyle == style)
-                        val chipShape = SegmentedButtonShapes.getShape(
+                        ExpressiveSegmentedFilterChip(
                             item = style,
                             items = allStyles,
-                            selectedItem = currentProgressBarStyle
-                        )
-                        FilterChip(
-                            selected = selected,
+                            selectedItem = currentProgressBarStyle,
                             onClick = {
                                 if (sliderSyncAll) {
                                     PanelPreferences.setSliderSyncAll(context, false)
                                 }
                                 PanelPreferences.setSliderStyleForTarget(context, selectedSliderTarget, style)
                             },
-                            shape = chipShape,
-                            border = null,
                             label = {
                                 Text(
                                     text = style.label,
@@ -3887,7 +3926,7 @@ fun QsDesignSection(
                             }
                         }
 
-                        TextButton(
+                        ExpressiveTextButton(
                             onClick = {
                                 PanelPreferences.resetWavyParamsToDefault(context)
                                 Toast.makeText(context, "Slider settings reset to defaults", Toast.LENGTH_SHORT).show()
@@ -3964,14 +4003,20 @@ fun QsDesignSection(
                     }
 
                     if (collapseExpandOptions) {
-                        IconButton(
+                        val panelCornersChevron by animateFloatAsState(
+                            targetValue = if (panelCornersExpanded) 180f else 0f,
+                            animationSpec = ExpressiveMotion.spatialFast(),
+                            label = "panel_corners_chevron"
+                        )
+                        ExpressiveIconButton(
                             onClick = { panelCornersExpanded = !panelCornersExpanded },
                             modifier = Modifier.size(36.dp).testTag("toggle_expand_panel_corners")
                         ) {
                             Icon(
-                                imageVector = if (panelCornersExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                imageVector = Icons.Default.ExpandMore,
                                 contentDescription = if (panelCornersExpanded) "Collapse" else "Expand",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.graphicsLayer { rotationZ = panelCornersChevron }
                             )
                         }
                     }
@@ -4387,16 +4432,22 @@ fun QsDesignSection(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             if (collapseExpandOptions) {
-                                IconButton(
+                                val fabChevron by animateFloatAsState(
+                                    targetValue = if (clearAllFabExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "clear_fab_chevron"
+                                )
+                                ExpressiveIconButton(
                                     onClick = { clearAllFabExpanded = !clearAllFabExpanded },
                                     modifier = Modifier
                                         .size(36.dp)
                                         .testTag("toggle_expand_clear_all_fab")
                                 ) {
                                     Icon(
-                                        imageVector = if (clearAllFabExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = Icons.Default.ExpandMore,
                                         contentDescription = if (clearAllFabExpanded) "Collapse" else "Expand",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = fabChevron }
                                     )
                                 }
                             }
@@ -4444,18 +4495,12 @@ fun QsDesignSection(
                                     ) {
                                         val allPositions = ClearAllFabPosition.entries
                                         allPositions.forEach { pos ->
-                                            val isSelected = clearAllFabPosition == pos
-                                            val chipShape = SegmentedButtonShapes.getShape(
+                                            ExpressiveSegmentedFilterChip(
                                                 item = pos,
                                                 items = allPositions,
-                                                selectedItem = clearAllFabPosition
-                                            )
-                                            FilterChip(
-                                                selected = isSelected,
+                                                selectedItem = clearAllFabPosition,
                                                 onClick = { PanelPreferences.setClearAllFabPosition(context, pos) },
                                                 label = { Text(pos.label, fontSize = 11.sp) },
-                                                shape = chipShape,
-                                                border = null,
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -4484,7 +4529,7 @@ fun QsDesignSection(
                                             titleFontSize = 13.sp,
                                             descriptionFontSize = 11.sp
                                         )
-                                        OutlinedButton(
+                                        ExpressiveOutlinedButton(
                                             onClick = { showFabImportDialog = true },
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                             modifier = Modifier.testTag("import_fab_xml_shape_button"),
@@ -4617,13 +4662,10 @@ fun QsDesignSection(
                     ) {
                         allOptions.forEach { option ->
                             val isSelected = (currentOption == option)
-                            val chipShape = SegmentedButtonShapes.getShape(
+                            ExpressiveSegmentedFilterChip(
                                 item = option,
                                 items = allOptions,
-                                selectedItem = currentOption
-                            )
-                            FilterChip(
-                                selected = isSelected,
+                                selectedItem = currentOption,
                                 onClick = {
                                     when (option) {
                                         "Android 11" -> {
@@ -4640,8 +4682,6 @@ fun QsDesignSection(
                                         }
                                     }
                                 },
-                                shape = chipShape,
-                                border = null,
                                 label = {
                                     Text(
                                         text = option,
@@ -4962,21 +5002,36 @@ fun QsDesignSection(
                     ) {
                         modes.forEachIndexed { index, mode ->
                             val isSelected = glassMode == mode
-                            val segmentShape = SegmentedButtonShapes.getShape(
+                            val segInteraction = remember { MutableInteractionSource() }
+                            val segPress = rememberExpressivePressProgress(segInteraction)
+                            val segScale = lerp(1f, 0.93f, segPress).coerceIn(0.84f, 1.07f)
+                            val segmentShape = SegmentedButtonShapes.animateShape(
                                 index = index,
                                 count = modes.size,
-                                isSelected = isSelected
+                                isSelected = isSelected,
+                                pressProgress = segPress,
+                                pressedCorner = 10.dp
                             )
-                            Surface(
-                                onClick = { PanelPreferences.setGlassBackdropMode(context, mode) },
-                                shape = segmentShape,
-                                color = if (isSelected) {
+                            val segColor by animateColorAsState(
+                                targetValue = if (isSelected) {
                                     ExpressiveTheme.colors.selectorSelected
                                 } else {
                                     ExpressiveTheme.colors.nestedElementSurface
                                 },
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "glass_mode_bg"
+                            )
+                            Surface(
+                                onClick = { PanelPreferences.setGlassBackdropMode(context, mode) },
+                                shape = segmentShape,
+                                color = segColor,
+                                interactionSource = segInteraction,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = segScale
+                                        scaleY = segScale
+                                    }
                                     .heightIn(min = 48.dp)
                                     .testTag("glass_mode_${mode.id}")
                             ) {
@@ -6056,7 +6111,7 @@ fun QsDesignSection(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (clockSizePercent != 100) {
-                                    TextButton(
+                                    ExpressiveTextButton(
                                         onClick = { PanelPreferences.setHeaderClockSizeScale(context, 1.0f) },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         modifier = Modifier.heightIn(min = 28.dp)
@@ -6172,7 +6227,7 @@ fun QsDesignSection(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (dateSizePercent != 100) {
-                                    TextButton(
+                                    ExpressiveTextButton(
                                         onClick = { PanelPreferences.setHeaderDateSizeScale(context, 1.0f) },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         modifier = Modifier.heightIn(min = 28.dp)
@@ -6226,7 +6281,7 @@ fun QsDesignSection(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (clockDateSpacingInt != 4) {
-                                    TextButton(
+                                    ExpressiveTextButton(
                                         onClick = { PanelPreferences.setHeaderClockDateSpacingDp(context, 4.0f) },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         modifier = Modifier.heightIn(min = 28.dp)
@@ -7445,7 +7500,7 @@ fun ImportXmlShapeDialog(
                             )
                         }
 
-                        IconButton(
+                        ExpressiveIconButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .size(36.dp)
@@ -7493,21 +7548,40 @@ fun ImportXmlShapeDialog(
 
                                 tabs.forEachIndexed { index, (tabIndex, title, icon) ->
                                     val isSelected = selectedTab == tabIndex
+                                    val tabInteraction = remember { MutableInteractionSource() }
+                                    val tabPress = rememberExpressivePressProgress(tabInteraction)
+                                    val tabScale = lerp(1f, 0.93f, tabPress).coerceIn(0.84f, 1.07f)
+                                    val tabShape = SegmentedButtonShapes.animateShape(
+                                        index = index,
+                                        count = tabs.size,
+                                        isSelected = isSelected,
+                                        pressProgress = tabPress,
+                                        pressedCorner = 10.dp
+                                    )
                                     val bgCol by animateColorAsState(
                                         if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tab_bg"
                                     )
                                     val contentCol by animateColorAsState(
                                         if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tab_content"
                                     )
 
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(50.dp))
+                                            .graphicsLayer {
+                                                scaleX = tabScale
+                                                scaleY = tabScale
+                                            }
+                                            .clip(tabShape)
                                             .background(bgCol)
-                                            .clickable { selectedTab = tabIndex }
+                                            .clickable(
+                                                interactionSource = tabInteraction,
+                                                indication = null
+                                            ) { selectedTab = tabIndex }
                                             .padding(vertical = 10.dp)
                                             .testTag(tabTags[index]),
                                         contentAlignment = Alignment.Center
@@ -7570,7 +7644,7 @@ fun ImportXmlShapeDialog(
                                                 )
                                             }
 
-                                            FilterChip(
+                                            ExpressiveFilterChip(
                                                 selected = showVpSettings,
                                                 onClick = { showVpSettings = !showVpSettings },
                                                 label = {
@@ -7586,8 +7660,7 @@ fun ImportXmlShapeDialog(
                                                         contentDescription = null,
                                                         modifier = Modifier.size(13.dp)
                                                     )
-                                                },
-                                                shape = RoundedCornerShape(50.dp)
+                                                }
                                             )
                                         }
 
@@ -7651,7 +7724,7 @@ fun ImportXmlShapeDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             if (pathInput.isNotBlank()) {
-                                                TextButton(
+                                                ExpressiveTextButton(
                                                     onClick = { pathInput = "" },
                                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                                 ) {
@@ -7666,7 +7739,7 @@ fun ImportXmlShapeDialog(
                                                 Spacer(modifier = Modifier.width(6.dp))
                                             }
 
-                                            FilledTonalButton(
+                                            ExpressiveFilledTonalButton(
                                                 onClick = {
                                                     val clipText = clipboardManager.getText()?.text
                                                     if (!clipText.isNullOrBlank()) {
@@ -7675,7 +7748,6 @@ fun ImportXmlShapeDialog(
                                                         Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                                                     }
                                                 },
-                                                shape = RoundedCornerShape(50.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                             ) {
                                                 Icon(
@@ -7752,7 +7824,7 @@ fun ImportXmlShapeDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             if (xmlInput.isNotBlank()) {
-                                                TextButton(
+                                                ExpressiveTextButton(
                                                     onClick = { xmlInput = "" },
                                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                                 ) {
@@ -7767,7 +7839,7 @@ fun ImportXmlShapeDialog(
                                                 Spacer(modifier = Modifier.width(6.dp))
                                             }
 
-                                            FilledTonalButton(
+                                            ExpressiveFilledTonalButton(
                                                 onClick = {
                                                     val clipText = clipboardManager.getText()?.text
                                                     if (!clipText.isNullOrBlank()) {
@@ -7776,7 +7848,6 @@ fun ImportXmlShapeDialog(
                                                         Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                                                     }
                                                 },
-                                                shape = RoundedCornerShape(50.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                             ) {
                                                 Icon(
@@ -7821,12 +7892,13 @@ fun ImportXmlShapeDialog(
                                             )
                                         }
 
-                                        OutlinedButton(
+                                        ExpressiveOutlinedButton(
                                             onClick = { filePickerLauncher.launch("*/*") },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .testTag("pick_xml_file_button"),
-                                            shape = RoundedCornerShape(14.dp)
+                                            restingCorner = 14.dp,
+                                            pressedCorner = 8.dp
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.UploadFile,
@@ -7931,14 +8003,14 @@ fun ImportXmlShapeDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        ExpressiveTextButton(
                             onClick = onDismiss,
                             modifier = Modifier.testTag("cancel_import_shape_button")
                         ) {
                             Text("Cancel")
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Button(
+                        ExpressiveButton(
                             onClick = {
                                 if (parsedShape != null) {
                                     val result = QsShapeManager.importShape(
@@ -7960,7 +8032,6 @@ fun ImportXmlShapeDialog(
                                 }
                             },
                             enabled = (parsedShape != null),
-                            shape = RoundedCornerShape(50.dp),
                             modifier = Modifier.testTag("save_custom_shape_button")
                         ) {
                             Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -8038,6 +8109,16 @@ internal fun TabbedHeaderClockChooser(
                     },
                     label = "clock_tab_fg_${category.id}"
                 )
+                val tabInteraction = remember { MutableInteractionSource() }
+                val tabPress = rememberExpressivePressProgress(tabInteraction)
+                val tabScale = lerp(1f, 0.92f, tabPress).coerceIn(0.84f, 1.07f)
+                val tabShape = SegmentedButtonShapes.animateShape(
+                    index = idx,
+                    count = categories.size,
+                    isSelected = isTabActive,
+                    pressProgress = tabPress,
+                    pressedCorner = 10.dp
+                )
                 Surface(
                     onClick = {
                         val catPages = pages.mapIndexedNotNull { pIdx, (c, _) -> if (c == category) pIdx else null }
@@ -8051,10 +8132,15 @@ internal fun TabbedHeaderClockChooser(
                             scope.launch { pagerState.animateScrollToPage(nextTarget) }
                         }
                     },
-                    shape = SegmentedButtonShapes.getShape(idx, categories.size, isTabActive),
+                    shape = tabShape,
                     color = tabColor,
+                    interactionSource = tabInteraction,
                     modifier = Modifier
                         .weight(1f)
+                        .graphicsLayer {
+                            scaleX = tabScale
+                            scaleY = tabScale
+                        }
                         .heightIn(min = 42.dp)
                         .testTag("${tabTagPrefix}_${category.id}")
                 ) {
@@ -8113,26 +8199,37 @@ internal fun TabbedHeaderClockChooser(
                             val isSelected = selectedStyle == style
                             val isFirstCol = colIndex == 0
                             val isLastCol = colIndex == rowStyles.lastIndex
-                            val tileShape = if (isSelected) {
-                                CircleShape
-                            } else {
-                                RoundedCornerShape(
-                                    topStart = if (isFirstRow && isFirstCol) 16.dp else 4.dp,
-                                    topEnd = if (isFirstRow && isLastCol) 16.dp else 4.dp,
-                                    bottomStart = if (isLastRow && isFirstCol) 16.dp else 4.dp,
-                                    bottomEnd = if (isLastRow && isLastCol) 16.dp else 4.dp
-                                )
-                            }
-                            Surface(
-                                onClick = { onSelectStyle(style) },
-                                shape = tileShape,
-                                color = if (isSelected) {
+                            val tileInteraction = remember { MutableInteractionSource() }
+                            val tilePress = rememberExpressivePressProgress(tileInteraction)
+                            val tileScale = lerp(1f, 0.94f, tilePress).coerceIn(0.85f, 1.06f)
+                            val tileShape = animateExpressiveFourCornerShape(
+                                topStart = if (isSelected) 48.dp else if (isFirstRow && isFirstCol) 16.dp else 4.dp,
+                                topEnd = if (isSelected) 48.dp else if (isFirstRow && isLastCol) 16.dp else 4.dp,
+                                bottomEnd = if (isSelected) 48.dp else if (isLastRow && isLastCol) 16.dp else 4.dp,
+                                bottomStart = if (isSelected) 48.dp else if (isLastRow && isFirstCol) 16.dp else 4.dp,
+                                pressProgress = tilePress,
+                                pressedCorner = 12.dp
+                            )
+                            val tileColor by animateColorAsState(
+                                targetValue = if (isSelected) {
                                     ExpressiveTheme.colors.selectorSelected
                                 } else {
                                     ExpressiveTheme.colors.nestedElementSurface
                                 },
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "clock_tile_bg_${style.id}"
+                            )
+                            Surface(
+                                onClick = { onSelectStyle(style) },
+                                shape = tileShape,
+                                color = tileColor,
+                                interactionSource = tileInteraction,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = tileScale
+                                        scaleY = tileScale
+                                    }
                                     .heightIn(min = 84.dp)
                                     .testTag("${itemTagPrefix}_${style.id}")
                             ) {
@@ -8198,15 +8295,30 @@ internal fun TabbedHeaderClockChooser(
                 activeCategoryPageIndices.forEachIndexed { subIdx, globalPageIdx ->
                     val isSubActive = targetPageSafe == globalPageIdx
                     val ownsStyleOnSubPage = selectedStyle in pages[globalPageIdx].second
+                    val subInteraction = remember { MutableInteractionSource() }
+                    val subPress = rememberExpressivePressProgress(subInteraction)
+                    val subScale = lerp(1f, 0.92f, subPress).coerceIn(0.84f, 1.07f)
+                    val subShape = SegmentedButtonShapes.animateShape(
+                        index = subIdx,
+                        count = activeCategoryPageIndices.size,
+                        isSelected = isSubActive,
+                        pressProgress = subPress,
+                        pressedCorner = 10.dp
+                    )
                     Surface(
                         onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
-                        shape = SegmentedButtonShapes.getShape(subIdx, activeCategoryPageIndices.size, isSubActive),
+                        shape = subShape,
                         color = if (isSubActive) {
                             ExpressiveTheme.colors.selectorSelected
                         } else {
                             ExpressiveTheme.colors.nestedElementSurface
                         },
+                        interactionSource = subInteraction,
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = subScale
+                                scaleY = subScale
+                            }
                             .widthIn(min = 56.dp)
                             .heightIn(min = 32.dp)
                             .testTag("${tabTagPrefix}_subpage_${subIdx}")
@@ -8307,6 +8419,16 @@ internal fun TabbedHeaderDateChooser(
                     },
                     label = "date_tab_fg_${category.id}"
                 )
+                val tabInteraction = remember { MutableInteractionSource() }
+                val tabPress = rememberExpressivePressProgress(tabInteraction)
+                val tabScale = lerp(1f, 0.92f, tabPress).coerceIn(0.84f, 1.07f)
+                val tabShape = SegmentedButtonShapes.animateShape(
+                    index = idx,
+                    count = categories.size,
+                    isSelected = isTabActive,
+                    pressProgress = tabPress,
+                    pressedCorner = 10.dp
+                )
                 Surface(
                     onClick = {
                         val catPages = pages.mapIndexedNotNull { pIdx, (c, _) -> if (c == category) pIdx else null }
@@ -8320,10 +8442,15 @@ internal fun TabbedHeaderDateChooser(
                             scope.launch { pagerState.animateScrollToPage(nextTarget) }
                         }
                     },
-                    shape = SegmentedButtonShapes.getShape(idx, categories.size, isTabActive),
+                    shape = tabShape,
                     color = tabColor,
+                    interactionSource = tabInteraction,
                     modifier = Modifier
                         .weight(1f)
+                        .graphicsLayer {
+                            scaleX = tabScale
+                            scaleY = tabScale
+                        }
                         .heightIn(min = 42.dp)
                         .testTag("${tabTagPrefix}_${category.id}")
                 ) {
@@ -8382,26 +8509,37 @@ internal fun TabbedHeaderDateChooser(
                             val isSelected = selectedStyle == style
                             val isFirstCol = colIndex == 0
                             val isLastCol = colIndex == rowStyles.lastIndex
-                            val tileShape = if (isSelected) {
-                                CircleShape
-                            } else {
-                                RoundedCornerShape(
-                                    topStart = if (isFirstRow && isFirstCol) 16.dp else 4.dp,
-                                    topEnd = if (isFirstRow && isLastCol) 16.dp else 4.dp,
-                                    bottomStart = if (isLastRow && isFirstCol) 16.dp else 4.dp,
-                                    bottomEnd = if (isLastRow && isLastCol) 16.dp else 4.dp
-                                )
-                            }
-                            Surface(
-                                onClick = { onSelectStyle(style) },
-                                shape = tileShape,
-                                color = if (isSelected) {
+                            val tileInteraction = remember { MutableInteractionSource() }
+                            val tilePress = rememberExpressivePressProgress(tileInteraction)
+                            val tileScale = lerp(1f, 0.94f, tilePress).coerceIn(0.85f, 1.06f)
+                            val tileShape = animateExpressiveFourCornerShape(
+                                topStart = if (isSelected) 48.dp else if (isFirstRow && isFirstCol) 16.dp else 4.dp,
+                                topEnd = if (isSelected) 48.dp else if (isFirstRow && isLastCol) 16.dp else 4.dp,
+                                bottomEnd = if (isSelected) 48.dp else if (isLastRow && isLastCol) 16.dp else 4.dp,
+                                bottomStart = if (isSelected) 48.dp else if (isLastRow && isFirstCol) 16.dp else 4.dp,
+                                pressProgress = tilePress,
+                                pressedCorner = 12.dp
+                            )
+                            val tileColor by animateColorAsState(
+                                targetValue = if (isSelected) {
                                     ExpressiveTheme.colors.selectorSelected
                                 } else {
                                     ExpressiveTheme.colors.nestedElementSurface
                                 },
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "date_tile_bg_${style.id}"
+                            )
+                            Surface(
+                                onClick = { onSelectStyle(style) },
+                                shape = tileShape,
+                                color = tileColor,
+                                interactionSource = tileInteraction,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = tileScale
+                                        scaleY = tileScale
+                                    }
                                     .heightIn(min = 76.dp)
                                     .testTag("${itemTagPrefix}_${style.id}")
                             ) {
@@ -8463,15 +8601,30 @@ internal fun TabbedHeaderDateChooser(
                 activeCategoryPageIndices.forEachIndexed { subIdx, globalPageIdx ->
                     val isSubActive = targetPageSafe == globalPageIdx
                     val ownsStyleOnSubPage = selectedStyle in pages[globalPageIdx].second
+                    val subInteraction = remember { MutableInteractionSource() }
+                    val subPress = rememberExpressivePressProgress(subInteraction)
+                    val subScale = lerp(1f, 0.92f, subPress).coerceIn(0.84f, 1.07f)
+                    val subShape = SegmentedButtonShapes.animateShape(
+                        index = subIdx,
+                        count = activeCategoryPageIndices.size,
+                        isSelected = isSubActive,
+                        pressProgress = subPress,
+                        pressedCorner = 10.dp
+                    )
                     Surface(
                         onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
-                        shape = SegmentedButtonShapes.getShape(subIdx, activeCategoryPageIndices.size, isSubActive),
+                        shape = subShape,
                         color = if (isSubActive) {
                             ExpressiveTheme.colors.selectorSelected
                         } else {
                             ExpressiveTheme.colors.nestedElementSurface
                         },
+                        interactionSource = subInteraction,
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = subScale
+                                scaleY = subScale
+                            }
                             .widthIn(min = 56.dp)
                             .heightIn(min = 32.dp)
                             .testTag("${tabTagPrefix}_subpage_${subIdx}")
@@ -8602,12 +8755,27 @@ fun ShapeSelectorRow(
                     },
                     label = "shape_tab_fg_$catId"
                 )
+                val tabInteraction = remember { MutableInteractionSource() }
+                val tabPress = rememberExpressivePressProgress(tabInteraction)
+                val tabScale = lerp(1f, 0.92f, tabPress).coerceIn(0.84f, 1.07f)
+                val tabShape = SegmentedButtonShapes.animateShape(
+                    index = idx,
+                    count = categories.size,
+                    isSelected = isTabActive,
+                    pressProgress = tabPress,
+                    pressedCorner = 10.dp
+                )
                 Surface(
                     onClick = { activeCategory = catId },
-                    shape = SegmentedButtonShapes.getShape(idx, categories.size, isTabActive),
+                    shape = tabShape,
                     color = tabColor,
+                    interactionSource = tabInteraction,
                     modifier = Modifier
                         .weight(1f)
+                        .graphicsLayer {
+                            scaleX = tabScale
+                            scaleY = tabScale
+                        }
                         .heightIn(min = 42.dp)
                         .testTag("${testTagPrefix}_tab_$catId")
                 ) {
@@ -8680,16 +8848,26 @@ fun ShapeSelectorRow(
                         val isSelected = selectedShapeItem?.id == shape.id
                         val isFirst = index == 0
                         val isLast = index == displayedShapes.lastIndex
-                        val tileShape = if (isSelected) {
-                            RoundedCornerShape(12.dp)
-                        } else {
-                            RoundedCornerShape(
-                                topStart = if (isFirst) 16.dp else 4.dp,
-                                bottomStart = if (isFirst) 16.dp else 4.dp,
-                                topEnd = if (isLast) 16.dp else 4.dp,
-                                bottomEnd = if (isLast) 16.dp else 4.dp
-                            )
-                        }
+                        val tileInteraction = remember { MutableInteractionSource() }
+                        val tilePress = rememberExpressivePressProgress(tileInteraction)
+                        val tileScale = lerp(1f, 0.92f, tilePress).coerceIn(0.84f, 1.07f)
+                        val tileShape = animateExpressiveFourCornerShape(
+                            topStart = if (isSelected) 12.dp else if (isFirst) 16.dp else 4.dp,
+                            topEnd = if (isSelected) 12.dp else if (isLast) 16.dp else 4.dp,
+                            bottomEnd = if (isSelected) 12.dp else if (isLast) 16.dp else 4.dp,
+                            bottomStart = if (isSelected) 12.dp else if (isFirst) 16.dp else 4.dp,
+                            pressProgress = tilePress,
+                            pressedCorner = 8.dp
+                        )
+                        val tileColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                ExpressiveTheme.colors.selectorSelected
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "shape_tile_bg_${shape.id}"
+                        )
 
                         val shapeCompose = remember(shape.id) {
                             QsShapeManager.getComposeShape(shape.id)
@@ -8698,13 +8876,14 @@ fun ShapeSelectorRow(
                         Surface(
                             onClick = { onSelectShape(shape.id) },
                             shape = tileShape,
-                            color = if (isSelected) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.nestedElementSurface
-                            },
+                            color = tileColor,
+                            interactionSource = tileInteraction,
                             modifier = Modifier
                                 .width(itemWidth)
+                                .graphicsLayer {
+                                    scaleX = tileScale
+                                    scaleY = tileScale
+                                }
                                 .heightIn(min = 96.dp)
                                 .testTag("${testTagPrefix}_${shape.id}")
                         ) {
@@ -8800,27 +8979,38 @@ private fun <T> ExpressiveFourColScrollChooser(
                 val isSelected = item == selectedItem
                 val isFirst = index == 0
                 val isLast = index == items.lastIndex
-                val tileShape = if (isSelected) {
-                    RoundedCornerShape(12.dp)
-                } else {
-                    RoundedCornerShape(
-                        topStart = if (isFirst) 16.dp else 4.dp,
-                        bottomStart = if (isFirst) 16.dp else 4.dp,
-                        topEnd = if (isLast) 16.dp else 4.dp,
-                        bottomEnd = if (isLast) 16.dp else 4.dp
-                    )
-                }
-
-                Surface(
-                    onClick = { onSelect(item) },
-                    shape = tileShape,
-                    color = if (isSelected) {
+                val tileInteraction = remember { MutableInteractionSource() }
+                val tilePress = rememberExpressivePressProgress(tileInteraction)
+                val tileScale = lerp(1f, 0.92f, tilePress).coerceIn(0.84f, 1.07f)
+                val tileShape = animateExpressiveFourCornerShape(
+                    topStart = if (isSelected) 12.dp else if (isFirst) 16.dp else 4.dp,
+                    topEnd = if (isSelected) 12.dp else if (isLast) 16.dp else 4.dp,
+                    bottomEnd = if (isSelected) 12.dp else if (isLast) 16.dp else 4.dp,
+                    bottomStart = if (isSelected) 12.dp else if (isFirst) 16.dp else 4.dp,
+                    pressProgress = tilePress,
+                    pressedCorner = 8.dp
+                )
+                val tileColor by animateColorAsState(
+                    targetValue = if (isSelected) {
                         ExpressiveTheme.colors.selectorSelected
                     } else {
                         ExpressiveTheme.colors.nestedElementSurface
                     },
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "four_col_bg_${itemKey(item)}"
+                )
+
+                Surface(
+                    onClick = { onSelect(item) },
+                    shape = tileShape,
+                    color = tileColor,
+                    interactionSource = tileInteraction,
                     modifier = Modifier
                         .width(itemWidth)
+                        .graphicsLayer {
+                            scaleX = tileScale
+                            scaleY = tileScale
+                        }
                         .heightIn(min = 96.dp)
                         .testTag(itemTestTag(item))
                 ) {

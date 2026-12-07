@@ -1,8 +1,10 @@
 package com.example.ui.customizer
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,12 +63,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.ActionChainStep
@@ -74,7 +78,15 @@ import com.example.model.CommandExecutionMode
 import com.example.model.LongPressActionType
 import com.example.model.TileActionOverrideType
 import com.example.model.TileCommandConfig
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveSurfaceButton
+import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.rememberExpressivePressProgress
 import com.example.ui.tile.GoogleIconEntry
 import com.example.ui.tile.GoogleIconLibrary
 
@@ -163,7 +175,7 @@ fun CustomQsTileEditorDialog(
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    ExpressiveIconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
                     }
                 }
@@ -226,9 +238,10 @@ fun CustomQsTileEditorDialog(
                                         color = colorScheme.onSurface
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
-                                    FilledTonalButton(
+                                    ExpressiveFilledTonalButton(
                                         onClick = { showIconPicker = true },
-                                        shape = RoundedCornerShape(20.dp),
+                                        restingCorner = 20.dp,
+                                        pressedCorner = 10.dp,
                                         modifier = Modifier
                                             .height(34.dp)
                                             .testTag("btn_choose_icon")
@@ -330,9 +343,10 @@ fun CustomQsTileEditorDialog(
                             // Type Dropdown Menu / Buttons
                             var dropdownExpanded by remember { mutableStateOf(false) }
                             Box(modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(
+                                ExpressiveOutlinedButton(
                                     onClick = { dropdownExpanded = true },
-                                    shape = RoundedCornerShape(12.dp),
+                                    restingCorner = 12.dp,
+                                    pressedCorner = 8.dp,
                                     modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
                                     Row(
@@ -484,7 +498,7 @@ fun CustomQsTileEditorDialog(
                                                 singleLine = true,
                                                 modifier = Modifier.width(85.dp).height(50.dp)
                                             )
-                                            IconButton(
+                                            ExpressiveIconButton(
                                                 onClick = {
                                                     actionChainSteps = actionChainSteps.toMutableList().apply { removeAt(index) }
                                                 },
@@ -495,11 +509,12 @@ fun CustomQsTileEditorDialog(
                                         }
                                     }
 
-                                    FilledTonalButton(
+                                    ExpressiveFilledTonalButton(
                                         onClick = {
                                             actionChainSteps = actionChainSteps + ActionChainStep(type = "SHELL", target = "", delayMs = 500)
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        restingCorner = 12.dp,
+                                        pressedCorner = 8.dp,
                                         modifier = Modifier.fillMaxWidth().testTag("btn_add_chain_step")
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -534,9 +549,10 @@ fun CustomQsTileEditorDialog(
 
                             var longPressDropdown by remember { mutableStateOf(false) }
                             Box(modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(
+                                ExpressiveOutlinedButton(
                                     onClick = { longPressDropdown = true },
-                                    shape = RoundedCornerShape(12.dp),
+                                    restingCorner = 12.dp,
+                                    pressedCorner = 8.dp,
                                     modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
                                     Row(
@@ -642,23 +658,43 @@ fun CustomQsTileEditorDialog(
                                 val allModes = CommandExecutionMode.entries
                                 allModes.forEach { mode ->
                                     val isSel = executionMode == mode
-                                    val modeShape = SegmentedButtonShapes.getShape(
+                                    val modeInteraction = remember { MutableInteractionSource() }
+                                    val pressProgress = rememberExpressivePressProgress(modeInteraction)
+                                    val modeShape = SegmentedButtonShapes.animateShape(
                                         item = mode,
                                         items = allModes,
                                         selectedItem = executionMode,
-                                        innerCorner = 4.dp
+                                        pressProgress = pressProgress,
+                                        innerCorner = 4.dp,
+                                        pressedCorner = 10.dp
                                     )
+                                    val containerColor by animateColorAsState(
+                                        targetValue = if (isSel) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "editor_mode_bg"
+                                    )
+                                    val contentColor by animateColorAsState(
+                                        targetValue = if (isSel) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "editor_mode_fg"
+                                    )
+                                    val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                                     Button(
                                         onClick = { executionMode = mode },
                                         shape = modeShape,
+                                        interactionSource = modeInteraction,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isSel) colorScheme.primary else colorScheme.surfaceContainerHigh,
-                                            contentColor = if (isSel) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+                                            containerColor = containerColor,
+                                            contentColor = contentColor
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(40.dp)
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                            }
                                             .testTag("btn_exec_mode_${mode.id}")
                                     ) {
                                         Text(
@@ -700,11 +736,11 @@ fun CustomQsTileEditorDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss, modifier = Modifier.testTag("btn_cancel_custom_tile")) {
+                    ExpressiveTextButton(onClick = onDismiss, modifier = Modifier.testTag("btn_cancel_custom_tile")) {
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(
+                    ExpressiveButton(
                         onClick = {
                             val finalTileId = if (tileId.isNotBlank()) tileId else "custom_${System.currentTimeMillis()}"
                             val config = TileCommandConfig(
@@ -741,7 +777,8 @@ fun CustomQsTileEditorDialog(
                             )
                             onSave(labelOn.ifBlank { "Custom Tile" }, subtitleOn.ifBlank { "Action" }, config)
                         },
-                        shape = RoundedCornerShape(20.dp),
+                        restingCorner = 20.dp,
+                        pressedCorner = 10.dp,
                         modifier = Modifier.testTag("btn_save_custom_tile")
                     ) {
                         Text(if (isEditing) "Save Changes" else "Create Tile")
@@ -812,7 +849,7 @@ fun GoogleIconPickerModal(
                         titleFontWeight = FontWeight.Bold,
                         descriptionFontSize = 11.5.sp
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    ExpressiveIconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
                     }
                 }
@@ -843,12 +880,18 @@ fun GoogleIconPickerModal(
                 ) {
                     items(GoogleIconLibrary.categories) { category ->
                         val isSel = selectedCategory == category
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isSel) colorScheme.primary else (if (isDark) Color(0xFF424242) else Color(0xFFE0E0E0)),
-                            modifier = Modifier
-                                .clickable { selectedCategory = category }
-                                .testTag("chip_category_$category")
+                        val chipColor by animateColorAsState(
+                            targetValue = if (isSel) colorScheme.primary else (if (isDark) Color(0xFF424242) else Color(0xFFE0E0E0)),
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "icon_cat_chip_bg"
+                        )
+                        ExpressiveSurfaceButton(
+                            onClick = { selectedCategory = category },
+                            restingCorner = 50.dp,
+                            pressedCorner = 10.dp,
+                            pressedScale = 0.92f,
+                            color = chipColor,
+                            modifier = Modifier.testTag("chip_category_$category")
                         ) {
                             Text(
                                 text = category,

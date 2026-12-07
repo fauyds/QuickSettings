@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -25,16 +27,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.getSettingsCardBackgroundColor
+import com.example.ui.theme.getSettingsScreenBackgroundColor
+import com.example.ui.theme.rememberExpressivePressProgress
 
 private val CustomizeBentoGap = CustomizeCardShapes.CardSpacing // 4.dp
 private val CustomizeBentoOuter = CustomizeCardShapes.OuterCorner // 16.dp
@@ -505,19 +514,37 @@ private fun CustomizeCategoryBentoCard(
 ) {
     val meta = category.bentoMeta()
     val colors = ExpressiveTheme.colors
+    val isDark = LocalIsDarkTheme.current
+    val cardColor = getSettingsCardBackgroundColor(isDark)
+    val nestedColor = getSettingsScreenBackgroundColor(isDark)
     val iconContainerColor = if (meta.isEmphasized) colors.buttonPrimary else colors.buttonTertiarySubtle
     val iconTintColor = if (meta.isEmphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer
     val categoryId = "cat_${category.name.lowercase()}"
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressProgress = rememberExpressivePressProgress(interactionSource)
+    val density = LocalDensity.current
+    val effectiveShape: Shape = if (shape is CornerBasedShape) {
+        val refSize = Size(300f, 300f)
+        val pressedCornerPx = with(density) { 14.dp.toPx() }
+        val ts = with(density) { androidx.compose.ui.util.lerp(shape.topStart.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        val te = with(density) { androidx.compose.ui.util.lerp(shape.topEnd.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        val be = with(density) { androidx.compose.ui.util.lerp(shape.bottomEnd.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        val bs = with(density) { androidx.compose.ui.util.lerp(shape.bottomStart.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        RoundedCornerShape(topStart = ts, topEnd = te, bottomEnd = be, bottomStart = bs)
+    } else {
+        shape
+    }
 
     SettingsCard(
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
+        shape = effectiveShape,
+        colors = CardDefaults.cardColors(containerColor = cardColor),
         onClick = onClick,
         featureId = categoryId,
         featureTitle = category.title,
         fillHeight = fillHeight,
+        interactionSource = interactionSource,
         modifier = modifier
-            .clip(shape)
+            .clip(effectiveShape)
             .testTag("category_btn_${category.name.lowercase()}")
     ) {
         Column(
@@ -567,7 +594,7 @@ private fun CustomizeCategoryBentoCard(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(colors.nestedElementSurface)
+                                .background(nestedColor)
                                 .padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
                             Text(
@@ -637,7 +664,7 @@ private fun CustomizeCategoryBentoCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.nestedElementSurface)
+                                    .background(nestedColor)
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(

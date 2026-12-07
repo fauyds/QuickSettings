@@ -67,6 +67,17 @@ import androidx.compose.ui.unit.sp
 import com.example.data.ConfigBackupManager
 import com.example.data.PanelPreferences
 import com.example.data.ThemeMode
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveTextButton
+import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.rememberExpressivePressProgress
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,17 +159,33 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
                     ) {
                         ThemeMode.entries.forEachIndexed { index, mode ->
                             val isSelected = themeMode == mode
-                            val buttonShape = com.example.ui.theme.SegmentedButtonShapes.getShape(
+                            val segInteraction = remember { MutableInteractionSource() }
+                            val segPress = rememberExpressivePressProgress(segInteraction)
+                            val segScale = lerp(1f, 0.92f, segPress).coerceIn(0.84f, 1.07f)
+                            val buttonShape = SegmentedButtonShapes.animateShape(
                                 index = index,
                                 count = ThemeMode.entries.size,
                                 isSelected = isSelected,
-                                innerCorner = 8.dp
+                                pressProgress = segPress,
+                                innerCorner = 8.dp,
+                                pressedCorner = 10.dp
+                            )
+                            val segBg by animateColorAsState(
+                                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                animationSpec = ExpressiveMotion.effectsFast(),
+                                label = "theme_seg_bg"
                             )
                             Surface(
                                 onClick = { PanelPreferences.setThemeMode(context, mode) },
                                 shape = buttonShape,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.weight(1f)
+                                color = segBg,
+                                interactionSource = segInteraction,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = segScale
+                                        scaleY = segScale
+                                    }
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -259,7 +286,7 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        FilledTonalButton(
+                        ExpressiveFilledTonalButton(
                             onClick = { showExportDialog = true },
                             modifier = Modifier.weight(1f).testTag("export_settings_btn")
                         ) {
@@ -272,7 +299,7 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
                             Text(text = "Export", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
 
-                        Button(
+                        ExpressiveButton(
                             onClick = { showImportDialog = true },
                             modifier = Modifier.weight(1f).testTag("import_settings_btn")
                         ) {
@@ -453,7 +480,7 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         enabled = !isLoading && jsonContent.isNotEmpty(),
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -468,7 +495,7 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
                         Text("Copy", fontSize = 12.sp)
                     }
 
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         enabled = !isLoading && jsonContent.isNotEmpty(),
                         onClick = {
                             val sendIntent = Intent().apply {
@@ -488,7 +515,7 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(
+            ExpressiveButton(
                 enabled = !isLoading && jsonContent.isNotEmpty(),
                 onClick = {
                     fileSaverLauncher.launch("quicksettings_config.json")
@@ -500,7 +527,7 @@ fun ExportSettingsDialog(onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            ExpressiveTextButton(onClick = onDismiss) {
                 Text("Close")
             }
         }
@@ -580,7 +607,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         enabled = !isImporting,
                         onClick = {
                             filePickerLauncher.launch(arrayOf("application/json", "text/*"))
@@ -592,7 +619,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
                     }
 
                     if (importJsonText.isNotEmpty() && !isImporting) {
-                        TextButton(onClick = { importJsonText = "" }) {
+                        ExpressiveTextButton(onClick = { importJsonText = "" }) {
                             Text("Clear", fontSize = 12.sp)
                         }
                     }
@@ -600,7 +627,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(
+            ExpressiveButton(
                 enabled = importJsonText.isNotBlank() && !isImporting,
                 onClick = {
                     isImporting = true
@@ -630,7 +657,7 @@ fun ImportSettingsDialog(onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(
+            ExpressiveTextButton(
                 enabled = !isImporting,
                 onClick = onDismiss
             ) {

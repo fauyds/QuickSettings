@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -35,17 +37,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.getSettingsCardBackgroundColor
+import com.example.ui.theme.getSettingsScreenBackgroundColor
+import com.example.ui.theme.rememberExpressivePressProgress
 
 enum class QsDesignSubPage(
     val id: String,
@@ -433,16 +444,39 @@ private fun BentoSubPageCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExpressiveTheme.colors
+    val isDark = LocalIsDarkTheme.current
+    val cardColor = getSettingsCardBackgroundColor(isDark)
+    val nestedColor = getSettingsScreenBackgroundColor(isDark)
     val iconContainerColor = if (isEmphasized) colors.buttonPrimary else colors.buttonTertiarySubtle
     val iconTintColor = if (isEmphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressProgress = rememberExpressivePressProgress(interactionSource)
+    val pressScale = lerp(1f, 0.965f, pressProgress).coerceIn(0.90f, 1.05f)
+    val density = LocalDensity.current
+    val effectiveShape: Shape = if (shape is CornerBasedShape) {
+        val refSize = Size(300f, 300f)
+        val pressedCornerPx = with(density) { 14.dp.toPx() }
+        val ts = with(density) { lerp(shape.topStart.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        val te = with(density) { lerp(shape.topEnd.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        val be = with(density) { lerp(shape.bottomEnd.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        val bs = with(density) { lerp(shape.bottomStart.toPx(refSize, density), pressedCornerPx, pressProgress).coerceAtLeast(0f).toDp() }
+        RoundedCornerShape(topStart = ts, topEnd = te, bottomEnd = be, bottomStart = bs)
+    } else {
+        shape
+    }
+
     Surface(
-        shape = shape,
-        color = colors.cardSurface,
+        onClick = onClick,
+        shape = effectiveShape,
+        color = cardColor,
+        interactionSource = interactionSource,
         modifier = modifier
-            .clip(shape)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
         Column(
@@ -479,7 +513,7 @@ private fun BentoSubPageCard(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(colors.nestedElementSurface)
+                            .background(nestedColor)
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -534,7 +568,7 @@ private fun BentoSubPageCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.nestedElementSurface)
+                                    .background(nestedColor)
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(

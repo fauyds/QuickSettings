@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.theme.ExpressiveFilledTonalButton
 import com.example.data.PanelPreferences
 import com.example.model.PrivilegeMode
 import com.example.service.QuickPanelNotificationListenerService
@@ -317,9 +318,10 @@ fun AppStatusScreen(
                             descriptionColor = colorScheme.onSurfaceVariant
                         )
                     }
-                    FilledTonalButton(
+                    ExpressiveFilledTonalButton(
                         onClick = onLaunchInitialSetup,
-                        shape = RoundedCornerShape(8.dp),
+                        restingCorner = 12.dp,
+                        pressedCorner = 6.dp,
                         colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = screenBg),
                         modifier = Modifier.testTag("btn_launch_initial_setup")
                     ) {
@@ -432,9 +434,10 @@ fun AppStatusScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        FilledTonalButton(
+                        ExpressiveFilledTonalButton(
                             onClick = onNavigateToPrivileges,
-                            shape = RoundedCornerShape(8.dp),
+                            restingCorner = 12.dp,
+                            pressedCorner = 6.dp,
                             colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                                 containerColor = serviceStatusColor.copy(alpha = 0.22f),
                                 contentColor = if (isDark) Color.White else Color.Black

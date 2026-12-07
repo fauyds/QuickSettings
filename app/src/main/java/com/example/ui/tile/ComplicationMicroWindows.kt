@@ -118,13 +118,19 @@ import com.example.data.QsSliderTarget
 import com.example.service.MediaSessionManagerHelper
 import com.example.service.QuickPanelAccessibilityService
 import com.example.service.QuickSettingsOverlayService
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import com.example.system.ComplicationDataHub
 import com.example.system.ComplicationMicroWindowType
 import com.example.system.ComplicationSnapshot
 import com.example.system.NativeTileManager
 import com.example.ui.components.QsProgressSlider
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.rememberExpressivePressProgress
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -314,7 +320,7 @@ private fun MicroWindowHeader(
                 )
             }
         }
-        IconButton(
+        ExpressiveIconButton(
             onClick = onClose,
             modifier = Modifier
                 .size(48.dp)
@@ -443,10 +449,11 @@ private fun PrimaryPillButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Button(
+    ExpressiveButton(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
+        restingCorner = 50.dp,
+        pressedCorner = 12.dp,
         colors = ButtonDefaults.buttonColors(
             containerColor = ExpressiveTheme.colors.buttonPrimary,
             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -469,9 +476,10 @@ private fun SubtlePillButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Button(
+    ExpressiveButton(
         onClick = onClick,
-        shape = CircleShape,
+        restingCorner = 50.dp,
+        pressedCorner = 12.dp,
         colors = ButtonDefaults.buttonColors(
             containerColor = ExpressiveTheme.colors.buttonTertiarySubtle,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -677,15 +685,36 @@ private fun NetworkSpeedMicroContent(snapshot: ComplicationSnapshot, context: Co
             ) {
                 scales.forEachIndexed { idx, (mbps, label) ->
                     val selected = net.configuredScaleMbps == mbps
-                    val segShape = SegmentedButtonShapes.getShape(idx, scales.size, selected)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressProgress = rememberExpressivePressProgress(interactionSource)
+                    val segScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                    val segShape = SegmentedButtonShapes.animateShape(
+                        index = idx,
+                        count = scales.size,
+                        isSelected = selected,
+                        pressProgress = pressProgress,
+                        pressedCorner = 10.dp
+                    )
+                    val bgColor by animateColorAsState(
+                        targetValue = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface,
+                        animationSpec = ExpressiveMotion.effectsFast(),
+                        label = "net_scale_bg"
+                    )
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = segScale
+                                scaleY = segScale
+                            }
                             .clip(segShape)
-                            .clickable { ComplicationDataHub.setNetworkScaleMbps(mbps) },
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { ComplicationDataHub.setNetworkScaleMbps(mbps) },
                         shape = segShape,
-                        color = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface
+                        color = bgColor
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
                             Text(
@@ -782,15 +811,36 @@ private fun TimerMicroContent(snapshot: ComplicationSnapshot, context: Context) 
                 ) {
                     presets.forEachIndexed { idx, (ms, label) ->
                         val selected = !timer.isRunning && timer.totalDurationMs == ms
-                        val shape = SegmentedButtonShapes.getShape(idx, presets.size, selected)
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val pressProgress = rememberExpressivePressProgress(interactionSource)
+                        val segScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                        val shape = SegmentedButtonShapes.animateShape(
+                            index = idx,
+                            count = presets.size,
+                            isSelected = selected,
+                            pressProgress = pressProgress,
+                            pressedCorner = 10.dp
+                        )
+                        val bgColor by animateColorAsState(
+                            targetValue = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface,
+                            animationSpec = ExpressiveMotion.effectsFast(),
+                            label = "timer_preset_bg"
+                        )
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
+                                .graphicsLayer {
+                                    scaleX = segScale
+                                    scaleY = segScale
+                                }
                                 .clip(shape)
-                                .clickable { ComplicationDataHub.setTimerDuration(ms) },
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null
+                                ) { ComplicationDataHub.setTimerDuration(ms) },
                             shape = shape,
-                            color = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface
+                            color = bgColor
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
@@ -1278,13 +1328,29 @@ private fun EventCountdownMicroContent(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 quickOffsets.forEachIndexed { idx, (daysToAdd, label) ->
-                    val shape = SegmentedButtonShapes.getShape(idx, quickOffsets.size, false)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressProgress = rememberExpressivePressProgress(interactionSource)
+                    val segScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                    val shape = SegmentedButtonShapes.animateShape(
+                        index = idx,
+                        count = quickOffsets.size,
+                        isSelected = false,
+                        pressProgress = pressProgress,
+                        pressedCorner = 10.dp
+                    )
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = segScale
+                                scaleY = segScale
+                            }
                             .clip(shape)
-                            .clickable {
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) {
                                 val c = Calendar.getInstance().apply {
                                     add(Calendar.DAY_OF_YEAR, daysToAdd)
                                 }
@@ -1409,7 +1475,7 @@ private fun DateStepperUnit(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(onClick = onDec, modifier = Modifier.size(34.dp)) {
+                ExpressiveIconButton(onClick = onDec, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Default.Remove, contentDescription = "Decrease $label", modifier = Modifier.size(16.dp))
                 }
                 Text(
@@ -1418,7 +1484,7 @@ private fun DateStepperUnit(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                IconButton(onClick = onInc, modifier = Modifier.size(34.dp)) {
+                ExpressiveIconButton(onClick = onInc, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Default.Add, contentDescription = "Increase $label", modifier = Modifier.size(16.dp))
                 }
             }
@@ -1676,15 +1742,36 @@ private fun LuxMeterMicroContent(snapshot: ComplicationSnapshot) {
             ) {
                 scales.forEachIndexed { idx, (maxVal, label) ->
                     val selected = kotlin.math.abs(lux.maxScaleLux - maxVal) < 50f
-                    val shape = SegmentedButtonShapes.getShape(idx, scales.size, selected)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressProgress = rememberExpressivePressProgress(interactionSource)
+                    val segScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                    val shape = SegmentedButtonShapes.animateShape(
+                        index = idx,
+                        count = scales.size,
+                        isSelected = selected,
+                        pressProgress = pressProgress,
+                        pressedCorner = 10.dp
+                    )
+                    val bgColor by animateColorAsState(
+                        targetValue = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface,
+                        animationSpec = ExpressiveMotion.effectsFast(),
+                        label = "lux_scale_bg"
+                    )
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = segScale
+                                scaleY = segScale
+                            }
                             .clip(shape)
-                            .clickable { ComplicationDataHub.setLuxMaxScale(maxVal) },
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { ComplicationDataHub.setLuxMaxScale(maxVal) },
                         shape = shape,
-                        color = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface
+                        color = bgColor
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -1756,7 +1843,7 @@ private fun BrightnessSliderMicroContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconButton(
+                ExpressiveIconButton(
                     onClick = {
                         nativeManager?.setBrightness((brightnessVal - 20).coerceAtLeast(safeMin))
                     },
@@ -1782,7 +1869,7 @@ private fun BrightnessSliderMicroContent(
                         .weight(1f)
                         .testTag("micro_brightness_slider")
                 )
-                IconButton(
+                ExpressiveIconButton(
                     onClick = {
                         nativeManager?.setBrightness((brightnessVal + 20).coerceAtMost(safeMax))
                     },
@@ -1804,15 +1891,36 @@ private fun BrightnessSliderMicroContent(
                 presets.forEachIndexed { idx, (presetFrac, label) ->
                     val targetRaw = (safeMin + (safeMax - safeMin) * presetFrac).toInt()
                     val selected = kotlin.math.abs(fraction - presetFrac) < 0.08f
-                    val segShape = SegmentedButtonShapes.getShape(idx, presets.size, selected)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressProgress = rememberExpressivePressProgress(interactionSource)
+                    val segScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                    val segShape = SegmentedButtonShapes.animateShape(
+                        index = idx,
+                        count = presets.size,
+                        isSelected = selected,
+                        pressProgress = pressProgress,
+                        pressedCorner = 10.dp
+                    )
+                    val bgColor by animateColorAsState(
+                        targetValue = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface,
+                        animationSpec = ExpressiveMotion.effectsFast(),
+                        label = "brightness_preset_bg"
+                    )
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = segScale
+                                scaleY = segScale
+                            }
                             .clip(segShape)
-                            .clickable { nativeManager?.setBrightness(targetRaw) },
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { nativeManager?.setBrightness(targetRaw) },
                         shape = segShape,
-                        color = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface
+                        color = bgColor
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -1977,7 +2085,7 @@ private fun MicroVolumeStreamRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onIconToggle,
                 modifier = Modifier.size(48.dp)
             ) {

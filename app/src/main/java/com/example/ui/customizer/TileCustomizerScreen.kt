@@ -1,9 +1,11 @@
 package com.example.ui.customizer
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,20 +61,28 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.example.data.PanelPreferences
 import com.example.model.QsGridLayout
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
 import com.example.ui.tile.TileEditorFilter
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveSegmentedFilterChip
+import com.example.ui.theme.ExpressiveSurfaceButton
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MonetPrimary
 import com.example.ui.theme.MonetOnPrimary
 import com.example.ui.theme.MonetTertiary
+import com.example.ui.theme.rememberExpressivePressProgress
 
 @Composable
 fun TileCustomizerScreen(
@@ -558,17 +568,11 @@ fun TileCustomizerScreen(
                         ) {
                             val allPositions = com.example.data.EditButtonPosition.entries
                             allPositions.forEach { pos ->
-                                val isSelected = editButtonPosition == pos
-                                val shape = SegmentedButtonShapes.getShape(
+                                ExpressiveSegmentedFilterChip(
                                     item = pos,
                                     items = allPositions,
-                                    selectedItem = editButtonPosition
-                                )
-                                FilterChip(
-                                    selected = isSelected,
+                                    selectedItem = editButtonPosition,
                                     onClick = { onSelectEditButtonPosition(pos) },
-                                    shape = shape,
-                                    border = null,
                                     label = { Text(pos.label, fontSize = 10.sp) },
                                     colors = settingsChipColors(),
                                     modifier = Modifier.testTag("edit_pos_${pos.id}")
@@ -596,11 +600,20 @@ fun TileCustomizerScreen(
                     val allGrids = QsGridLayout.entries
                     allGrids.forEach { grid ->
                         val isSelected = selectedGridLayout == grid
-                        val chipShape = if (isKitKat || isMarshmallow) RoundedCornerShape(panelOuterCorner.dp) else SegmentedButtonShapes.getShape(
-                            item = grid,
-                            items = allGrids,
-                            selectedItem = selectedGridLayout
-                        )
+                        val chipInteraction = remember { MutableInteractionSource() }
+                        val pressProgress = rememberExpressivePressProgress(chipInteraction)
+                        val chipScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                        val chipShape = if (isKitKat || isMarshmallow) {
+                            RoundedCornerShape(lerp(panelOuterCorner.dp, 8.dp, pressProgress).coerceAtLeast(0.dp))
+                        } else {
+                            SegmentedButtonShapes.animateShape(
+                                item = grid,
+                                items = allGrids,
+                                selectedItem = selectedGridLayout,
+                                pressProgress = pressProgress,
+                                pressedCorner = 10.dp
+                            )
+                        }
                         val chipBorder = if (isKitKat) {
                             BorderStroke(1.dp, if (isSelected) Color(0xFF33B5E5) else (if (isDark) Color(0xFF333333) else Color(0xFFCCCCCC)))
                         } else if (isMarshmallow) {
@@ -612,6 +625,7 @@ fun TileCustomizerScreen(
                             onClick = { onSelectGridLayout(grid) },
                             shape = chipShape,
                             border = chipBorder,
+                            interactionSource = chipInteraction,
                             label = {
                                 Text(
                                     grid.label,
@@ -634,7 +648,12 @@ fun TileCustomizerScreen(
                             } else {
                                 settingsChipColors(selectedLabelColor = Color(0xFF003732))
                             },
-                            modifier = Modifier.testTag("grid_col_${grid.id}")
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = chipScale
+                                    scaleY = chipScale
+                                }
+                                .testTag("grid_col_${grid.id}")
                         )
                     }
                 }
@@ -1045,7 +1064,7 @@ fun ActiveComplication2x1ReorderItem(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onMoveUp,
                 enabled = !isFirst,
                 modifier = Modifier.size(32.dp).testTag("move_up_2x1_${tile.id}")
@@ -1057,7 +1076,7 @@ fun ActiveComplication2x1ReorderItem(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onMoveDown,
                 enabled = !isLast,
                 modifier = Modifier.size(32.dp).testTag("move_down_2x1_${tile.id}")
@@ -1069,7 +1088,7 @@ fun ActiveComplication2x1ReorderItem(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onRemove,
                 enabled = canRemove,
                 modifier = Modifier.size(32.dp).testTag("remove_2x1_${tile.id}")
@@ -1208,10 +1227,16 @@ fun ActiveTileReorderItem(
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isIn2x1Row != null && onToggle2x1Row != null) {
-                Surface(
+                val pillColor by animateColorAsState(
+                    targetValue = if (isIn2x1Row) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "toggle_2x1_bg"
+                )
+                ExpressiveSurfaceButton(
                     onClick = onToggle2x1Row,
-                    shape = CircleShape,
-                    color = if (isIn2x1Row) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    restingCorner = 50.dp,
+                    pressedCorner = 10.dp,
+                    color = pillColor,
                     modifier = Modifier
                         .padding(end = 4.dp)
                         .testTag("toggle_2x1_active_${tile.id}")
@@ -1227,7 +1252,7 @@ fun ActiveTileReorderItem(
             }
 
             // Move Up
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onMoveUp,
                 enabled = !isFirst,
                 modifier = Modifier.size(32.dp).testTag("move_up_${tile.id}")
@@ -1241,7 +1266,7 @@ fun ActiveTileReorderItem(
             }
 
             // Move Down
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onMoveDown,
                 enabled = !isLast,
                 modifier = Modifier.size(32.dp).testTag("move_down_${tile.id}")
@@ -1255,7 +1280,7 @@ fun ActiveTileReorderItem(
             }
 
             // Remove to available
-            IconButton(
+            ExpressiveIconButton(
                 onClick = onRemove,
                 modifier = Modifier.size(32.dp).testTag("remove_tile_${tile.id}")
             ) {

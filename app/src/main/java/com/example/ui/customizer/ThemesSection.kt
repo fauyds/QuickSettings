@@ -6,10 +6,17 @@ import android.content.Context
 import android.widget.Toast
 import org.json.JSONObject
 import com.example.model.QsGridLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -93,6 +101,13 @@ import com.example.data.ThemeManager
 import com.example.data.ThemePreviewData
 import com.example.ui.components.QsProgressSlider
 import com.example.ui.shape.QsShapeManager
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveTextButton
+import com.example.ui.theme.expressivePressScale
+import com.example.ui.theme.rememberExpressiveButtonShape
 
 /**
  * Dedicated Themes section for saving and restoring user settings configurations.
@@ -181,14 +196,15 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                             textStyle = TextStyle(fontSize = 13.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
 
-                        Button(
+                        ExpressiveButton(
                             onClick = {
                                 val name = newThemeName.trim().ifEmpty { "My Custom Theme" }
                                 val saved = ThemeManager.saveCurrentSettingsAsTheme(context, name)
                                 newThemeName = ""
                                 Toast.makeText(context, "Theme \"${saved.name}\" saved!", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            restingCorner = 12.dp,
+                            pressedCorner = 20.dp,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -258,7 +274,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        FilledTonalButton(
+                        ExpressiveFilledTonalButton(
                             onClick = {
                                 val tempTheme = ThemeManager.saveCurrentSettingsAsTheme(context, "Current Snapshot")
                                 val json = ThemeManager.exportThemeToJson(tempTheme)
@@ -269,25 +285,27 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                                 clipboard.setPrimaryClip(clip)
                                 Toast.makeText(context, "Configuration copied to clipboard!", Toast.LENGTH_SHORT).show()
                             },
+                            restingCorner = 12.dp,
+                            pressedCorner = 20.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("export_clipboard_btn"),
-                            shape = RoundedCornerShape(8.dp)
+                                .testTag("export_clipboard_btn")
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Copy JSON", fontSize = 12.sp)
                         }
 
-                        FilledTonalButton(
+                        ExpressiveFilledTonalButton(
                             onClick = {
                                 importJsonText = ""
                                 showImportDialog = true
                             },
+                            restingCorner = 12.dp,
+                            pressedCorner = 20.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("import_clipboard_btn"),
-                            shape = RoundedCornerShape(8.dp)
+                                .testTag("import_clipboard_btn")
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -413,7 +431,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                 }
 
                 if (unpinnedThemes.isNotEmpty()) {
-                    TextButton(
+                    ExpressiveTextButton(
                         onClick = { collapseAllTrigger = !collapseAllTrigger },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         modifier = Modifier.height(28.dp).testTag("collapse_all_themes_btn")
@@ -564,7 +582,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                 )
             },
             confirmButton = {
-                Button(
+                ExpressiveButton(
                     onClick = {
                         if (renameInput.isNotBlank()) {
                             ThemeManager.renameTheme(context, target.id, renameInput)
@@ -577,7 +595,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { renameThemeTarget = null }) {
+                ExpressiveTextButton(onClick = { renameThemeTarget = null }) {
                     Text("Cancel")
                 }
             }
@@ -592,7 +610,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
             title = { Text("Delete Theme") },
             text = { Text("Are you sure you want to delete \"${target.name}\"?") },
             confirmButton = {
-                Button(
+                ExpressiveButton(
                     onClick = {
                         ThemeManager.deleteTheme(context, target.id)
                         deleteThemeTarget = null
@@ -605,7 +623,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteThemeTarget = null }) {
+                ExpressiveTextButton(onClick = { deleteThemeTarget = null }) {
                     Text("Cancel")
                 }
             }
@@ -644,7 +662,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                Button(
+                ExpressiveButton(
                     onClick = {
                         if (importJsonText.isNotBlank()) {
                             val result = ThemeManager.importThemeFromJson(context, importJsonText)
@@ -662,7 +680,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) {
+                ExpressiveTextButton(onClick = { showImportDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -741,22 +759,34 @@ private fun SavedThemeCard(
                     )
                 }
 
-                IconButton(
+                val chevronRot by animateFloatAsState(
+                    targetValue = if (isExpanded) 180f else 0f,
+                    animationSpec = ExpressiveMotion.spatialFast(),
+                    label = "theme_expand_chevron"
+                )
+                ExpressiveIconButton(
                     onClick = { isExpanded = !isExpanded },
                     modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
-                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        imageVector = Icons.Default.ExpandMore,
                         contentDescription = if (isExpanded) "Collapse theme" else "Expand theme",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(chevronRot)
                     )
                 }
             }
 
             // Requested Preview & Chips (Collapsible content)
-            if (isExpanded) {
-                ThemeOverlayPreview(theme = theme)
-                ThemeTweakChipsRow(theme = theme)
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically(animationSpec = ExpressiveMotion.spatialDefault()) + fadeIn(),
+                exit = shrinkVertically(animationSpec = ExpressiveMotion.spatialFast()) + fadeOut()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ThemeOverlayPreview(theme = theme)
+                    ThemeTweakChipsRow(theme = theme)
+                }
             }
 
             HorizontalDivider(
@@ -774,9 +804,10 @@ private fun SavedThemeCard(
                 val context = LocalContext.current
                 val isApplied = (activeThemeId == theme.id)
 
-                FilledTonalButton(
+                ExpressiveFilledTonalButton(
                     onClick = onApply,
-                    shape = CircleShape,
+                    restingCorner = 16.dp,
+                    pressedCorner = 8.dp,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = if (isApplied) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -802,11 +833,15 @@ private fun SavedThemeCard(
 
                 // Right Side: Minimalist Round Circular Buttons (Update, Rename, Share, Delete)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Update Button
+                    val updateInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
                         onClick = onUpdate,
-                        shape = CircleShape,
-                        modifier = Modifier.size(34.dp).testTag("update_theme_btn_${theme.id}"),
+                        shape = rememberExpressiveButtonShape(updateInteraction, restingCorner = 17.dp, pressedCorner = 8.dp),
+                        interactionSource = updateInteraction,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .expressivePressScale(updateInteraction, pressedScale = 0.88f)
+                            .testTag("update_theme_btn_${theme.id}"),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -815,11 +850,15 @@ private fun SavedThemeCard(
                         Icon(Icons.Default.Refresh, contentDescription = "Update", modifier = Modifier.size(16.dp))
                     }
 
-                    // Rename Button
+                    val renameInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
                         onClick = onRename,
-                        shape = CircleShape,
-                        modifier = Modifier.size(34.dp).testTag("rename_theme_btn_${theme.id}"),
+                        shape = rememberExpressiveButtonShape(renameInteraction, restingCorner = 17.dp, pressedCorner = 8.dp),
+                        interactionSource = renameInteraction,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .expressivePressScale(renameInteraction, pressedScale = 0.88f)
+                            .testTag("rename_theme_btn_${theme.id}"),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -828,11 +867,15 @@ private fun SavedThemeCard(
                         Icon(Icons.Default.Edit, contentDescription = "Rename", modifier = Modifier.size(16.dp))
                     }
 
-                    // Share Button
+                    val exportInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
                         onClick = onExport,
-                        shape = CircleShape,
-                        modifier = Modifier.size(34.dp).testTag("export_theme_btn_${theme.id}"),
+                        shape = rememberExpressiveButtonShape(exportInteraction, restingCorner = 17.dp, pressedCorner = 8.dp),
+                        interactionSource = exportInteraction,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .expressivePressScale(exportInteraction, pressedScale = 0.88f)
+                            .testTag("export_theme_btn_${theme.id}"),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -841,11 +884,15 @@ private fun SavedThemeCard(
                         Icon(Icons.Default.Share, contentDescription = "Share", modifier = Modifier.size(16.dp))
                     }
 
-                    // Delete Button
+                    val deleteInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
                         onClick = onDelete,
-                        shape = CircleShape,
-                        modifier = Modifier.size(34.dp).testTag("delete_theme_btn_${theme.id}"),
+                        shape = rememberExpressiveButtonShape(deleteInteraction, restingCorner = 17.dp, pressedCorner = 8.dp),
+                        interactionSource = deleteInteraction,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .expressivePressScale(deleteInteraction, pressedScale = 0.88f)
+                            .testTag("delete_theme_btn_${theme.id}"),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
                             contentColor = MaterialTheme.colorScheme.onErrorContainer

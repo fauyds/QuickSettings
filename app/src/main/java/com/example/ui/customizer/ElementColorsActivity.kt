@@ -7,12 +7,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,10 +38,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -46,10 +51,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.example.data.ComplicationArcMonetMode
 import com.example.data.PanelPreferences
 import com.example.ui.theme.AppSettingsTheme
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveOutlinedButton
+import com.example.ui.theme.ExpressiveSurfaceButton
+import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.animateExpressiveFourCornerShape
 import com.example.ui.theme.applyHsvAdjustments
+import com.example.ui.theme.rememberExpressivePressProgress
 import kotlin.math.roundToInt
 
 private enum class ModeTab { LIGHT, DARK }
@@ -188,7 +201,7 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                     )
                 },
                 navigationIcon = {
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = onBackClick,
                         modifier = Modifier.testTag("element_colors_back_button")
                     ) {
@@ -200,9 +213,10 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                 },
                 actions = {
                     if (hiddenIds.isNotEmpty()) {
-                        Surface(
+                        ExpressiveSurfaceButton(
                             onClick = { showHiddenDialog = true },
-                            shape = CircleShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
                             color = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
                             modifier = Modifier
                                 .padding(end = 8.dp)
@@ -259,17 +273,43 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
             ) {
                 // Light Mode Button
                 val isLightSelected = selectedTab == ModeTab.LIGHT
+                val lightInteraction = remember { MutableInteractionSource() }
+                val lightPress = rememberExpressivePressProgress(lightInteraction)
+                val lightShape = animateExpressiveFourCornerShape(
+                    topStart = if (isLightSelected) 50.dp else 24.dp,
+                    bottomStart = if (isLightSelected) 50.dp else 24.dp,
+                    topEnd = if (isLightSelected) 50.dp else 8.dp,
+                    bottomEnd = if (isLightSelected) 50.dp else 8.dp,
+                    pressProgress = lightPress,
+                    pressedCorner = 10.dp
+                )
+                val lightBg by animateColorAsState(
+                    targetValue = if (isLightSelected) MaterialTheme.colorScheme.primary else unselectedCardBg,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "el_light_bg"
+                )
+                val lightFg by animateColorAsState(
+                    targetValue = if (isLightSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "el_light_fg"
+                )
+                val lightScale = lerp(1f, 0.93f, lightPress).coerceIn(0.84f, 1.07f)
                 Button(
                     onClick = { selectedTab = ModeTab.LIGHT },
-                    shape = if (isLightSelected) CircleShape else RoundedCornerShape(8.dp),
+                    shape = lightShape,
+                    interactionSource = lightInteraction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isLightSelected) MaterialTheme.colorScheme.primary else unselectedCardBg,
-                        contentColor = if (isLightSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        containerColor = lightBg,
+                        contentColor = lightFg
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = if (isLightSelected) 2.dp else 0.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
+                        .graphicsLayer {
+                            scaleX = lightScale
+                            scaleY = lightScale
+                        }
                         .testTag("mode_tab_light")
                 ) {
                     Icon(
@@ -287,17 +327,43 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
 
                 // Dark Mode Button
                 val isDarkSelected = selectedTab == ModeTab.DARK
+                val darkInteraction = remember { MutableInteractionSource() }
+                val darkPress = rememberExpressivePressProgress(darkInteraction)
+                val darkShape = animateExpressiveFourCornerShape(
+                    topStart = if (isDarkSelected) 50.dp else 8.dp,
+                    bottomStart = if (isDarkSelected) 50.dp else 8.dp,
+                    topEnd = if (isDarkSelected) 50.dp else 24.dp,
+                    bottomEnd = if (isDarkSelected) 50.dp else 24.dp,
+                    pressProgress = darkPress,
+                    pressedCorner = 10.dp
+                )
+                val darkBg by animateColorAsState(
+                    targetValue = if (isDarkSelected) MaterialTheme.colorScheme.primary else unselectedCardBg,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "el_dark_bg"
+                )
+                val darkFg by animateColorAsState(
+                    targetValue = if (isDarkSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "el_dark_fg"
+                )
+                val darkScale = lerp(1f, 0.93f, darkPress).coerceIn(0.84f, 1.07f)
                 Button(
                     onClick = { selectedTab = ModeTab.DARK },
-                    shape = if (isDarkSelected) CircleShape else RoundedCornerShape(8.dp),
+                    shape = darkShape,
+                    interactionSource = darkInteraction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkSelected) MaterialTheme.colorScheme.primary else unselectedCardBg,
-                        contentColor = if (isDarkSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        containerColor = darkBg,
+                        contentColor = darkFg
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = if (isDarkSelected) 2.dp else 0.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
+                        .graphicsLayer {
+                            scaleX = darkScale
+                            scaleY = darkScale
+                        }
                         .testTag("mode_tab_dark")
                 ) {
                     Icon(
@@ -314,7 +380,7 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                 }
 
                 // Sync Button
-                Surface(
+                ExpressiveSurfaceButton(
                     onClick = {
                         val fromDark = selectedTab == ModeTab.DARK
                         val fromText = if (fromDark) "Dark" else "Light"
@@ -322,7 +388,9 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                         PanelPreferences.syncElementColors(context, fromDark)
                         Toast.makeText(context, "Synced $fromText settings to $toText mode!", Toast.LENGTH_SHORT).show()
                     },
-                    shape = CircleShape,
+                    restingCorner = 50.dp,
+                    pressedCorner = 12.dp,
+                    pressedScale = 0.89f,
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shadowElevation = 2.dp,
@@ -820,35 +888,42 @@ private fun ColorModeSegmentedBar(
         ) {
             availableModes.forEachIndexed { idx, mode ->
                 val selected = !useCustom && selectedMode == mode
-                val segShape = if (selected) {
-                    RoundedCornerShape(percent = 50)
-                } else {
-                    val outerCorner = CornerSize(50)
-                    val innerCorner = CornerSize(4.dp)
-                    RoundedCornerShape(
-                        topStart = if (idx == 0) outerCorner else innerCorner,
-                        bottomStart = if (idx == 0) outerCorner else innerCorner,
-                        topEnd = innerCorner,
-                        bottomEnd = innerCorner
-                    )
-                }
+                val segInteraction = remember { MutableInteractionSource() }
+                val pressProgress = rememberExpressivePressProgress(segInteraction)
+                val segShape = SegmentedButtonShapes.animateShape(
+                    index = idx,
+                    count = totalSegments,
+                    isSelected = selected,
+                    pressProgress = pressProgress,
+                    innerCorner = 4.dp,
+                    outerCorner = 50.dp,
+                    pressedCorner = 10.dp
+                )
+                val segBg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "cm_bg"
+                )
+                val segFg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "cm_fg"
+                )
+                val segScale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                 val label = if (mode == ComplicationArcMonetMode.DEFAULT) defaultLabel else mode.label
                 Surface(
                     onClick = { onModeSelected(mode) },
                     shape = segShape,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = segBg,
+                    contentColor = segFg,
+                    interactionSource = segInteraction,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
+                        .graphicsLayer {
+                            scaleX = segScale
+                            scaleY = segScale
+                        }
                         .testTag("${testTagPrefix}_mode_${mode.id}")
                 ) {
                     Box(
@@ -871,34 +946,41 @@ private fun ColorModeSegmentedBar(
 
             // Custom Color Segment at the end of the bar
             val customSelected = useCustom
-            val customShape = if (customSelected) {
-                RoundedCornerShape(percent = 50)
-            } else {
-                val outerCorner = CornerSize(50)
-                val innerCorner = CornerSize(4.dp)
-                RoundedCornerShape(
-                    topStart = innerCorner,
-                    bottomStart = innerCorner,
-                    topEnd = outerCorner,
-                    bottomEnd = outerCorner
-                )
-            }
+            val customInteraction = remember { MutableInteractionSource() }
+            val customPress = rememberExpressivePressProgress(customInteraction)
+            val customShape = SegmentedButtonShapes.animateShape(
+                index = totalSegments - 1,
+                count = totalSegments,
+                isSelected = customSelected,
+                pressProgress = customPress,
+                innerCorner = 4.dp,
+                outerCorner = 50.dp,
+                pressedCorner = 10.dp
+            )
+            val customBg by animateColorAsState(
+                targetValue = if (customSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                animationSpec = ExpressiveMotion.effectsFast(),
+                label = "cm_custom_bg"
+            )
+            val customFg by animateColorAsState(
+                targetValue = if (customSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = ExpressiveMotion.effectsFast(),
+                label = "cm_custom_fg"
+            )
+            val customScale = lerp(1f, 0.92f, customPress).coerceIn(0.84f, 1.07f)
             Surface(
                 onClick = onCustomSelected,
                 shape = customShape,
-                color = if (customSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                contentColor = if (customSelected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = customBg,
+                contentColor = customFg,
+                interactionSource = customInteraction,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
+                    .graphicsLayer {
+                        scaleX = customScale
+                        scaleY = customScale
+                    }
                     .testTag("${testTagPrefix}_mode_custom")
             ) {
                 Box(
@@ -1025,14 +1107,20 @@ private fun ExpandableElementColorCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (isExpanded) 180f else 0f,
+                        animationSpec = ExpressiveMotion.spatialFast(),
+                        label = "element_expand_chevron"
+                    )
+                    ExpressiveIconButton(
                         onClick = { isExpanded = !isExpanded },
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = if (isExpanded) "Collapse Options" else "Expand Options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.rotate(chevronRotation)
                         )
                     }
                 }
@@ -1178,7 +1266,7 @@ private fun ExpandableElementColorCard(
                                 }
 
                                 if (isCustomized) {
-                                    OutlinedButton(
+                                    ExpressiveOutlinedButton(
                                         onClick = { onHsbChange(0f, 1f, 1f) },
                                         modifier = Modifier.align(Alignment.End),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)

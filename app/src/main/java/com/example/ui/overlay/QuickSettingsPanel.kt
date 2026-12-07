@@ -9227,10 +9227,7 @@ fun UnifiedQsPanel(
                                                     }
                                                 )
                                         ) {
-                                            if (dateStyleTop != HeaderDateStyle.CALENDAR_CHIP &&
-                                                dateStyleTop != HeaderDateStyle.DAY_CIRCLE_BADGE &&
-                                                dateStyleTop != HeaderDateStyle.STAMP_POSTAL
-                                            ) {
+                                            if (dateStyleTop == HeaderDateStyle.DEFAULT) {
                                                 Icon(
                                                     imageVector = Icons.Default.CalendarToday,
                                                     contentDescription = "Date",

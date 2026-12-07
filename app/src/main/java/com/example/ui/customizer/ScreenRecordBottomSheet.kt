@@ -76,8 +76,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import com.example.data.PanelPreferences
 import com.example.data.ScreenRecordAudioSource
 import com.example.data.ScreenRecordFps
@@ -85,8 +88,11 @@ import com.example.data.ScreenRecordResolution
 import com.example.service.ScreenRecordPromptActivity
 import com.example.service.ScreenRecordService
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.ExpressiveSurfaceButton
 import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.rememberExpressivePressProgress
 import java.util.Locale
 
 private val PillShape = RoundedCornerShape(percent = 50)
@@ -243,14 +249,20 @@ fun ScreenRecordBottomSheet(
                             )
                         }
 
-                        // 48dp accessible touch target with crisp 36dp circular surface
+                        val closeInteraction = remember { MutableInteractionSource() }
+                        val closePress = rememberExpressivePressProgress(closeInteraction)
+                        val closeScale = lerp(1f, 0.88f, closePress).coerceIn(0.80f, 1.10f)
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
+                                .graphicsLayer {
+                                    scaleX = closeScale
+                                    scaleY = closeScale
+                                }
                                 .clip(CircleShape)
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(bounded = true)
+                                    interactionSource = closeInteraction,
+                                    indication = null
                                 ) { onDismissRequest() }
                                 .testTag("close_screen_record_sheet_button"),
                             contentAlignment = Alignment.Center
@@ -258,7 +270,7 @@ fun ScreenRecordBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(lerp(17.dp, 9.dp, closePress).coerceAtLeast(0.dp)))
                                     .background(colors.cardSurface),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -344,12 +356,13 @@ fun ScreenRecordBottomSheet(
                                         }
                                     }
 
-                                    Surface(
+                                    ExpressiveSurfaceButton(
                                         onClick = {
                                             ScreenRecordService.stopRecording(context)
                                             onDismissRequest()
                                         },
-                                        shape = PillShape,
+                                        restingCorner = 50.dp,
+                                        pressedCorner = 12.dp,
                                         color = MaterialTheme.colorScheme.error,
                                         modifier = Modifier
                                             .heightIn(min = 40.dp)
@@ -434,15 +447,6 @@ fun ScreenRecordBottomSheet(
                                 ) {
                                     resolutions.forEachIndexed { index, res ->
                                         val isSelected = currentResolution == res
-                                        val segShape = if (isSelected) {
-                                            PillShape
-                                        } else {
-                                            SegmentedButtonShapes.getShape(
-                                                index = index,
-                                                count = resolutions.size,
-                                                isSelected = false
-                                            )
-                                        }
                                         val primaryLabel = when (res) {
                                             ScreenRecordResolution.NATIVE -> "Native"
                                             ScreenRecordResolution.RES_1080P -> "1080p"
@@ -455,10 +459,10 @@ fun ScreenRecordBottomSheet(
                                             ScreenRecordResolution.RES_720P -> "HD"
                                             ScreenRecordResolution.RES_480P -> "SD"
                                         }
-
                                         ExpressiveSegmentButton(
                                             selected = isSelected,
-                                            shape = segShape,
+                                            index = index,
+                                            count = resolutions.size,
                                             onClick = { PanelPreferences.setScreenRecordResolution(context, res) },
                                             modifier = Modifier
                                                 .weight(1f)
@@ -524,19 +528,10 @@ fun ScreenRecordBottomSheet(
                                     ) {
                                         fpsList.forEachIndexed { index, fpsItem ->
                                             val isSelected = currentFps == fpsItem
-                                            val segShape = if (isSelected) {
-                                                PillShape
-                                            } else {
-                                                SegmentedButtonShapes.getShape(
-                                                    index = index,
-                                                    count = fpsList.size,
-                                                    isSelected = false
-                                                )
-                                            }
-
                                             ExpressiveSegmentButton(
                                                 selected = isSelected,
-                                                shape = segShape,
+                                                index = index,
+                                                count = fpsList.size,
                                                 onClick = { PanelPreferences.setScreenRecordFps(context, fpsItem) },
                                                 modifier = Modifier
                                                     .height(32.dp)
@@ -624,19 +619,10 @@ fun ScreenRecordBottomSheet(
                                             ScreenRecordAudioSource.MIC -> "Mic"
                                             ScreenRecordAudioSource.INTERNAL_AND_MIC -> "Both"
                                         }
-                                        val segShape = if (isSelected) {
-                                            PillShape
-                                        } else {
-                                            SegmentedButtonShapes.getShape(
-                                                index = index,
-                                                count = audioSources.size,
-                                                isSelected = false
-                                            )
-                                        }
-
                                         ExpressiveSegmentButton(
                                             selected = isSelected,
-                                            shape = segShape,
+                                            index = index,
+                                            count = audioSources.size,
                                             onClick = { PanelPreferences.setScreenRecordAudioSource(context, audio) },
                                             modifier = Modifier
                                                 .weight(1f)
@@ -746,9 +732,10 @@ fun ScreenRecordBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
+                        ExpressiveSurfaceButton(
                             onClick = onDismissRequest,
-                            shape = PillShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 14.dp,
                             color = colors.buttonTertiarySubtle,
                             modifier = Modifier
                                 .weight(1f)
@@ -769,7 +756,7 @@ fun ScreenRecordBottomSheet(
                             }
                         }
 
-                        Surface(
+                        ExpressiveSurfaceButton(
                             onClick = {
                                 onDismissRequest()
                                 if (isRecording) {
@@ -778,7 +765,8 @@ fun ScreenRecordBottomSheet(
                                     ScreenRecordPromptActivity.start(context)
                                 }
                             },
-                            shape = PillShape,
+                            restingCorner = 50.dp,
+                            pressedCorner = 14.dp,
                             color = if (isRecording) MaterialTheme.colorScheme.error else colors.buttonPrimary,
                             modifier = Modifier
                                 .weight(1.7f)
@@ -816,16 +804,27 @@ fun ScreenRecordBottomSheet(
 @Composable
 private fun ExpressiveSegmentButton(
     selected: Boolean,
-    shape: Shape,
+    index: Int,
+    count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (contentColor: Color) -> Unit
 ) {
     val colors = ExpressiveTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressProgress = rememberExpressivePressProgress(interactionSource)
+    val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+    val shape = SegmentedButtonShapes.animateShape(
+        index = index,
+        count = count,
+        isSelected = selected,
+        pressProgress = pressProgress,
+        pressedCorner = 10.dp
+    )
     val targetContainer = if (selected) colors.selectorSelected else colors.nestedElementSurface
     val containerColor by animateColorAsState(
         targetValue = targetContainer,
-        animationSpec = tween(180),
+        animationSpec = ExpressiveMotion.effectsFast(),
         label = "segment_bg"
     )
     val contentColor = if (selected) {
@@ -836,11 +835,15 @@ private fun ExpressiveSegmentButton(
 
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(containerColor)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true),
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center

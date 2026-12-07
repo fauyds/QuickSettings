@@ -66,6 +66,7 @@ import com.example.service.QuickPanelAccessibilityService
 import com.example.system.PrivilegeEngine
 import com.example.ui.customizer.SettingsTitleDescription
 import com.example.ui.customizer.SettingsTypographyDefaults
+import com.example.ui.theme.ExpressiveButton
 import kotlinx.coroutines.launch
 
 /**
@@ -520,13 +521,14 @@ fun PrivilegeWizardScreen(
                         )
                     )
 
-                    Button(
+                    ExpressiveButton(
                         onClick = {
                             scope.launch {
                                 privilegeEngine.executeCommand(testCommandText)
                             }
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        restingCorner = 12.dp,
+                        pressedCorner = 6.dp,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colorScheme.primary,
                             contentColor = colorScheme.onPrimary
@@ -651,9 +653,10 @@ fun PermissionCheckRow(
                 }
             }
         } else {
-            Button(
+            ExpressiveButton(
                 onClick = onGrant,
-                shape = CircleShape,
+                restingCorner = 50.dp,
+                pressedCorner = 10.dp,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = nonGrantedRed,
                     contentColor = Color.White

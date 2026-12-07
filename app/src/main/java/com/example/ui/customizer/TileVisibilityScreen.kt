@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import com.example.model.PrivilegeMode
 import com.example.system.ExternalTileIcon
 import com.example.ui.MainViewModel
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveIconButton
 
 /**
  * Card shapes for Tile Visibility screen.
@@ -186,7 +188,7 @@ fun TileVisibilityScreen(
             },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
+                    ExpressiveIconButton(onClick = { searchQuery = "" }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Clear",
@@ -259,9 +261,10 @@ fun TileVisibilityScreen(
                     color = colorScheme.onSurfaceVariant
                 )
 
-                Button(
+                ExpressiveButton(
                     onClick = { viewModel.applySmartHideUnsupportedTiles() },
-                    shape = CircleShape,
+                    restingCorner = 50.dp,
+                    pressedCorner = 12.dp,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colorScheme.primary,
                         contentColor = colorScheme.onPrimary

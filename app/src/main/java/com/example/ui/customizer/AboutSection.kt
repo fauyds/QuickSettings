@@ -32,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.example.ui.theme.ExpressiveButton
+import com.example.ui.theme.ExpressiveOutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -239,14 +241,15 @@ fun AboutSection(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
+                        ExpressiveButton(
                             onClick = {
                                 runCatching { uriHandler.openUri(telegramUrl) }
                             },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_telegram_button"),
-                            shape = RoundedCornerShape(12.dp),
+                            restingCorner = 12.dp,
+                            pressedCorner = 6.dp,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF0288D1),
                                 contentColor = Color.White
@@ -261,14 +264,15 @@ fun AboutSection(modifier: Modifier = Modifier) {
                             Text("Join Channel", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        OutlinedButton(
+                        ExpressiveOutlinedButton(
                             onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 val clip = ClipData.newPlainText("Telegram Channel", telegramUrl)
                                 clipboard?.setPrimaryClip(clip)
                                 Toast.makeText(context, "Link copied to clipboard!", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            restingCorner = 12.dp,
+                            pressedCorner = 6.dp,
                             modifier = Modifier.testTag("copy_telegram_button")
                         ) {
                             Icon(

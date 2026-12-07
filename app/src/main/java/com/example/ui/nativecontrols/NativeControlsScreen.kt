@@ -66,6 +66,7 @@ import com.example.system.NativeTileManager
 import com.example.ui.customizer.SettingsTitleDescription
 import com.example.ui.customizer.SettingsTypographyDefaults
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveIconButton
 import com.example.ui.theme.MonetOnPrimary
 import com.example.ui.theme.MonetPrimary
 import com.example.ui.theme.MonetTertiary
@@ -135,7 +136,7 @@ fun NativeControlsScreen(
                         )
                     }
 
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = { nativeManager.refreshAllStates() },
                         modifier = Modifier
                             .size(36.dp)

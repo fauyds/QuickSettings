@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -75,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ComplicationCommandRepository
 import com.example.data.KnownComplicationDefinition
@@ -86,10 +89,15 @@ import com.example.model.PrivilegeMode
 import com.example.system.PrivilegeEngine
 import com.example.ui.theme.AppSettingsTheme
 import com.example.ui.theme.ExpressiveCardShapes
+import com.example.ui.theme.ExpressiveFilledTonalButton
+import com.example.ui.theme.ExpressiveIconButton
+import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.SegmentedButtonShapes
+import com.example.ui.theme.expressivePressScale
 import com.example.ui.theme.getSettingsCardBackgroundColor
 import com.example.ui.theme.getSettingsScreenBackgroundColor
+import com.example.ui.theme.rememberExpressivePressProgress
 import kotlinx.coroutines.launch
 
 class ComplicationCommandsActivity : ComponentActivity() {
@@ -162,7 +170,7 @@ fun ComplicationCommandsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = onBackClick,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -175,7 +183,7 @@ fun ComplicationCommandsScreen(
                     }
                 },
                 actions = {
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = {
                             ComplicationCommandRepository.resetAll(context)
                             Toast.makeText(context, "Reset all complication actions to default", Toast.LENGTH_SHORT).show()
@@ -348,29 +356,47 @@ fun ComplicationCommandsScreen(
                                 val modes = PrivilegeMode.entries
                                 modes.forEachIndexed { index, mode ->
                                     val isSelected = activeMode == mode
-                                    val shape = if (isSelected) {
-                                        CircleShape
-                                    } else {
-                                        when (index) {
-                                            0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                                            modes.size - 1 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                                            else -> RoundedCornerShape(8.dp)
-                                        }
-                                    }
+                                    val modeInteraction = remember { MutableInteractionSource() }
+                                    val pressProgress = rememberExpressivePressProgress(modeInteraction)
+                                    val shape = SegmentedButtonShapes.animateShape(
+                                        index = index,
+                                        count = modes.size,
+                                        isSelected = isSelected,
+                                        pressProgress = pressProgress,
+                                        innerCorner = 8.dp,
+                                        outerCorner = 24.dp,
+                                        pressedCorner = 12.dp
+                                    )
+                                    val containerColor by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "comp_mode_bg"
+                                    )
+                                    val contentColor by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                        animationSpec = ExpressiveMotion.effectsFast(),
+                                        label = "comp_mode_fg"
+                                    )
+                                    val scale = lerp(1f, 0.93f, pressProgress).coerceIn(0.84f, 1.07f)
 
                                     Button(
                                         onClick = { privilegeEngine.setMode(mode) },
                                         shape = shape,
                                         border = null,
                                         elevation = null,
+                                        interactionSource = modeInteraction,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
-                                            contentColor = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+                                            containerColor = containerColor,
+                                            contentColor = contentColor
                                         ),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                            }
                                             .testTag("comp_cmd_mode_btn_${mode.name.lowercase()}")
                                     ) {
                                         Text(
@@ -441,13 +467,14 @@ fun ComplicationCommandsScreen(
 
                             Spacer(modifier = Modifier.width(8.dp))
 
-                            FilledTonalButton(
+                            ExpressiveFilledTonalButton(
                                 onClick = {
                                     ComplicationCommandRepository.resetAll(context)
                                     Toast.makeText(context, "Reset all complication actions to default", Toast.LENGTH_SHORT).show()
                                 },
                                 enabled = customizedCount > 0,
-                                shape = CircleShape,
+                                restingCorner = 50.dp,
+                                pressedCorner = 12.dp,
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("btn_reset_all_complications")
@@ -621,11 +648,16 @@ private fun ComplicationCommandCardItem(
                     )
                 }
 
+                val compExpandInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .expressivePressScale(compExpandInteraction, pressedScale = 0.86f)
                         .clip(CircleShape)
-                        .clickable { isExpanded = !isExpanded },
+                        .clickable(
+                            interactionSource = compExpandInteraction,
+                            indication = null
+                        ) { isExpanded = !isExpanded },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -755,11 +787,26 @@ private fun TriggerActionEditorBlock(
         ) {
             behaviors.forEach { behavior ->
                 val isSelected = selectedBehavior == behavior
-                val modeShape = SegmentedButtonShapes.getShape(
+                val behaviorInteraction = remember { MutableInteractionSource() }
+                val pressProgress = rememberExpressivePressProgress(behaviorInteraction)
+                val modeShape = SegmentedButtonShapes.animateShape(
                     item = behavior,
                     items = behaviors,
-                    selectedItem = selectedBehavior
+                    selectedItem = selectedBehavior,
+                    pressProgress = pressProgress,
+                    pressedCorner = 10.dp
                 )
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.primaryContainer else fieldContainerBg,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "trig_behavior_bg"
+                )
+                val fgColor by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                    animationSpec = ExpressiveMotion.effectsFast(),
+                    label = "trig_behavior_fg"
+                )
+                val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                 val itemWeight = when (behavior) {
                     ComplicationTriggerBehavior.STANDARD_COMMAND -> 1.18f
                     ComplicationTriggerBehavior.SHIZUKU_COMMAND -> 1.05f
@@ -771,13 +818,14 @@ private fun TriggerActionEditorBlock(
                     modifier = Modifier
                         .weight(itemWeight)
                         .heightIn(min = 48.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .clip(modeShape)
-                        .background(
-                            if (isSelected) colorScheme.primaryContainer
-                            else fieldContainerBg
-                        )
+                        .background(bgColor)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = behaviorInteraction,
                             indication = null
                         ) {
                             onBehaviorChange(behavior)
@@ -792,7 +840,7 @@ private fun TriggerActionEditorBlock(
                         maxLines = 1,
                         softWrap = false,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                        color = fgColor
                     )
                 }
             }
@@ -895,7 +943,7 @@ private fun TriggerActionEditorBlock(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FilledTonalButton(
+                    ExpressiveFilledTonalButton(
                         onClick = { onTestStandardIntent(intentAction, intentPackage, intentComponent) },
                         modifier = Modifier
                             .weight(1f)
@@ -915,7 +963,7 @@ private fun TriggerActionEditorBlock(
                         Text("Test Action", fontSize = 11.5.sp)
                     }
 
-                    FilledTonalButton(
+                    ExpressiveFilledTonalButton(
                         onClick = onReset,
                         modifier = Modifier
                             .weight(1f)
@@ -998,7 +1046,7 @@ private fun TriggerActionEditorBlock(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FilledTonalButton(
+                    ExpressiveFilledTonalButton(
                         onClick = { onTestShell(shellCommand, execMode) },
                         modifier = Modifier
                             .weight(1f)
@@ -1019,7 +1067,7 @@ private fun TriggerActionEditorBlock(
                     }
 
                     if (showOffShellField) {
-                        FilledTonalButton(
+                        ExpressiveFilledTonalButton(
                             onClick = { onTestShell(shellCommandOff, execMode) },
                             modifier = Modifier
                                 .weight(1f)
@@ -1040,7 +1088,7 @@ private fun TriggerActionEditorBlock(
                         }
                     }
 
-                    FilledTonalButton(
+                    ExpressiveFilledTonalButton(
                         onClick = onReset,
                         modifier = Modifier
                             .weight(1f)
