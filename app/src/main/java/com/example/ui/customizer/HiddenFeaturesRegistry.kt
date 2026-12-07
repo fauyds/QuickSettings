@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Bookmark
@@ -167,6 +168,7 @@ object HiddenFeatureCatalog {
         "header_status_background_card" to CardMeta("Header & Status Backgrounds", CustomizeCategory.QS_DESIGN, Icons.Default.RoundedCorner, FavoriteFeature.DESIGN_HEADER_STATUS_BACKGROUNDS.id),
         "header_clock_design_card" to CardMeta("Header Clock Style", CustomizeCategory.QS_DESIGN, Icons.Default.Timer, FavoriteFeature.DESIGN_HEADER_CLOCK.id),
         "header_date_design_card" to CardMeta("Header Date Style", CustomizeCategory.QS_DESIGN, Icons.Default.CalendarToday, FavoriteFeature.DESIGN_HEADER_DATE.id),
+        "battery_indicator_design_card" to CardMeta("Battery Indicator Style", CustomizeCategory.QS_DESIGN, Icons.Default.BatteryFull, FavoriteFeature.DESIGN_BATTERY_STYLE.id),
         "footer_icon_background_card" to CardMeta("Footer Icon Backgrounds", CustomizeCategory.QS_DESIGN, Icons.Default.CropSquare, FavoriteFeature.DESIGN_FOOTER_ICON_BACKGROUNDS.id),
         "frosted_glass_panel_card" to CardMeta("Glass Backdrop Effect", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_FROSTED_GLASS.id),
         "container_transparency_card" to CardMeta("QS & Notification Transparency", CustomizeCategory.QS_DESIGN, Icons.Default.Layers, FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY.id),

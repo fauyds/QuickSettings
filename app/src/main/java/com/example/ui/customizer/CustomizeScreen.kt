@@ -47,6 +47,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,27 +71,50 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.key
+
+object CustomizeNavigationState {
+    var selectedCategory by mutableStateOf<CustomizeCategory?>(null)
+    var selectedDesignSubPage by mutableStateOf<QsDesignSubPage?>(null)
+    var selectedTweaksSubPage by mutableStateOf<QsTweaksSubPage?>(null)
+
+    private val scrollPositions = mutableMapOf<String, Int>()
+
+    fun getScrollPosition(key: String): Int = scrollPositions[key] ?: 0
+
+    fun saveScrollPosition(key: String, position: Int) {
+        if (position >= 0) {
+            scrollPositions[key] = position
+        }
+    }
+
+    fun reset() {
+        selectedCategory = null
+        selectedDesignSubPage = null
+        selectedTweaksSubPage = null
+        scrollPositions.clear()
+    }
+}
 
 @Composable
 fun CustomizeScreen(modifier: Modifier = Modifier) {
-    // null means user is on the Category Buttons Hub screen
-    var selectedCategory by remember { mutableStateOf<CustomizeCategory?>(null) }
-    var selectedDesignSubPage by remember { mutableStateOf<QsDesignSubPage?>(null) }
-    var selectedTweaksSubPage by remember { mutableStateOf<QsTweaksSubPage?>(null) }
+    val selectedCategory = CustomizeNavigationState.selectedCategory
+    val selectedDesignSubPage = CustomizeNavigationState.selectedDesignSubPage
+    val selectedTweaksSubPage = CustomizeNavigationState.selectedTweaksSubPage
 
     // Intercept back button cleanly across 3 levels: Sub-page -> Category Bento Hub -> Main Categories
     BackHandler(enabled = selectedCategory != null) {
         when {
             selectedCategory == CustomizeCategory.QS_DESIGN && selectedDesignSubPage != null -> {
-                selectedDesignSubPage = null
+                CustomizeNavigationState.selectedDesignSubPage = null
             }
             selectedCategory == CustomizeCategory.QS_TWEAKS && selectedTweaksSubPage != null -> {
-                selectedTweaksSubPage = null
+                CustomizeNavigationState.selectedTweaksSubPage = null
             }
             else -> {
-                selectedCategory = null
-                selectedDesignSubPage = null
-                selectedTweaksSubPage = null
+                CustomizeNavigationState.selectedCategory = null
+                CustomizeNavigationState.selectedDesignSubPage = null
+                CustomizeNavigationState.selectedTweaksSubPage = null
             }
         }
     }
@@ -164,11 +188,16 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 }
             }
 
+            val hubScrollState = rememberScrollState(initial = CustomizeNavigationState.getScrollPosition("hub"))
+            LaunchedEffect(hubScrollState.value) {
+                CustomizeNavigationState.saveScrollPosition("hub", hubScrollState.value)
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(hubScrollState)
                     .animateContentSize(),
                 verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
             ) {
@@ -359,9 +388,10 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         CustomizeCategoryBentoGrid(
                             categories = pinnedCategories,
                             onSelectCategory = { category ->
-                                selectedDesignSubPage = null
-                                selectedTweaksSubPage = null
-                                selectedCategory = category
+                                CustomizeNavigationState.saveScrollPosition("cat_${category.name}", 0)
+                                CustomizeNavigationState.selectedDesignSubPage = null
+                                CustomizeNavigationState.selectedTweaksSubPage = null
+                                CustomizeNavigationState.selectedCategory = category
                             },
                             gridTestTag = "pinned_customize_bento_grid"
                         )
@@ -432,9 +462,10 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         CustomizeCategoryBentoGrid(
                             categories = unpinnedCategories,
                             onSelectCategory = { category ->
-                                selectedDesignSubPage = null
-                                selectedTweaksSubPage = null
-                                selectedCategory = category
+                                CustomizeNavigationState.saveScrollPosition("cat_${category.name}", 0)
+                                CustomizeNavigationState.selectedDesignSubPage = null
+                                CustomizeNavigationState.selectedTweaksSubPage = null
+                                CustomizeNavigationState.selectedCategory = category
                             },
                             gridTestTag = "customize_bento_grid"
                         )
@@ -458,24 +489,32 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 activeTweaksSubPage != null -> activeCategory.title.uppercase()
                 else -> null
             }
-            val categoryScrollState = rememberScrollState()
-            androidx.compose.runtime.LaunchedEffect(activeCategory, activeDesignSubPage, activeTweaksSubPage) {
-                categoryScrollState.scrollTo(0)
+            val currentScreenKey = when {
+                activeCategory == CustomizeCategory.QS_DESIGN && activeDesignSubPage != null -> "qs_design_${activeDesignSubPage.name}"
+                activeCategory == CustomizeCategory.QS_TWEAKS && activeTweaksSubPage != null -> "qs_tweaks_${activeTweaksSubPage.name}"
+                else -> "cat_${activeCategory.name}"
+            }
+            val categoryScrollState = key(currentScreenKey) {
+                val initialPos = remember { CustomizeNavigationState.getScrollPosition(currentScreenKey) }
+                rememberScrollState(initial = initialPos)
+            }
+            LaunchedEffect(categoryScrollState.value, currentScreenKey) {
+                CustomizeNavigationState.saveScrollPosition(currentScreenKey, categoryScrollState.value)
             }
             val isScrolledToTop = categoryScrollState.value == 0
 
             val navigateBackOneLevel: () -> Unit = {
                 when {
                     activeCategory == CustomizeCategory.QS_DESIGN && selectedDesignSubPage != null -> {
-                        selectedDesignSubPage = null
+                        CustomizeNavigationState.selectedDesignSubPage = null
                     }
                     activeCategory == CustomizeCategory.QS_TWEAKS && selectedTweaksSubPage != null -> {
-                        selectedTweaksSubPage = null
+                        CustomizeNavigationState.selectedTweaksSubPage = null
                     }
                     else -> {
-                        selectedCategory = null
-                        selectedDesignSubPage = null
-                        selectedTweaksSubPage = null
+                        CustomizeNavigationState.selectedCategory = null
+                        CustomizeNavigationState.selectedDesignSubPage = null
+                        CustomizeNavigationState.selectedTweaksSubPage = null
                     }
                 }
             }
@@ -639,7 +678,10 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         ) { subPage ->
                             if (subPage == null) {
                                 QsDesignBentoHub(
-                                    onSelectSubPage = { selectedDesignSubPage = it }
+                                    onSelectSubPage = {
+                                        CustomizeNavigationState.saveScrollPosition("qs_design_${it.name}", 0)
+                                        CustomizeNavigationState.selectedDesignSubPage = it
+                                    }
                                 )
                             } else {
                                 QsDesignSection(subPage = subPage)
@@ -657,7 +699,10 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         ) { subPage ->
                             if (subPage == null) {
                                 QsTweaksBentoHub(
-                                    onSelectSubPage = { selectedTweaksSubPage = it }
+                                    onSelectSubPage = {
+                                        CustomizeNavigationState.saveScrollPosition("qs_tweaks_${it.name}", 0)
+                                        CustomizeNavigationState.selectedTweaksSubPage = it
+                                    }
                                 )
                             } else {
                                 QsTweaksSection(subPage = subPage)

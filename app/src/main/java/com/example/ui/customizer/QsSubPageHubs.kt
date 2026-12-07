@@ -93,10 +93,10 @@ enum class QsDesignSubPage(
     QQS(
         id = "design_sub_qqs",
         title = "QQS",
-        subtitle = "Clock, date, header image, Monet surfaces, Clear All FAB & footer",
+        subtitle = "Clock, date, battery, header image, Monet surfaces, Clear All FAB & footer",
         icon = Icons.Default.Dashboard,
-        itemCount = 9,
-        highlights = listOf("Clock & Date", "Header Monet", "Clear All FAB")
+        itemCount = 10,
+        highlights = listOf("Clock & Date", "Battery", "Clear All FAB")
     ),
     OVERALL(
         id = "design_sub_overall",

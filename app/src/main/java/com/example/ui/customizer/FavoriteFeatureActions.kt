@@ -1545,6 +1545,31 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             }
         }
 
+        FavoriteFeature.DESIGN_BATTERY_STYLE -> {
+            val batteryStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
+            val batterySizeScale by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TabbedBatteryStyleChooser(
+                    selectedStyle = batteryStyle,
+                    onSelectStyle = { PanelPreferences.setBatteryIndicatorStyle(context, it) },
+                    tabTagPrefix = "feature_battery_style_tab",
+                    pagerTag = "feature_battery_style_pager",
+                    itemTagPrefix = "feature_battery_style"
+                )
+                FeatureSliderBlock(
+                    label = "Battery Indicator Size",
+                    valueText = "${(batterySizeScale * 100f).roundToInt()}%",
+                    value = batterySizeScale,
+                    onValueChange = { PanelPreferences.setBatteryIndicatorSizeScale(context, it) },
+                    valueRange = 0.65f..1.50f,
+                    sliderTestTag = "feature_battery_indicator_size_slider"
+                )
+            }
+        }
+
         FavoriteFeature.DESIGN_FROSTED_GLASS -> {
             val glassMode by PanelPreferences.glassBackdropMode.collectAsState()
             val containerBlurRadiusDp by PanelPreferences.containerBlurRadiusDp.collectAsState()

@@ -89,6 +89,7 @@ import com.example.data.TileShape
 import com.example.data.ClearAllFabPosition
 import com.example.data.ClearAllFabShape
 import com.example.data.ClearAllFabIcon
+import com.example.data.BatteryIndicatorStyle
 import com.example.ui.overlay.HeaderClockDisplay
 import com.example.ui.overlay.HeaderDateDisplay
 import com.example.ui.overlay.isAndroid16FrostedGlassSupported
@@ -155,6 +156,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Timer
@@ -6320,6 +6322,114 @@ fun QsDesignSection(
         }
     }
 
+    val batteryIndicatorDesignCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("battery_indicator_design_card", CustomizeCategory.QS_DESIGN, "Battery Indicator Style") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("battery_indicator_design_card")
+            ) {
+                val batteryStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                val batterySizeScale by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
+                val batterySizePercent = Math.round(batterySizeScale * 100f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BatteryFull,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Battery Indicator Style",
+                            description = "Choose from 44 classic, capsule, ring, and meter battery styles, and adjust indicator size.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    TabbedBatteryStyleChooser(
+                        selectedStyle = batteryStyle,
+                        onSelectStyle = { PanelPreferences.setBatteryIndicatorStyle(context, it) },
+                        tabTagPrefix = "battery_style_tab",
+                        pagerTag = "battery_style_pager",
+                        itemTagPrefix = "battery_style"
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Battery Indicator Size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (batterySizePercent != 100) {
+                                    ExpressiveTextButton(
+                                        onClick = { PanelPreferences.setBatteryIndicatorSizeScale(context, 1.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$batterySizePercent%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = batterySizeScale,
+                            onValueChange = { PanelPreferences.setBatteryIndicatorSizeScale(context, it) },
+                            valueRange = 0.65f..1.50f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("battery_indicator_size_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     val headerStatusBackgroundCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("header_status_background_card", CustomizeCategory.QS_DESIGN, "Header & Status Backgrounds") {
             SettingsCard(
@@ -7050,6 +7160,7 @@ fun QsDesignSection(
         "header_status_background_card" to headerStatusBackgroundCard,
         "header_clock_design_card" to headerClockDesignCard,
         "header_date_design_card" to headerDateDesignCard,
+        "battery_indicator_design_card" to batteryIndicatorDesignCard,
         "footer_icon_background_card" to footerIconBackgroundCard,
         "frosted_glass_panel_card" to frostedGlassCard,
         "container_transparency_card" to containerTransparencyCard,
@@ -7155,6 +7266,7 @@ fun QsDesignSection(
             "header_status_background_card",
             "header_clock_design_card",
             "header_date_design_card",
+            "battery_indicator_design_card",
             "footer_icon_background_card",
             "brightness_in_qqs_card" -> QsDesignSubPage.QQS
 
@@ -7209,6 +7321,7 @@ fun QsDesignSection(
         if (isVisibleUnpinned("header_status_background_card", null)) add(headerStatusBackgroundCard)
         if (isVisibleUnpinned("header_clock_design_card", null)) add(headerClockDesignCard)
         if (isVisibleUnpinned("header_date_design_card", null)) add(headerDateDesignCard)
+        if (isVisibleUnpinned("battery_indicator_design_card", null)) add(batteryIndicatorDesignCard)
         if (isVisibleUnpinned("footer_icon_background_card", null)) add(footerIconBackgroundCard)
         if (isVisibleUnpinned("brightness_in_qqs_card", null)) add(brightnessInQqsCard)
     }

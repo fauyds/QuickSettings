@@ -1051,6 +1051,11 @@ private fun getThemeQsTweaks(theme: SavedTheme): List<String> {
         val label = com.example.data.QsPageIndicatorStyle.fromId(piStyle).label
         tweaks.add("Indicator: $label")
     }
+    val batStyle = json.optString("battery_indicator_style", "default")
+    if (!batStyle.equals("default", ignoreCase = true)) {
+        val label = com.example.data.BatteryIndicatorStyle.fromId(batStyle).label
+        tweaks.add("Battery: $label")
+    }
     if (json.optBoolean("enable_qqs_complications_row", false)) {
         tweaks.add("2x1 Complications")
     }

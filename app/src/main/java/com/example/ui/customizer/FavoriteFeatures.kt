@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.BrightnessHigh
@@ -604,6 +605,14 @@ enum class FavoriteFeature(
         description = "Choose from 20 typographic, badge, compact, and journal date styles across categorized 2x2 tabs, adjust date size, and set distance from clock",
         icon = Icons.Default.CalendarToday,
         keywords = "date calendar day header style size scale distance spacing gap clock font tabs badge card editorial micro caps tabular numeric split pill outline iso mono slash stacked stamp underline ordinal week bar ribbon circle"
+    ),
+    DESIGN_BATTERY_STYLE(
+        id = "design_battery_style",
+        title = "Battery Indicator Style",
+        category = CustomizeCategory.QS_DESIGN,
+        description = "Choose from 44 classic, capsule, ring, and meter battery styles across categorized 2x2 tabs, and scale indicator size",
+        icon = Icons.Default.BatteryFull,
+        keywords = "battery indicator style 44 classic capsule pill ring donut orbit gauge squircle radar pie bar meter wave underline bracket charging percentage size scale ios vertical tube dual dot chip leaf split arc dashed semi double segmented slim landscape retro 4-cell upright fill cut tag paired frost hex 12-dot diamond led ruler wedge rails inside slant floating cap minimal text"
     ),
     DESIGN_FOOTER_ICON_BACKGROUNDS(
         id = "design_footer_icon_backgrounds",

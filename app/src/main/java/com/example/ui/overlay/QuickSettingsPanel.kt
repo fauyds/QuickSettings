@@ -1386,6 +1386,8 @@ fun OreoTopStatusBar(
     val showBatteryPercent = batteryPercentageLocation != com.example.data.BatteryPercentageLocation.HIDDEN
     val batteryBgEnabled by PanelPreferences.batteryBackgroundEnabled.collectAsState()
     val batteryBgCorner by PanelPreferences.batteryBackgroundCorner.collectAsState()
+    val batteryIndicatorStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
+    val batteryIndicatorSizeScale by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
     val clockBgEnabled by PanelPreferences.clockBackgroundEnabled.collectAsState()
     val clockBgCorner by PanelPreferences.clockBackgroundCorner.collectAsState()
     val carrierBgEnabled by PanelPreferences.carrierBackgroundEnabled.collectAsState()
@@ -1430,9 +1432,8 @@ fun OreoTopStatusBar(
         ) {
             if (showBatteryPercent) {
                 val batteryTextColor = if (batteryBgEnabled) badgeContentColor else textColor
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .pillSurfaceWithRim(
                             enabled = batteryBgEnabled,
@@ -1444,17 +1445,17 @@ fun OreoTopStatusBar(
                             if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier
                         )
                 ) {
-                    Text(
-                        text = "$batteryPercent %",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = batteryTextColor
-                    )
-                    Icon(
-                        imageVector = if (isBatteryCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                        contentDescription = "Battery",
-                        tint = batteryTextColor,
-                        modifier = Modifier.size(15.dp)
+                    BatteryIndicatorDisplay(
+                        percentage = batteryPercent,
+                        isCharging = isBatteryCharging,
+                        style = batteryIndicatorStyle,
+                        contentColor = batteryTextColor,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                        sizeScale = batteryIndicatorSizeScale,
+                        baseFontSize = 13.sp,
+                        iconFirst = false,
+                        useSpaceBeforePercent = true
                     )
                 }
             }
@@ -1733,11 +1734,12 @@ fun QsHeaderBar(
 
             // Battery Indicator in QQS Header
             if (batteryLoc == com.example.data.BatteryPercentageLocation.HEADER) {
+                val batteryIndicatorStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                val batteryIndicatorSizeScale by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                 val resolvedBatteryColor = if (batteryBgEnabled) badgeContentColor else headerTextColor
                 val chargingTint = if (batteryBgEnabled && badgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .pillSurfaceWithRim(
                             enabled = batteryBgEnabled,
@@ -1754,17 +1756,17 @@ fun QsHeaderBar(
                         )
                         .testTag("qqs_header_battery_indicator")
                 ) {
-                    Icon(
-                        imageVector = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                        contentDescription = "Battery ${batteryInfo.percentage}%",
-                        tint = if (batteryInfo.isCharging) chargingTint else if (batteryInfo.percentage <= 15) Color(0xFFFF5252) else resolvedBatteryColor,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "${batteryInfo.percentage}%",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = resolvedBatteryColor
+                    BatteryIndicatorDisplay(
+                        percentage = batteryInfo.percentage,
+                        isCharging = batteryInfo.isCharging,
+                        style = batteryIndicatorStyle,
+                        contentColor = resolvedBatteryColor,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                        chargingColor = chargingTint,
+                        sizeScale = batteryIndicatorSizeScale,
+                        baseFontSize = 11.sp,
+                        iconFirst = true
                     )
                 }
             }
@@ -5388,11 +5390,12 @@ fun MarshmallowTileEditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val batteryIndicatorStyleM by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                        val batteryIndicatorSizeScaleM by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                         val resolvedBatteryColor = if (batteryBgEnabled) badgeContentColor else headerTextColor
                         val batteryChargingTint = if (batteryBgEnabled && badgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .pillSurfaceWithRim(
                                     enabled = batteryBgEnabled,
@@ -5404,17 +5407,17 @@ fun MarshmallowTileEditorScreen(
                                     if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
                                 )
                         ) {
-                            Text(
-                                text = "${batteryInfo.percentage}%",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = resolvedBatteryColor
-                            )
-                            Icon(
-                                imageVector = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                                contentDescription = "Battery",
-                                tint = if (batteryInfo.isCharging) batteryChargingTint else resolvedBatteryColor,
-                                modifier = Modifier.size(16.dp)
+                            BatteryIndicatorDisplay(
+                                percentage = batteryInfo.percentage,
+                                isCharging = batteryInfo.isCharging,
+                                style = batteryIndicatorStyleM,
+                                contentColor = resolvedBatteryColor,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                chargingColor = batteryChargingTint,
+                                sizeScale = batteryIndicatorSizeScaleM,
+                                baseFontSize = 13.sp,
+                                iconFirst = false
                             )
                         }
                         IconButton(
@@ -8094,11 +8097,12 @@ fun UnifiedQsPanel(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
+                                        val batteryIndicatorStyleMm by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                                        val batteryIndicatorSizeScaleMm by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                                         val resolvedMmBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else headerTextColor
                                         val mmChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        Box(
+                                            contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .pillSurfaceWithRim(
                                                     enabled = batteryBgEnabled,
@@ -8110,19 +8114,18 @@ fun UnifiedQsPanel(
                                                     if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
                                                 )
                                         ) {
-                                            if (batteryPercentageLocation == BatteryPercentageLocation.HEADER || batteryPercentageLocation == BatteryPercentageLocation.QQS_RIGHT) {
-                                                Text(
-                                                    text = "${batteryInfo.percentage}%",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = resolvedMmBatteryColor
-                                                )
-                                            }
-                                            Icon(
-                                                imageVector = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                                                contentDescription = "Battery",
-                                                tint = if (batteryInfo.isCharging) mmChargingTint else resolvedMmBatteryColor,
-                                                modifier = Modifier.size(16.dp)
+                                            BatteryIndicatorDisplay(
+                                                percentage = batteryInfo.percentage,
+                                                isCharging = batteryInfo.isCharging,
+                                                style = batteryIndicatorStyleMm,
+                                                contentColor = resolvedMmBatteryColor,
+                                                accentColor = MaterialTheme.colorScheme.primary,
+                                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                chargingColor = mmChargingTint,
+                                                showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER || batteryPercentageLocation == BatteryPercentageLocation.QQS_RIGHT,
+                                                sizeScale = batteryIndicatorSizeScaleMm,
+                                                baseFontSize = 12.sp,
+                                                iconFirst = false
                                             )
                                         }
                                         if (settingsIconLocation == SettingsIconLocation.HEADER || settingsIconLocation == SettingsIconLocation.CARRIER_RIGHT) {
@@ -8236,11 +8239,12 @@ fun UnifiedQsPanel(
                                                     modifier = Modifier.size(15.dp)
                                                 )
                                             }
+                                            val batteryIndicatorStyleMmExp by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                                            val batteryIndicatorSizeScaleMmExp by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                                             val resolvedMmExpBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else headerTextColor
                                             val mmExpChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            Box(
+                                                contentAlignment = Alignment.Center,
                                                 modifier = Modifier
                                                     .pillSurfaceWithRim(
                                                         enabled = batteryBgEnabled,
@@ -8252,19 +8256,18 @@ fun UnifiedQsPanel(
                                                         if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
                                                     )
                                             ) {
-                                                if (batteryPercentageLocation == BatteryPercentageLocation.HEADER) {
-                                                    Text(
-                                                        text = "${batteryInfo.percentage}%",
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = resolvedMmExpBatteryColor
-                                                    )
-                                                }
-                                                Icon(
-                                                    imageVector = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                                                    contentDescription = "Battery",
-                                                    tint = if (batteryInfo.isCharging) mmExpChargingTint else resolvedMmExpBatteryColor,
-                                                    modifier = Modifier.size(16.dp)
+                                                BatteryIndicatorDisplay(
+                                                    percentage = batteryInfo.percentage,
+                                                    isCharging = batteryInfo.isCharging,
+                                                    style = batteryIndicatorStyleMmExp,
+                                                    contentColor = resolvedMmExpBatteryColor,
+                                                    accentColor = MaterialTheme.colorScheme.primary,
+                                                    onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                    chargingColor = mmExpChargingTint,
+                                                    showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER,
+                                                    sizeScale = batteryIndicatorSizeScaleMmExp,
+                                                    baseFontSize = 13.sp,
+                                                    iconFirst = false
                                                 )
                                             }
                                             IconButton(
@@ -9304,11 +9307,12 @@ fun UnifiedQsPanel(
                                 ) {
                                     val textColor = if (isDark) Color.LightGray.copy(alpha = 0.9f) else Color(0xFF333333)
                                     if (showQqsRightBattery) {
+                                        val batteryIndicatorStyleRight by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                                        val batteryIndicatorSizeScaleRight by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                                         val resolvedRightBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else textColor
                                         val rightChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        Box(
+                                            contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .pillSurfaceWithRim(
                                                     enabled = batteryBgEnabled,
@@ -9321,17 +9325,17 @@ fun UnifiedQsPanel(
                                                 )
                                                 .testTag("qqs_right_battery_indicator")
                                         ) {
-                                            Icon(
-                                                imageVector = if (batteryInfo.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                                                contentDescription = "Battery ${batteryInfo.percentage}%",
-                                                tint = if (batteryInfo.isCharging) rightChargingTint else if (batteryInfo.percentage <= 15) Color(0xFFFF5252) else resolvedRightBatteryColor,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = "${batteryInfo.percentage}%",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = resolvedRightBatteryColor
+                                            BatteryIndicatorDisplay(
+                                                percentage = batteryInfo.percentage,
+                                                isCharging = batteryInfo.isCharging,
+                                                style = batteryIndicatorStyleRight,
+                                                contentColor = resolvedRightBatteryColor,
+                                                accentColor = MaterialTheme.colorScheme.primary,
+                                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                chargingColor = rightChargingTint,
+                                                sizeScale = batteryIndicatorSizeScaleRight,
+                                                baseFontSize = 12.sp,
+                                                iconFirst = true
                                             )
                                         }
                                     }

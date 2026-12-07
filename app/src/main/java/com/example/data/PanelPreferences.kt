@@ -332,6 +332,77 @@ enum class HeaderDateStyle(
     }
 }
 
+enum class BatteryIndicatorCategory(val id: String, val label: String) {
+    CLASSIC("classic", "Classic"),
+    CAPSULES("capsules", "Capsules"),
+    RINGS("rings", "Rings"),
+    BARS("bars", "Meters");
+}
+
+enum class BatteryIndicatorStyle(
+    val id: String,
+    val label: String,
+    val description: String,
+    val category: BatteryIndicatorCategory
+) {
+    // CLASSIC (12 styles — Pages 1..3)
+    DEFAULT("default", "Classic", "Standard upright battery icon paired with percentage", BatteryIndicatorCategory.CLASSIC),
+    IOS_PILL("ios_pill", "Capsule Cell", "Rounded horizontal battery cell with positive cap and fill", BatteryIndicatorCategory.CLASSIC),
+    VERTICAL_TUBE("vertical_tube", "Vertical Cell", "Upright cylinder battery tube with liquid fill level", BatteryIndicatorCategory.CLASSIC),
+    SOLID_BLOCK("solid_block", "Solid Cell", "Wide filled battery block with percentage inside body", BatteryIndicatorCategory.CLASSIC),
+    HORIZONTAL_CELL("horizontal_cell", "Landscape", "Sleek landscape battery cell with separated percentage readout", BatteryIndicatorCategory.CLASSIC),
+    SEGMENTED_CELL("segmented_cell", "4-Cell", "Horizontal battery shell divided into 4 solid charge blocks", BatteryIndicatorCategory.CLASSIC),
+    RETRO_CELL("retro_cell", "Retro Cell", "Chamfered industrial battery frame with vertical tick fill", BatteryIndicatorCategory.CLASSIC),
+    VERTICAL_SPLIT("vertical_split", "Upright Dual", "Tall rounded upright cell with crisp two-tone fill and %", BatteryIndicatorCategory.CLASSIC),
+    ICON_INSIDE("icon_inside", "Inside Cell", "Upright classic battery icon displaying percentage inside body", BatteryIndicatorCategory.CLASSIC),
+    SLANT_CELL("slant_cell", "Slant Cell", "Forward-tilted horizontal battery shell with external %", BatteryIndicatorCategory.CLASSIC),
+    DETACHED_CAP("detached_cap", "Floating Cap", "Clean outlined cell with detached pill cap and percentage", BatteryIndicatorCategory.CLASSIC),
+    TEXT_ONLY("text_only", "Minimal Text", "Clean numeric battery percentage with subtle status accent", BatteryIndicatorCategory.CLASSIC),
+
+    // CAPSULES (12 styles — Pages 1..3)
+    SOLID_PILL("solid_pill", "Solid Pill", "Full Monet accent capsule housing battery icon and percent", BatteryIndicatorCategory.CAPSULES),
+    OUTLINE_CAPSULE("outline_capsule", "Outline Pill", "Crisp stroked capsule with battery glyph and percentage", BatteryIndicatorCategory.CAPSULES),
+    DUAL_BADGE("dual_badge", "Split Badge", "Docked Monet icon badge beside soft percent chip", BatteryIndicatorCategory.CAPSULES),
+    DOT_INDICATOR("dot_indicator", "Status Dot", "Expressive capsule with live battery status dot", BatteryIndicatorCategory.CAPSULES),
+    PERCENT_CHIP("percent_chip", "Ribbon Tag", "Tabular percent chip anchored by left Monet accent bar", BatteryIndicatorCategory.CAPSULES),
+    LEAF_BADGE("leaf_badge", "Leaf Badge", "Asymmetric 12dp/4dp Expressive badge with charge meter", BatteryIndicatorCategory.CAPSULES),
+    TERMINAL_BRACKET("terminal_bracket", "Terminal", "Monospace [ 85% ] bracket readout with charge accent", BatteryIndicatorCategory.CAPSULES),
+    SPLIT_VALUE("split_value", "Bold Split", "Heavy numeric readout paired with micro % and level bar", BatteryIndicatorCategory.CAPSULES),
+    PROGRESS_PILL("progress_pill", "Fill Pill", "Capsule whose horizontal fill matches current battery charge", BatteryIndicatorCategory.CAPSULES),
+    HEX_TAG("hex_tag", "Cut Tag", "Chamfered octagonal tag badge with mini charge stripe", BatteryIndicatorCategory.CAPSULES),
+    MICRO_PILLS("micro_pills", "Paired Pills", "Round icon orb paired beside crisp outlined percent chip", BatteryIndicatorCategory.CAPSULES),
+    GLASS_CHIP("glass_chip", "Frost Chip", "Translucent bordered chip with soft specular rim and %", BatteryIndicatorCategory.CAPSULES),
+
+    // RINGS (12 styles — Pages 1..3)
+    ARC_RING("arc_ring", "Circle Ring", "Circular progress arc surrounding crisp status readout", BatteryIndicatorCategory.RINGS),
+    DASHED_RING("dashed_ring", "Tick Ring", "10-step radial tick dial lighting up with charge level", BatteryIndicatorCategory.RINGS),
+    THICK_GAUGE("thick_gauge", "Bold Donut", "Thick rounded-cap Monet donut gauge beside percentage", BatteryIndicatorCategory.RINGS),
+    ORBIT_DIAL("orbit_dial", "Orbit Dial", "Thin orbital ring with glowing position dot at charge angle", BatteryIndicatorCategory.RINGS),
+    SEMI_ARC("semi_arc", "Speedo Arc", "240-degree open speedometer meter with bold percent", BatteryIndicatorCategory.RINGS),
+    EXPRESSIVE_PILL("expressive_pill", "M3 Pill", "Material 3 Expressive pill badge with dynamic asymmetrical corners", BatteryIndicatorCategory.RINGS),
+    DOUBLE_RING("double_ring", "Dual Ring", "Outer charge arc paired with inner contrasting status ring", BatteryIndicatorCategory.RINGS),
+    RADAR_PIE("radar_pie", "Pie Sector", "Radial filled pie disk reflecting remaining battery charge", BatteryIndicatorCategory.RINGS),
+    HEX_RING("hex_ring", "Hex Gauge", "Six-sided hexagonal perimeter progress trace around %", BatteryIndicatorCategory.RINGS),
+    CLOCK_DIAL("clock_dial", "12-Dot Dial", "Twelve-point circular dot ring lighting up with charge", BatteryIndicatorCategory.RINGS),
+    SPLIT_HALVES("split_halves", "Split Arcs", "Twin balanced upper and lower arcs around bold %", BatteryIndicatorCategory.RINGS),
+    DIAMOND_GAUGE("diamond_gauge", "Diamond", "Rotated diamond perimeter trace around numeric readout", BatteryIndicatorCategory.RINGS),
+
+    // BARS / METERS (8 styles — Pages 1..2)
+    SEGMENTED_BAR("segmented_bar", "5-Step Bars", "Five stepped vertical equalizer bars showing battery steps", BatteryIndicatorCategory.BARS),
+    HORIZONTAL_SLIM("horizontal_slim", "Slim Meter", "Compact pill meter track with smooth fill beside %", BatteryIndicatorCategory.BARS),
+    WAVE_BAR("wave_bar", "Wavy Meter", "Expressive undulating wave meter paired with percent", BatteryIndicatorCategory.BARS),
+    TEXT_UNDERLINE("text_underline", "Underbar", "Bold tabular numerals resting on two-tone charge bar", BatteryIndicatorCategory.BARS),
+    DOT_MATRIX("dot_matrix", "LED Dots", "Five circular LED dot nodes glowing to match battery level", BatteryIndicatorCategory.BARS),
+    STEPPED_RULER("stepped_ruler", "Tick Ruler", "Calibrated scale ticks filling horizontally beside %", BatteryIndicatorCategory.BARS),
+    SIGNAL_WEDGES("signal_wedges", "Wedge Ramp", "Sloped triangular wedge ramp meter paired with percent", BatteryIndicatorCategory.BARS),
+    DUAL_RAIL("dual_rail", "Dual Rails", "Symmetrical top and bottom progress rails framing %", BatteryIndicatorCategory.BARS);
+
+    companion object {
+        fun fromId(id: String?): BatteryIndicatorStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
 enum class BatteryPercentageLocation(val id: String, val label: String) {
     HEADER("header", "In Header"),
     QQS_RIGHT("qqs_right", "In QQS (Right)"),
@@ -753,6 +824,8 @@ object PanelPreferences {
     private const val KEY_CLOCK_BACKGROUND_CORNER = "clock_background_corner"
     private const val KEY_HEADER_CLOCK_STYLE = "header_clock_style"
     private const val KEY_HEADER_DATE_STYLE = "header_date_style"
+    private const val KEY_BATTERY_INDICATOR_STYLE = "battery_indicator_style"
+    private const val KEY_BATTERY_INDICATOR_SIZE_SCALE = "battery_indicator_size_scale"
     private const val KEY_HEADER_CLOCK_SIZE_SCALE = "header_clock_size_scale"
     private const val KEY_HEADER_DATE_SIZE_SCALE = "header_date_size_scale"
     private const val KEY_HEADER_ANALOG_SHOW_DIGITAL = "header_analog_show_digital"
@@ -815,6 +888,12 @@ object PanelPreferences {
 
     private val _headerDateStyle = MutableStateFlow(HeaderDateStyle.DEFAULT)
     val headerDateStyle: StateFlow<HeaderDateStyle> = _headerDateStyle.asStateFlow()
+
+    private val _batteryIndicatorStyle = MutableStateFlow(BatteryIndicatorStyle.DEFAULT)
+    val batteryIndicatorStyle: StateFlow<BatteryIndicatorStyle> = _batteryIndicatorStyle.asStateFlow()
+
+    private val _batteryIndicatorSizeScale = MutableStateFlow(1.0f)
+    val batteryIndicatorSizeScale: StateFlow<Float> = _batteryIndicatorSizeScale.asStateFlow()
 
     private val _headerClockSizeScale = MutableStateFlow(1.0f)
     val headerClockSizeScale: StateFlow<Float> = _headerClockSizeScale.asStateFlow()
@@ -2399,6 +2478,8 @@ object PanelPreferences {
         _clockBackgroundCorner.value = prefs.getFloat(KEY_CLOCK_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
         _headerClockStyle.value = HeaderClockStyle.fromId(getSafeString(prefs, KEY_HEADER_CLOCK_STYLE, HeaderClockStyle.DEFAULT.id))
         _headerDateStyle.value = HeaderDateStyle.fromId(getSafeString(prefs, KEY_HEADER_DATE_STYLE, HeaderDateStyle.DEFAULT.id))
+        _batteryIndicatorStyle.value = BatteryIndicatorStyle.fromId(getSafeString(prefs, KEY_BATTERY_INDICATOR_STYLE, BatteryIndicatorStyle.DEFAULT.id))
+        _batteryIndicatorSizeScale.value = prefs.getFloat(KEY_BATTERY_INDICATOR_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
         _headerClockSizeScale.value = prefs.getFloat(KEY_HEADER_CLOCK_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
         _headerDateSizeScale.value = prefs.getFloat(KEY_HEADER_DATE_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
         _headerAnalogShowDigital.value = prefs.getBoolean(KEY_HEADER_ANALOG_SHOW_DIGITAL, false)
@@ -3732,6 +3813,19 @@ object PanelPreferences {
         _headerDateStyle.value = style
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_HEADER_DATE_STYLE, style.id).apply()
+    }
+
+    fun setBatteryIndicatorStyle(context: Context, style: BatteryIndicatorStyle) {
+        _batteryIndicatorStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_BATTERY_INDICATOR_STYLE, style.id).apply()
+    }
+
+    fun setBatteryIndicatorSizeScale(context: Context, scale: Float) {
+        val clamped = Math.round(scale.coerceIn(0.65f, 1.50f) * 100f) / 100f
+        _batteryIndicatorSizeScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_BATTERY_INDICATOR_SIZE_SCALE, clamped).apply()
     }
 
     fun setHeaderClockSizeScale(context: Context, scale: Float) {
@@ -6520,6 +6614,8 @@ object PanelPreferences {
         KEY_CLOCK_BACKGROUND_CORNER,
         KEY_HEADER_CLOCK_STYLE,
         KEY_HEADER_DATE_STYLE,
+        KEY_BATTERY_INDICATOR_STYLE,
+        KEY_BATTERY_INDICATOR_SIZE_SCALE,
         KEY_HEADER_CLOCK_SIZE_SCALE,
         KEY_HEADER_DATE_SIZE_SCALE,
         KEY_HEADER_ANALOG_SHOW_DIGITAL,
@@ -6788,6 +6884,8 @@ object PanelPreferences {
         settingsJson.put(KEY_CLOCK_BACKGROUND_CORNER, _clockBackgroundCorner.value.toDouble())
         settingsJson.put(KEY_HEADER_CLOCK_STYLE, _headerClockStyle.value.id)
         settingsJson.put(KEY_HEADER_DATE_STYLE, _headerDateStyle.value.id)
+        settingsJson.put(KEY_BATTERY_INDICATOR_STYLE, _batteryIndicatorStyle.value.id)
+        settingsJson.put(KEY_BATTERY_INDICATOR_SIZE_SCALE, _batteryIndicatorSizeScale.value.toDouble())
         settingsJson.put(KEY_HEADER_CLOCK_SIZE_SCALE, _headerClockSizeScale.value.toDouble())
         settingsJson.put(KEY_HEADER_DATE_SIZE_SCALE, _headerDateSizeScale.value.toDouble())
         settingsJson.put(KEY_HEADER_ANALOG_SHOW_DIGITAL, _headerAnalogShowDigital.value)
