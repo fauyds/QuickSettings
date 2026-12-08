@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -281,6 +282,14 @@ enum class FavoriteFeature(
         description = "Show battery percentage in Header, QQS Right, or Hidden",
         icon = Icons.Default.BatteryStd,
         keywords = "battery level indicator percent header qqs"
+    ),
+    TWEAKS_INDICATOR_ICONS_POSITION(
+        id = "tweaks_indicator_icons_position",
+        title = "Indicator Icons Position",
+        category = CustomizeCategory.QS_TWEAKS,
+        description = "Choose where active status indicator icons (Bluetooth, Mobile Data, Hotspot, Ringer Mode, Wi-Fi) appear",
+        icon = Icons.Default.Wifi,
+        keywords = "indicator status icons bluetooth wifi hotspot mobile data ringer mode header battery position"
     ),
     TWEAKS_SETTINGS_ICON_LOCATION(
         id = "tweaks_settings_icon_location",
@@ -613,6 +622,14 @@ enum class FavoriteFeature(
         description = "Choose from 44 classic, capsule, ring, and meter battery styles across categorized 2x2 tabs, and scale indicator size",
         icon = Icons.Default.BatteryFull,
         keywords = "battery indicator style 44 classic capsule pill ring donut orbit gauge squircle radar pie bar meter wave underline bracket charging percentage size scale ios vertical tube dual dot chip leaf split arc dashed semi double segmented slim landscape retro 4-cell upright fill cut tag paired frost hex 12-dot diamond led ruler wedge rails inside slant floating cap minimal text"
+    ),
+    DESIGN_INDICATOR_ICONS_STYLE(
+        id = "design_indicator_icons_style",
+        title = "Indicator Icons Style & Distance",
+        category = CustomizeCategory.QS_DESIGN,
+        description = "Choose status indicator icon styling and adjust spacing distance from the battery indicator",
+        icon = Icons.Default.Wifi,
+        keywords = "indicator icons style outlined monet accent circle squircle chips dots underline color coded battery distance spacing gap"
     ),
     DESIGN_FOOTER_ICON_BACKGROUNDS(
         id = "design_footer_icon_backgrounds",

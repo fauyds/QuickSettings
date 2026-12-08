@@ -6430,6 +6430,113 @@ fun QsDesignSection(
         }
     }
 
+    val indicatorIconsDesignCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("indicator_icons_design_card", CustomizeCategory.QS_DESIGN, "Indicator Icons Style & Distance") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("indicator_icons_design_card")
+            ) {
+                val indicatorStyle by PanelPreferences.indicatorIconsStyle.collectAsState()
+                val distanceDp by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
+                val distanceInt = Math.round(distanceDp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Wifi,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Indicator Icons Style",
+                            description = "Choose a visual style for Bluetooth, Mobile Data, Hotspot, Ringer Mode, and Wi-Fi icons, and set their distance from the battery indicator.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    IndicatorIconsStyleChooser(
+                        selectedStyle = indicatorStyle,
+                        onSelectStyle = { PanelPreferences.setIndicatorIconsStyle(context, it) },
+                        itemTagPrefix = "indicator_icons_style"
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Battery Indicator & Indicator Icons Distance",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (distanceInt != 2) {
+                                    ExpressiveTextButton(
+                                        onClick = { PanelPreferences.setBatteryIndicatorIconsDistanceDp(context, 2.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$distanceInt dp",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = distanceDp,
+                            onValueChange = { PanelPreferences.setBatteryIndicatorIconsDistanceDp(context, Math.round(it).toFloat()) },
+                            valueRange = 0f..24f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("battery_indicator_icons_distance_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     val headerStatusBackgroundCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("header_status_background_card", CustomizeCategory.QS_DESIGN, "Header & Status Backgrounds") {
             SettingsCard(
@@ -6463,7 +6570,7 @@ fun QsDesignSection(
 
                         SettingsTitleDescription(
                             title = "Header & Status Backgrounds",
-                            description = "Toggle rounded backgrounds and corner radius separately for date, battery, clock, and carrier.",
+                            description = "Toggle rounded backgrounds and corner radius separately for date, battery, clock, carrier, and indicator icons.",
                             modifier = Modifier.weight(1f),
                             descriptionFontSize = 12.sp
                         )
@@ -6477,6 +6584,8 @@ fun QsDesignSection(
                     val clockBgCorner by PanelPreferences.clockBackgroundCorner.collectAsState()
                     val carrierBgEnabled by PanelPreferences.carrierBackgroundEnabled.collectAsState()
                     val carrierBgCorner by PanelPreferences.carrierBackgroundCorner.collectAsState()
+                    val indicatorBgEnabled by PanelPreferences.indicatorIconsBackgroundEnabled.collectAsState()
+                    val indicatorBgCorner by PanelPreferences.indicatorIconsBackgroundCorner.collectAsState()
 
                     // 1. Date Background & Corner
                     Row(
@@ -6715,6 +6824,68 @@ fun QsDesignSection(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("carrier_bg_corner_slider"),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                )
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // 5. Indicator Icons Background & Corner
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Indicator Icons Background",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Switch(
+                            checked = indicatorBgEnabled,
+                            onCheckedChange = { PanelPreferences.setIndicatorIconsBackgroundEnabled(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("indicator_icons_bg_toggle")
+                        )
+                    }
+                    AnimatedVisibility(visible = indicatorBgEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Indicator Icons Corner Radius",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${indicatorBgCorner.toInt()} dp",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = indicatorBgCorner,
+                                onValueChange = { PanelPreferences.setIndicatorIconsBackgroundCorner(context, Math.round(it).toFloat()) },
+                                valueRange = 0f..24f,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("indicator_icons_bg_corner_slider"),
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -7161,6 +7332,7 @@ fun QsDesignSection(
         "header_clock_design_card" to headerClockDesignCard,
         "header_date_design_card" to headerDateDesignCard,
         "battery_indicator_design_card" to batteryIndicatorDesignCard,
+        "indicator_icons_design_card" to indicatorIconsDesignCard,
         "footer_icon_background_card" to footerIconBackgroundCard,
         "frosted_glass_panel_card" to frostedGlassCard,
         "container_transparency_card" to containerTransparencyCard,
@@ -7223,7 +7395,8 @@ fun QsDesignSection(
                 "clear_all_fab_card",
                 "custom_header_monet_gradient_card",
                 "solid_monet_surface_card",
-                "element_colors_preference_card"
+                "element_colors_preference_card",
+                "indicator_icons_design_card"
             )
             if (!enableLegacyTileShapes) {
                 list.add("tile_shape_selection_card")
@@ -7267,6 +7440,7 @@ fun QsDesignSection(
             "header_clock_design_card",
             "header_date_design_card",
             "battery_indicator_design_card",
+            "indicator_icons_design_card",
             "footer_icon_background_card",
             "brightness_in_qqs_card" -> QsDesignSubPage.QQS
 
@@ -7322,6 +7496,7 @@ fun QsDesignSection(
         if (isVisibleUnpinned("header_clock_design_card", null)) add(headerClockDesignCard)
         if (isVisibleUnpinned("header_date_design_card", null)) add(headerDateDesignCard)
         if (isVisibleUnpinned("battery_indicator_design_card", null)) add(batteryIndicatorDesignCard)
+        if (isVisibleUnpinned("indicator_icons_design_card", null)) add(indicatorIconsDesignCard)
         if (isVisibleUnpinned("footer_icon_background_card", null)) add(footerIconBackgroundCard)
         if (isVisibleUnpinned("brightness_in_qqs_card", null)) add(brightnessInQqsCard)
     }

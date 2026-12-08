@@ -86,6 +86,7 @@ import com.example.data.GlassBackdropMode
 import com.example.data.HeaderClockStyle
 import com.example.data.HeaderDateStyle
 import com.example.data.HeadsUpAction
+import com.example.data.IndicatorIconsPosition
 import com.example.data.MediaNotificationStyle
 import com.example.data.PanelPreferences
 import com.example.data.ProgressBarStyle
@@ -1450,6 +1451,8 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             val clockCorner by PanelPreferences.clockBackgroundCorner.collectAsState()
             val carrierBg by PanelPreferences.carrierBackgroundEnabled.collectAsState()
             val carrierCorner by PanelPreferences.carrierBackgroundCorner.collectAsState()
+            val indicatorBg by PanelPreferences.indicatorIconsBackgroundEnabled.collectAsState()
+            val indicatorCorner by PanelPreferences.indicatorIconsBackgroundCorner.collectAsState()
 
             Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FeatureSwitchRow("Date Pill Background", dateBg, { PanelPreferences.setDateBackgroundEnabled(context, it) })
@@ -1467,6 +1470,10 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                 FeatureSwitchRow("Carrier Pill Background", carrierBg, { PanelPreferences.setCarrierBackgroundEnabled(context, it) })
                 if (carrierBg) {
                     FeatureSliderBlock("Carrier Pill Corner", "${carrierCorner.roundToInt()} dp", carrierCorner, { PanelPreferences.setCarrierBackgroundCorner(context, it) }, 0f..24f)
+                }
+                FeatureSwitchRow("Indicator Icons Background", indicatorBg, { PanelPreferences.setIndicatorIconsBackgroundEnabled(context, it) })
+                if (indicatorBg) {
+                    FeatureSliderBlock("Indicator Icons Corner", "${indicatorCorner.roundToInt()} dp", indicatorCorner, { PanelPreferences.setIndicatorIconsBackgroundCorner(context, it) }, 0f..24f)
                 }
             }
         }
@@ -1566,6 +1573,29 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     onValueChange = { PanelPreferences.setBatteryIndicatorSizeScale(context, it) },
                     valueRange = 0.65f..1.50f,
                     sliderTestTag = "feature_battery_indicator_size_slider"
+                )
+            }
+        }
+
+        FavoriteFeature.DESIGN_INDICATOR_ICONS_STYLE -> {
+            val indicatorStyle by PanelPreferences.indicatorIconsStyle.collectAsState()
+            val distanceDp by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IndicatorIconsStyleChooser(
+                    selectedStyle = indicatorStyle,
+                    onSelectStyle = { PanelPreferences.setIndicatorIconsStyle(context, it) },
+                    itemTagPrefix = "feature_indicator_icons_style"
+                )
+                FeatureSliderBlock(
+                    label = "Battery Indicator & Indicator Icons Distance",
+                    valueText = "${distanceDp.roundToInt()} dp",
+                    value = distanceDp,
+                    onValueChange = { PanelPreferences.setBatteryIndicatorIconsDistanceDp(context, it) },
+                    valueRange = 0f..24f,
+                    sliderTestTag = "feature_battery_indicator_icons_distance_slider"
                 )
             }
         }
@@ -1840,6 +1870,20 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
                 onSelect = { PanelPreferences.setBatteryPercentageLocation(context, it) },
                 modifier = modifier,
                 testTagPrefix = "feature_battery_pos_",
+                itemId = { it.id }
+            )
+        }
+
+        FavoriteFeature.TWEAKS_INDICATOR_ICONS_POSITION -> {
+            val position by PanelPreferences.indicatorIconsPosition.collectAsState()
+            FeatureSegmentedChooser(
+                title = "Indicator Icons Placement",
+                items = IndicatorIconsPosition.entries,
+                selectedItem = position,
+                itemLabel = { it.label },
+                onSelect = { PanelPreferences.setIndicatorIconsPosition(context, it) },
+                modifier = modifier,
+                testTagPrefix = "feature_indicator_icons_pos_",
                 itemId = { it.id }
             )
         }

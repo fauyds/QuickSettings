@@ -352,11 +352,11 @@ enum class BatteryIndicatorStyle(
     SOLID_BLOCK("solid_block", "Solid Cell", "Wide filled battery block with percentage inside body", BatteryIndicatorCategory.CLASSIC),
     HORIZONTAL_CELL("horizontal_cell", "Landscape", "Sleek landscape battery cell with separated percentage readout", BatteryIndicatorCategory.CLASSIC),
     SEGMENTED_CELL("segmented_cell", "4-Cell", "Horizontal battery shell divided into 4 solid charge blocks", BatteryIndicatorCategory.CLASSIC),
-    RETRO_CELL("retro_cell", "Retro Cell", "Chamfered industrial battery frame with vertical tick fill", BatteryIndicatorCategory.CLASSIC),
+    RETRO_CELL("retro_cell", "Retro Cell", "Chamfered industrial battery cell with vertical tick fill", BatteryIndicatorCategory.CLASSIC),
     VERTICAL_SPLIT("vertical_split", "Upright Dual", "Tall rounded upright cell with crisp two-tone fill and %", BatteryIndicatorCategory.CLASSIC),
     ICON_INSIDE("icon_inside", "Inside Cell", "Upright classic battery icon displaying percentage inside body", BatteryIndicatorCategory.CLASSIC),
     SLANT_CELL("slant_cell", "Slant Cell", "Forward-tilted horizontal battery shell with external %", BatteryIndicatorCategory.CLASSIC),
-    DETACHED_CAP("detached_cap", "Floating Cap", "Clean outlined cell with detached pill cap and percentage", BatteryIndicatorCategory.CLASSIC),
+    DETACHED_CAP("detached_cap", "Floating Cap", "Clean rounded cell with detached pill cap and percentage", BatteryIndicatorCategory.CLASSIC),
     TEXT_ONLY("text_only", "Minimal Text", "Clean numeric battery percentage with subtle status accent", BatteryIndicatorCategory.CLASSIC),
 
     // CAPSULES (12 styles — Pages 1..3)
@@ -411,6 +411,36 @@ enum class BatteryPercentageLocation(val id: String, val label: String) {
     companion object {
         fun fromId(id: String?): BatteryPercentageLocation =
             entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: HEADER
+    }
+}
+
+enum class IndicatorIconsPosition(val id: String, val label: String) {
+    ABOVE_BATTERY("above_battery", "Above Battery"),
+    UNDER_BATTERY("under_battery", "Under the battery indicator"),
+    BESIDE_BATTERY("beside_battery", "Beside Battery"),
+    HEADER_LEFT("header_left", "Header Left"),
+    QQS_PANEL("qqs_panel", "In QQS (Right)"),
+    HIDDEN("hidden", "Hidden");
+
+    companion object {
+        fun fromId(id: String?): IndicatorIconsPosition =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ABOVE_BATTERY
+    }
+}
+
+enum class IndicatorIconsStyle(val id: String, val label: String) {
+    DEFAULT("default", "Default"),
+    OUTLINED("outlined", "Outlined"),
+    MONET_ACCENT("monet_accent", "Monet Accent"),
+    CIRCLE_CHIPS("circle_chips", "Circle Chips"),
+    SQUIRCLE_CHIPS("squircle_chips", "Squircle Chips"),
+    ACCENT_DOTS("accent_dots", "Accent Dots"),
+    UNDERLINE_BAR("underline_bar", "Underline"),
+    COLOR_CODED("color_coded", "Color Coded");
+
+    companion object {
+        fun fromId(id: String?): IndicatorIconsStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
     }
 }
 
@@ -615,6 +645,7 @@ object PanelPreferences {
     private const val KEY_EDIT_BUTTON_POSITION = "edit_button_position"
     private const val KEY_SHOW_DATE_IN_QQS_HEADER = "show_date_in_qqs_header"
     private const val KEY_DATE_POSITION = "date_position"
+    private const val KEY_INDICATOR_ICONS_POSITION = "indicator_icons_position"
     private const val KEY_TILE_SHAPE = "tile_shape"
     private const val KEY_ENABLED_TILE_SHAPE = "enabled_tile_shape"
     private const val KEY_DISABLED_TILE_SHAPE = "disabled_tile_shape"
@@ -832,6 +863,10 @@ object PanelPreferences {
     private const val KEY_HEADER_CLOCK_DATE_SPACING_DP = "header_clock_date_spacing_dp"
     private const val KEY_CARRIER_BACKGROUND_ENABLED = "carrier_background_enabled"
     private const val KEY_CARRIER_BACKGROUND_CORNER = "carrier_background_corner"
+    private const val KEY_INDICATOR_ICONS_BACKGROUND_ENABLED = "indicator_icons_background_enabled"
+    private const val KEY_INDICATOR_ICONS_BACKGROUND_CORNER = "indicator_icons_background_corner"
+    private const val KEY_INDICATOR_ICONS_STYLE = "indicator_icons_style"
+    private const val KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP = "battery_indicator_icons_distance_dp"
     private const val KEY_QS_PAGE_INDICATOR_STYLE = "qs_page_indicator_style"
     private const val KEY_PI_ACTIVE_LINE_THICKNESS = "pi_active_line_thickness"
     private const val KEY_PI_INACTIVE_LINE_THICKNESS = "pi_inactive_line_thickness"
@@ -912,6 +947,18 @@ object PanelPreferences {
 
     private val _carrierBackgroundCorner = MutableStateFlow(10.0f)
     val carrierBackgroundCorner: StateFlow<Float> = _carrierBackgroundCorner.asStateFlow()
+
+    private val _indicatorIconsBackgroundEnabled = MutableStateFlow(false)
+    val indicatorIconsBackgroundEnabled: StateFlow<Boolean> = _indicatorIconsBackgroundEnabled.asStateFlow()
+
+    private val _indicatorIconsBackgroundCorner = MutableStateFlow(10.0f)
+    val indicatorIconsBackgroundCorner: StateFlow<Float> = _indicatorIconsBackgroundCorner.asStateFlow()
+
+    private val _indicatorIconsStyle = MutableStateFlow(IndicatorIconsStyle.DEFAULT)
+    val indicatorIconsStyle: StateFlow<IndicatorIconsStyle> = _indicatorIconsStyle.asStateFlow()
+
+    private val _batteryIndicatorIconsDistanceDp = MutableStateFlow(2.0f)
+    val batteryIndicatorIconsDistanceDp: StateFlow<Float> = _batteryIndicatorIconsDistanceDp.asStateFlow()
 
     private val _qsPageIndicatorStyle = MutableStateFlow(QsPageIndicatorStyle.DOTS)
     val qsPageIndicatorStyle: StateFlow<QsPageIndicatorStyle> = _qsPageIndicatorStyle.asStateFlow()
@@ -1043,6 +1090,19 @@ object PanelPreferences {
         _clockBackgroundCorner.value = clamped
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putFloat(KEY_CLOCK_BACKGROUND_CORNER, clamped).apply()
+    }
+
+    fun setIndicatorIconsBackgroundEnabled(context: Context, enabled: Boolean) {
+        _indicatorIconsBackgroundEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_INDICATOR_ICONS_BACKGROUND_ENABLED, enabled).apply()
+    }
+
+    fun setIndicatorIconsBackgroundCorner(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 24f)
+        _indicatorIconsBackgroundCorner.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_INDICATOR_ICONS_BACKGROUND_CORNER, clamped).apply()
     }
 
     fun setCarrierBackgroundEnabled(context: Context, enabled: Boolean) {
@@ -2088,6 +2148,9 @@ object PanelPreferences {
     private val _batteryPercentageLocation = MutableStateFlow(BatteryPercentageLocation.HEADER)
     val batteryPercentageLocation: StateFlow<BatteryPercentageLocation> = _batteryPercentageLocation.asStateFlow()
 
+    private val _indicatorIconsPosition = MutableStateFlow(IndicatorIconsPosition.ABOVE_BATTERY)
+    val indicatorIconsPosition: StateFlow<IndicatorIconsPosition> = _indicatorIconsPosition.asStateFlow()
+
     private val _settingsIconLocation = MutableStateFlow(SettingsIconLocation.EXPANDED_QS)
     val settingsIconLocation: StateFlow<SettingsIconLocation> = _settingsIconLocation.asStateFlow()
 
@@ -2390,6 +2453,9 @@ object PanelPreferences {
         val savedBatteryLoc = prefs.getString("battery_percentage_location", BatteryPercentageLocation.HEADER.id)
         _batteryPercentageLocation.value = BatteryPercentageLocation.fromId(savedBatteryLoc)
 
+        val savedIndicatorIconsPos = prefs.getString(KEY_INDICATOR_ICONS_POSITION, IndicatorIconsPosition.ABOVE_BATTERY.id)
+        _indicatorIconsPosition.value = IndicatorIconsPosition.fromId(savedIndicatorIconsPos)
+
         val savedSettingsLoc = prefs.getString("settings_icon_location", SettingsIconLocation.EXPANDED_QS.id)
         _settingsIconLocation.value = SettingsIconLocation.fromId(savedSettingsLoc)
 
@@ -2486,6 +2552,10 @@ object PanelPreferences {
         _headerClockDateSpacingDp.value = Math.round(prefs.getFloat(KEY_HEADER_CLOCK_DATE_SPACING_DP, 4.0f).coerceIn(0f, 32f)).toFloat()
         _carrierBackgroundEnabled.value = prefs.getBoolean(KEY_CARRIER_BACKGROUND_ENABLED, false)
         _carrierBackgroundCorner.value = prefs.getFloat(KEY_CARRIER_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _indicatorIconsBackgroundEnabled.value = prefs.getBoolean(KEY_INDICATOR_ICONS_BACKGROUND_ENABLED, false)
+        _indicatorIconsBackgroundCorner.value = prefs.getFloat(KEY_INDICATOR_ICONS_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _indicatorIconsStyle.value = IndicatorIconsStyle.fromId(getSafeString(prefs, KEY_INDICATOR_ICONS_STYLE, IndicatorIconsStyle.DEFAULT.id))
+        _batteryIndicatorIconsDistanceDp.value = Math.round(prefs.getFloat(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, 2.0f).coerceIn(0f, 24f)).toFloat()
         _qsPageIndicatorStyle.value = QsPageIndicatorStyle.fromId(prefs.getString(KEY_QS_PAGE_INDICATOR_STYLE, null))
         _piActiveLineThickness.value = prefs.getFloat(KEY_PI_ACTIVE_LINE_THICKNESS, 4.0f).coerceIn(1f, 10f)
         _piInactiveLineThickness.value = prefs.getFloat(KEY_PI_INACTIVE_LINE_THICKNESS, 3.0f).coerceIn(1f, 10f)
@@ -3859,6 +3929,25 @@ object PanelPreferences {
         _batteryPercentageLocation.value = location
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString("battery_percentage_location", location.id).apply()
+    }
+
+    fun setIndicatorIconsPosition(context: Context, position: IndicatorIconsPosition) {
+        _indicatorIconsPosition.value = position
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_INDICATOR_ICONS_POSITION, position.id).apply()
+    }
+
+    fun setIndicatorIconsStyle(context: Context, style: IndicatorIconsStyle) {
+        _indicatorIconsStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_INDICATOR_ICONS_STYLE, style.id).apply()
+    }
+
+    fun setBatteryIndicatorIconsDistanceDp(context: Context, distanceDp: Float) {
+        val clamped = Math.round(distanceDp.coerceIn(0f, 24f)).toFloat()
+        _batteryIndicatorIconsDistanceDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, clamped).apply()
     }
 
     fun setSettingsIconLocation(context: Context, location: SettingsIconLocation) {
@@ -6622,6 +6711,10 @@ object PanelPreferences {
         KEY_HEADER_CLOCK_DATE_SPACING_DP,
         KEY_CARRIER_BACKGROUND_ENABLED,
         KEY_CARRIER_BACKGROUND_CORNER,
+        KEY_INDICATOR_ICONS_BACKGROUND_ENABLED,
+        KEY_INDICATOR_ICONS_BACKGROUND_CORNER,
+        KEY_INDICATOR_ICONS_STYLE,
+        KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP,
         // Page Indicator Style & Geometry
         KEY_QS_PAGE_INDICATOR_STYLE,
         KEY_PI_ACTIVE_LINE_THICKNESS,
@@ -6638,6 +6731,7 @@ object PanelPreferences {
         KEY_EDIT_BUTTON_POSITION,
         KEY_MOVE_COLLAPSE_TO_QQS_FOOTER,
         "battery_percentage_location",
+        KEY_INDICATOR_ICONS_POSITION,
         "settings_icon_location",
         KEY_HIDE_QQS_DRAG_HANDLE,
         KEY_HIDE_QQS_EMPTY_NOTIF_LABELS,
@@ -6892,6 +6986,10 @@ object PanelPreferences {
         settingsJson.put(KEY_HEADER_CLOCK_DATE_SPACING_DP, _headerClockDateSpacingDp.value.toDouble())
         settingsJson.put(KEY_CARRIER_BACKGROUND_ENABLED, _carrierBackgroundEnabled.value)
         settingsJson.put(KEY_CARRIER_BACKGROUND_CORNER, _carrierBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_INDICATOR_ICONS_BACKGROUND_ENABLED, _indicatorIconsBackgroundEnabled.value)
+        settingsJson.put(KEY_INDICATOR_ICONS_BACKGROUND_CORNER, _indicatorIconsBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_INDICATOR_ICONS_STYLE, _indicatorIconsStyle.value.id)
+        settingsJson.put(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, _batteryIndicatorIconsDistanceDp.value.toDouble())
 
         // Page Indicator Style & Geometry
         settingsJson.put(KEY_QS_PAGE_INDICATOR_STYLE, _qsPageIndicatorStyle.value.id)
@@ -6910,6 +7008,7 @@ object PanelPreferences {
         settingsJson.put(KEY_EDIT_BUTTON_POSITION, _editButtonPosition.value.id)
         settingsJson.put(KEY_MOVE_COLLAPSE_TO_QQS_FOOTER, _moveCollapseToQqsFooter.value)
         settingsJson.put("battery_percentage_location", _batteryPercentageLocation.value.id)
+        settingsJson.put(KEY_INDICATOR_ICONS_POSITION, _indicatorIconsPosition.value.id)
         settingsJson.put("settings_icon_location", _settingsIconLocation.value.id)
         settingsJson.put(KEY_HIDE_QQS_DRAG_HANDLE, _hideQqsDragHandle.value)
         settingsJson.put(KEY_HIDE_QQS_EMPTY_NOTIF_LABELS, _hideQqsEmptyNotifLabels.value)

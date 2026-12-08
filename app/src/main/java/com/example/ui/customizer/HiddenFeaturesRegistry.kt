@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -169,6 +170,7 @@ object HiddenFeatureCatalog {
         "header_clock_design_card" to CardMeta("Header Clock Style", CustomizeCategory.QS_DESIGN, Icons.Default.Timer, FavoriteFeature.DESIGN_HEADER_CLOCK.id),
         "header_date_design_card" to CardMeta("Header Date Style", CustomizeCategory.QS_DESIGN, Icons.Default.CalendarToday, FavoriteFeature.DESIGN_HEADER_DATE.id),
         "battery_indicator_design_card" to CardMeta("Battery Indicator Style", CustomizeCategory.QS_DESIGN, Icons.Default.BatteryFull, FavoriteFeature.DESIGN_BATTERY_STYLE.id),
+        "indicator_icons_design_card" to CardMeta("Indicator Icons Style & Distance", CustomizeCategory.QS_DESIGN, Icons.Default.Wifi, FavoriteFeature.DESIGN_INDICATOR_ICONS_STYLE.id),
         "footer_icon_background_card" to CardMeta("Footer Icon Backgrounds", CustomizeCategory.QS_DESIGN, Icons.Default.CropSquare, FavoriteFeature.DESIGN_FOOTER_ICON_BACKGROUNDS.id),
         "frosted_glass_panel_card" to CardMeta("Glass Backdrop Effect", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_FROSTED_GLASS.id),
         "container_transparency_card" to CardMeta("QS & Notification Transparency", CustomizeCategory.QS_DESIGN, Icons.Default.Layers, FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY.id),
@@ -189,6 +191,7 @@ object HiddenFeatureCatalog {
         "edit_pencil_location_card" to CardMeta("Edit Pencil Icon Location", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_EDIT_POSITION.id),
         "move_collapse_to_qqs_footer_card" to CardMeta("Collapse Button in QQS Footer", CustomizeCategory.QS_TWEAKS, Icons.Default.UnfoldLess, FavoriteFeature.TWEAKS_COLLAPSE_QQS_FOOTER.id),
         "battery_percentage_location_card" to CardMeta("Battery Percentage Location", CustomizeCategory.QS_TWEAKS, Icons.Default.BatteryStd, FavoriteFeature.TWEAKS_BATTERY_PERCENT_LOCATION.id),
+        "indicator_icons_position_card" to CardMeta("Indicator Icons Position", CustomizeCategory.QS_TWEAKS, Icons.Default.Wifi, FavoriteFeature.TWEAKS_INDICATOR_ICONS_POSITION.id),
         "settings_icon_location_card" to CardMeta("Settings Icon Location", CustomizeCategory.QS_TWEAKS, Icons.Default.Settings, FavoriteFeature.TWEAKS_SETTINGS_ICON_LOCATION.id),
         "qs_tile_font_size_card" to CardMeta("Tile Label & Subtitle Font Size", CustomizeCategory.QS_TWEAKS, Icons.Default.FormatSize, FavoriteFeature.TWEAKS_FONT_SIZES.id),
         "hide_date_in_expanded_card" to CardMeta("Hide Date in Expanded QS", CustomizeCategory.QS_TWEAKS, Icons.Default.EventBusy, FavoriteFeature.TWEAKS_HIDE_DATE.id),

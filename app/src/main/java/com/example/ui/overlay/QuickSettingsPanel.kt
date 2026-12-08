@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
@@ -57,6 +58,8 @@ import com.example.data.HeaderDateStyle
 import com.example.data.ProgressBarStyle
 import com.example.data.QsPageIndicatorStyle
 import com.example.data.BatteryPercentageLocation
+import com.example.data.IndicatorIconsPosition
+import com.example.data.IndicatorIconsStyle
 import com.example.data.SettingsIconLocation
 import android.content.Intent
 import android.graphics.drawable.Drawable
@@ -190,9 +193,14 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PhoneIphone
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.MoreVert
@@ -989,7 +997,8 @@ fun QuickSettingsPanel(
                                         onStageChange(QsExpansionStage.FULL_QS)
                                     }
                                 },
-                                unreadNotificationCount = notifications.size
+                                unreadNotificationCount = notifications.size,
+                                tiles = tiles
                             )
                         }
                     }
@@ -1373,17 +1382,298 @@ fun QsPageIndicator(
     }
 }
 
+data class HeaderActiveIndicators(
+    val bluetooth: Boolean = false,
+    val mobileData: Boolean = false,
+    val hotspot: Boolean = false,
+    val ringerMode: Boolean = false,
+    val wifi: Boolean = false
+) {
+    val anyActive: Boolean
+        get() = bluetooth || mobileData || hotspot || ringerMode || wifi
+}
+
+@Composable
+fun rememberHeaderActiveIndicators(tiles: List<QsTileModel>): HeaderActiveIndicators {
+    val hiddenTileIds by PanelPreferences.hiddenTileIds.collectAsState()
+    return remember(tiles, hiddenTileIds) {
+        val visibleActiveIds = tiles.asSequence()
+            .filter { tile ->
+                tile.isVisible &&
+                tile.state == TileState.ACTIVE &&
+                tile.id !in hiddenTileIds &&
+                (if (tile.id == "sound_profile") "sound_mode" !in hiddenTileIds && "volume" !in hiddenTileIds else true)
+            }
+            .map { it.id }
+            .toSet()
+
+        HeaderActiveIndicators(
+            bluetooth = "bluetooth" in visibleActiveIds,
+            mobileData = "cellular" in visibleActiveIds || "mobile_data" in visibleActiveIds,
+            hotspot = "hotspot" in visibleActiveIds,
+            ringerMode = "sound_profile" in visibleActiveIds || "sound_mode" in visibleActiveIds || "ringer_mode" in visibleActiveIds,
+            wifi = "wifi" in visibleActiveIds
+        )
+    }
+}
+
+@Composable
+fun HeaderStatusIndicatorIcons(
+    indicators: HeaderActiveIndicators,
+    tint: Color,
+    iconSize: androidx.compose.ui.unit.Dp = 14.dp,
+    spacing: androidx.compose.ui.unit.Dp = 5.dp,
+    styleOverride: IndicatorIconsStyle? = null,
+    accentColorOverride: Color? = null,
+    onAccentColorOverride: Color? = null,
+    backgroundEnabledOverride: Boolean? = null,
+    modifier: Modifier = Modifier
+) {
+    if (!indicators.anyActive) return
+    val isDark = LocalIsDarkTheme.current
+    val indicatorBgEnabledPref by PanelPreferences.indicatorIconsBackgroundEnabled.collectAsState()
+    val indicatorBgEnabled = backgroundEnabledOverride ?: indicatorBgEnabledPref
+    val indicatorBgCorner by PanelPreferences.indicatorIconsBackgroundCorner.collectAsState()
+    val indicatorStylePref by PanelPreferences.indicatorIconsStyle.collectAsState()
+    val indicatorStyle = styleOverride ?: indicatorStylePref
+    val enablePanelTopRim by PanelPreferences.enablePanelTopRim.collectAsState()
+    val badgeBgColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
+    val badgeContentColor = if (badgeBgColor.luminance() > 0.5f) Color(0xFF1F1F1F) else Color.White
+    val resolvedTint = if (indicatorBgEnabled) badgeContentColor else tint
+    val resolvedAccent = accentColorOverride ?: MaterialTheme.colorScheme.primary
+    val useBrightColors = resolvedTint.luminance() > 0.5f
+
+    Row(
+        modifier = modifier
+            .pillSurfaceWithRim(
+                enabled = indicatorBgEnabled,
+                shape = RoundedCornerShape(indicatorBgCorner.dp),
+                backgroundColor = badgeBgColor,
+                topRimEnabled = enablePanelTopRim
+            )
+            .then(
+                if (indicatorBgEnabled) Modifier.padding(horizontal = 7.dp, vertical = 3.dp) else Modifier
+            )
+            .testTag("header_status_indicator_icons"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing)
+    ) {
+        if (indicators.bluetooth) {
+            StyledHeaderIndicatorIcon(
+                filledIcon = Icons.Default.Bluetooth,
+                outlinedIcon = Icons.Outlined.Bluetooth,
+                contentDescription = "Bluetooth",
+                style = indicatorStyle,
+                tint = resolvedTint,
+                accentColor = resolvedAccent,
+                semanticColor = if (useBrightColors) Color(0xFF64B5F6) else Color(0xFF1565C0),
+                iconSize = iconSize,
+                testTag = "header_indicator_bluetooth"
+            )
+        }
+        if (indicators.mobileData) {
+            StyledHeaderIndicatorIcon(
+                filledIcon = Icons.Default.SignalCellularAlt,
+                outlinedIcon = Icons.Outlined.SignalCellularAlt,
+                contentDescription = "Mobile Data",
+                style = indicatorStyle,
+                tint = resolvedTint,
+                accentColor = resolvedAccent,
+                semanticColor = if (useBrightColors) Color(0xFF4DB6AC) else Color(0xFF00695C),
+                iconSize = iconSize,
+                testTag = "header_indicator_mobile_data"
+            )
+        }
+        if (indicators.hotspot) {
+            StyledHeaderIndicatorIcon(
+                filledIcon = Icons.Default.WifiTethering,
+                outlinedIcon = Icons.Outlined.WifiTethering,
+                contentDescription = "Hotspot",
+                style = indicatorStyle,
+                tint = resolvedTint,
+                accentColor = resolvedAccent,
+                semanticColor = if (useBrightColors) Color(0xFFFFB74D) else Color(0xFFE65100),
+                iconSize = iconSize,
+                testTag = "header_indicator_hotspot"
+            )
+        }
+        if (indicators.ringerMode) {
+            StyledHeaderIndicatorIcon(
+                filledIcon = Icons.Default.VolumeUp,
+                outlinedIcon = Icons.Outlined.VolumeUp,
+                contentDescription = "Ringer Mode",
+                style = indicatorStyle,
+                tint = resolvedTint,
+                accentColor = resolvedAccent,
+                semanticColor = if (useBrightColors) Color(0xFFCE93D8) else Color(0xFF7B1FA2),
+                iconSize = iconSize,
+                testTag = "header_indicator_ringer_mode"
+            )
+        }
+        if (indicators.wifi) {
+            StyledHeaderIndicatorIcon(
+                filledIcon = Icons.Default.Wifi,
+                outlinedIcon = Icons.Outlined.Wifi,
+                contentDescription = "Wi-Fi",
+                style = indicatorStyle,
+                tint = resolvedTint,
+                accentColor = resolvedAccent,
+                semanticColor = if (useBrightColors) Color(0xFF81D4FA) else Color(0xFF0277BD),
+                iconSize = iconSize,
+                testTag = "header_indicator_wifi"
+            )
+        }
+    }
+}
+
+@Composable
+private fun StyledHeaderIndicatorIcon(
+    filledIcon: ImageVector,
+    outlinedIcon: ImageVector,
+    contentDescription: String,
+    style: IndicatorIconsStyle,
+    tint: Color,
+    accentColor: Color,
+    semanticColor: Color,
+    iconSize: androidx.compose.ui.unit.Dp,
+    testTag: String
+) {
+    when (style) {
+        IndicatorIconsStyle.DEFAULT -> {
+            Icon(
+                imageVector = filledIcon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier
+                    .size(iconSize)
+                    .testTag(testTag)
+            )
+        }
+        IndicatorIconsStyle.OUTLINED -> {
+            Icon(
+                imageVector = outlinedIcon,
+                contentDescription = contentDescription,
+                tint = tint.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .size(iconSize)
+                    .testTag(testTag)
+            )
+        }
+        IndicatorIconsStyle.MONET_ACCENT -> {
+            Icon(
+                imageVector = filledIcon,
+                contentDescription = contentDescription,
+                tint = accentColor,
+                modifier = Modifier
+                    .size(iconSize)
+                    .testTag(testTag)
+            )
+        }
+        IndicatorIconsStyle.CIRCLE_CHIPS -> {
+            Box(
+                modifier = Modifier
+                    .size(iconSize + 5.dp)
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.16f))
+                    .testTag(testTag),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = filledIcon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size((iconSize - 2.dp).coerceAtLeast(9.dp))
+                )
+            }
+        }
+        IndicatorIconsStyle.SQUIRCLE_CHIPS -> {
+            val chipShape = RoundedCornerShape(4.dp)
+            Box(
+                modifier = Modifier
+                    .size(iconSize + 5.dp)
+                    .clip(chipShape)
+                    .background(tint.copy(alpha = 0.10f))
+                    .border(0.75.dp, tint.copy(alpha = 0.35f), chipShape)
+                    .testTag(testTag),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = filledIcon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size((iconSize - 2.dp).coerceAtLeast(9.dp))
+                )
+            }
+        }
+        IndicatorIconsStyle.ACCENT_DOTS -> {
+            Column(
+                modifier = Modifier.testTag(testTag),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Icon(
+                    imageVector = filledIcon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size((iconSize - 1.dp).coerceAtLeast(9.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(2.5.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+            }
+        }
+        IndicatorIconsStyle.UNDERLINE_BAR -> {
+            Column(
+                modifier = Modifier.testTag(testTag),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.5.dp)
+            ) {
+                Icon(
+                    imageVector = filledIcon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size((iconSize - 1.dp).coerceAtLeast(9.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .width((iconSize - 2.dp).coerceAtLeast(8.dp))
+                        .height(1.5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accentColor)
+                )
+            }
+        }
+        IndicatorIconsStyle.COLOR_CODED -> {
+            Icon(
+                imageVector = filledIcon,
+                contentDescription = contentDescription,
+                tint = semanticColor,
+                modifier = Modifier
+                    .size(iconSize)
+                    .testTag(testTag)
+            )
+        }
+    }
+}
+
 @Composable
 fun OreoTopStatusBar(
     carrierName: String,
     batteryPercent: Int,
     isBatteryCharging: Boolean,
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tiles: List<QsTileModel> = emptyList()
 ) {
     val textColor = if (isDark) Color.LightGray else Color(0xFF555555)
     val batteryPercentageLocation by PanelPreferences.batteryPercentageLocation.collectAsState()
     val showBatteryPercent = batteryPercentageLocation != com.example.data.BatteryPercentageLocation.HIDDEN
+    val indicatorPosition by PanelPreferences.indicatorIconsPosition.collectAsState()
+    val batteryIndicatorIconsDistanceDp by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
+    val activeIndicators = rememberHeaderActiveIndicators(tiles)
     val batteryBgEnabled by PanelPreferences.batteryBackgroundEnabled.collectAsState()
     val batteryBgCorner by PanelPreferences.batteryBackgroundCorner.collectAsState()
     val batteryIndicatorStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
@@ -1406,57 +1696,110 @@ fun OreoTopStatusBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .pillSurfaceWithRim(
-                    enabled = carrierBgEnabled,
-                    shape = RoundedCornerShape(carrierBgCorner.dp),
-                    backgroundColor = badgeBgColor,
-                    topRimEnabled = enablePanelTopRim
-                )
-                .then(
-                    if (carrierBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier
-                ),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.weight(1f, fill = false),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = carrierName,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (carrierBgEnabled) badgeContentColor else textColor
-            )
+            Box(
+                modifier = Modifier
+                    .pillSurfaceWithRim(
+                        enabled = carrierBgEnabled,
+                        shape = RoundedCornerShape(carrierBgCorner.dp),
+                        backgroundColor = badgeBgColor,
+                        topRimEnabled = enablePanelTopRim
+                    )
+                    .then(
+                        if (carrierBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = carrierName,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (carrierBgEnabled) badgeContentColor else textColor
+                )
+            }
+            if (indicatorPosition == IndicatorIconsPosition.HEADER_LEFT && activeIndicators.anyActive) {
+                HeaderStatusIndicatorIcons(
+                    indicators = activeIndicators,
+                    tint = textColor,
+                    iconSize = 13.dp,
+                    spacing = 4.dp
+                )
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (showBatteryPercent) {
-                val batteryTextColor = if (batteryBgEnabled) badgeContentColor else textColor
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .pillSurfaceWithRim(
-                            enabled = batteryBgEnabled,
-                            shape = RoundedCornerShape(batteryBgCorner.dp),
-                            backgroundColor = badgeBgColor,
-                            topRimEnabled = enablePanelTopRim
-                        )
-                        .then(
-                            if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier
-                        )
-                ) {
-                    BatteryIndicatorDisplay(
-                        percentage = batteryPercent,
-                        isCharging = isBatteryCharging,
-                        style = batteryIndicatorStyle,
-                        contentColor = batteryTextColor,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
-                        sizeScale = batteryIndicatorSizeScale,
-                        baseFontSize = 13.sp,
-                        iconFirst = false,
-                        useSpaceBeforePercent = true
+            val showOreoInlineIndicators = (indicatorPosition == IndicatorIconsPosition.BESIDE_BATTERY ||
+                    indicatorPosition == IndicatorIconsPosition.QQS_PANEL ||
+                    ((indicatorPosition == IndicatorIconsPosition.ABOVE_BATTERY ||
+                        indicatorPosition == IndicatorIconsPosition.UNDER_BATTERY) && !showBatteryPercent)) &&
+                activeIndicators.anyActive
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDp.dp)
+            ) {
+                if (showOreoInlineIndicators) {
+                    HeaderStatusIndicatorIcons(
+                        indicators = activeIndicators,
+                        tint = textColor,
+                        iconSize = 13.dp,
+                        spacing = 4.dp
                     )
+                }
+                if (showBatteryPercent) {
+                    val batteryTextColor = if (batteryBgEnabled) badgeContentColor else textColor
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDp.dp)
+                    ) {
+                        if (indicatorPosition == IndicatorIconsPosition.ABOVE_BATTERY && activeIndicators.anyActive) {
+                            HeaderStatusIndicatorIcons(
+                                indicators = activeIndicators,
+                                tint = textColor,
+                                iconSize = 12.dp,
+                                spacing = 4.dp
+                            )
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .pillSurfaceWithRim(
+                                    enabled = batteryBgEnabled,
+                                    shape = RoundedCornerShape(batteryBgCorner.dp),
+                                    backgroundColor = badgeBgColor,
+                                    topRimEnabled = enablePanelTopRim
+                                )
+                                .then(
+                                    if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier
+                                )
+                        ) {
+                            BatteryIndicatorDisplay(
+                                percentage = batteryPercent,
+                                isCharging = isBatteryCharging,
+                                style = batteryIndicatorStyle,
+                                contentColor = batteryTextColor,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                sizeScale = batteryIndicatorSizeScale,
+                                baseFontSize = 13.sp,
+                                iconFirst = false,
+                                useSpaceBeforePercent = true
+                            )
+                        }
+                        if (indicatorPosition == IndicatorIconsPosition.UNDER_BATTERY && activeIndicators.anyActive) {
+                            HeaderStatusIndicatorIcons(
+                                indicators = activeIndicators,
+                                tint = textColor,
+                                iconSize = 12.dp,
+                                spacing = 4.dp
+                            )
+                        }
+                    }
                 }
             }
             Box(
@@ -1495,12 +1838,16 @@ fun QsHeaderBar(
     onDateClick: () -> Unit = onHeaderClick,
     onSettingsClick: () -> Unit = {},
     onToggleEditMode: () -> Unit = {},
-    unreadNotificationCount: Int = 0
+    unreadNotificationCount: Int = 0,
+    tiles: List<QsTileModel> = emptyList()
 ) {
     val isDark = LocalIsDarkTheme.current
     val editButtonPos by PanelPreferences.editButtonPosition.collectAsState()
     val showDateInQqs by PanelPreferences.showDateInQqsHeader.collectAsState()
     val datePosState by PanelPreferences.datePosition.collectAsState()
+    val indicatorPosition by PanelPreferences.indicatorIconsPosition.collectAsState()
+    val batteryIndicatorIconsDistanceDp by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
+    val activeIndicators = rememberHeaderActiveIndicators(tiles)
     val showMonetSurfaceBackground by PanelPreferences.showMonetSurfaceBackground.collectAsState()
     val showCustomHeaderImage by PanelPreferences.showCustomHeaderImage.collectAsState()
     val customHeaderImageUri by PanelPreferences.customHeaderImageUri.collectAsState()
@@ -1563,6 +1910,7 @@ fun QsHeaderBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
+            modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(clockDateSpacingDp.dp)
         ) {
             Row(
@@ -1683,6 +2031,16 @@ fun QsHeaderBar(
                     }
                 }
             }
+
+            if (indicatorPosition == IndicatorIconsPosition.HEADER_LEFT && activeIndicators.anyActive) {
+                HeaderStatusIndicatorIcons(
+                    indicators = activeIndicators,
+                    tint = headerSecondaryTextColor,
+                    iconSize = 14.dp,
+                    spacing = 5.dp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
         }
 
         Row(
@@ -1732,42 +2090,93 @@ fun QsHeaderBar(
             val batteryLoc by PanelPreferences.batteryPercentageLocation.collectAsState()
             val settingsLoc by PanelPreferences.settingsIconLocation.collectAsState()
 
-            // Battery Indicator in QQS Header
-            if (batteryLoc == com.example.data.BatteryPercentageLocation.HEADER) {
-                val batteryIndicatorStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
-                val batteryIndicatorSizeScale by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
-                val resolvedBatteryColor = if (batteryBgEnabled) badgeContentColor else headerTextColor
-                val chargingTint = if (batteryBgEnabled && badgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .pillSurfaceWithRim(
-                            enabled = batteryBgEnabled,
-                            shape = RoundedCornerShape(batteryBgCorner.dp),
-                            backgroundColor = badgeBgColor,
-                            topRimEnabled = enablePanelTopRim
-                        )
-                        .then(
-                            if (batteryBgEnabled) {
-                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            } else {
-                                Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                            }
-                        )
-                        .testTag("qqs_header_battery_indicator")
+            // Battery Indicator and adjacent/stacked Status Indicator Icons in QQS Header
+            val showHeaderIndicatorsBesideBattery =
+                indicatorPosition == IndicatorIconsPosition.BESIDE_BATTERY && activeIndicators.anyActive
+            val showHeaderIndicatorsAboveBattery =
+                indicatorPosition == IndicatorIconsPosition.ABOVE_BATTERY && activeIndicators.anyActive
+            val showHeaderIndicatorsUnderBattery =
+                indicatorPosition == IndicatorIconsPosition.UNDER_BATTERY && activeIndicators.anyActive
+            if (batteryLoc == com.example.data.BatteryPercentageLocation.HEADER ||
+                showHeaderIndicatorsBesideBattery ||
+                showHeaderIndicatorsAboveBattery ||
+                showHeaderIndicatorsUnderBattery
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDp.dp)
                 ) {
-                    BatteryIndicatorDisplay(
-                        percentage = batteryInfo.percentage,
-                        isCharging = batteryInfo.isCharging,
-                        style = batteryIndicatorStyle,
-                        contentColor = resolvedBatteryColor,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
-                        chargingColor = chargingTint,
-                        sizeScale = batteryIndicatorSizeScale,
-                        baseFontSize = 11.sp,
-                        iconFirst = true
-                    )
+                    if (showHeaderIndicatorsBesideBattery) {
+                        HeaderStatusIndicatorIcons(
+                            indicators = activeIndicators,
+                            tint = headerSecondaryTextColor,
+                            iconSize = 14.dp,
+                            spacing = 5.dp
+                        )
+                    }
+                    if (batteryLoc == com.example.data.BatteryPercentageLocation.HEADER ||
+                        showHeaderIndicatorsAboveBattery ||
+                        showHeaderIndicatorsUnderBattery
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDp.dp)
+                        ) {
+                            if (showHeaderIndicatorsAboveBattery) {
+                                HeaderStatusIndicatorIcons(
+                                    indicators = activeIndicators,
+                                    tint = headerSecondaryTextColor,
+                                    iconSize = 13.dp,
+                                    spacing = 4.dp
+                                )
+                            }
+                            if (batteryLoc == com.example.data.BatteryPercentageLocation.HEADER) {
+                                val batteryIndicatorStyle by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                                val batteryIndicatorSizeScale by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
+                                val resolvedBatteryColor = if (batteryBgEnabled) badgeContentColor else headerTextColor
+                                val chargingTint = if (batteryBgEnabled && badgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .pillSurfaceWithRim(
+                                            enabled = batteryBgEnabled,
+                                            shape = RoundedCornerShape(batteryBgCorner.dp),
+                                            backgroundColor = badgeBgColor,
+                                            topRimEnabled = enablePanelTopRim
+                                        )
+                                        .then(
+                                            if (batteryBgEnabled) {
+                                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            } else {
+                                                Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            }
+                                        )
+                                        .testTag("qqs_header_battery_indicator")
+                                ) {
+                                    BatteryIndicatorDisplay(
+                                        percentage = batteryInfo.percentage,
+                                        isCharging = batteryInfo.isCharging,
+                                        style = batteryIndicatorStyle,
+                                        contentColor = resolvedBatteryColor,
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                        chargingColor = chargingTint,
+                                        sizeScale = batteryIndicatorSizeScale,
+                                        baseFontSize = 11.sp,
+                                        iconFirst = true
+                                    )
+                                }
+                            }
+                            if (showHeaderIndicatorsUnderBattery) {
+                                HeaderStatusIndicatorIcons(
+                                    indicators = activeIndicators,
+                                    tint = headerSecondaryTextColor,
+                                    iconSize = 13.dp,
+                                    spacing = 4.dp
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -7876,15 +8285,8 @@ fun UnifiedQsPanel(
             val dateFormatter = remember { java.text.SimpleDateFormat("EEEE, MMMM d", java.util.Locale.getDefault()) }
             val batteryInfo = rememberQqsBatteryState()
 
-            val wifiTile = activeTiles.find { it.id == "wifi" }
-            val isWifiTileEnabled = wifiTile != null
-            val isWifiOn = wifiTile?.state == TileState.ACTIVE
-            val cellularTile = activeTiles.find { it.id == "cellular" }
-            val isCellularTileEnabled = cellularTile != null
-            val isCellularOn = cellularTile?.state == TileState.ACTIVE
-            val btTile = activeTiles.find { it.id == "bluetooth" }
-            val isBtTileEnabled = btTile != null
-            val isBtOn = btTile?.state == TileState.ACTIVE
+            val activeIndicatorsMm = rememberHeaderActiveIndicators(activeTiles)
+            val indicatorPositionMm by PanelPreferences.indicatorIconsPosition.collectAsState()
 
             val panelGlobalCornerEnabled by PanelPreferences.panelGlobalCornerEnabled.collectAsState()
             val panelOuterCorner by PanelPreferences.panelOuterCorner.collectAsState()
@@ -7899,6 +8301,7 @@ fun UnifiedQsPanel(
             val showCarrierDivider by PanelPreferences.showCarrierDivider.collectAsState()
             val hideCarrierInExpanded by PanelPreferences.hideCarrierInExpanded.collectAsState()
             val batteryPercentageLocation by PanelPreferences.batteryPercentageLocation.collectAsState()
+            val batteryIndicatorIconsDistanceDpMm by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
             val settingsIconLocation by PanelPreferences.settingsIconLocation.collectAsState()
             val editButtonPosition by PanelPreferences.editButtonPosition.collectAsState()
 
@@ -8024,6 +8427,7 @@ fun UnifiedQsPanel(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(
+                                        modifier = Modifier.weight(1f, fill = false),
                                         verticalArrangement = Arrangement.spacedBy(if (clockBgEnabled || dateBgEnabled) 4.dp else 2.dp)
                                     ) {
                                         Box(
@@ -8067,66 +8471,88 @@ fun UnifiedQsPanel(
                                                 color = if (dateBgEnabled) statusBadgeContentColor else textLightSecondary
                                             )
                                         }
+                                        if (indicatorPositionMm == IndicatorIconsPosition.HEADER_LEFT && activeIndicatorsMm.anyActive) {
+                                            HeaderStatusIndicatorIcons(
+                                                indicators = activeIndicatorsMm,
+                                                tint = headerTextColor,
+                                                iconSize = 14.dp,
+                                                spacing = 5.dp,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
+                                        }
                                     }
 
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        if (isWifiTileEnabled && isWifiOn) {
-                                            Icon(
-                                                imageVector = Icons.Default.Wifi,
-                                                contentDescription = "Wi-Fi",
-                                                tint = headerTextColor,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        if (isCellularTileEnabled && isCellularOn) {
-                                            Icon(
-                                                imageVector = Icons.Default.CellTower,
-                                                contentDescription = "Signal",
-                                                tint = headerTextColor,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        if (isBtTileEnabled && isBtOn) {
-                                            Icon(
-                                                imageVector = Icons.Default.Bluetooth,
-                                                contentDescription = "Bluetooth",
-                                                tint = headerTextColor,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
                                         val batteryIndicatorStyleMm by PanelPreferences.batteryIndicatorStyle.collectAsState()
                                         val batteryIndicatorSizeScaleMm by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                                         val resolvedMmBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else headerTextColor
                                         val mmChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .pillSurfaceWithRim(
-                                                    enabled = batteryBgEnabled,
-                                                    shape = RoundedCornerShape(batteryBgCorner.dp),
-                                                    backgroundColor = statusBadgeBgColor,
-                                                    topRimEnabled = enablePanelTopRim
-                                                )
-                                                .then(
-                                                    if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
-                                                )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDpMm.dp)
                                         ) {
-                                            BatteryIndicatorDisplay(
-                                                percentage = batteryInfo.percentage,
-                                                isCharging = batteryInfo.isCharging,
-                                                style = batteryIndicatorStyleMm,
-                                                contentColor = resolvedMmBatteryColor,
-                                                accentColor = MaterialTheme.colorScheme.primary,
-                                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
-                                                chargingColor = mmChargingTint,
-                                                showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER || batteryPercentageLocation == BatteryPercentageLocation.QQS_RIGHT,
-                                                sizeScale = batteryIndicatorSizeScaleMm,
-                                                baseFontSize = 12.sp,
-                                                iconFirst = false
-                                            )
+                                            if ((indicatorPositionMm == IndicatorIconsPosition.BESIDE_BATTERY ||
+                                                    indicatorPositionMm == IndicatorIconsPosition.QQS_PANEL) &&
+                                                activeIndicatorsMm.anyActive
+                                            ) {
+                                                HeaderStatusIndicatorIcons(
+                                                    indicators = activeIndicatorsMm,
+                                                    tint = headerTextColor,
+                                                    iconSize = 15.dp,
+                                                    spacing = 6.dp
+                                                )
+                                            }
+                                            Column(
+                                                horizontalAlignment = Alignment.End,
+                                                verticalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDpMm.dp)
+                                            ) {
+                                                if (indicatorPositionMm == IndicatorIconsPosition.ABOVE_BATTERY && activeIndicatorsMm.anyActive) {
+                                                    HeaderStatusIndicatorIcons(
+                                                        indicators = activeIndicatorsMm,
+                                                        tint = headerTextColor,
+                                                        iconSize = 13.dp,
+                                                        spacing = 5.dp
+                                                    )
+                                                }
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .pillSurfaceWithRim(
+                                                            enabled = batteryBgEnabled,
+                                                            shape = RoundedCornerShape(batteryBgCorner.dp),
+                                                            backgroundColor = statusBadgeBgColor,
+                                                            topRimEnabled = enablePanelTopRim
+                                                        )
+                                                        .then(
+                                                            if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
+                                                        )
+                                                ) {
+                                                    BatteryIndicatorDisplay(
+                                                        percentage = batteryInfo.percentage,
+                                                        isCharging = batteryInfo.isCharging,
+                                                        style = batteryIndicatorStyleMm,
+                                                        contentColor = resolvedMmBatteryColor,
+                                                        accentColor = MaterialTheme.colorScheme.primary,
+                                                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                        chargingColor = mmChargingTint,
+                                                        showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER || batteryPercentageLocation == BatteryPercentageLocation.QQS_RIGHT,
+                                                        sizeScale = batteryIndicatorSizeScaleMm,
+                                                        baseFontSize = 12.sp,
+                                                        iconFirst = false
+                                                    )
+                                                }
+                                                if (indicatorPositionMm == IndicatorIconsPosition.UNDER_BATTERY && activeIndicatorsMm.anyActive) {
+                                                    HeaderStatusIndicatorIcons(
+                                                        indicators = activeIndicatorsMm,
+                                                        tint = headerTextColor,
+                                                        iconSize = 13.dp,
+                                                        spacing = 5.dp
+                                                    )
+                                                }
+                                            }
                                         }
                                         if (settingsIconLocation == SettingsIconLocation.HEADER || settingsIconLocation == SettingsIconLocation.CARRIER_RIGHT) {
                                             IconButton(
@@ -8180,95 +8606,120 @@ fun UnifiedQsPanel(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        if (showCarrier && !hideCarrierInExpanded) {
-                                            val resolvedMmCarrierColor = if (carrierBgEnabled) statusBadgeContentColor else textLightSecondary
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                modifier = Modifier
-                                                    .pillSurfaceWithRim(
-                                                        enabled = carrierBgEnabled,
-                                                        shape = RoundedCornerShape(carrierBgCorner.dp),
-                                                        backgroundColor = statusBadgeBgColor,
-                                                        topRimEnabled = enablePanelTopRim
+                                        Row(
+                                            modifier = Modifier.weight(1f, fill = false),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (showCarrier && !hideCarrierInExpanded) {
+                                                val resolvedMmCarrierColor = if (carrierBgEnabled) statusBadgeContentColor else textLightSecondary
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier
+                                                        .pillSurfaceWithRim(
+                                                            enabled = carrierBgEnabled,
+                                                            shape = RoundedCornerShape(carrierBgCorner.dp),
+                                                            backgroundColor = statusBadgeBgColor,
+                                                            topRimEnabled = enablePanelTopRim
+                                                        )
+                                                        .then(
+                                                            if (carrierBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
+                                                        )
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.CellTower,
+                                                        contentDescription = null,
+                                                        tint = resolvedMmCarrierColor,
+                                                        modifier = Modifier.size(13.dp)
                                                     )
-                                                    .then(
-                                                        if (carrierBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
+                                                    Text(
+                                                        text = carrierName.ifBlank { "Emergency calls only" },
+                                                        fontSize = 13.sp,
+                                                        color = resolvedMmCarrierColor
                                                     )
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CellTower,
-                                                    contentDescription = null,
-                                                    tint = resolvedMmCarrierColor,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = carrierName.ifBlank { "Emergency calls only" },
-                                                    fontSize = 13.sp,
-                                                    color = resolvedMmCarrierColor
+                                                }
+                                            }
+                                            if (indicatorPositionMm == IndicatorIconsPosition.HEADER_LEFT && activeIndicatorsMm.anyActive) {
+                                                HeaderStatusIndicatorIcons(
+                                                    indicators = activeIndicatorsMm,
+                                                    tint = headerTextColor,
+                                                    iconSize = 14.dp,
+                                                    spacing = 5.dp
                                                 )
                                             }
-                                        } else {
-                                            Spacer(modifier = Modifier.width(1.dp))
                                         }
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            if (isWifiTileEnabled && isWifiOn) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Wifi,
-                                                    contentDescription = "Wi-Fi",
-                                                    tint = headerTextColor,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                            if (isCellularTileEnabled && isCellularOn) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CellTower,
-                                                    contentDescription = "Signal",
-                                                    tint = headerTextColor,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                            if (isBtTileEnabled && isBtOn) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Bluetooth,
-                                                    contentDescription = "Bluetooth",
-                                                    tint = headerTextColor,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            }
                                             val batteryIndicatorStyleMmExp by PanelPreferences.batteryIndicatorStyle.collectAsState()
                                             val batteryIndicatorSizeScaleMmExp by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
                                             val resolvedMmExpBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else headerTextColor
                                             val mmExpChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .pillSurfaceWithRim(
-                                                        enabled = batteryBgEnabled,
-                                                        shape = RoundedCornerShape(batteryBgCorner.dp),
-                                                        backgroundColor = statusBadgeBgColor,
-                                                        topRimEnabled = enablePanelTopRim
-                                                    )
-                                                    .then(
-                                                        if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
-                                                    )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDpMm.dp)
                                             ) {
-                                                BatteryIndicatorDisplay(
-                                                    percentage = batteryInfo.percentage,
-                                                    isCharging = batteryInfo.isCharging,
-                                                    style = batteryIndicatorStyleMmExp,
-                                                    contentColor = resolvedMmExpBatteryColor,
-                                                    accentColor = MaterialTheme.colorScheme.primary,
-                                                    onAccentColor = MaterialTheme.colorScheme.onPrimary,
-                                                    chargingColor = mmExpChargingTint,
-                                                    showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER,
-                                                    sizeScale = batteryIndicatorSizeScaleMmExp,
-                                                    baseFontSize = 13.sp,
-                                                    iconFirst = false
-                                                )
+                                                if ((indicatorPositionMm == IndicatorIconsPosition.BESIDE_BATTERY ||
+                                                        indicatorPositionMm == IndicatorIconsPosition.QQS_PANEL) &&
+                                                    activeIndicatorsMm.anyActive
+                                                ) {
+                                                    HeaderStatusIndicatorIcons(
+                                                        indicators = activeIndicatorsMm,
+                                                        tint = headerTextColor,
+                                                        iconSize = 14.dp,
+                                                        spacing = 5.dp
+                                                    )
+                                                }
+                                                Column(
+                                                    horizontalAlignment = Alignment.End,
+                                                    verticalArrangement = Arrangement.spacedBy(batteryIndicatorIconsDistanceDpMm.dp)
+                                                ) {
+                                                    if (indicatorPositionMm == IndicatorIconsPosition.ABOVE_BATTERY && activeIndicatorsMm.anyActive) {
+                                                        HeaderStatusIndicatorIcons(
+                                                            indicators = activeIndicatorsMm,
+                                                            tint = headerTextColor,
+                                                            iconSize = 13.dp,
+                                                            spacing = 5.dp
+                                                        )
+                                                    }
+                                                    Box(
+                                                        contentAlignment = Alignment.Center,
+                                                        modifier = Modifier
+                                                            .pillSurfaceWithRim(
+                                                                enabled = batteryBgEnabled,
+                                                                shape = RoundedCornerShape(batteryBgCorner.dp),
+                                                                backgroundColor = statusBadgeBgColor,
+                                                                topRimEnabled = enablePanelTopRim
+                                                            )
+                                                            .then(
+                                                                if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
+                                                            )
+                                                    ) {
+                                                        BatteryIndicatorDisplay(
+                                                            percentage = batteryInfo.percentage,
+                                                            isCharging = batteryInfo.isCharging,
+                                                            style = batteryIndicatorStyleMmExp,
+                                                            contentColor = resolvedMmExpBatteryColor,
+                                                            accentColor = MaterialTheme.colorScheme.primary,
+                                                            onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                            chargingColor = mmExpChargingTint,
+                                                            showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER,
+                                                            sizeScale = batteryIndicatorSizeScaleMmExp,
+                                                            baseFontSize = 13.sp,
+                                                            iconFirst = false
+                                                        )
+                                                    }
+                                                    if (indicatorPositionMm == IndicatorIconsPosition.UNDER_BATTERY && activeIndicatorsMm.anyActive) {
+                                                        HeaderStatusIndicatorIcons(
+                                                            indicators = activeIndicatorsMm,
+                                                            tint = headerTextColor,
+                                                            iconSize = 13.dp,
+                                                            spacing = 5.dp
+                                                        )
+                                                    }
+                                                }
                                             }
                                             IconButton(
                                                 onClick = onToggleEditMode,
@@ -8566,7 +9017,8 @@ fun UnifiedQsPanel(
                             carrierName = carrierName.ifBlank { "simyo" },
                             batteryPercent = oreoBatteryInfo.percentage,
                             isBatteryCharging = oreoBatteryInfo.isCharging,
-                            isDark = isDark
+                            isDark = isDark,
+                            tiles = activeTiles
                         )
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -9184,10 +9636,13 @@ fun UnifiedQsPanel(
                         val showInlineCarrier = isCarrierVisible && !isSplitCarrier && !isInlineLineCarrier
                         val batteryLocTop by PanelPreferences.batteryPercentageLocation.collectAsState()
                         val settingsLocTop by PanelPreferences.settingsIconLocation.collectAsState()
+                        val indicatorPosTop by PanelPreferences.indicatorIconsPosition.collectAsState()
+                        val topActiveIndicators = rememberHeaderActiveIndicators(tiles)
                         val showQqsRightBattery = batteryLocTop == com.example.data.BatteryPercentageLocation.QQS_RIGHT
                         val showInlineSettings = !isSplitCarrier && !isInlineLineCarrier && settingsLocTop == com.example.data.SettingsIconLocation.CARRIER_RIGHT
+                        val showQqsIndicatorIcons = indicatorPosTop == IndicatorIconsPosition.QQS_PANEL && topActiveIndicators.anyActive
 
-                        if (isQqsDate || showInlineCarrier || showQqsRightBattery || showInlineSettings) {
+                        if (isQqsDate || showInlineCarrier || showQqsRightBattery || showInlineSettings || showQqsIndicatorIcons) {
                             val dateYOffset = if (isExpandedQs) 2.dp else if (isSplitCarrier) (-4).dp else 0.dp
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -9306,37 +9761,53 @@ fun UnifiedQsPanel(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     val textColor = if (isDark) Color.LightGray.copy(alpha = 0.9f) else Color(0xFF333333)
-                                    if (showQqsRightBattery) {
-                                        val batteryIndicatorStyleRight by PanelPreferences.batteryIndicatorStyle.collectAsState()
-                                        val batteryIndicatorSizeScaleRight by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
-                                        val resolvedRightBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else textColor
-                                        val rightChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .pillSurfaceWithRim(
-                                                    enabled = batteryBgEnabled,
-                                                    shape = RoundedCornerShape(batteryBgCorner.dp),
-                                                    backgroundColor = statusBadgeBgColor,
-                                                    topRimEnabled = enablePanelTopRim
-                                                )
-                                                .then(
-                                                    if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
-                                                )
-                                                .testTag("qqs_right_battery_indicator")
+                                    val batteryIconsDistanceTop by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
+                                    if (showQqsIndicatorIcons || showQqsRightBattery) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(batteryIconsDistanceTop.dp)
                                         ) {
-                                            BatteryIndicatorDisplay(
-                                                percentage = batteryInfo.percentage,
-                                                isCharging = batteryInfo.isCharging,
-                                                style = batteryIndicatorStyleRight,
-                                                contentColor = resolvedRightBatteryColor,
-                                                accentColor = MaterialTheme.colorScheme.primary,
-                                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
-                                                chargingColor = rightChargingTint,
-                                                sizeScale = batteryIndicatorSizeScaleRight,
-                                                baseFontSize = 12.sp,
-                                                iconFirst = true
-                                            )
+                                            if (showQqsIndicatorIcons) {
+                                                HeaderStatusIndicatorIcons(
+                                                    indicators = topActiveIndicators,
+                                                    tint = textColor,
+                                                    iconSize = 14.dp,
+                                                    spacing = 5.dp
+                                                )
+                                            }
+                                            if (showQqsRightBattery) {
+                                                val batteryIndicatorStyleRight by PanelPreferences.batteryIndicatorStyle.collectAsState()
+                                                val batteryIndicatorSizeScaleRight by PanelPreferences.batteryIndicatorSizeScale.collectAsState()
+                                                val resolvedRightBatteryColor = if (batteryBgEnabled) statusBadgeContentColor else textColor
+                                                val rightChargingTint = if (batteryBgEnabled && statusBadgeBgColor.luminance() > 0.5f) Color(0xFF2E7D32) else Color(0xFF4CAF50)
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .pillSurfaceWithRim(
+                                                            enabled = batteryBgEnabled,
+                                                            shape = RoundedCornerShape(batteryBgCorner.dp),
+                                                            backgroundColor = statusBadgeBgColor,
+                                                            topRimEnabled = enablePanelTopRim
+                                                        )
+                                                        .then(
+                                                            if (batteryBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
+                                                        )
+                                                        .testTag("qqs_right_battery_indicator")
+                                                ) {
+                                                    BatteryIndicatorDisplay(
+                                                        percentage = batteryInfo.percentage,
+                                                        isCharging = batteryInfo.isCharging,
+                                                        style = batteryIndicatorStyleRight,
+                                                        contentColor = resolvedRightBatteryColor,
+                                                        accentColor = MaterialTheme.colorScheme.primary,
+                                                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                        chargingColor = rightChargingTint,
+                                                        sizeScale = batteryIndicatorSizeScaleRight,
+                                                        baseFontSize = 12.sp,
+                                                        iconFirst = true
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
 

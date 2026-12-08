@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -78,6 +79,7 @@ import com.example.data.BatteryPercentageLocation
 import com.example.data.ClearAllFabPosition
 import com.example.data.DatePosition
 import com.example.data.EditButtonPosition
+import com.example.data.IndicatorIconsPosition
 import com.example.data.PanelPreferences
 import com.example.data.SettingsIconLocation
 import com.example.model.QsGridLayout
@@ -118,6 +120,7 @@ fun QsTweaksSection(
     val datePosition by PanelPreferences.datePosition.collectAsState()
     val editButtonPosition by PanelPreferences.editButtonPosition.collectAsState()
     val batteryPercentageLocation by PanelPreferences.batteryPercentageLocation.collectAsState()
+    val indicatorIconsPosition by PanelPreferences.indicatorIconsPosition.collectAsState()
     val settingsIconLocation by PanelPreferences.settingsIconLocation.collectAsState()
     val hideQqsDragHandle by PanelPreferences.hideQqsDragHandle.collectAsState()
     val hideQqsEmptyNotifLabels by PanelPreferences.hideQqsEmptyNotifLabels.collectAsState()
@@ -793,6 +796,87 @@ fun QsTweaksSection(
         }
     }
 }
+
+    val indicatorIconsPositionCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("indicator_icons_position_card", CustomizeCategory.QS_TWEAKS) {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("indicator_icons_position_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Wifi,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Indicator Icons Position",
+                            description = "Choose where Bluetooth, Mobile Data, Hotspot, Ringer Mode, and Wi-Fi status icons appear.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    val positionOptions = remember(isClassicStyle) {
+                        if (isClassicStyle) {
+                            IndicatorIconsPosition.entries.filter { it != IndicatorIconsPosition.QQS_PANEL }
+                        } else {
+                            IndicatorIconsPosition.entries
+                        }
+                    }
+                    val selectedPos = if (isClassicStyle && indicatorIconsPosition == IndicatorIconsPosition.QQS_PANEL) {
+                        IndicatorIconsPosition.ABOVE_BATTERY
+                    } else {
+                        indicatorIconsPosition
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        positionOptions.forEach { pos ->
+                            ExpressiveSegmentedFilterChip(
+                                item = pos,
+                                items = positionOptions,
+                                selectedItem = selectedPos,
+                                onClick = { PanelPreferences.setIndicatorIconsPosition(context, pos) },
+                                label = { Text(pos.label, fontSize = 10.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    containerColor = MaterialTheme.colorScheme.background,
+                                    labelColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                modifier = Modifier.testTag("indicator_icons_pos_${pos.id}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     val settingsIconLocationCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("settings_icon_location_card", CustomizeCategory.QS_TWEAKS) {
@@ -2203,6 +2287,7 @@ fun QsTweaksSection(
         "qs_tile_font_size_card" to tileFontSizeCard,
         "date_position_card" to datePositionCard,
         "battery_percentage_location_card" to batteryPercentageLocationCard,
+        "indicator_icons_position_card" to indicatorIconsPositionCard,
         "settings_icon_location_card" to settingsIconLocationCard,
         "edit_pencil_location_card" to editPencilLocationCard,
         "enable_panel_shadows_card" to enablePanelShadowsCard,
@@ -2227,6 +2312,7 @@ fun QsTweaksSection(
         }
         if (isAndroidKitKatStyle) {
             add("battery_percentage_location_card")
+            add("indicator_icons_position_card")
             add("settings_icon_location_card")
             add("edit_pencil_location_card")
             add("enable_panel_shadows_card")
@@ -2254,6 +2340,7 @@ fun QsTweaksSection(
             "qs_tile_font_size_card",
             "date_position_card",
             "battery_percentage_location_card",
+            "indicator_icons_position_card",
             "settings_icon_location_card",
             "edit_pencil_location_card",
             "enable_panel_shadows_card",
@@ -2289,6 +2376,7 @@ fun QsTweaksSection(
         if (isVisibleUnpinned("qs_tile_font_size_card")) add(tileFontSizeCard)
         if (isVisibleUnpinned("date_position_card")) add(datePositionCard)
         if (isVisibleUnpinned("battery_percentage_location_card")) add(batteryPercentageLocationCard)
+        if (isVisibleUnpinned("indicator_icons_position_card")) add(indicatorIconsPositionCard)
         if (isVisibleUnpinned("settings_icon_location_card")) add(settingsIconLocationCard)
         if (isVisibleUnpinned("edit_pencil_location_card")) add(editPencilLocationCard)
         if (isVisibleUnpinned("enable_panel_shadows_card")) add(enablePanelShadowsCard)

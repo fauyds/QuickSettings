@@ -226,12 +226,7 @@ fun BatteryIndicatorDisplay(
                                     color = contentColor.copy(alpha = 0.24f),
                                     cornerRadius = CornerRadius(r, r)
                                 )
-                                drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.55f),
-                                    cornerRadius = CornerRadius(r, r),
-                                    style = Stroke(width = 1.dp.toPx())
-                                )
-                                val pad = 1.6.dp.toPx()
+                                val pad = 1.4.dp.toPx() * scale
                                 val innerW = (size.width - pad * 2).coerceAtLeast(1f)
                                 val innerMaxH = (size.height - pad * 2).coerceAtLeast(1f)
                                 val fillH = innerMaxH * fraction
@@ -286,22 +281,18 @@ fun BatteryIndicatorDisplay(
                         Canvas(modifier = Modifier.matchParentSize()) {
                             val r = 3.5.dp.toPx() * scale
                             drawRoundRect(
-                                color = contentColor.copy(alpha = 0.16f),
+                                color = contentColor.copy(alpha = 0.24f),
                                 cornerRadius = CornerRadius(r, r)
                             )
                             val fillW = (size.width * fraction).coerceAtLeast(0f)
                             if (fillW > 0f) {
-                                drawRoundRect(
-                                    color = gaugeFillTint,
-                                    size = Size(fillW, size.height),
-                                    cornerRadius = CornerRadius(r, r)
-                                )
+                                clipRect(right = fillW) {
+                                    drawRoundRect(
+                                        color = gaugeFillTint,
+                                        cornerRadius = CornerRadius(r, r)
+                                    )
+                                }
                             }
-                            drawRoundRect(
-                                color = contentColor.copy(alpha = 0.65f),
-                                cornerRadius = CornerRadius(r, r),
-                                style = Stroke(width = 1.2.dp.toPx() * scale)
-                            )
                         }
                         if (showPercentage) {
                             Text(
@@ -1288,13 +1279,11 @@ fun BatteryIndicatorDisplay(
                         ) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val r = size.height * 0.28f
-                                val sw = 1.2.dp.toPx() * scale
                                 drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.65f),
-                                    cornerRadius = CornerRadius(r, r),
-                                    style = Stroke(width = sw)
+                                    color = contentColor.copy(alpha = 0.24f),
+                                    cornerRadius = CornerRadius(r, r)
                                 )
-                                val pad = 2.dp.toPx() * scale
+                                val pad = 1.8.dp.toPx() * scale
                                 val maxFillW = (size.width - pad * 2f).coerceAtLeast(1f)
                                 val fillW = maxFillW * fraction
                                 if (fillW > 0f) {
@@ -1352,11 +1341,9 @@ fun BatteryIndicatorDisplay(
                                 .height(d(12f))
                         ) {
                             val r = 2.8.dp.toPx() * scale
-                            val sw = 1.2.dp.toPx() * scale
                             drawRoundRect(
-                                color = contentColor.copy(alpha = 0.62f),
-                                cornerRadius = CornerRadius(r, r),
-                                style = Stroke(width = sw)
+                                color = contentColor.copy(alpha = 0.22f),
+                                cornerRadius = CornerRadius(r, r)
                             )
                             val pad = 2.dp.toPx() * scale
                             val gap = 1.3.dp.toPx() * scale
@@ -1412,7 +1399,6 @@ fun BatteryIndicatorDisplay(
                             .width(d(24f))
                             .height(d(12.5f))
                     ) {
-                        val sw = 1.3.dp.toPx() * scale
                         val c = 2.6.dp.toPx() * scale
                         val nubW = 2.2.dp.toPx() * scale
                         val bodyW = size.width - nubW
@@ -1434,12 +1420,7 @@ fun BatteryIndicatorDisplay(
                         }
                         drawPath(
                             path = path,
-                            color = contentColor.copy(alpha = 0.14f)
-                        )
-                        drawPath(
-                            path = path,
-                            color = contentColor.copy(alpha = 0.68f),
-                            style = Stroke(width = sw, join = StrokeJoin.Miter)
+                            color = contentColor.copy(alpha = 0.24f)
                         )
                         val padX = 2.8.dp.toPx() * scale
                         val padY = 2.6.dp.toPx() * scale
@@ -1501,7 +1482,7 @@ fun BatteryIndicatorDisplay(
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val r = size.width * 0.26f
                                 drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.20f),
+                                    color = contentColor.copy(alpha = 0.24f),
                                     cornerRadius = CornerRadius(r, r)
                                 )
                                 val fillH = size.height * fraction
@@ -1522,11 +1503,6 @@ fun BatteryIndicatorDisplay(
                                         )
                                     }
                                 }
-                                drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.55f),
-                                    cornerRadius = CornerRadius(r, r),
-                                    style = Stroke(width = 1.dp.toPx() * scale)
-                                )
                             }
                             if (isCharging) {
                                 Icon(
@@ -2213,7 +2189,7 @@ fun BatteryIndicatorDisplay(
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val r = 3.dp.toPx() * scale
                                 drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.22f),
+                                    color = contentColor.copy(alpha = 0.24f),
                                     cornerRadius = CornerRadius(r, r)
                                 )
                                 val fillH = size.height * fraction
@@ -2225,11 +2201,6 @@ fun BatteryIndicatorDisplay(
                                         )
                                     }
                                 }
-                                drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.58f),
-                                    cornerRadius = CornerRadius(r, r),
-                                    style = Stroke(width = 1.dp.toPx() * scale)
-                                )
                             }
                             if (showPercentage) {
                                 Text(
@@ -2286,7 +2257,7 @@ fun BatteryIndicatorDisplay(
                         }
                         drawPath(
                             path = bodyPath,
-                            color = contentColor.copy(alpha = 0.16f)
+                            color = contentColor.copy(alpha = 0.24f)
                         )
                         val fillLimit = (skew + bodyW) * fraction
                         if (fillLimit > 0f) {
@@ -2297,11 +2268,6 @@ fun BatteryIndicatorDisplay(
                                 )
                             }
                         }
-                        drawPath(
-                            path = bodyPath,
-                            color = contentColor.copy(alpha = 0.68f),
-                            style = Stroke(width = 1.2.dp.toPx() * scale, join = StrokeJoin.Round)
-                        )
                         // Slanted positive nub
                         val nubTopY = h * 0.25f
                         val nubBotY = h * 0.75f
@@ -2358,20 +2324,12 @@ fun BatteryIndicatorDisplay(
                         ) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val r = size.height * 0.36f
-                                val sw = 1.2.dp.toPx() * scale
-                                val pad = 2.3.dp.toPx() * scale
+                                val pad = 2.dp.toPx() * scale
                                 val innerW = (size.width - pad * 2f).coerceAtLeast(1f)
                                 val innerH = (size.height - pad * 2f).coerceAtLeast(1f)
                                 drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.62f),
-                                    cornerRadius = CornerRadius(r, r),
-                                    style = Stroke(width = sw)
-                                )
-                                drawRoundRect(
-                                    color = contentColor.copy(alpha = 0.14f),
-                                    topLeft = Offset(pad, pad),
-                                    size = Size(innerW, innerH),
-                                    cornerRadius = CornerRadius(r * 0.55f, r * 0.55f)
+                                    color = contentColor.copy(alpha = 0.24f),
+                                    cornerRadius = CornerRadius(r, r)
                                 )
                                 val fillW = (innerW * fraction).coerceAtLeast(0f)
                                 if (fillW > 0f) {
