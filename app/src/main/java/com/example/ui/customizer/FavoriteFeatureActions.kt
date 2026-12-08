@@ -1579,6 +1579,7 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
 
         FavoriteFeature.DESIGN_INDICATOR_ICONS_STYLE -> {
             val indicatorStyle by PanelPreferences.indicatorIconsStyle.collectAsState()
+            val indicatorSizeScale by PanelPreferences.indicatorIconsSizeScale.collectAsState()
             val distanceDp by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
             Column(
                 modifier = modifier.fillMaxWidth(),
@@ -1588,6 +1589,14 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     selectedStyle = indicatorStyle,
                     onSelectStyle = { PanelPreferences.setIndicatorIconsStyle(context, it) },
                     itemTagPrefix = "feature_indicator_icons_style"
+                )
+                FeatureSliderBlock(
+                    label = "Indicator Size",
+                    valueText = "${(indicatorSizeScale * 100f).roundToInt()}%",
+                    value = indicatorSizeScale,
+                    onValueChange = { PanelPreferences.setIndicatorIconsSizeScale(context, it) },
+                    valueRange = 0.65f..1.50f,
+                    sliderTestTag = "feature_indicator_icons_size_slider"
                 )
                 FeatureSliderBlock(
                     label = "Battery Indicator & Indicator Icons Distance",

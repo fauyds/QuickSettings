@@ -428,15 +428,24 @@ enum class IndicatorIconsPosition(val id: String, val label: String) {
     }
 }
 
-enum class IndicatorIconsStyle(val id: String, val label: String) {
-    DEFAULT("default", "Default"),
-    OUTLINED("outlined", "Outlined"),
-    MONET_ACCENT("monet_accent", "Monet Accent"),
-    CIRCLE_CHIPS("circle_chips", "Circle Chips"),
-    SQUIRCLE_CHIPS("squircle_chips", "Squircle Chips"),
-    ACCENT_DOTS("accent_dots", "Accent Dots"),
-    UNDERLINE_BAR("underline_bar", "Underline"),
-    COLOR_CODED("color_coded", "Color Coded");
+enum class IndicatorIconsStyleCategory(val id: String, val label: String) {
+    MINIMAL("minimal", "Minimal"),
+    ACCENTED("accented", "Badges & Accents")
+}
+
+enum class IndicatorIconsStyle(
+    val id: String,
+    val label: String,
+    val category: IndicatorIconsStyleCategory
+) {
+    DEFAULT("default", "Default", IndicatorIconsStyleCategory.MINIMAL),
+    OUTLINED("outlined", "Outlined", IndicatorIconsStyleCategory.MINIMAL),
+    MONET_ACCENT("monet_accent", "Monet Accent", IndicatorIconsStyleCategory.MINIMAL),
+    COLOR_CODED("color_coded", "Color Coded", IndicatorIconsStyleCategory.MINIMAL),
+    CIRCLE_CHIPS("circle_chips", "Circle Chips", IndicatorIconsStyleCategory.ACCENTED),
+    SQUIRCLE_CHIPS("squircle_chips", "Squircle Chips", IndicatorIconsStyleCategory.ACCENTED),
+    ACCENT_DOTS("accent_dots", "Accent Dots", IndicatorIconsStyleCategory.ACCENTED),
+    UNDERLINE_BAR("underline_bar", "Underline", IndicatorIconsStyleCategory.ACCENTED);
 
     companion object {
         fun fromId(id: String?): IndicatorIconsStyle =
@@ -866,6 +875,7 @@ object PanelPreferences {
     private const val KEY_INDICATOR_ICONS_BACKGROUND_ENABLED = "indicator_icons_background_enabled"
     private const val KEY_INDICATOR_ICONS_BACKGROUND_CORNER = "indicator_icons_background_corner"
     private const val KEY_INDICATOR_ICONS_STYLE = "indicator_icons_style"
+    private const val KEY_INDICATOR_ICONS_SIZE_SCALE = "indicator_icons_size_scale"
     private const val KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP = "battery_indicator_icons_distance_dp"
     private const val KEY_QS_PAGE_INDICATOR_STYLE = "qs_page_indicator_style"
     private const val KEY_PI_ACTIVE_LINE_THICKNESS = "pi_active_line_thickness"
@@ -956,6 +966,9 @@ object PanelPreferences {
 
     private val _indicatorIconsStyle = MutableStateFlow(IndicatorIconsStyle.DEFAULT)
     val indicatorIconsStyle: StateFlow<IndicatorIconsStyle> = _indicatorIconsStyle.asStateFlow()
+
+    private val _indicatorIconsSizeScale = MutableStateFlow(1.0f)
+    val indicatorIconsSizeScale: StateFlow<Float> = _indicatorIconsSizeScale.asStateFlow()
 
     private val _batteryIndicatorIconsDistanceDp = MutableStateFlow(2.0f)
     val batteryIndicatorIconsDistanceDp: StateFlow<Float> = _batteryIndicatorIconsDistanceDp.asStateFlow()
@@ -2555,6 +2568,7 @@ object PanelPreferences {
         _indicatorIconsBackgroundEnabled.value = prefs.getBoolean(KEY_INDICATOR_ICONS_BACKGROUND_ENABLED, false)
         _indicatorIconsBackgroundCorner.value = prefs.getFloat(KEY_INDICATOR_ICONS_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
         _indicatorIconsStyle.value = IndicatorIconsStyle.fromId(getSafeString(prefs, KEY_INDICATOR_ICONS_STYLE, IndicatorIconsStyle.DEFAULT.id))
+        _indicatorIconsSizeScale.value = prefs.getFloat(KEY_INDICATOR_ICONS_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
         _batteryIndicatorIconsDistanceDp.value = Math.round(prefs.getFloat(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, 2.0f).coerceIn(0f, 24f)).toFloat()
         _qsPageIndicatorStyle.value = QsPageIndicatorStyle.fromId(prefs.getString(KEY_QS_PAGE_INDICATOR_STYLE, null))
         _piActiveLineThickness.value = prefs.getFloat(KEY_PI_ACTIVE_LINE_THICKNESS, 4.0f).coerceIn(1f, 10f)
@@ -3941,6 +3955,13 @@ object PanelPreferences {
         _indicatorIconsStyle.value = style
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_INDICATOR_ICONS_STYLE, style.id).apply()
+    }
+
+    fun setIndicatorIconsSizeScale(context: Context, scale: Float) {
+        val clamped = Math.round(scale.coerceIn(0.65f, 1.50f) * 100f) / 100f
+        _indicatorIconsSizeScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_INDICATOR_ICONS_SIZE_SCALE, clamped).apply()
     }
 
     fun setBatteryIndicatorIconsDistanceDp(context: Context, distanceDp: Float) {
@@ -6714,6 +6735,7 @@ object PanelPreferences {
         KEY_INDICATOR_ICONS_BACKGROUND_ENABLED,
         KEY_INDICATOR_ICONS_BACKGROUND_CORNER,
         KEY_INDICATOR_ICONS_STYLE,
+        KEY_INDICATOR_ICONS_SIZE_SCALE,
         KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP,
         // Page Indicator Style & Geometry
         KEY_QS_PAGE_INDICATOR_STYLE,
@@ -6989,6 +7011,7 @@ object PanelPreferences {
         settingsJson.put(KEY_INDICATOR_ICONS_BACKGROUND_ENABLED, _indicatorIconsBackgroundEnabled.value)
         settingsJson.put(KEY_INDICATOR_ICONS_BACKGROUND_CORNER, _indicatorIconsBackgroundCorner.value.toDouble())
         settingsJson.put(KEY_INDICATOR_ICONS_STYLE, _indicatorIconsStyle.value.id)
+        settingsJson.put(KEY_INDICATOR_ICONS_SIZE_SCALE, _indicatorIconsSizeScale.value.toDouble())
         settingsJson.put(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, _batteryIndicatorIconsDistanceDp.value.toDouble())
 
         // Page Indicator Style & Geometry

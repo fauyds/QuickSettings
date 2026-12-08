@@ -6437,6 +6437,8 @@ fun QsDesignSection(
                 modifier = Modifier.testTag("indicator_icons_design_card")
             ) {
                 val indicatorStyle by PanelPreferences.indicatorIconsStyle.collectAsState()
+                val indicatorSizeScale by PanelPreferences.indicatorIconsSizeScale.collectAsState()
+                val indicatorSizePercent = kotlin.math.round(indicatorSizeScale * 100f).toInt()
                 val distanceDp by PanelPreferences.batteryIndicatorIconsDistanceDp.collectAsState()
                 val distanceInt = Math.round(distanceDp)
                 Column(
@@ -6466,7 +6468,7 @@ fun QsDesignSection(
 
                         SettingsTitleDescription(
                             title = "Indicator Icons Style",
-                            description = "Choose a visual style for Bluetooth, Mobile Data, Hotspot, Ringer Mode, and Wi-Fi icons, and set their distance from the battery indicator.",
+                            description = "Choose a visual style for Bluetooth, Mobile Data, Hotspot, Ringer Mode, and Wi-Fi icons, and adjust their size and distance from the battery indicator.",
                             modifier = Modifier.weight(1f),
                             descriptionFontSize = 12.sp
                         )
@@ -6477,6 +6479,61 @@ fun QsDesignSection(
                         onSelectStyle = { PanelPreferences.setIndicatorIconsStyle(context, it) },
                         itemTagPrefix = "indicator_icons_style"
                     )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Indicator Size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (indicatorSizePercent != 100) {
+                                    ExpressiveTextButton(
+                                        onClick = { PanelPreferences.setIndicatorIconsSizeScale(context, 1.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$indicatorSizePercent%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = indicatorSizeScale,
+                            onValueChange = { PanelPreferences.setIndicatorIconsSizeScale(context, it) },
+                            valueRange = 0.65f..1.50f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("indicator_icons_size_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 

@@ -1427,6 +1427,7 @@ fun HeaderStatusIndicatorIcons(
     accentColorOverride: Color? = null,
     onAccentColorOverride: Color? = null,
     backgroundEnabledOverride: Boolean? = null,
+    sizeScaleOverride: Float? = null,
     modifier: Modifier = Modifier
 ) {
     if (!indicators.anyActive) return
@@ -1436,6 +1437,10 @@ fun HeaderStatusIndicatorIcons(
     val indicatorBgCorner by PanelPreferences.indicatorIconsBackgroundCorner.collectAsState()
     val indicatorStylePref by PanelPreferences.indicatorIconsStyle.collectAsState()
     val indicatorStyle = styleOverride ?: indicatorStylePref
+    val indicatorSizeScalePref by PanelPreferences.indicatorIconsSizeScale.collectAsState()
+    val sizeScale = sizeScaleOverride ?: indicatorSizeScalePref
+    val scaledIconSize = iconSize * sizeScale
+    val scaledSpacing = spacing * sizeScale
     val enablePanelTopRim by PanelPreferences.enablePanelTopRim.collectAsState()
     val badgeBgColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
     val badgeContentColor = if (badgeBgColor.luminance() > 0.5f) Color(0xFF1F1F1F) else Color.White
@@ -1456,7 +1461,7 @@ fun HeaderStatusIndicatorIcons(
             )
             .testTag("header_status_indicator_icons"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing)
+        horizontalArrangement = Arrangement.spacedBy(scaledSpacing)
     ) {
         if (indicators.bluetooth) {
             StyledHeaderIndicatorIcon(
@@ -1467,7 +1472,7 @@ fun HeaderStatusIndicatorIcons(
                 tint = resolvedTint,
                 accentColor = resolvedAccent,
                 semanticColor = if (useBrightColors) Color(0xFF64B5F6) else Color(0xFF1565C0),
-                iconSize = iconSize,
+                iconSize = scaledIconSize,
                 testTag = "header_indicator_bluetooth"
             )
         }
@@ -1480,7 +1485,7 @@ fun HeaderStatusIndicatorIcons(
                 tint = resolvedTint,
                 accentColor = resolvedAccent,
                 semanticColor = if (useBrightColors) Color(0xFF4DB6AC) else Color(0xFF00695C),
-                iconSize = iconSize,
+                iconSize = scaledIconSize,
                 testTag = "header_indicator_mobile_data"
             )
         }
@@ -1493,7 +1498,7 @@ fun HeaderStatusIndicatorIcons(
                 tint = resolvedTint,
                 accentColor = resolvedAccent,
                 semanticColor = if (useBrightColors) Color(0xFFFFB74D) else Color(0xFFE65100),
-                iconSize = iconSize,
+                iconSize = scaledIconSize,
                 testTag = "header_indicator_hotspot"
             )
         }
@@ -1506,7 +1511,7 @@ fun HeaderStatusIndicatorIcons(
                 tint = resolvedTint,
                 accentColor = resolvedAccent,
                 semanticColor = if (useBrightColors) Color(0xFFCE93D8) else Color(0xFF7B1FA2),
-                iconSize = iconSize,
+                iconSize = scaledIconSize,
                 testTag = "header_indicator_ringer_mode"
             )
         }
@@ -1519,7 +1524,7 @@ fun HeaderStatusIndicatorIcons(
                 tint = resolvedTint,
                 accentColor = resolvedAccent,
                 semanticColor = if (useBrightColors) Color(0xFF81D4FA) else Color(0xFF0277BD),
-                iconSize = iconSize,
+                iconSize = scaledIconSize,
                 testTag = "header_indicator_wifi"
             )
         }
