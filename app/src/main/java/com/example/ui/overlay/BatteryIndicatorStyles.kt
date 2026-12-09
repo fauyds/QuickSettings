@@ -177,7 +177,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = onAccentColor,
+                                tint = if (fraction > 0.52f) onAccentColor else contentColor,
                                 modifier = Modifier.size(d(10f))
                             )
                         }
@@ -194,7 +194,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(12f))
                         )
                     }
@@ -243,7 +243,7 @@ fun BatteryIndicatorDisplay(
                                 Icon(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = null,
-                                    tint = if (fraction > 0.45f) onAccentColor else chargingColor,
+                                    tint = if (fraction > 0.45f) onAccentColor else contentColor,
                                     modifier = Modifier
                                         .size(d(9f))
                                         .align(Alignment.Center)
@@ -307,7 +307,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = if (fraction > 0.45f) onAccentColor else chargingColor,
+                                tint = if (fraction > 0.45f) onAccentColor else contentColor,
                                 modifier = Modifier.size(d(11f))
                             )
                         }
@@ -364,7 +364,7 @@ fun BatteryIndicatorDisplay(
                     Icon(
                         imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
                         contentDescription = null,
-                        tint = if (isCharging) chargingColor else if (pct <= 15) lowColor else accentColor,
+                        tint = if (isCharging) contentColor else if (pct <= 15) lowColor else accentColor,
                         modifier = Modifier.size(d(12.5f))
                     )
                     if (showPercentage) {
@@ -459,7 +459,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11.5f))
                         )
                     }
@@ -495,7 +495,7 @@ fun BatteryIndicatorDisplay(
                     Icon(
                         imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
                         contentDescription = null,
-                        tint = gaugeFillTint,
+                        tint = if (isCharging) contentColor else gaugeFillTint,
                         modifier = Modifier.size(d(12f))
                     )
                 }
@@ -548,7 +548,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -573,7 +573,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -622,7 +622,7 @@ fun BatteryIndicatorDisplay(
                             fontSize = (baseFontSize.value * 0.65f * scale).sp,
                             fontWeight = FontWeight.Bold,
                             style = TabularStyle,
-                            color = gaugeFillTint
+                            color = if (isCharging) contentColor else gaugeFillTint
                         )
                         Box(
                             modifier = Modifier
@@ -676,7 +676,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     } else if (showPercentage) {
@@ -733,7 +733,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(10f))
                         )
                     }
@@ -776,7 +776,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = chargingColor,
+                                tint = contentColor,
                                 modifier = Modifier.size(d(8.5f))
                             )
                         }
@@ -838,7 +838,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = chargingColor,
+                                tint = contentColor,
                                 modifier = Modifier.size(d(8.5f))
                             )
                         }
@@ -898,7 +898,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(10f))
                         )
                     }
@@ -952,7 +952,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1006,7 +1006,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = chargingColor,
+                                tint = contentColor,
                                 modifier = Modifier.size(d(7.5f))
                             )
                         }
@@ -1053,7 +1053,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1097,7 +1097,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1143,7 +1143,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1206,7 +1206,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1237,7 +1237,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
                                 contentDescription = null,
-                                tint = gaugeFillTint,
+                                tint = if (isCharging) contentColor else gaugeFillTint,
                                 modifier = Modifier.size(d(11.5f))
                             )
                         }
@@ -1299,7 +1299,7 @@ fun BatteryIndicatorDisplay(
                                 Icon(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = null,
-                                    tint = if (fraction > 0.45f) onAccentColor else chargingColor,
+                                    tint = if (fraction > 0.45f) onAccentColor else contentColor,
                                     modifier = Modifier.size(d(8.5f))
                                 )
                             }
@@ -1381,7 +1381,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1452,7 +1452,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -1508,7 +1508,7 @@ fun BatteryIndicatorDisplay(
                                 Icon(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = null,
-                                    tint = if (fraction > 0.45f) onAccentColor else chargingColor,
+                                    tint = if (fraction > 0.45f) onAccentColor else contentColor,
                                     modifier = Modifier.size(d(8.5f))
                                 )
                             }
@@ -1559,7 +1559,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
                             contentDescription = null,
-                            tint = gaugeFillTint,
+                            tint = if (isCharging) contentColor else gaugeFillTint,
                             modifier = Modifier.size(d(11.5f))
                         )
                         if (showPercentage) {
@@ -1632,7 +1632,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = chargingColor,
+                                tint = contentColor,
                                 modifier = Modifier.size(d(10.5f))
                             )
                         }
@@ -1728,7 +1728,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(10.5f))
                         )
                     }
@@ -1775,7 +1775,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(10f))
                         )
                     } else if (showPercentage) {
@@ -1819,7 +1819,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(10f))
                         )
                     } else if (showPercentage) {
@@ -1889,7 +1889,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(10f))
                         )
                     } else if (showPercentage) {
@@ -1943,7 +1943,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(9.5f))
                         )
                     } else if (showPercentage) {
@@ -1995,7 +1995,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -2044,7 +2044,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -2096,7 +2096,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -2143,7 +2143,7 @@ fun BatteryIndicatorDisplay(
                             Icon(
                                 imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
                                 contentDescription = null,
-                                tint = gaugeFillTint,
+                                tint = if (isCharging) contentColor else gaugeFillTint,
                                 modifier = Modifier.size(d(10.5f))
                             )
                         }
@@ -2215,7 +2215,7 @@ fun BatteryIndicatorDisplay(
                                 Icon(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = null,
-                                    tint = if (fraction > 0.45f) onAccentColor else chargingColor,
+                                    tint = if (fraction > 0.45f) onAccentColor else contentColor,
                                     modifier = Modifier.size(d(9.5f))
                                 )
                             }
@@ -2225,7 +2225,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11.5f))
                         )
                     }
@@ -2299,7 +2299,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = contentColor,
                             modifier = Modifier.size(d(11f))
                         )
                     }
@@ -2345,7 +2345,7 @@ fun BatteryIndicatorDisplay(
                                 Icon(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = null,
-                                    tint = if (fraction > 0.45f) onAccentColor else chargingColor,
+                                    tint = if (fraction > 0.45f) onAccentColor else contentColor,
                                     modifier = Modifier.size(d(8.5f))
                                 )
                             }
@@ -2382,7 +2382,7 @@ fun BatteryIndicatorDisplay(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = chargingColor,
+                            tint = if (pct <= 15) lowColor else contentColor,
                             modifier = Modifier.size(d(12f))
                         )
                     }

@@ -7975,6 +7975,8 @@ fun UnifiedQsPanel(
     val showCarrierDivider by PanelPreferences.showCarrierDivider.collectAsState()
     val carrierDividerAsLine by PanelPreferences.carrierDividerAsLine.collectAsState()
     val hideCarrierInExpanded by PanelPreferences.hideCarrierInExpanded.collectAsState()
+    val qqsCarrierSizeScale by PanelPreferences.qqsCarrierSizeScale.collectAsState()
+    val qqsExpandButtonSizeScale by PanelPreferences.qqsExpandButtonSizeScale.collectAsState()
     val moveCollapseToQqsFooter by PanelPreferences.moveCollapseToQqsFooter.collectAsState()
     val brightnessAtBottom by PanelPreferences.brightnessAtBottom.collectAsState()
     val brightnessInQqs by PanelPreferences.brightnessInQqs.collectAsState()
@@ -8572,15 +8574,16 @@ fun UnifiedQsPanel(
                                                 )
                                             }
                                         }
+                                        val qqsExpandButtonSizeScaleMm by PanelPreferences.qqsExpandButtonSizeScale.collectAsState()
                                         IconButton(
                                             onClick = onExpandFull,
-                                            modifier = Modifier.size(28.dp)
+                                            modifier = Modifier.size((28f * qqsExpandButtonSizeScaleMm).dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.KeyboardArrowDown,
                                                 contentDescription = "Expand Quick Settings",
                                                 tint = headerActionTint,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size((18f * qqsExpandButtonSizeScaleMm).dp)
                                             )
                                         }
                                     }
@@ -9255,15 +9258,16 @@ fun UnifiedQsPanel(
                                     }
                                 }
 
+                                val qqsExpandButtonSizeScaleOreo by PanelPreferences.qqsExpandButtonSizeScale.collectAsState()
                                 IconButton(
                                     onClick = onExpandFull,
-                                    modifier = Modifier.size(30.dp).testTag("oreo_qqs_expand_btn")
+                                    modifier = Modifier.size((30f * qqsExpandButtonSizeScaleOreo).dp).testTag("oreo_qqs_expand_btn")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.KeyboardArrowDown,
                                         contentDescription = "Expand",
                                         tint = subheaderIconTint,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size((20f * qqsExpandButtonSizeScaleOreo).dp)
                                     )
                                 }
                             }
@@ -9586,11 +9590,16 @@ fun UnifiedQsPanel(
                     !isSplitCarrier || isBottomSliderInQqs
                 )
 
+                val inlineFooterScale = if (moveCollapseToQqsFooter) maxOf(qqsCarrierSizeScale, qqsExpandButtonSizeScale) else qqsCarrierSizeScale
                 val topPadding = if (isSplitCarrier) 16.dp else 12.dp
                 val baseBottomPadding = if (isSplitCarrier) {
                     if (shouldReduceQqsContainer) 14.dp else 16.dp
                 } else {
-                    if (shouldReduceQqsContainer) 10.dp else 12.dp
+                    when {
+                        isInlineLineCarrier -> (12f * inlineFooterScale).dp
+                        shouldReduceQqsContainer -> 10.dp
+                        else -> 12.dp
+                    }
                 }
                 val extraHeightForStraightOrWavy = if (isQqsOnly && isStraightOrWavyBrightness && !isInlineLineCarrier) {
                     if (isBottomSliderInQqs) (-16).dp else 0.dp
@@ -9731,9 +9740,10 @@ fun UnifiedQsPanel(
                                     }
                                     if (showInlineCarrier) {
                                         val resolvedCarrierColor = if (carrierBgEnabled) statusBadgeContentColor else textColor
+                                        val effectiveTopCarrierScale = if (!isExpandedQsState && !isLandscape) qqsCarrierSizeScale else 1.0f
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            horizontalArrangement = Arrangement.spacedBy((5f * effectiveTopCarrierScale).dp),
                                             modifier = Modifier
                                                 .pillSurfaceWithRim(
                                                     enabled = carrierBgEnabled,
@@ -9742,18 +9752,18 @@ fun UnifiedQsPanel(
                                                     topRimEnabled = enablePanelTopRim
                                                 )
                                                 .then(
-                                                    if (carrierBgEnabled) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier
+                                                    if (carrierBgEnabled) Modifier.padding(horizontal = (8f * effectiveTopCarrierScale).dp, vertical = (3f * effectiveTopCarrierScale).dp) else Modifier
                                                 )
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.CellTower,
                                                 contentDescription = null,
                                                 tint = resolvedCarrierColor,
-                                                modifier = Modifier.size(13.dp)
+                                                modifier = Modifier.size((13f * effectiveTopCarrierScale).dp)
                                             )
                                             Text(
                                                 text = carrierName,
-                                                fontSize = 13.sp,
+                                                fontSize = (13f * effectiveTopCarrierScale).sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = resolvedCarrierColor
                                             )
@@ -10105,7 +10115,7 @@ fun UnifiedQsPanel(
                                         val dividerTopSpacer = if (isBottomSliderInQqs) 4.dp else 6.dp
                                         Spacer(modifier = Modifier.height(dividerTopSpacer))
                                         HorizontalDivider(
-                                            thickness = 1.dp,
+                                            thickness = (1f * qqsCarrierSizeScale).dp,
                                             color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -10124,14 +10134,14 @@ fun UnifiedQsPanel(
                                                 }
                                                 .testTag("carrier_divider_line")
                                         )
-                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Spacer(modifier = Modifier.height((10f * inlineFooterScale).dp))
                                         Box(
                                             modifier = Modifier.fillMaxWidth(),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                horizontalArrangement = Arrangement.spacedBy((6f * qqsCarrierSizeScale).dp),
                                                 modifier = Modifier
                                                     .align(Alignment.CenterStart)
                                                     .pillSurfaceWithRim(
@@ -10141,7 +10151,7 @@ fun UnifiedQsPanel(
                                                         topRimEnabled = enablePanelTopRim
                                                     )
                                                     .then(
-                                                        if (carrierBgEnabled) Modifier.padding(horizontal = 10.dp, vertical = 4.dp) else Modifier
+                                                        if (carrierBgEnabled) Modifier.padding(horizontal = (10f * qqsCarrierSizeScale).dp, vertical = (4f * qqsCarrierSizeScale).dp) else Modifier
                                                     )
                                             ) {
                                                 val defaultCarrierColor = if (isDark) Color.LightGray.copy(alpha = 0.9f) else Color(0xFF333333)
@@ -10150,11 +10160,11 @@ fun UnifiedQsPanel(
                                                     imageVector = Icons.Default.CellTower,
                                                     contentDescription = null,
                                                     tint = carrierColor,
-                                                    modifier = Modifier.size(15.dp)
+                                                    modifier = Modifier.size((15f * qqsCarrierSizeScale).dp)
                                                 )
                                                 Text(
                                                     text = carrierName,
-                                                    fontSize = 14.sp,
+                                                    fontSize = (14f * qqsCarrierSizeScale).sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = carrierColor
                                                 )
@@ -10182,8 +10192,9 @@ fun UnifiedQsPanel(
                                                             isLast -> RoundedCornerShape(topStart = innerCorner, bottomStart = innerCorner, topEnd = outerCorner, bottomEnd = outerCorner)
                                                             else -> RoundedCornerShape(innerCorner)
                                                         }
+                                                        val btnSize = if (btnType == "collapse") (32f * qqsExpandButtonSizeScale).dp else 32.dp
                                                         val btnMod = Modifier
-                                                            .size(32.dp)
+                                                            .size(btnSize)
                                                             .pillSurfaceWithRim(
                                                                 enabled = footerIconBgEnabled,
                                                                 shape = btnShape,
@@ -10206,7 +10217,7 @@ fun UnifiedQsPanel(
                                                                         imageVector = Icons.Default.KeyboardArrowDown,
                                                                         contentDescription = "Expand",
                                                                         tint = resolvedFooterIconTint,
-                                                                        modifier = Modifier.size(18.dp)
+                                                                        modifier = Modifier.size((18f * qqsExpandButtonSizeScale).dp)
                                                                     )
                                                                 }
                                                             }
@@ -10234,7 +10245,7 @@ fun UnifiedQsPanel(
                                             }
 
                                             if (!hideQqsDragHandle) {
-                                                val inlineDragHandleYOffset = if (inlineActionButtons.isNotEmpty()) 17.dp else 13.dp
+                                                val inlineDragHandleYOffset = ((if (inlineActionButtons.isNotEmpty()) 17f else 13f) * inlineFooterScale).dp
                                                 Box(
                                                     modifier = Modifier
                                                         .align(Alignment.Center)
@@ -10263,13 +10274,13 @@ fun UnifiedQsPanel(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .then(if (moveCollapseToQqsFooter && !isSplitCarrier) Modifier.defaultMinSize(minHeight = 32.dp) else Modifier)
+                                            .then(if (moveCollapseToQqsFooter && !isSplitCarrier) Modifier.defaultMinSize(minHeight = (32f * qqsExpandButtonSizeScale).dp) else Modifier)
                                             .graphicsLayer { alpha = qqsFooterAlpha }
                                     ) {
                                         if (moveCollapseToQqsFooter && !isSplitCarrier) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(32.dp)
+                                                    .size((32f * qqsExpandButtonSizeScale).dp)
                                                     .align(Alignment.CenterStart)
                                                     .pillSurfaceWithRim(
                                                         enabled = footerIconBgEnabled,
@@ -10288,7 +10299,7 @@ fun UnifiedQsPanel(
                                                     imageVector = Icons.Default.KeyboardArrowDown,
                                                     contentDescription = "Expand",
                                                     tint = resolvedFooterIconTint,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size((18f * qqsExpandButtonSizeScale).dp)
                                                 )
                                             }
                                         }
@@ -10534,15 +10545,16 @@ fun UnifiedQsPanel(
                     .then(shadeDragModifier)
                     .testTag("qqs_carrier_footer_card")
             ) {
+                val carrierFooterScale = if (moveCollapseToQqsFooter) maxOf(qqsCarrierSizeScale, qqsExpandButtonSizeScale) else qqsCarrierSizeScale
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = (12f * carrierFooterScale).dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy((6f * qqsCarrierSizeScale).dp),
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .pillSurfaceWithRim(
@@ -10552,7 +10564,7 @@ fun UnifiedQsPanel(
                                 topRimEnabled = enablePanelTopRim
                             )
                             .then(
-                                if (carrierBgEnabled) Modifier.padding(horizontal = 10.dp, vertical = 4.dp) else Modifier
+                                if (carrierBgEnabled) Modifier.padding(horizontal = (10f * qqsCarrierSizeScale).dp, vertical = (4f * qqsCarrierSizeScale).dp) else Modifier
                             )
                     ) {
                         val defaultCarrierColor = if (isDark) Color.LightGray.copy(alpha = 0.9f) else Color(0xFF333333)
@@ -10561,11 +10573,11 @@ fun UnifiedQsPanel(
                             imageVector = Icons.Default.CellTower,
                             contentDescription = null,
                             tint = carrierColor,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size((15f * qqsCarrierSizeScale).dp)
                         )
                         Text(
                             text = carrierName,
-                            fontSize = 14.sp,
+                            fontSize = (14f * qqsCarrierSizeScale).sp,
                             fontWeight = FontWeight.Bold,
                             color = carrierColor
                         )
@@ -10607,8 +10619,10 @@ fun UnifiedQsPanel(
                                     isLast -> RoundedCornerShape(topStart = innerCorner, bottomStart = innerCorner, topEnd = outerCorner, bottomEnd = outerCorner)
                                     else -> RoundedCornerShape(innerCorner)
                                 }
+                                val baseSplitBtnSize = if (footerIconBgEnabled || moveCollapseToQqsFooter) 32f else 28f
+                                val splitBtnSize = if (btnType == "collapse") (baseSplitBtnSize * qqsExpandButtonSizeScale).dp else baseSplitBtnSize.dp
                                 val btnMod = Modifier
-                                    .size(if (footerIconBgEnabled || moveCollapseToQqsFooter) 32.dp else 28.dp)
+                                    .size(splitBtnSize)
                                     .pillSurfaceWithRim(
                                         enabled = footerIconBgEnabled,
                                         shape = btnShape,
@@ -10631,7 +10645,7 @@ fun UnifiedQsPanel(
                                                 imageVector = Icons.Default.KeyboardArrowDown,
                                                 contentDescription = "Expand",
                                                 tint = resolvedIconColor,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size((18f * qqsExpandButtonSizeScale).dp)
                                             )
                                         }
                                     }

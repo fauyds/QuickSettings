@@ -235,6 +235,14 @@ enum class FavoriteFeature(
         icon = Icons.Default.DragHandle,
         keywords = "pill width handle bar"
     ),
+    TWEAKS_QQS_CARRIER_EXPAND_SIZE(
+        id = "tweaks_qqs_carrier_expand_size",
+        title = "QQS Carrier & Expand Button Size",
+        category = CustomizeCategory.QS_TWEAKS,
+        description = "Adjust QQS carrier label and expand button sizes",
+        icon = Icons.Default.Tune,
+        keywords = "qqs carrier label expand collapse button size scale"
+    ),
     TWEAKS_FONT_SIZES(
         id = "tweaks_font_sizes",
         title = "Tile Label & Subtitle Font Size",

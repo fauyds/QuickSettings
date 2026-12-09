@@ -877,6 +877,8 @@ object PanelPreferences {
     private const val KEY_INDICATOR_ICONS_STYLE = "indicator_icons_style"
     private const val KEY_INDICATOR_ICONS_SIZE_SCALE = "indicator_icons_size_scale"
     private const val KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP = "battery_indicator_icons_distance_dp"
+    private const val KEY_QQS_CARRIER_SIZE_SCALE = "qqs_carrier_size_scale"
+    private const val KEY_QQS_EXPAND_BUTTON_SIZE_SCALE = "qqs_expand_button_size_scale"
     private const val KEY_QS_PAGE_INDICATOR_STYLE = "qs_page_indicator_style"
     private const val KEY_PI_ACTIVE_LINE_THICKNESS = "pi_active_line_thickness"
     private const val KEY_PI_INACTIVE_LINE_THICKNESS = "pi_inactive_line_thickness"
@@ -972,6 +974,12 @@ object PanelPreferences {
 
     private val _batteryIndicatorIconsDistanceDp = MutableStateFlow(2.0f)
     val batteryIndicatorIconsDistanceDp: StateFlow<Float> = _batteryIndicatorIconsDistanceDp.asStateFlow()
+
+    private val _qqsCarrierSizeScale = MutableStateFlow(1.0f)
+    val qqsCarrierSizeScale: StateFlow<Float> = _qqsCarrierSizeScale.asStateFlow()
+
+    private val _qqsExpandButtonSizeScale = MutableStateFlow(1.0f)
+    val qqsExpandButtonSizeScale: StateFlow<Float> = _qqsExpandButtonSizeScale.asStateFlow()
 
     private val _qsPageIndicatorStyle = MutableStateFlow(QsPageIndicatorStyle.DOTS)
     val qsPageIndicatorStyle: StateFlow<QsPageIndicatorStyle> = _qsPageIndicatorStyle.asStateFlow()
@@ -2570,6 +2578,8 @@ object PanelPreferences {
         _indicatorIconsStyle.value = IndicatorIconsStyle.fromId(getSafeString(prefs, KEY_INDICATOR_ICONS_STYLE, IndicatorIconsStyle.DEFAULT.id))
         _indicatorIconsSizeScale.value = prefs.getFloat(KEY_INDICATOR_ICONS_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
         _batteryIndicatorIconsDistanceDp.value = Math.round(prefs.getFloat(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, 2.0f).coerceIn(0f, 24f)).toFloat()
+        _qqsCarrierSizeScale.value = prefs.getFloat(KEY_QQS_CARRIER_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
+        _qqsExpandButtonSizeScale.value = prefs.getFloat(KEY_QQS_EXPAND_BUTTON_SIZE_SCALE, 1.0f).coerceIn(0.65f, 1.50f)
         _qsPageIndicatorStyle.value = QsPageIndicatorStyle.fromId(prefs.getString(KEY_QS_PAGE_INDICATOR_STYLE, null))
         _piActiveLineThickness.value = prefs.getFloat(KEY_PI_ACTIVE_LINE_THICKNESS, 4.0f).coerceIn(1f, 10f)
         _piInactiveLineThickness.value = prefs.getFloat(KEY_PI_INACTIVE_LINE_THICKNESS, 3.0f).coerceIn(1f, 10f)
@@ -3969,6 +3979,20 @@ object PanelPreferences {
         _batteryIndicatorIconsDistanceDp.value = clamped
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putFloat(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, clamped).apply()
+    }
+
+    fun setQqsCarrierSizeScale(context: Context, scale: Float) {
+        val clamped = Math.round(scale.coerceIn(0.65f, 1.50f) * 100f) / 100f
+        _qqsCarrierSizeScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_QQS_CARRIER_SIZE_SCALE, clamped).apply()
+    }
+
+    fun setQqsExpandButtonSizeScale(context: Context, scale: Float) {
+        val clamped = Math.round(scale.coerceIn(0.65f, 1.50f) * 100f) / 100f
+        _qqsExpandButtonSizeScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_QQS_EXPAND_BUTTON_SIZE_SCALE, clamped).apply()
     }
 
     fun setSettingsIconLocation(context: Context, location: SettingsIconLocation) {
@@ -6737,6 +6761,8 @@ object PanelPreferences {
         KEY_INDICATOR_ICONS_STYLE,
         KEY_INDICATOR_ICONS_SIZE_SCALE,
         KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP,
+        KEY_QQS_CARRIER_SIZE_SCALE,
+        KEY_QQS_EXPAND_BUTTON_SIZE_SCALE,
         // Page Indicator Style & Geometry
         KEY_QS_PAGE_INDICATOR_STYLE,
         KEY_PI_ACTIVE_LINE_THICKNESS,
@@ -7013,6 +7039,8 @@ object PanelPreferences {
         settingsJson.put(KEY_INDICATOR_ICONS_STYLE, _indicatorIconsStyle.value.id)
         settingsJson.put(KEY_INDICATOR_ICONS_SIZE_SCALE, _indicatorIconsSizeScale.value.toDouble())
         settingsJson.put(KEY_BATTERY_INDICATOR_ICONS_DISTANCE_DP, _batteryIndicatorIconsDistanceDp.value.toDouble())
+        settingsJson.put(KEY_QQS_CARRIER_SIZE_SCALE, _qqsCarrierSizeScale.value.toDouble())
+        settingsJson.put(KEY_QQS_EXPAND_BUTTON_SIZE_SCALE, _qqsExpandButtonSizeScale.value.toDouble())
 
         // Page Indicator Style & Geometry
         settingsJson.put(KEY_QS_PAGE_INDICATOR_STYLE, _qsPageIndicatorStyle.value.id)

@@ -208,6 +208,7 @@ object HiddenFeatureCatalog {
         "hide_carrier_in_expanded_card" to CardMeta("Hide Carrier in Expanded QS", CustomizeCategory.QS_TWEAKS, Icons.Default.VisibilityOff, FavoriteFeature.TWEAKS_HIDE_CARRIER_EXPANDED.id),
         "enable_panel_shadows_card" to CardMeta("Panel Depth Shadows", CustomizeCategory.QS_TWEAKS, Icons.Default.Layers, FavoriteFeature.TWEAKS_PANEL_SHADOWS.id),
         "clear_all_fab_offset_card" to CardMeta("Clear All FAB Button & Size", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_CLEAR_ALL_FAB_OFFSETS.id),
+        "qqs_carrier_expand_size_card" to CardMeta("QQS Carrier & Expand Button Size", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_QQS_CARRIER_EXPAND_SIZE.id),
 
         // THEMES
         "save_theme_card" to CardMeta("Save Current Settings", CustomizeCategory.THEMES, Icons.Default.Save, FavoriteFeature.THEMES_SAVE.id),

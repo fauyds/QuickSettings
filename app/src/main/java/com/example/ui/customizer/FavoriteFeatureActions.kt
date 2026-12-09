@@ -1833,6 +1833,32 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
             )
         }
 
+        FavoriteFeature.TWEAKS_QQS_CARRIER_EXPAND_SIZE -> {
+            val carrierSizeScale by PanelPreferences.qqsCarrierSizeScale.collectAsState()
+            val expandButtonSizeScale by PanelPreferences.qqsExpandButtonSizeScale.collectAsState()
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FeatureSliderBlock(
+                    label = "QQS Carrier Label Size",
+                    valueText = "${(carrierSizeScale * 100f).roundToInt()}%",
+                    value = carrierSizeScale,
+                    onValueChange = { PanelPreferences.setQqsCarrierSizeScale(context, it) },
+                    valueRange = 0.65f..1.50f,
+                    sliderTestTag = "feature_qqs_carrier_size_slider"
+                )
+                FeatureSliderBlock(
+                    label = "QQS Expand Button Size",
+                    valueText = "${(expandButtonSizeScale * 100f).roundToInt()}%",
+                    value = expandButtonSizeScale,
+                    onValueChange = { PanelPreferences.setQqsExpandButtonSizeScale(context, it) },
+                    valueRange = 0.65f..1.50f,
+                    sliderTestTag = "feature_qqs_expand_button_size_slider"
+                )
+            }
+        }
+
         FavoriteFeature.TWEAKS_DATE_POSITION -> {
             val datePosition by PanelPreferences.datePosition.collectAsState()
             FeatureSegmentedChooser(

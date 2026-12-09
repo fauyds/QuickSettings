@@ -5,11 +5,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import com.example.ui.theme.ExpressiveTextButton
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -2273,11 +2276,167 @@ fun QsTweaksSection(
         }
     }
 
+    val qqsCarrierExpandSizeCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("qqs_carrier_expand_size_card", CustomizeCategory.QS_TWEAKS, "QQS Carrier & Expand Button Size") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("qqs_carrier_expand_size_card")
+            ) {
+                val carrierSizeScale by PanelPreferences.qqsCarrierSizeScale.collectAsState()
+                val carrierSizePercent = kotlin.math.round(carrierSizeScale * 100f).toInt()
+                val expandButtonSizeScale by PanelPreferences.qqsExpandButtonSizeScale.collectAsState()
+                val expandButtonSizePercent = kotlin.math.round(expandButtonSizeScale * 100f).toInt()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Tune,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "QQS Carrier & Expand Button Size",
+                            description = "Adjust the scale of the QQS SIM carrier label and the QQS expand/collapse button.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "QQS Carrier Label Size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (carrierSizePercent != 100) {
+                                    ExpressiveTextButton(
+                                        onClick = { PanelPreferences.setQqsCarrierSizeScale(context, 1.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$carrierSizePercent%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = carrierSizeScale,
+                            onValueChange = { PanelPreferences.setQqsCarrierSizeScale(context, it) },
+                            valueRange = 0.65f..1.50f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("qqs_carrier_size_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "QQS Expand Button Size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (expandButtonSizePercent != 100) {
+                                    ExpressiveTextButton(
+                                        onClick = { PanelPreferences.setQqsExpandButtonSizeScale(context, 1.0f) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$expandButtonSizePercent%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Slider(
+                            value = expandButtonSizeScale,
+                            onValueChange = { PanelPreferences.setQqsExpandButtonSizeScale(context, it) },
+                            valueRange = 0.65f..1.50f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("qqs_expand_button_size_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     val pinnedCardsMap = mapOf<String, @Composable (androidx.compose.ui.graphics.Shape) -> Unit>(
         "qs_drag_handle_length_card" to dragHandleLengthCard,
         "move_collapse_to_qqs_footer_card" to moveCollapseToQqsFooterCard,
         "disable_clear_all_bg_card" to disableClearAllBgCard,
         "clear_all_fab_offset_card" to clearAllFabOffsetsCard,
+        "qqs_carrier_expand_size_card" to qqsCarrierExpandSizeCard,
         "show_carrier_card" to showCarrierCard,
         "carrier_divider_card" to carrierDividerCard,
         "hide_qqs_empty_notif_labels_card" to hideQqsEmptyNotifLabelsCard,
@@ -2320,6 +2479,7 @@ fun QsTweaksSection(
             add("clear_all_fab_offset_card")
             add("carrier_divider_card")
             add("hide_carrier_in_expanded_card")
+            add("qqs_carrier_expand_size_card")
         }
     }
 
@@ -2331,6 +2491,7 @@ fun QsTweaksSection(
             "clear_all_fab_offset_card",
             "show_carrier_card",
             "carrier_divider_card",
+            "qqs_carrier_expand_size_card",
             "hide_qqs_empty_notif_labels_card" -> QsTweaksSubPage.QQS
 
             "enable_qqs_horizontal_scroll_card",
@@ -2363,6 +2524,7 @@ fun QsTweaksSection(
         if (isVisibleUnpinned("clear_all_fab_offset_card")) add(clearAllFabOffsetsCard)
         if (isVisibleUnpinned("show_carrier_card")) add(showCarrierCard)
         if (isVisibleUnpinned("carrier_divider_card")) add(carrierDividerCard)
+        if (isVisibleUnpinned("qqs_carrier_expand_size_card")) add(qqsCarrierExpandSizeCard)
         if (isVisibleUnpinned("hide_qqs_empty_notif_labels_card")) add(hideQqsEmptyNotifLabelsCard)
     }
 
