@@ -555,18 +555,30 @@ fun ComplicationTileView(
 
         val cardInteractionSource = remember { MutableInteractionSource() }
         Column(
-            modifier = containerBgModifier
+            modifier = Modifier
+                .then(
+                    if (isInteractive && showOuterGridCard) {
+                        Modifier.qsTilePressAnimation(
+                            interactionSource = cardInteractionSource,
+                            enabled = true
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(containerBgModifier)
                 .then(
                     if (isInteractive && showOuterGridCard) {
                         Modifier
-                            .qsTilePressAnimation(
+                            .qsTileRippleEffect(
                                 interactionSource = cardInteractionSource,
                                 enabled = true,
-                                glowShape = gridCardShape
+                                rippleShape = gridCardShape,
+                                rippleColor = animatedAccent
                             )
                             .combinedClickable(
                                 interactionSource = cardInteractionSource,
-                                indication = ripple(color = animatedAccent),
+                                indication = null,
                                 role = Role.Button,
                                 onClick = handleTap,
                                 onLongClick = handleLongPress
@@ -623,8 +635,7 @@ fun ComplicationTileView(
                         if (isInteractive && !showOuterGridCard) {
                             Modifier.qsTilePressAnimation(
                                 interactionSource = ringInteractionSource,
-                                enabled = true,
-                                glowShape = complicationShape
+                                enabled = true
                             )
                         } else {
                             Modifier
@@ -633,13 +644,20 @@ fun ComplicationTileView(
                     .then(ringBoxModifier)
                     .then(
                         if (isInteractive && !showOuterGridCard) {
-                            Modifier.combinedClickable(
-                                interactionSource = ringInteractionSource,
-                                indication = ripple(bounded = true, color = animatedAccent),
-                                role = Role.Button,
-                                onClick = handleTap,
-                                onLongClick = handleLongPress
-                            )
+                            Modifier
+                                .qsTileRippleEffect(
+                                    interactionSource = ringInteractionSource,
+                                    enabled = true,
+                                    rippleShape = complicationShape,
+                                    rippleColor = animatedAccent
+                                )
+                                .combinedClickable(
+                                    interactionSource = ringInteractionSource,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = handleTap,
+                                    onLongClick = handleLongPress
+                                )
                         } else {
                             Modifier
                         }

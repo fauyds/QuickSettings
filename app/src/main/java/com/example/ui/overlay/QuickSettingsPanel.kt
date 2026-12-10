@@ -75,6 +75,7 @@ import com.example.ui.shape.panelBottomAccentLine
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import com.example.ui.tile.qsTilePressAnimation
+import com.example.ui.tile.qsTileRippleEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -9303,6 +9304,12 @@ fun UnifiedQsPanel(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
                                         ViewGroup.LayoutParams.WRAP_CONTENT
                                     )
+                                    clipChildren = false
+                                    clipToPadding = false
+                                    (getChildAt(0) as? RecyclerView)?.apply {
+                                        clipChildren = false
+                                        clipToPadding = false
+                                    }
                                     isSaveEnabled = false
                                     registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                                         override fun onPageScrolled(pos: Int, offset: Float, px: Int) {
@@ -9326,6 +9333,10 @@ fun UnifiedQsPanel(
                             },
                             update = { vp ->
                                 viewPagerRef = vp
+                                (vp.parent as? ViewGroup)?.apply {
+                                    clipChildren = false
+                                    clipToPadding = false
+                                }
                                 val adapter = vp.adapter as? TilePagerAdapter
                                 adapter?.update(
                                     newTilePages = tilePages,
@@ -10012,6 +10023,12 @@ fun UnifiedQsPanel(
                                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                                     ViewGroup.LayoutParams.WRAP_CONTENT
                                                 )
+                                                clipChildren = false
+                                                clipToPadding = false
+                                                (getChildAt(0) as? RecyclerView)?.apply {
+                                                    clipChildren = false
+                                                    clipToPadding = false
+                                                }
                                                 isSaveEnabled = false
                                                 registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                                                     override fun onPageScrolled(
@@ -10040,6 +10057,10 @@ fun UnifiedQsPanel(
                                         },
                                         update = { vp ->
                                             viewPagerRef = vp
+                                            (vp.parent as? ViewGroup)?.apply {
+                                                clipChildren = false
+                                                clipToPadding = false
+                                            }
                                             val adapter = vp.adapter as? TilePagerAdapter
                                             adapter?.update(
                                                 newTilePages = tilePages,
@@ -10803,17 +10824,26 @@ fun UnifiedQsPanel(
     }
 }
 
-private class TilePageViewHolder(val composeView: ComposeView) : RecyclerView.ViewHolder(composeView)
+private class TilePageViewHolder(val composeView: ComposeView) : RecyclerView.ViewHolder(composeView) {
+    var pageIndexState by mutableIntStateOf(0)
+}
 
 private class TilePagerAdapter(
     private val compositionContext: androidx.compose.runtime.CompositionContext,
-    private var tilePages: List<List<QsTileModel>>,
-    private var columns: Int,
-    private var maxRows: Int,
-    private var placeholderTile: QsTileModel,
-    private var onTileClick: (QsTileModel) -> Unit,
-    private var onTileLongClick: (QsTileModel) -> Unit
+    tilePages: List<List<QsTileModel>>,
+    columns: Int,
+    maxRows: Int,
+    placeholderTile: QsTileModel,
+    onTileClick: (QsTileModel) -> Unit,
+    onTileLongClick: (QsTileModel) -> Unit
 ) : RecyclerView.Adapter<TilePageViewHolder>() {
+
+    private var tilePagesState by mutableStateOf(tilePages)
+    private var columnsState by mutableIntStateOf(columns)
+    private var maxRowsState by mutableIntStateOf(maxRows)
+    private var placeholderState by mutableStateOf(placeholderTile)
+    private var onClickState by mutableStateOf(onTileClick)
+    private var onLongClickState by mutableStateOf(onTileLongClick)
 
     fun update(
         newTilePages: List<List<QsTileModel>>,
@@ -10823,49 +10853,52 @@ private class TilePagerAdapter(
         newOnTileClick: (QsTileModel) -> Unit,
         newOnTileLongClick: (QsTileModel) -> Unit
     ) {
-        this.tilePages = newTilePages
-        this.columns = newColumns
-        this.maxRows = newMaxRows
-        this.placeholderTile = newPlaceholderTile
-        this.onTileClick = newOnTileClick
-        this.onTileLongClick = newOnTileLongClick
-        notifyDataSetChanged()
+        val oldCount = tilePagesState.size.coerceAtLeast(1)
+        val newCount = newTilePages.size.coerceAtLeast(1)
+        tilePagesState = newTilePages
+        columnsState = newColumns
+        maxRowsState = newMaxRows
+        placeholderState = newPlaceholderTile
+        onClickState = newOnTileClick
+        onLongClickState = newOnTileLongClick
+        if (oldCount != newCount) {
+            notifyDataSetChanged()
+        }
     }
 
-    override fun getItemCount(): Int = tilePages.size.coerceAtLeast(1)
+    override fun getItemCount(): Int = tilePagesState.size.coerceAtLeast(1)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TilePageViewHolder {
+        lateinit var holder: TilePageViewHolder
         val composeView = ComposeView(parent.context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            clipChildren = false
+            clipToPadding = false
             setParentCompositionContext(compositionContext)
             setViewCompositionStrategy(
                 ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
             )
         }
-        return TilePageViewHolder(composeView)
+        holder = TilePageViewHolder(composeView)
+        composeView.setContent {
+            val pageTiles = tilePagesState.getOrElse(holder.pageIndexState) { emptyList() }
+            TilePageGrid(
+                pageTiles = pageTiles,
+                columns = columnsState,
+                maxRows = maxRowsState,
+                placeholderTile = placeholderState,
+                onTileClick = onClickState,
+                onTileLongClick = onLongClickState
+            )
+        }
+        return holder
     }
 
     override fun onBindViewHolder(holder: TilePageViewHolder, position: Int) {
-        val pageTiles = tilePages.getOrElse(position) { emptyList() }
-        val currentColumns = columns
-        val currentMaxRows = maxRows
-        val currentPlaceholder = placeholderTile
-        val currentOnClick = onTileClick
-        val currentOnLongClick = onTileLongClick
-
-        holder.composeView.setContent {
-            TilePageGrid(
-                pageTiles = pageTiles,
-                columns = currentColumns,
-                maxRows = currentMaxRows,
-                placeholderTile = currentPlaceholder,
-                onTileClick = currentOnClick,
-                onTileLongClick = currentOnLongClick
-            )
-        }
+        holder.pageIndexState = position
     }
 }
 
@@ -11958,11 +11991,16 @@ fun Qqs2x1ComplicationCard(
         modifier = modifier
             .qsTilePressAnimation(
                 interactionSource = tileInteractionSource,
-                enabled = !isUnavailable,
-                glowShape = cardShape
+                enabled = !isUnavailable
             )
             .panelTopRim(enabled = enableTileTopRim, shape = cardShape, baseColor = rimBaseColor)
             .clip(cardShape)
+            .qsTileRippleEffect(
+                interactionSource = tileInteractionSource,
+                enabled = !isUnavailable,
+                rippleShape = cardShape,
+                rippleColor = titleColor
+            )
             .then(
                 if (tileOutlineEnabled) {
                     if (isActive && showQsTileGradient) {
@@ -12087,7 +12125,7 @@ fun Qqs2x1ComplicationCard(
             )
             .combinedClickable(
                 interactionSource = tileInteractionSource,
-                indication = ripple(),
+                indication = null,
                 enabled = !isUnavailable,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -12410,29 +12448,21 @@ fun CircularQsTile(
         modifier = Modifier
             .width(tileWidth)
             .then(if (isCompactColumns && hideLabels) Modifier.height(72.dp).wrapContentHeight(Alignment.CenterVertically) else Modifier.wrapContentHeight())
-            .graphicsLayer {
-                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            }
             .then(
                 if (isInteractive) {
-                    Modifier
-                        .qsTilePressAnimation(
-                            interactionSource = tileInteractionSource,
-                            enabled = !isUnavailable
-                        )
-                        .combinedClickable(
-                            interactionSource = tileInteractionSource,
-                            indication = null,
-                            enabled = !isUnavailable,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onClick()
-                            },
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onLongClick()
-                            }
-                        )
+                    Modifier.combinedClickable(
+                        interactionSource = tileInteractionSource,
+                        indication = null,
+                        enabled = !isUnavailable,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onClick()
+                        },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongClick()
+                        }
+                    )
                 } else {
                     Modifier
                 }
@@ -12458,16 +12488,30 @@ fun CircularQsTile(
             } else {
                 compSpec.copy(layoutMode = effectiveLayoutMode)
             }
-            com.example.ui.tile.ComplicationTileView(
-                model = effectiveModel,
-                showGridCardContainer = false,
-                isInteractive = false,
-                showTitle = false,
-                showBelowSubline = renderShapeBg && (isExpanded || compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING),
-                showRingBackground = renderShapeBg,
-                showInsideSubline = true,
-                customRingSize = effectiveRingSize
-            )
+            Box(
+                modifier = Modifier
+                    .qsTilePressAnimation(
+                        interactionSource = tileInteractionSource,
+                        enabled = isInteractive && !isUnavailable
+                    )
+                    .qsTileRippleEffect(
+                        interactionSource = tileInteractionSource,
+                        enabled = isInteractive && !isUnavailable,
+                        rippleColor = iconColor
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                com.example.ui.tile.ComplicationTileView(
+                    model = effectiveModel,
+                    showGridCardContainer = false,
+                    isInteractive = false,
+                    showTitle = false,
+                    showBelowSubline = renderShapeBg && (isExpanded || compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING),
+                    showRingBackground = renderShapeBg,
+                    showInsideSubline = true,
+                    customRingSize = effectiveRingSize
+                )
+            }
         } else {
             val rimBaseColor = when {
                 tileOutlineEnabled -> Color.Transparent
@@ -12477,6 +12521,10 @@ fun CircularQsTile(
             Box(
                 modifier = Modifier
                     .size(circleSize)
+                    .qsTilePressAnimation(
+                        interactionSource = tileInteractionSource,
+                        enabled = isInteractive && !isUnavailable
+                    )
                     .panelTopRim(enabled = enableTileTopRim && renderShapeBg, shape = tileShape, baseColor = rimBaseColor)
                     .then(
                         if (renderShapeBg && tileOutlineEnabled) {
@@ -12501,7 +12549,13 @@ fun CircularQsTile(
                             Modifier
                         }
                     )
-                    .panelTopRimBackground(enabled = enableTileTopRim && renderShapeBg, baseColor = rimBaseColor),
+                    .panelTopRimBackground(enabled = enableTileTopRim && renderShapeBg, baseColor = rimBaseColor)
+                    .qsTileRippleEffect(
+                        interactionSource = tileInteractionSource,
+                        enabled = isInteractive && !isUnavailable,
+                        rippleShape = if (renderShapeBg) tileShape else null,
+                        rippleColor = iconColor
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 val isThirdParty = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
@@ -13373,13 +13427,9 @@ private fun MarshmallowTileItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .qsTilePressAnimation(
-                interactionSource = tileInteractionSource,
-                enabled = !isUnavailable
-            )
             .combinedClickable(
                 interactionSource = tileInteractionSource,
-                indication = ripple(),
+                indication = null,
                 enabled = !isUnavailable,
                 onClick = { onTileClick(tile) },
                 onLongClick = { onTileLongClick(tile) }
@@ -13389,23 +13439,41 @@ private fun MarshmallowTileItem(
     ) {
         val compSpec = tile.complicationSpec
         if (compSpec != null) {
-            com.example.ui.tile.ComplicationTileView(
-                model = compSpec.copy(
-                    layoutMode = com.example.model.ComplicationLayoutMode.HEADER_ROW,
-                    sublinePlacement = com.example.model.ComplicationSublinePlacement.INSIDE_RING
-                ),
-                showGridCardContainer = false,
-                isInteractive = false,
-                showTitle = false,
-                showBelowSubline = false,
-                showRingBackground = enableLegacyTileShapes,
-                showInsideSubline = true,
-                customRingSize = if (enableLegacyTileShapes) 46.dp else 28.dp
-            )
+            Box(
+                modifier = Modifier
+                    .qsTilePressAnimation(
+                        interactionSource = tileInteractionSource,
+                        enabled = !isUnavailable
+                    )
+                    .qsTileRippleEffect(
+                        interactionSource = tileInteractionSource,
+                        enabled = !isUnavailable,
+                        rippleColor = iconTint
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                com.example.ui.tile.ComplicationTileView(
+                    model = compSpec.copy(
+                        layoutMode = com.example.model.ComplicationLayoutMode.HEADER_ROW,
+                        sublinePlacement = com.example.model.ComplicationSublinePlacement.INSIDE_RING
+                    ),
+                    showGridCardContainer = false,
+                    isInteractive = false,
+                    showTitle = false,
+                    showBelowSubline = false,
+                    showRingBackground = enableLegacyTileShapes,
+                    showInsideSubline = true,
+                    customRingSize = if (enableLegacyTileShapes) 46.dp else 28.dp
+                )
+            }
         } else if (enableLegacyTileShapes) {
             Box(
                 modifier = Modifier
                     .size(46.dp)
+                    .qsTilePressAnimation(
+                        interactionSource = tileInteractionSource,
+                        enabled = !isUnavailable
+                    )
                     .panelTopRim(enabled = enableTileTopRim, shape = tileShape, baseColor = tileBgColor)
                     .then(
                         if (tileOutlineEnabled) {
@@ -13414,7 +13482,13 @@ private fun MarshmallowTileItem(
                     )
                     .clip(tileShape)
                     .background(tileBgColor)
-                    .panelTopRimBackground(enabled = enableTileTopRim, baseColor = tileBgColor),
+                    .panelTopRimBackground(enabled = enableTileTopRim, baseColor = tileBgColor)
+                    .qsTileRippleEffect(
+                        interactionSource = tileInteractionSource,
+                        enabled = !isUnavailable,
+                        rippleShape = tileShape,
+                        rippleColor = iconTint
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 MarshmallowTileIcon(
@@ -13427,7 +13501,17 @@ private fun MarshmallowTileItem(
             MarshmallowTileIcon(
                 tile = tile,
                 tint = iconTint,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier
+                    .qsTilePressAnimation(
+                        interactionSource = tileInteractionSource,
+                        enabled = !isUnavailable
+                    )
+                    .qsTileRippleEffect(
+                        interactionSource = tileInteractionSource,
+                        enabled = !isUnavailable,
+                        rippleColor = iconTint
+                    )
+                    .size(28.dp)
             )
         }
         if (isTopTile) {

@@ -556,12 +556,6 @@ enum class QsTilePressAnimation(
         shortLabel = "3D Push",
         description = "Rocks gently in 3D perspective and presses downward like a keycap"
     ),
-    GLOW_PULSE(
-        id = "glow_pulse",
-        label = "Glow Pulse",
-        shortLabel = "Glow",
-        description = "Radiates a luminous expanding highlight across the tile on press"
-    ),
     WOBBLE(
         id = "wobble",
         label = "Playful Wobble",
@@ -573,11 +567,108 @@ enum class QsTilePressAnimation(
         label = "Pop Expand",
         shortLabel = "Pop",
         description = "Swells outward larger on press and snaps cleanly back"
+    ),
+    JELLY_SPRING(
+        id = "jelly_spring",
+        label = "Jelly Shake",
+        shortLabel = "Jelly",
+        description = "Squishy horizontal and vertical rubbery wobble on release"
+    ),
+    SPIN_NUDGE(
+        id = "spin_nudge",
+        label = "Playful Tilt",
+        shortLabel = "Tilt",
+        description = "Twists gently to an angle and shrinks slightly when tapped"
+    ),
+    HEARTBEAT(
+        id = "heartbeat",
+        label = "Double Pulse",
+        shortLabel = "Pulse",
+        description = "Two quick rhythmic heart-beat swells on tap"
+    ),
+    SPRING_HOP(
+        id = "spring_hop",
+        label = "Spring Hop",
+        shortLabel = "Hop",
+        description = "Lifts upward with a buoyant spring bounce on tap"
+    ),
+    RUBBER_BAND(
+        id = "rubber_band",
+        label = "Rubber Band",
+        shortLabel = "Rubber",
+        description = "Snaps wide horizontally and snaps back elastically"
+    ),
+    TACTILE_CLICK(
+        id = "tactile_click",
+        label = "Tactile Click",
+        shortLabel = "Click",
+        description = "Crisp mechanical key-switch depression with rapid snapback"
     );
 
     companion object {
         fun fromId(id: String?): QsTilePressAnimation =
             entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: NONE
+    }
+}
+
+enum class QsTileRippleEffect(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    NONE(
+        id = "none",
+        label = "None",
+        shortLabel = "None",
+        description = "No surface ripple or glow feedback on tap"
+    ),
+    STANDARD_RIPPLE(
+        id = "standard_ripple",
+        label = "System Ripple",
+        shortLabel = "Ripple",
+        description = "Clean Material circular touch wave inside the tile shape"
+    ),
+    GLOW_PULSE(
+        id = "glow_pulse",
+        label = "Glow Pulse",
+        shortLabel = "Glow",
+        description = "Radiates a luminous expanding highlight and ring across the tile"
+    ),
+    SOFT_FLASH(
+        id = "soft_flash",
+        label = "Soft Flash",
+        shortLabel = "Flash",
+        description = "Smooth full-tile illumination flash that fades out cleanly"
+    ),
+    DOUBLE_RING(
+        id = "double_ring",
+        label = "Double Shockwave",
+        shortLabel = "Rings",
+        description = "Two staggered expanding concentric rings on every tap"
+    ),
+    BORDER_GLOW(
+        id = "border_glow",
+        label = "Edge Halo",
+        shortLabel = "Halo",
+        description = "Illuminates the outer tile contour with a bright glowing outline"
+    ),
+    SHIMMER_SWEEP(
+        id = "shimmer_sweep",
+        label = "Shimmer Sweep",
+        shortLabel = "Shimmer",
+        description = "Sweeps an angled metallic light beam across the tile surface"
+    ),
+    SPARK_BURST(
+        id = "spark_burst",
+        label = "Sparkle Burst",
+        shortLabel = "Spark",
+        description = "Radiates crisp radial starlight streaks outward from center"
+    );
+
+    companion object {
+        fun fromId(id: String?): QsTileRippleEffect =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: STANDARD_RIPPLE
     }
 }
 
@@ -952,6 +1043,7 @@ object PanelPreferences {
     private const val KEY_MOVE_COLLAPSE_TO_QQS_FOOTER = "move_collapse_to_qqs_footer"
     private const val KEY_CARRIER_DIVIDER_AS_LINE = "carrier_divider_as_line"
     private const val KEY_QS_TILE_PRESS_ANIMATION = "qs_tile_press_animation"
+    private const val KEY_QS_TILE_RIPPLE_EFFECT = "qs_tile_ripple_effect"
     private const val KEY_QS_PRESS_BOUNCE_SCALE = "qs_press_bounce_scale"
     private const val KEY_QS_PRESS_BOUNCE_BOUNCINESS = "qs_press_bounce_bounciness"
     private const val KEY_QS_PRESS_BOUNCE_DURATION_MS = "qs_press_bounce_duration_ms"
@@ -970,6 +1062,19 @@ object PanelPreferences {
     private const val KEY_QS_PRESS_POP_SCALE = "qs_press_pop_scale"
     private const val KEY_QS_PRESS_POP_BOUNCINESS = "qs_press_pop_bounciness"
     private const val KEY_QS_PRESS_POP_DURATION_MS = "qs_press_pop_duration_ms"
+    private const val KEY_QS_PRESS_JELLY_STRENGTH = "qs_press_jelly_strength"
+    private const val KEY_QS_PRESS_JELLY_DURATION_MS = "qs_press_jelly_duration_ms"
+    private const val KEY_QS_PRESS_SPIN_ANGLE = "qs_press_spin_angle"
+    private const val KEY_QS_PRESS_SPIN_SCALE = "qs_press_spin_scale"
+    private const val KEY_QS_PRESS_HEARTBEAT_SCALE = "qs_press_heartbeat_scale"
+    private const val KEY_QS_PRESS_HEARTBEAT_DURATION_MS = "qs_press_heartbeat_duration_ms"
+    private const val KEY_QS_PRESS_HOP_HEIGHT_DP = "qs_press_hop_height_dp"
+    private const val KEY_QS_PRESS_HOP_SCALE = "qs_press_hop_scale"
+    private const val KEY_QS_PRESS_HOP_BOUNCINESS = "qs_press_hop_bounciness"
+    private const val KEY_QS_PRESS_RUBBER_STRETCH = "qs_press_rubber_stretch"
+    private const val KEY_QS_PRESS_RUBBER_DURATION_MS = "qs_press_rubber_duration_ms"
+    private const val KEY_QS_PRESS_CLICK_SCALE = "qs_press_click_scale"
+    private const val KEY_QS_PRESS_CLICK_DEPTH_DP = "qs_press_click_depth_dp"
 
     private val _showHeaderComplications = MutableStateFlow(true)
     val showHeaderComplications: StateFlow<Boolean> = _showHeaderComplications.asStateFlow()
@@ -1097,6 +1202,9 @@ object PanelPreferences {
     private val _qsTilePressAnimation = MutableStateFlow(QsTilePressAnimation.NONE)
     val qsTilePressAnimation: StateFlow<QsTilePressAnimation> = _qsTilePressAnimation.asStateFlow()
 
+    private val _qsTileRippleEffect = MutableStateFlow(QsTileRippleEffect.STANDARD_RIPPLE)
+    val qsTileRippleEffect: StateFlow<QsTileRippleEffect> = _qsTileRippleEffect.asStateFlow()
+
     private val _qsTilePressBounceScale = MutableStateFlow(0.90f)
     val qsTilePressBounceScale: StateFlow<Float> = _qsTilePressBounceScale.asStateFlow()
 
@@ -1150,6 +1258,45 @@ object PanelPreferences {
 
     private val _qsTilePressPopDurationMs = MutableStateFlow(140f)
     val qsTilePressPopDurationMs: StateFlow<Float> = _qsTilePressPopDurationMs.asStateFlow()
+
+    private val _qsTilePressJellyStrength = MutableStateFlow(0.12f)
+    val qsTilePressJellyStrength: StateFlow<Float> = _qsTilePressJellyStrength.asStateFlow()
+
+    private val _qsTilePressJellyDurationMs = MutableStateFlow(280f)
+    val qsTilePressJellyDurationMs: StateFlow<Float> = _qsTilePressJellyDurationMs.asStateFlow()
+
+    private val _qsTilePressSpinAngle = MutableStateFlow(10f)
+    val qsTilePressSpinAngle: StateFlow<Float> = _qsTilePressSpinAngle.asStateFlow()
+
+    private val _qsTilePressSpinScale = MutableStateFlow(0.94f)
+    val qsTilePressSpinScale: StateFlow<Float> = _qsTilePressSpinScale.asStateFlow()
+
+    private val _qsTilePressHeartbeatScale = MutableStateFlow(1.12f)
+    val qsTilePressHeartbeatScale: StateFlow<Float> = _qsTilePressHeartbeatScale.asStateFlow()
+
+    private val _qsTilePressHeartbeatDurationMs = MutableStateFlow(300f)
+    val qsTilePressHeartbeatDurationMs: StateFlow<Float> = _qsTilePressHeartbeatDurationMs.asStateFlow()
+
+    private val _qsTilePressHopHeightDp = MutableStateFlow(6.0f)
+    val qsTilePressHopHeightDp: StateFlow<Float> = _qsTilePressHopHeightDp.asStateFlow()
+
+    private val _qsTilePressHopScale = MutableStateFlow(1.04f)
+    val qsTilePressHopScale: StateFlow<Float> = _qsTilePressHopScale.asStateFlow()
+
+    private val _qsTilePressHopBounciness = MutableStateFlow(0.65f)
+    val qsTilePressHopBounciness: StateFlow<Float> = _qsTilePressHopBounciness.asStateFlow()
+
+    private val _qsTilePressRubberStretch = MutableStateFlow(1.15f)
+    val qsTilePressRubberStretch: StateFlow<Float> = _qsTilePressRubberStretch.asStateFlow()
+
+    private val _qsTilePressRubberDurationMs = MutableStateFlow(260f)
+    val qsTilePressRubberDurationMs: StateFlow<Float> = _qsTilePressRubberDurationMs.asStateFlow()
+
+    private val _qsTilePressClickScale = MutableStateFlow(0.94f)
+    val qsTilePressClickScale: StateFlow<Float> = _qsTilePressClickScale.asStateFlow()
+
+    private val _qsTilePressClickDepthDp = MutableStateFlow(2.5f)
+    val qsTilePressClickDepthDp: StateFlow<Float> = _qsTilePressClickDepthDp.asStateFlow()
 
     fun setFooterIconBackground(context: Context, enabled: Boolean) {
         _footerIconBackground.value = enabled
@@ -1463,11 +1610,6 @@ object PanelPreferences {
                 setQsTilePressTiltScale(context, 0.94f)
                 setQsTilePressTiltDepthDp(context, 3.0f)
             }
-            QsTilePressAnimation.GLOW_PULSE -> {
-                setQsTilePressGlowIntensity(context, 0.55f)
-                setQsTilePressGlowScale(context, 0.95f)
-                setQsTilePressGlowDurationMs(context, 240f)
-            }
             QsTilePressAnimation.WOBBLE -> {
                 setQsTilePressWobbleAngle(context, 7f)
                 setQsTilePressWobbleScale(context, 0.92f)
@@ -1478,6 +1620,132 @@ object PanelPreferences {
                 setQsTilePressPopBounciness(context, 0.55f)
                 setQsTilePressPopDurationMs(context, 140f)
             }
+            QsTilePressAnimation.JELLY_SPRING -> {
+                setQsTilePressJellyStrength(context, 0.12f)
+                setQsTilePressJellyDurationMs(context, 280f)
+            }
+            QsTilePressAnimation.SPIN_NUDGE -> {
+                setQsTilePressSpinAngle(context, 10f)
+                setQsTilePressSpinScale(context, 0.94f)
+            }
+            QsTilePressAnimation.HEARTBEAT -> {
+                setQsTilePressHeartbeatScale(context, 1.12f)
+                setQsTilePressHeartbeatDurationMs(context, 300f)
+            }
+            QsTilePressAnimation.SPRING_HOP -> {
+                setQsTilePressHopHeightDp(context, 6.0f)
+                setQsTilePressHopScale(context, 1.04f)
+                setQsTilePressHopBounciness(context, 0.65f)
+            }
+            QsTilePressAnimation.RUBBER_BAND -> {
+                setQsTilePressRubberStretch(context, 1.15f)
+                setQsTilePressRubberDurationMs(context, 260f)
+            }
+            QsTilePressAnimation.TACTILE_CLICK -> {
+                setQsTilePressClickScale(context, 0.94f)
+                setQsTilePressClickDepthDp(context, 2.5f)
+            }
+        }
+    }
+
+    fun setQsTilePressJellyStrength(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.04f, 0.22f)
+        _qsTilePressJellyStrength.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_JELLY_STRENGTH, clamped).apply()
+    }
+
+    fun setQsTilePressJellyDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(160f, 480f)
+        _qsTilePressJellyDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_JELLY_DURATION_MS, clamped).apply()
+    }
+
+    fun setQsTilePressSpinAngle(context: Context, value: Float) {
+        val clamped = value.coerceIn(3f, 20f)
+        _qsTilePressSpinAngle.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_SPIN_ANGLE, clamped).apply()
+    }
+
+    fun setQsTilePressSpinScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.84f, 1.12f)
+        _qsTilePressSpinScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_SPIN_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressHeartbeatScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(1.04f, 1.24f)
+        _qsTilePressHeartbeatScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_HEARTBEAT_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressHeartbeatDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(180f, 460f)
+        _qsTilePressHeartbeatDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_HEARTBEAT_DURATION_MS, clamped).apply()
+    }
+
+    fun setQsTilePressHopHeightDp(context: Context, value: Float) {
+        val clamped = value.coerceIn(2f, 14f)
+        _qsTilePressHopHeightDp.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_HOP_HEIGHT_DP, clamped).apply()
+    }
+
+    fun setQsTilePressHopScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.92f, 1.15f)
+        _qsTilePressHopScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_HOP_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressHopBounciness(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.0f, 1.0f)
+        _qsTilePressHopBounciness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_HOP_BOUNCINESS, clamped).apply()
+    }
+
+    fun setQsTilePressRubberStretch(context: Context, value: Float) {
+        val clamped = value.coerceIn(1.05f, 1.28f)
+        _qsTilePressRubberStretch.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_RUBBER_STRETCH, clamped).apply()
+    }
+
+    fun setQsTilePressRubberDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(150f, 440f)
+        _qsTilePressRubberDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_RUBBER_DURATION_MS, clamped).apply()
+    }
+
+    fun setQsTilePressClickScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.88f, 0.98f)
+        _qsTilePressClickScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_CLICK_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressClickDepthDp(context: Context, value: Float) {
+        val clamped = value.coerceIn(1f, 6f)
+        _qsTilePressClickDepthDp.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_CLICK_DEPTH_DP, clamped).apply()
+    }
+
+    fun setQsTileRippleEffect(context: Context, effect: QsTileRippleEffect) {
+        _qsTileRippleEffect.value = effect
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_QS_TILE_RIPPLE_EFFECT, effect.id)
+            .apply()
+    }
+
+    fun resetQsTileRippleEffectParams(context: Context, effect: QsTileRippleEffect) {
+        when (effect) {
+            QsTileRippleEffect.GLOW_PULSE,
+            QsTileRippleEffect.SOFT_FLASH,
+            QsTileRippleEffect.DOUBLE_RING,
+            QsTileRippleEffect.BORDER_GLOW,
+            QsTileRippleEffect.SHIMMER_SWEEP,
+            QsTileRippleEffect.SPARK_BURST -> {
+                setQsTilePressGlowIntensity(context, 0.55f)
+                setQsTilePressGlowDurationMs(context, 240f)
+            }
+            QsTileRippleEffect.NONE,
+            QsTileRippleEffect.STANDARD_RIPPLE -> Unit
         }
     }
 
@@ -2918,6 +3186,7 @@ object PanelPreferences {
         _piActiveSlidingThickness.value = prefs.getFloat(KEY_PI_ACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
         _piInactiveSlidingThickness.value = prefs.getFloat(KEY_PI_INACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
         _qsTilePressAnimation.value = QsTilePressAnimation.fromId(prefs.getString(KEY_QS_TILE_PRESS_ANIMATION, null))
+        _qsTileRippleEffect.value = QsTileRippleEffect.fromId(prefs.getString(KEY_QS_TILE_RIPPLE_EFFECT, null))
         _qsTilePressBounceScale.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_SCALE, 0.90f).coerceIn(0.72f, 0.98f)
         _qsTilePressBounceBounciness.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_BOUNCINESS, 0.60f).coerceIn(0.0f, 1.0f)
         _qsTilePressBounceDurationMs.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_DURATION_MS, 150f).coerceIn(80f, 320f)
@@ -2936,6 +3205,19 @@ object PanelPreferences {
         _qsTilePressPopScale.value = prefs.getFloat(KEY_QS_PRESS_POP_SCALE, 1.10f).coerceIn(1.03f, 1.22f)
         _qsTilePressPopBounciness.value = prefs.getFloat(KEY_QS_PRESS_POP_BOUNCINESS, 0.55f).coerceIn(0.0f, 1.0f)
         _qsTilePressPopDurationMs.value = prefs.getFloat(KEY_QS_PRESS_POP_DURATION_MS, 140f).coerceIn(80f, 300f)
+        _qsTilePressJellyStrength.value = prefs.getFloat(KEY_QS_PRESS_JELLY_STRENGTH, 0.12f).coerceIn(0.04f, 0.22f)
+        _qsTilePressJellyDurationMs.value = prefs.getFloat(KEY_QS_PRESS_JELLY_DURATION_MS, 280f).coerceIn(160f, 480f)
+        _qsTilePressSpinAngle.value = prefs.getFloat(KEY_QS_PRESS_SPIN_ANGLE, 10f).coerceIn(3f, 20f)
+        _qsTilePressSpinScale.value = prefs.getFloat(KEY_QS_PRESS_SPIN_SCALE, 0.94f).coerceIn(0.84f, 1.12f)
+        _qsTilePressHeartbeatScale.value = prefs.getFloat(KEY_QS_PRESS_HEARTBEAT_SCALE, 1.12f).coerceIn(1.04f, 1.24f)
+        _qsTilePressHeartbeatDurationMs.value = prefs.getFloat(KEY_QS_PRESS_HEARTBEAT_DURATION_MS, 300f).coerceIn(180f, 460f)
+        _qsTilePressHopHeightDp.value = prefs.getFloat(KEY_QS_PRESS_HOP_HEIGHT_DP, 6.0f).coerceIn(2f, 14f)
+        _qsTilePressHopScale.value = prefs.getFloat(KEY_QS_PRESS_HOP_SCALE, 1.04f).coerceIn(0.92f, 1.15f)
+        _qsTilePressHopBounciness.value = prefs.getFloat(KEY_QS_PRESS_HOP_BOUNCINESS, 0.65f).coerceIn(0f, 1f)
+        _qsTilePressRubberStretch.value = prefs.getFloat(KEY_QS_PRESS_RUBBER_STRETCH, 1.15f).coerceIn(1.05f, 1.28f)
+        _qsTilePressRubberDurationMs.value = prefs.getFloat(KEY_QS_PRESS_RUBBER_DURATION_MS, 260f).coerceIn(150f, 440f)
+        _qsTilePressClickScale.value = prefs.getFloat(KEY_QS_PRESS_CLICK_SCALE, 0.94f).coerceIn(0.88f, 0.98f)
+        _qsTilePressClickDepthDp.value = prefs.getFloat(KEY_QS_PRESS_CLICK_DEPTH_DP, 2.5f).coerceIn(1f, 6f)
         _moveCollapseToQqsFooter.value = prefs.getBoolean(KEY_MOVE_COLLAPSE_TO_QQS_FOOTER, false)
         _carrierDividerAsLine.value = prefs.getBoolean(KEY_CARRIER_DIVIDER_AS_LINE, false)
         _tileOutlineEnabled.value = prefs.getBoolean(KEY_TILE_OUTLINE_ENABLED, false)
@@ -7257,6 +7539,7 @@ object PanelPreferences {
         KEY_PI_INACTIVE_SLIDING_THICKNESS,
         // QS Tile On-Press Animation & Parameters
         KEY_QS_TILE_PRESS_ANIMATION,
+        KEY_QS_TILE_RIPPLE_EFFECT,
         KEY_QS_PRESS_BOUNCE_SCALE,
         KEY_QS_PRESS_BOUNCE_BOUNCINESS,
         KEY_QS_PRESS_BOUNCE_DURATION_MS,
@@ -7275,6 +7558,19 @@ object PanelPreferences {
         KEY_QS_PRESS_POP_SCALE,
         KEY_QS_PRESS_POP_BOUNCINESS,
         KEY_QS_PRESS_POP_DURATION_MS,
+        KEY_QS_PRESS_JELLY_STRENGTH,
+        KEY_QS_PRESS_JELLY_DURATION_MS,
+        KEY_QS_PRESS_SPIN_ANGLE,
+        KEY_QS_PRESS_SPIN_SCALE,
+        KEY_QS_PRESS_HEARTBEAT_SCALE,
+        KEY_QS_PRESS_HEARTBEAT_DURATION_MS,
+        KEY_QS_PRESS_HOP_HEIGHT_DP,
+        KEY_QS_PRESS_HOP_SCALE,
+        KEY_QS_PRESS_HOP_BOUNCINESS,
+        KEY_QS_PRESS_RUBBER_STRETCH,
+        KEY_QS_PRESS_RUBBER_DURATION_MS,
+        KEY_QS_PRESS_CLICK_SCALE,
+        KEY_QS_PRESS_CLICK_DEPTH_DP,
         // Header / Footer / Carrier / Drag Handle Tweaks
         KEY_DATE_POSITION,
         KEY_SHOW_DATE_IN_QQS_HEADER,
@@ -7567,6 +7863,7 @@ object PanelPreferences {
 
         // QS Tile On-Press Animation & Parameters
         settingsJson.put(KEY_QS_TILE_PRESS_ANIMATION, _qsTilePressAnimation.value.id)
+        settingsJson.put(KEY_QS_TILE_RIPPLE_EFFECT, _qsTileRippleEffect.value.id)
         settingsJson.put(KEY_QS_PRESS_BOUNCE_SCALE, _qsTilePressBounceScale.value.toDouble())
         settingsJson.put(KEY_QS_PRESS_BOUNCE_BOUNCINESS, _qsTilePressBounceBounciness.value.toDouble())
         settingsJson.put(KEY_QS_PRESS_BOUNCE_DURATION_MS, _qsTilePressBounceDurationMs.value.toDouble())
@@ -7585,6 +7882,19 @@ object PanelPreferences {
         settingsJson.put(KEY_QS_PRESS_POP_SCALE, _qsTilePressPopScale.value.toDouble())
         settingsJson.put(KEY_QS_PRESS_POP_BOUNCINESS, _qsTilePressPopBounciness.value.toDouble())
         settingsJson.put(KEY_QS_PRESS_POP_DURATION_MS, _qsTilePressPopDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_JELLY_STRENGTH, _qsTilePressJellyStrength.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_JELLY_DURATION_MS, _qsTilePressJellyDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_SPIN_ANGLE, _qsTilePressSpinAngle.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_SPIN_SCALE, _qsTilePressSpinScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_HEARTBEAT_SCALE, _qsTilePressHeartbeatScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_HEARTBEAT_DURATION_MS, _qsTilePressHeartbeatDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_HOP_HEIGHT_DP, _qsTilePressHopHeightDp.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_HOP_SCALE, _qsTilePressHopScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_HOP_BOUNCINESS, _qsTilePressHopBounciness.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_RUBBER_STRETCH, _qsTilePressRubberStretch.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_RUBBER_DURATION_MS, _qsTilePressRubberDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_CLICK_SCALE, _qsTilePressClickScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_CLICK_DEPTH_DP, _qsTilePressClickDepthDp.value.toDouble())
 
         // Header / Footer / Carrier / Drag Handle Tweaks
         settingsJson.put(KEY_DATE_POSITION, _datePosition.value.id)

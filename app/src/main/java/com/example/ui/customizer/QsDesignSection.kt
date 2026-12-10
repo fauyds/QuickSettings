@@ -1864,6 +1864,11 @@ fun QsDesignSection(
         QsTilePressAnimationCard(shape = shape, collapseExpandOptions = collapseExpandOptions)
     }
 
+    // 5c. QS Tile Ripple Effect Chooser Card
+    val qsTileRippleEffectCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        QsTileRippleEffectCard(shape = shape, collapseExpandOptions = collapseExpandOptions)
+    }
+
     // 5. QS Tile Diagonal Gradient Card
     val qsTileGradientCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("qs_tile_gradient_card", CustomizeCategory.QS_DESIGN, "Tile Gradient") {
@@ -8244,6 +8249,7 @@ fun QsDesignSection(
         "complication_outline_card" to complicationOutlineCard,
         "qs_tile_gradient_card" to qsTileGradientCard,
         "qs_tile_press_animation_card" to qsTilePressAnimationCard,
+        "qs_tile_ripple_effect_card" to qsTileRippleEffectCard,
         "qs_page_indicator_style_card" to pageIndicatorStyleCard,
         "clear_all_fab_card" to clearAllFabCard,
         "show_media_in_notif_container_card" to showMediaInNotifContainerCard,
@@ -8347,7 +8353,8 @@ fun QsDesignSection(
             "tile_shape_selection_card",
             "tile_outline_card",
             "qs_tile_gradient_card",
-            "qs_tile_press_animation_card" -> QsDesignSubPage.QS_QQS_ICONS
+            "qs_tile_press_animation_card",
+            "qs_tile_ripple_effect_card" -> QsDesignSubPage.QS_QQS_ICONS
 
             "qqs_complications_row_card",
             "complication_tile_shape_selection_card",
@@ -8400,6 +8407,7 @@ fun QsDesignSection(
         if (isVisibleUnpinned("tile_outline_card", null)) add(tileOutlineCard)
         if (isVisibleUnpinned("qs_tile_gradient_card", null)) add(qsTileGradientCard)
         if (isVisibleUnpinned("qs_tile_press_animation_card", null)) add(qsTilePressAnimationCard)
+        if (isVisibleUnpinned("qs_tile_ripple_effect_card", null)) add(qsTileRippleEffectCard)
     }
 
     val unpinnedComplications = buildList {
