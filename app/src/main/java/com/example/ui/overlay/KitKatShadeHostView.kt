@@ -40,6 +40,7 @@ import com.example.ui.notification.NotificationListView
 import com.example.ui.overlay.extractAndroidQNotificationColors
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
+import com.example.ui.tile.attachQsTilePressTouchAnimation
 import androidx.compose.ui.graphics.toArgb
 import com.example.ui.view.WavyProgressView
 import androidx.compose.foundation.background
@@ -1300,6 +1301,7 @@ class KitKatShadeHostView @JvmOverloads constructor(
                         false
                     }
                 }
+                holder.cardRoot.attachQsTilePressTouchAnimation(enabled = !isUnavailable)
             }
         }
     }

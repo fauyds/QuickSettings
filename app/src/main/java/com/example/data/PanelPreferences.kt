@@ -526,6 +526,61 @@ enum class QsPageIndicatorStyle(val id: String, val label: String, val descripti
     }
 }
 
+enum class QsTilePressAnimation(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    NONE(
+        id = "none",
+        label = "None",
+        shortLabel = "None",
+        description = "Instant tap response without press transform or motion"
+    ),
+    BOUNCE(
+        id = "bounce",
+        label = "Squish Bounce",
+        shortLabel = "Bounce",
+        description = "Compresses inward on press with spring overshoot on release"
+    ),
+    ELASTIC_SQUEEZE(
+        id = "elastic_squeeze",
+        label = "Elastic Squeeze",
+        shortLabel = "Squeeze",
+        description = "Squashes vertically and stretches horizontally like a soft pill"
+    ),
+    DEPTH_TILT(
+        id = "depth_tilt",
+        label = "3D Depth Push",
+        shortLabel = "3D Push",
+        description = "Rocks gently in 3D perspective and presses downward like a keycap"
+    ),
+    GLOW_PULSE(
+        id = "glow_pulse",
+        label = "Glow Pulse",
+        shortLabel = "Glow",
+        description = "Radiates a luminous expanding highlight across the tile on press"
+    ),
+    WOBBLE(
+        id = "wobble",
+        label = "Playful Wobble",
+        shortLabel = "Wobble",
+        description = "Tilts and rocks side-to-side with spring oscillation on tap"
+    ),
+    POP_EXPAND(
+        id = "pop_expand",
+        label = "Pop Expand",
+        shortLabel = "Pop",
+        description = "Swells outward larger on press and snaps cleanly back"
+    );
+
+    companion object {
+        fun fromId(id: String?): QsTilePressAnimation =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: NONE
+    }
+}
+
 enum class QsSliderTarget(val id: String, val label: String) {
     BRIGHTNESS("brightness", "Brightness"),
     VOLUME("volume", "Volume"),
@@ -636,6 +691,12 @@ object PanelPreferences {
     private const val KEY_ENABLE_PANEL_TOP_RIM = "enable_panel_top_rim"
     private const val KEY_ENABLE_TILE_TOP_RIM = "enable_tile_top_rim"
     private const val KEY_TOP_RIM_ALPHA = "top_rim_alpha"
+    private const val KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE = "enable_panel_bottom_accent_line"
+    private const val KEY_PANEL_BOTTOM_ACCENT_THICKNESS = "panel_bottom_accent_thickness"
+    private const val KEY_PANEL_BOTTOM_ACCENT_LENGTH = "panel_bottom_accent_length"
+    private const val KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT = "panel_bottom_accent_side_ext"
+    private const val KEY_PANEL_BOTTOM_ACCENT_END_TAPER = "panel_bottom_accent_end_taper"
+    private const val KEY_PANEL_BOTTOM_ACCENT_ALPHA = "panel_bottom_accent_alpha"
     private const val KEY_PANEL_SHADOW_ELEVATION = "panel_shadow_elevation"
     private const val KEY_PANEL_SHADOW_OFFSET_Y = "panel_shadow_offset_y"
     private const val KEY_PANEL_SHADOW_ALPHA = "panel_shadow_alpha"
@@ -890,6 +951,25 @@ object PanelPreferences {
     private const val KEY_PI_INACTIVE_SLIDING_THICKNESS = "pi_inactive_sliding_thickness"
     private const val KEY_MOVE_COLLAPSE_TO_QQS_FOOTER = "move_collapse_to_qqs_footer"
     private const val KEY_CARRIER_DIVIDER_AS_LINE = "carrier_divider_as_line"
+    private const val KEY_QS_TILE_PRESS_ANIMATION = "qs_tile_press_animation"
+    private const val KEY_QS_PRESS_BOUNCE_SCALE = "qs_press_bounce_scale"
+    private const val KEY_QS_PRESS_BOUNCE_BOUNCINESS = "qs_press_bounce_bounciness"
+    private const val KEY_QS_PRESS_BOUNCE_DURATION_MS = "qs_press_bounce_duration_ms"
+    private const val KEY_QS_PRESS_SQUEEZE_SCALE_Y = "qs_press_squeeze_scale_y"
+    private const val KEY_QS_PRESS_SQUEEZE_SCALE_X = "qs_press_squeeze_scale_x"
+    private const val KEY_QS_PRESS_SQUEEZE_BOUNCINESS = "qs_press_squeeze_bounciness"
+    private const val KEY_QS_PRESS_TILT_ANGLE = "qs_press_tilt_angle"
+    private const val KEY_QS_PRESS_TILT_SCALE = "qs_press_tilt_scale"
+    private const val KEY_QS_PRESS_TILT_DEPTH_DP = "qs_press_tilt_depth_dp"
+    private const val KEY_QS_PRESS_GLOW_INTENSITY = "qs_press_glow_intensity"
+    private const val KEY_QS_PRESS_GLOW_SCALE = "qs_press_glow_scale"
+    private const val KEY_QS_PRESS_GLOW_DURATION_MS = "qs_press_glow_duration_ms"
+    private const val KEY_QS_PRESS_WOBBLE_ANGLE = "qs_press_wobble_angle"
+    private const val KEY_QS_PRESS_WOBBLE_SCALE = "qs_press_wobble_scale"
+    private const val KEY_QS_PRESS_WOBBLE_DURATION_MS = "qs_press_wobble_duration_ms"
+    private const val KEY_QS_PRESS_POP_SCALE = "qs_press_pop_scale"
+    private const val KEY_QS_PRESS_POP_BOUNCINESS = "qs_press_pop_bounciness"
+    private const val KEY_QS_PRESS_POP_DURATION_MS = "qs_press_pop_duration_ms"
 
     private val _showHeaderComplications = MutableStateFlow(true)
     val showHeaderComplications: StateFlow<Boolean> = _showHeaderComplications.asStateFlow()
@@ -1013,6 +1093,63 @@ object PanelPreferences {
 
     private val _carrierDividerAsLine = MutableStateFlow(false)
     val carrierDividerAsLine: StateFlow<Boolean> = _carrierDividerAsLine.asStateFlow()
+
+    private val _qsTilePressAnimation = MutableStateFlow(QsTilePressAnimation.NONE)
+    val qsTilePressAnimation: StateFlow<QsTilePressAnimation> = _qsTilePressAnimation.asStateFlow()
+
+    private val _qsTilePressBounceScale = MutableStateFlow(0.90f)
+    val qsTilePressBounceScale: StateFlow<Float> = _qsTilePressBounceScale.asStateFlow()
+
+    private val _qsTilePressBounceBounciness = MutableStateFlow(0.60f)
+    val qsTilePressBounceBounciness: StateFlow<Float> = _qsTilePressBounceBounciness.asStateFlow()
+
+    private val _qsTilePressBounceDurationMs = MutableStateFlow(150f)
+    val qsTilePressBounceDurationMs: StateFlow<Float> = _qsTilePressBounceDurationMs.asStateFlow()
+
+    private val _qsTilePressSqueezeScaleY = MutableStateFlow(0.86f)
+    val qsTilePressSqueezeScaleY: StateFlow<Float> = _qsTilePressSqueezeScaleY.asStateFlow()
+
+    private val _qsTilePressSqueezeScaleX = MutableStateFlow(1.08f)
+    val qsTilePressSqueezeScaleX: StateFlow<Float> = _qsTilePressSqueezeScaleX.asStateFlow()
+
+    private val _qsTilePressSqueezeBounciness = MutableStateFlow(0.65f)
+    val qsTilePressSqueezeBounciness: StateFlow<Float> = _qsTilePressSqueezeBounciness.asStateFlow()
+
+    private val _qsTilePressTiltAngle = MutableStateFlow(14f)
+    val qsTilePressTiltAngle: StateFlow<Float> = _qsTilePressTiltAngle.asStateFlow()
+
+    private val _qsTilePressTiltScale = MutableStateFlow(0.94f)
+    val qsTilePressTiltScale: StateFlow<Float> = _qsTilePressTiltScale.asStateFlow()
+
+    private val _qsTilePressTiltDepthDp = MutableStateFlow(3.0f)
+    val qsTilePressTiltDepthDp: StateFlow<Float> = _qsTilePressTiltDepthDp.asStateFlow()
+
+    private val _qsTilePressGlowIntensity = MutableStateFlow(0.55f)
+    val qsTilePressGlowIntensity: StateFlow<Float> = _qsTilePressGlowIntensity.asStateFlow()
+
+    private val _qsTilePressGlowScale = MutableStateFlow(0.95f)
+    val qsTilePressGlowScale: StateFlow<Float> = _qsTilePressGlowScale.asStateFlow()
+
+    private val _qsTilePressGlowDurationMs = MutableStateFlow(240f)
+    val qsTilePressGlowDurationMs: StateFlow<Float> = _qsTilePressGlowDurationMs.asStateFlow()
+
+    private val _qsTilePressWobbleAngle = MutableStateFlow(7f)
+    val qsTilePressWobbleAngle: StateFlow<Float> = _qsTilePressWobbleAngle.asStateFlow()
+
+    private val _qsTilePressWobbleScale = MutableStateFlow(0.92f)
+    val qsTilePressWobbleScale: StateFlow<Float> = _qsTilePressWobbleScale.asStateFlow()
+
+    private val _qsTilePressWobbleDurationMs = MutableStateFlow(220f)
+    val qsTilePressWobbleDurationMs: StateFlow<Float> = _qsTilePressWobbleDurationMs.asStateFlow()
+
+    private val _qsTilePressPopScale = MutableStateFlow(1.10f)
+    val qsTilePressPopScale: StateFlow<Float> = _qsTilePressPopScale.asStateFlow()
+
+    private val _qsTilePressPopBounciness = MutableStateFlow(0.55f)
+    val qsTilePressPopBounciness: StateFlow<Float> = _qsTilePressPopBounciness.asStateFlow()
+
+    private val _qsTilePressPopDurationMs = MutableStateFlow(140f)
+    val qsTilePressPopDurationMs: StateFlow<Float> = _qsTilePressPopDurationMs.asStateFlow()
 
     fun setFooterIconBackground(context: Context, enabled: Boolean) {
         _footerIconBackground.value = enabled
@@ -1191,6 +1328,157 @@ object PanelPreferences {
         val clamped = value.coerceIn(1f, 12f)
         _piInactiveSlidingThickness.value = clamped
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_INACTIVE_SLIDING_THICKNESS, clamped).apply()
+    }
+
+    fun setQsTilePressAnimation(context: Context, anim: QsTilePressAnimation) {
+        _qsTilePressAnimation.value = anim
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_QS_TILE_PRESS_ANIMATION, anim.id)
+            .apply()
+    }
+
+    fun setQsTilePressBounceScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.72f, 0.98f)
+        _qsTilePressBounceScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_BOUNCE_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressBounceBounciness(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.0f, 1.0f)
+        _qsTilePressBounceBounciness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_BOUNCE_BOUNCINESS, clamped).apply()
+    }
+
+    fun setQsTilePressBounceDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(80f, 320f)
+        _qsTilePressBounceDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_BOUNCE_DURATION_MS, clamped).apply()
+    }
+
+    fun setQsTilePressSqueezeScaleY(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.72f, 0.96f)
+        _qsTilePressSqueezeScaleY.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_SQUEEZE_SCALE_Y, clamped).apply()
+    }
+
+    fun setQsTilePressSqueezeScaleX(context: Context, value: Float) {
+        val clamped = value.coerceIn(1.00f, 1.20f)
+        _qsTilePressSqueezeScaleX.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_SQUEEZE_SCALE_X, clamped).apply()
+    }
+
+    fun setQsTilePressSqueezeBounciness(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.0f, 1.0f)
+        _qsTilePressSqueezeBounciness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_SQUEEZE_BOUNCINESS, clamped).apply()
+    }
+
+    fun setQsTilePressTiltAngle(context: Context, value: Float) {
+        val clamped = value.coerceIn(4f, 24f)
+        _qsTilePressTiltAngle.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_TILT_ANGLE, clamped).apply()
+    }
+
+    fun setQsTilePressTiltScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.84f, 1.00f)
+        _qsTilePressTiltScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_TILT_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressTiltDepthDp(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 8f)
+        _qsTilePressTiltDepthDp.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_TILT_DEPTH_DP, clamped).apply()
+    }
+
+    fun setQsTilePressGlowIntensity(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.15f, 0.95f)
+        _qsTilePressGlowIntensity.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_GLOW_INTENSITY, clamped).apply()
+    }
+
+    fun setQsTilePressGlowScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.82f, 1.00f)
+        _qsTilePressGlowScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_GLOW_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressGlowDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(120f, 450f)
+        _qsTilePressGlowDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_GLOW_DURATION_MS, clamped).apply()
+    }
+
+    fun setQsTilePressWobbleAngle(context: Context, value: Float) {
+        val clamped = value.coerceIn(2f, 16f)
+        _qsTilePressWobbleAngle.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_WOBBLE_ANGLE, clamped).apply()
+    }
+
+    fun setQsTilePressWobbleScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.82f, 0.98f)
+        _qsTilePressWobbleScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_WOBBLE_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressWobbleDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(120f, 400f)
+        _qsTilePressWobbleDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_WOBBLE_DURATION_MS, clamped).apply()
+    }
+
+    fun setQsTilePressPopScale(context: Context, value: Float) {
+        val clamped = value.coerceIn(1.03f, 1.22f)
+        _qsTilePressPopScale.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_POP_SCALE, clamped).apply()
+    }
+
+    fun setQsTilePressPopBounciness(context: Context, value: Float) {
+        val clamped = value.coerceIn(0.0f, 1.0f)
+        _qsTilePressPopBounciness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_POP_BOUNCINESS, clamped).apply()
+    }
+
+    fun setQsTilePressPopDurationMs(context: Context, value: Float) {
+        val clamped = value.coerceIn(80f, 300f)
+        _qsTilePressPopDurationMs.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_QS_PRESS_POP_DURATION_MS, clamped).apply()
+    }
+
+    fun resetQsTilePressAnimationParams(context: Context, anim: QsTilePressAnimation) {
+        when (anim) {
+            QsTilePressAnimation.NONE -> Unit
+            QsTilePressAnimation.BOUNCE -> {
+                setQsTilePressBounceScale(context, 0.90f)
+                setQsTilePressBounceBounciness(context, 0.60f)
+                setQsTilePressBounceDurationMs(context, 150f)
+            }
+            QsTilePressAnimation.ELASTIC_SQUEEZE -> {
+                setQsTilePressSqueezeScaleY(context, 0.86f)
+                setQsTilePressSqueezeScaleX(context, 1.08f)
+                setQsTilePressSqueezeBounciness(context, 0.65f)
+            }
+            QsTilePressAnimation.DEPTH_TILT -> {
+                setQsTilePressTiltAngle(context, 14f)
+                setQsTilePressTiltScale(context, 0.94f)
+                setQsTilePressTiltDepthDp(context, 3.0f)
+            }
+            QsTilePressAnimation.GLOW_PULSE -> {
+                setQsTilePressGlowIntensity(context, 0.55f)
+                setQsTilePressGlowScale(context, 0.95f)
+                setQsTilePressGlowDurationMs(context, 240f)
+            }
+            QsTilePressAnimation.WOBBLE -> {
+                setQsTilePressWobbleAngle(context, 7f)
+                setQsTilePressWobbleScale(context, 0.92f)
+                setQsTilePressWobbleDurationMs(context, 220f)
+            }
+            QsTilePressAnimation.POP_EXPAND -> {
+                setQsTilePressPopScale(context, 1.10f)
+                setQsTilePressPopBounciness(context, 0.55f)
+                setQsTilePressPopDurationMs(context, 140f)
+            }
+        }
     }
 
     // Per-Element Monet Accent Color Preferences (false = Primary, true = Tertiary)
@@ -1436,6 +1724,8 @@ object PanelPreferences {
     private const val KEY_WAVY_WOBBLINESS = "wavy_wobbliness"
     private const val KEY_WAVY_WAVELENGTH = "wavy_wavelength"
     private const val KEY_WAVY_THUMB_RADIUS = "wavy_thumb_radius"
+    private const val KEY_WAVY_THUMB_HEIGHT = "wavy_thumb_height"
+    private const val KEY_WAVY_THUMB_LENGTH = "wavy_thumb_length"
     private const val KEY_WAVY_SPEED = "wavy_speed"
     private const val KEY_SLIDER_INACTIVE_TRACK_THICKNESS = "slider_inactive_track_thickness"
     private const val KEY_SLIDER_CORNER_RADIUS = "slider_corner_radius"
@@ -1451,6 +1741,8 @@ object PanelPreferences {
     private const val KEY_STRAIGHT_INACTIVE_THICKNESS = "straight_inactive_thickness"
     private const val KEY_STRAIGHT_CORNER_RADIUS = "straight_corner_radius"
     private const val KEY_STRAIGHT_THUMB_RADIUS = "straight_thumb_radius"
+    private const val KEY_STRAIGHT_THUMB_HEIGHT = "straight_thumb_height"
+    private const val KEY_STRAIGHT_THUMB_LENGTH = "straight_thumb_length"
     private const val KEY_M3_TRACK_HEIGHT = "m3_track_height"
     private const val KEY_M3_INACTIVE_TRACK_HEIGHT = "m3_inactive_track_height"
     private const val KEY_M3_OUTER_CORNER_RADIUS = "m3_outer_corner_radius"
@@ -1959,6 +2251,12 @@ object PanelPreferences {
     private val _wavyThumbRadius = MutableStateFlow(6.0f)
     val wavyThumbRadius: StateFlow<Float> = _wavyThumbRadius.asStateFlow()
 
+    private val _wavyThumbHeight = MutableStateFlow(12.0f)
+    val wavyThumbHeight: StateFlow<Float> = _wavyThumbHeight.asStateFlow()
+
+    private val _wavyThumbLength = MutableStateFlow(12.0f)
+    val wavyThumbLength: StateFlow<Float> = _wavyThumbLength.asStateFlow()
+
     private val _wavySpeed = MutableStateFlow(1300)
     val wavySpeed: StateFlow<Int> = _wavySpeed.asStateFlow()
 
@@ -2003,6 +2301,12 @@ object PanelPreferences {
 
     private val _straightThumbRadius = MutableStateFlow(6.0f)
     val straightThumbRadius: StateFlow<Float> = _straightThumbRadius.asStateFlow()
+
+    private val _straightThumbHeight = MutableStateFlow(12.0f)
+    val straightThumbHeight: StateFlow<Float> = _straightThumbHeight.asStateFlow()
+
+    private val _straightThumbLength = MutableStateFlow(12.0f)
+    val straightThumbLength: StateFlow<Float> = _straightThumbLength.asStateFlow()
 
     private val _m3TrackHeight = MutableStateFlow(16.0f)
     val m3TrackHeight: StateFlow<Float> = _m3TrackHeight.asStateFlow()
@@ -2219,6 +2523,24 @@ object PanelPreferences {
 
     private val _topRimAlpha = MutableStateFlow(0.20f)
     val topRimAlpha: StateFlow<Float> = _topRimAlpha.asStateFlow()
+
+    private val _enablePanelBottomAccentLine = MutableStateFlow(false)
+    val enablePanelBottomAccentLine: StateFlow<Boolean> = _enablePanelBottomAccentLine.asStateFlow()
+
+    private val _panelBottomAccentThickness = MutableStateFlow(4.0f)
+    val panelBottomAccentThickness: StateFlow<Float> = _panelBottomAccentThickness.asStateFlow()
+
+    private val _panelBottomAccentLength = MutableStateFlow(1.0f)
+    val panelBottomAccentLength: StateFlow<Float> = _panelBottomAccentLength.asStateFlow()
+
+    private val _panelBottomAccentSideExt = MutableStateFlow(0.0f)
+    val panelBottomAccentSideExt: StateFlow<Float> = _panelBottomAccentSideExt.asStateFlow()
+
+    private val _panelBottomAccentEndTaper = MutableStateFlow(0.0f)
+    val panelBottomAccentEndTaper: StateFlow<Float> = _panelBottomAccentEndTaper.asStateFlow()
+
+    private val _panelBottomAccentAlpha = MutableStateFlow(1.0f)
+    val panelBottomAccentAlpha: StateFlow<Float> = _panelBottomAccentAlpha.asStateFlow()
 
     private val _panelShadowElevation = MutableStateFlow(8f)
     val panelShadowElevation: StateFlow<Float> = _panelShadowElevation.asStateFlow()
@@ -2500,6 +2822,12 @@ object PanelPreferences {
         _enablePanelTopRim.value = prefs.getBoolean(KEY_ENABLE_PANEL_TOP_RIM, false)
         _enableTileTopRim.value = prefs.getBoolean(KEY_ENABLE_TILE_TOP_RIM, false)
         _topRimAlpha.value = prefs.getFloat(KEY_TOP_RIM_ALPHA, 0.20f).coerceIn(0.05f, 0.30f)
+        _enablePanelBottomAccentLine.value = prefs.getBoolean(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, false)
+        _panelBottomAccentThickness.value = prefs.getFloat(KEY_PANEL_BOTTOM_ACCENT_THICKNESS, 4.0f).coerceIn(1.0f, 14.0f)
+        _panelBottomAccentLength.value = prefs.getFloat(KEY_PANEL_BOTTOM_ACCENT_LENGTH, 1.0f).coerceIn(0.20f, 1.0f)
+        _panelBottomAccentSideExt.value = prefs.getFloat(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT, 0.0f).coerceIn(0.0f, 32.0f)
+        _panelBottomAccentEndTaper.value = prefs.getFloat(KEY_PANEL_BOTTOM_ACCENT_END_TAPER, 0.0f).coerceIn(0.0f, 1.0f)
+        _panelBottomAccentAlpha.value = prefs.getFloat(KEY_PANEL_BOTTOM_ACCENT_ALPHA, 1.0f).coerceIn(0.10f, 1.0f)
         _panelShadowElevation.value = prefs.getFloat(KEY_PANEL_SHADOW_ELEVATION, 8f)
         _panelShadowOffsetY.value = prefs.getFloat(KEY_PANEL_SHADOW_OFFSET_Y, 0f)
         _panelShadowAlpha.value = prefs.getFloat(KEY_PANEL_SHADOW_ALPHA, 0.35f)
@@ -2589,6 +2917,25 @@ object PanelPreferences {
         _piInactiveDotRadius.value = prefs.getFloat(KEY_PI_INACTIVE_DOT_RADIUS, 2.5f).coerceIn(1.0f, 6f)
         _piActiveSlidingThickness.value = prefs.getFloat(KEY_PI_ACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
         _piInactiveSlidingThickness.value = prefs.getFloat(KEY_PI_INACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
+        _qsTilePressAnimation.value = QsTilePressAnimation.fromId(prefs.getString(KEY_QS_TILE_PRESS_ANIMATION, null))
+        _qsTilePressBounceScale.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_SCALE, 0.90f).coerceIn(0.72f, 0.98f)
+        _qsTilePressBounceBounciness.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_BOUNCINESS, 0.60f).coerceIn(0.0f, 1.0f)
+        _qsTilePressBounceDurationMs.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_DURATION_MS, 150f).coerceIn(80f, 320f)
+        _qsTilePressSqueezeScaleY.value = prefs.getFloat(KEY_QS_PRESS_SQUEEZE_SCALE_Y, 0.86f).coerceIn(0.72f, 0.96f)
+        _qsTilePressSqueezeScaleX.value = prefs.getFloat(KEY_QS_PRESS_SQUEEZE_SCALE_X, 1.08f).coerceIn(1.00f, 1.20f)
+        _qsTilePressSqueezeBounciness.value = prefs.getFloat(KEY_QS_PRESS_SQUEEZE_BOUNCINESS, 0.65f).coerceIn(0.0f, 1.0f)
+        _qsTilePressTiltAngle.value = prefs.getFloat(KEY_QS_PRESS_TILT_ANGLE, 14f).coerceIn(4f, 24f)
+        _qsTilePressTiltScale.value = prefs.getFloat(KEY_QS_PRESS_TILT_SCALE, 0.94f).coerceIn(0.84f, 1.00f)
+        _qsTilePressTiltDepthDp.value = prefs.getFloat(KEY_QS_PRESS_TILT_DEPTH_DP, 3.0f).coerceIn(0f, 8f)
+        _qsTilePressGlowIntensity.value = prefs.getFloat(KEY_QS_PRESS_GLOW_INTENSITY, 0.55f).coerceIn(0.15f, 0.95f)
+        _qsTilePressGlowScale.value = prefs.getFloat(KEY_QS_PRESS_GLOW_SCALE, 0.95f).coerceIn(0.82f, 1.00f)
+        _qsTilePressGlowDurationMs.value = prefs.getFloat(KEY_QS_PRESS_GLOW_DURATION_MS, 240f).coerceIn(120f, 450f)
+        _qsTilePressWobbleAngle.value = prefs.getFloat(KEY_QS_PRESS_WOBBLE_ANGLE, 7f).coerceIn(2f, 16f)
+        _qsTilePressWobbleScale.value = prefs.getFloat(KEY_QS_PRESS_WOBBLE_SCALE, 0.92f).coerceIn(0.82f, 0.98f)
+        _qsTilePressWobbleDurationMs.value = prefs.getFloat(KEY_QS_PRESS_WOBBLE_DURATION_MS, 220f).coerceIn(120f, 400f)
+        _qsTilePressPopScale.value = prefs.getFloat(KEY_QS_PRESS_POP_SCALE, 1.10f).coerceIn(1.03f, 1.22f)
+        _qsTilePressPopBounciness.value = prefs.getFloat(KEY_QS_PRESS_POP_BOUNCINESS, 0.55f).coerceIn(0.0f, 1.0f)
+        _qsTilePressPopDurationMs.value = prefs.getFloat(KEY_QS_PRESS_POP_DURATION_MS, 140f).coerceIn(80f, 300f)
         _moveCollapseToQqsFooter.value = prefs.getBoolean(KEY_MOVE_COLLAPSE_TO_QQS_FOOTER, false)
         _carrierDividerAsLine.value = prefs.getBoolean(KEY_CARRIER_DIVIDER_AS_LINE, false)
         _tileOutlineEnabled.value = prefs.getBoolean(KEY_TILE_OUTLINE_ENABLED, false)
@@ -3094,6 +3441,8 @@ object PanelPreferences {
         _wavyWobbliness.value = prefs.getFloat(KEY_WAVY_WOBBLINESS, 3.5f)
         _wavyWavelength.value = prefs.getFloat(KEY_WAVY_WAVELENGTH, 26.0f)
         _wavyThumbRadius.value = prefs.getFloat(KEY_WAVY_THUMB_RADIUS, 6.0f)
+        _wavyThumbHeight.value = prefs.getFloat(KEY_WAVY_THUMB_HEIGHT, 12.0f)
+        _wavyThumbLength.value = prefs.getFloat(KEY_WAVY_THUMB_LENGTH, 12.0f)
         _wavySpeed.value = prefs.getInt(KEY_WAVY_SPEED, 1300)
         _sliderInactiveTrackThickness.value = if (prefs.contains(KEY_SLIDER_INACTIVE_TRACK_THICKNESS)) {
             prefs.getFloat(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, 4.0f)
@@ -3115,6 +3464,8 @@ object PanelPreferences {
         _straightInactiveTrackThickness.value = prefs.getFloat(KEY_STRAIGHT_INACTIVE_THICKNESS, 4.0f)
         _straightCornerRadius.value = prefs.getFloat(KEY_STRAIGHT_CORNER_RADIUS, 4.0f)
         _straightThumbRadius.value = prefs.getFloat(KEY_STRAIGHT_THUMB_RADIUS, 6.0f)
+        _straightThumbHeight.value = prefs.getFloat(KEY_STRAIGHT_THUMB_HEIGHT, 12.0f)
+        _straightThumbLength.value = prefs.getFloat(KEY_STRAIGHT_THUMB_LENGTH, 12.0f)
         _m3TrackHeight.value = prefs.getFloat(KEY_M3_TRACK_HEIGHT, 16.0f)
         _m3InactiveTrackHeight.value = prefs.getFloat(KEY_M3_INACTIVE_TRACK_HEIGHT, 16.0f)
         _m3OuterCornerRadius.value = prefs.getFloat(KEY_M3_OUTER_CORNER_RADIUS, 8.0f)
@@ -3267,6 +3618,12 @@ object PanelPreferences {
             putBoolean(getStyleKey(KEY_ENABLE_PANEL_TOP_RIM, style), _enablePanelTopRim.value)
             putBoolean(getStyleKey(KEY_ENABLE_TILE_TOP_RIM, style), _enableTileTopRim.value)
             putFloat(getStyleKey(KEY_TOP_RIM_ALPHA, style), _topRimAlpha.value)
+            putBoolean(getStyleKey(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, style), _enablePanelBottomAccentLine.value)
+            putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_THICKNESS, style), _panelBottomAccentThickness.value)
+            putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_LENGTH, style), _panelBottomAccentLength.value)
+            putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT, style), _panelBottomAccentSideExt.value)
+            putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_END_TAPER, style), _panelBottomAccentEndTaper.value)
+            putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_ALPHA, style), _panelBottomAccentAlpha.value)
             putFloat(getStyleKey(KEY_PANEL_SHADOW_ELEVATION, style), _panelShadowElevation.value)
             putFloat(getStyleKey(KEY_PANEL_SHADOW_OFFSET_Y, style), _panelShadowOffsetY.value)
             putFloat(getStyleKey(KEY_PANEL_SHADOW_ALPHA, style), _panelShadowAlpha.value)
@@ -3486,6 +3843,12 @@ object PanelPreferences {
         val targetEnablePanelTopRim = if (isInitialized) readStyleBool(KEY_ENABLE_PANEL_TOP_RIM, false) else prefs.getBoolean(KEY_ENABLE_PANEL_TOP_RIM, false)
         val targetEnableTileTopRim = if (isInitialized) readStyleBool(KEY_ENABLE_TILE_TOP_RIM, false) else prefs.getBoolean(KEY_ENABLE_TILE_TOP_RIM, false)
         val targetTopRimAlpha = readStyleFloat(KEY_TOP_RIM_ALPHA, 0.20f).coerceIn(0.05f, 0.30f)
+        val targetEnablePanelBottomAccentLine = if (isInitialized) readStyleBool(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, false) else prefs.getBoolean(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, false)
+        val targetPanelBottomAccentThickness = readStyleFloat(KEY_PANEL_BOTTOM_ACCENT_THICKNESS, 4.0f).coerceIn(1.0f, 14.0f)
+        val targetPanelBottomAccentLength = readStyleFloat(KEY_PANEL_BOTTOM_ACCENT_LENGTH, 1.0f).coerceIn(0.20f, 1.0f)
+        val targetPanelBottomAccentSideExt = readStyleFloat(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT, 0.0f).coerceIn(0.0f, 32.0f)
+        val targetPanelBottomAccentEndTaper = readStyleFloat(KEY_PANEL_BOTTOM_ACCENT_END_TAPER, 0.0f).coerceIn(0.0f, 1.0f)
+        val targetPanelBottomAccentAlpha = readStyleFloat(KEY_PANEL_BOTTOM_ACCENT_ALPHA, 1.0f).coerceIn(0.10f, 1.0f)
         val targetPanelShadowElevation = readStyleFloat(KEY_PANEL_SHADOW_ELEVATION, 8.0f)
         val targetPanelShadowOffsetY = readStyleFloat(KEY_PANEL_SHADOW_OFFSET_Y, 0.0f)
         val targetPanelShadowAlpha = readStyleFloat(KEY_PANEL_SHADOW_ALPHA, 0.35f)
@@ -3622,6 +3985,12 @@ object PanelPreferences {
         _enablePanelTopRim.value = targetEnablePanelTopRim
         _enableTileTopRim.value = targetEnableTileTopRim
         _topRimAlpha.value = targetTopRimAlpha
+        _enablePanelBottomAccentLine.value = targetEnablePanelBottomAccentLine
+        _panelBottomAccentThickness.value = targetPanelBottomAccentThickness
+        _panelBottomAccentLength.value = targetPanelBottomAccentLength
+        _panelBottomAccentSideExt.value = targetPanelBottomAccentSideExt
+        _panelBottomAccentEndTaper.value = targetPanelBottomAccentEndTaper
+        _panelBottomAccentAlpha.value = targetPanelBottomAccentAlpha
         _panelShadowElevation.value = targetPanelShadowElevation
         _panelShadowOffsetY.value = targetPanelShadowOffsetY
         _panelShadowAlpha.value = targetPanelShadowAlpha
@@ -3702,6 +4071,12 @@ object PanelPreferences {
             putBoolean(KEY_ENABLE_PANEL_TOP_RIM, targetEnablePanelTopRim)
             putBoolean(KEY_ENABLE_TILE_TOP_RIM, targetEnableTileTopRim)
             putFloat(KEY_TOP_RIM_ALPHA, targetTopRimAlpha)
+            putBoolean(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, targetEnablePanelBottomAccentLine)
+            putFloat(KEY_PANEL_BOTTOM_ACCENT_THICKNESS, targetPanelBottomAccentThickness)
+            putFloat(KEY_PANEL_BOTTOM_ACCENT_LENGTH, targetPanelBottomAccentLength)
+            putFloat(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT, targetPanelBottomAccentSideExt)
+            putFloat(KEY_PANEL_BOTTOM_ACCENT_END_TAPER, targetPanelBottomAccentEndTaper)
+            putFloat(KEY_PANEL_BOTTOM_ACCENT_ALPHA, targetPanelBottomAccentAlpha)
             putFloat(KEY_PANEL_SHADOW_ELEVATION, targetPanelShadowElevation)
             putFloat(KEY_PANEL_SHADOW_OFFSET_Y, targetPanelShadowOffsetY)
             putFloat(KEY_PANEL_SHADOW_ALPHA, targetPanelShadowAlpha)
@@ -4228,6 +4603,71 @@ object PanelPreferences {
         prefs.edit()
             .putFloat(KEY_TOP_RIM_ALPHA, clamped)
             .putFloat(getStyleKey(KEY_TOP_RIM_ALPHA), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnablePanelBottomAccentLine(context: Context, enable: Boolean) {
+        _enablePanelBottomAccentLine.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, enable)
+            .putBoolean(getStyleKey(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelBottomAccentThickness(context: Context, thickness: Float) {
+        val clamped = thickness.coerceIn(1.0f, 14.0f)
+        _panelBottomAccentThickness.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_BOTTOM_ACCENT_THICKNESS, clamped)
+            .putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_THICKNESS), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelBottomAccentLength(context: Context, lengthFraction: Float) {
+        val clamped = lengthFraction.coerceIn(0.20f, 1.0f)
+        _panelBottomAccentLength.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_BOTTOM_ACCENT_LENGTH, clamped)
+            .putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_LENGTH), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelBottomAccentSideExt(context: Context, sideExtDp: Float) {
+        val clamped = sideExtDp.coerceIn(0.0f, 32.0f)
+        _panelBottomAccentSideExt.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT, clamped)
+            .putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelBottomAccentEndTaper(context: Context, taperFraction: Float) {
+        val clamped = taperFraction.coerceIn(0.0f, 1.0f)
+        _panelBottomAccentEndTaper.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_BOTTOM_ACCENT_END_TAPER, clamped)
+            .putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_END_TAPER), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelBottomAccentAlpha(context: Context, alpha: Float) {
+        val clamped = alpha.coerceIn(0.10f, 1.0f)
+        _panelBottomAccentAlpha.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_BOTTOM_ACCENT_ALPHA, clamped)
+            .putFloat(getStyleKey(KEY_PANEL_BOTTOM_ACCENT_ALPHA), clamped)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -6297,6 +6737,18 @@ object PanelPreferences {
         prefs.edit().putFloat(KEY_WAVY_THUMB_RADIUS, value).apply()
     }
 
+    fun setWavyThumbHeight(context: Context, value: Float) {
+        _wavyThumbHeight.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_WAVY_THUMB_HEIGHT, value).apply()
+    }
+
+    fun setWavyThumbLength(context: Context, value: Float) {
+        _wavyThumbLength.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_WAVY_THUMB_LENGTH, value).apply()
+    }
+
     fun setWavySpeed(context: Context, value: Int) {
         _wavySpeed.value = value
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -6395,6 +6847,18 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setStraightThumbHeight(context: Context, value: Float) {
+        _straightThumbHeight.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_STRAIGHT_THUMB_HEIGHT, value).apply()
+    }
+
+    fun setStraightThumbLength(context: Context, value: Float) {
+        _straightThumbLength.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_STRAIGHT_THUMB_LENGTH, value).apply()
+    }
+
     fun setM3TrackHeight(context: Context, value: Float) {
         _m3TrackHeight.value = value
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -6448,6 +6912,8 @@ object PanelPreferences {
         _wavyWobbliness.value = 3.5f
         _wavyWavelength.value = 26.0f
         _wavyThumbRadius.value = 6.0f
+        _wavyThumbHeight.value = 12.0f
+        _wavyThumbLength.value = 12.0f
         _wavySpeed.value = 1300
         _sliderInactiveTrackThickness.value = null
         _sliderCornerRadius.value = 19.0f
@@ -6459,6 +6925,8 @@ object PanelPreferences {
         _straightInactiveTrackThickness.value = 4.0f
         _straightCornerRadius.value = 4.0f
         _straightThumbRadius.value = 6.0f
+        _straightThumbHeight.value = 12.0f
+        _straightThumbLength.value = 12.0f
         _m3TrackHeight.value = 16.0f
         _m3InactiveTrackHeight.value = 16.0f
         _m3OuterCornerRadius.value = 8.0f
@@ -6473,6 +6941,8 @@ object PanelPreferences {
             .putFloat(KEY_WAVY_WOBBLINESS, 3.5f)
             .putFloat(KEY_WAVY_WAVELENGTH, 26.0f)
             .putFloat(KEY_WAVY_THUMB_RADIUS, 6.0f)
+            .putFloat(KEY_WAVY_THUMB_HEIGHT, 12.0f)
+            .putFloat(KEY_WAVY_THUMB_LENGTH, 12.0f)
             .putInt(KEY_WAVY_SPEED, 1300)
             .remove(KEY_SLIDER_INACTIVE_TRACK_THICKNESS)
             .putFloat(KEY_SLIDER_CORNER_RADIUS, 19.0f)
@@ -6484,6 +6954,8 @@ object PanelPreferences {
             .putFloat(KEY_STRAIGHT_INACTIVE_THICKNESS, 4.0f)
             .putFloat(KEY_STRAIGHT_CORNER_RADIUS, 4.0f)
             .putFloat(KEY_STRAIGHT_THUMB_RADIUS, 6.0f)
+            .putFloat(KEY_STRAIGHT_THUMB_HEIGHT, 12.0f)
+            .putFloat(KEY_STRAIGHT_THUMB_LENGTH, 12.0f)
             .putFloat(KEY_M3_TRACK_HEIGHT, 16.0f)
             .putFloat(KEY_M3_INACTIVE_TRACK_HEIGHT, 16.0f)
             .putFloat(KEY_M3_OUTER_CORNER_RADIUS, 8.0f)
@@ -6653,6 +7125,12 @@ object PanelPreferences {
         KEY_ENABLE_PANEL_TOP_RIM,
         KEY_ENABLE_TILE_TOP_RIM,
         KEY_TOP_RIM_ALPHA,
+        KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE,
+        KEY_PANEL_BOTTOM_ACCENT_THICKNESS,
+        KEY_PANEL_BOTTOM_ACCENT_LENGTH,
+        KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT,
+        KEY_PANEL_BOTTOM_ACCENT_END_TAPER,
+        KEY_PANEL_BOTTOM_ACCENT_ALPHA,
         // QQS 2x1 Complications & Header Complications
         KEY_ENABLE_QQS_COMPLICATIONS_ROW,
         KEY_QQS_2X1_COMPLICATION_IDS,
@@ -6691,6 +7169,8 @@ object PanelPreferences {
         KEY_WAVY_WOBBLINESS,
         KEY_WAVY_WAVELENGTH,
         KEY_WAVY_THUMB_RADIUS,
+        KEY_WAVY_THUMB_HEIGHT,
+        KEY_WAVY_THUMB_LENGTH,
         KEY_WAVY_SPEED,
         KEY_SLIDER_INACTIVE_TRACK_THICKNESS,
         KEY_SLIDER_CORNER_RADIUS,
@@ -6702,6 +7182,8 @@ object PanelPreferences {
         KEY_STRAIGHT_INACTIVE_THICKNESS,
         KEY_STRAIGHT_CORNER_RADIUS,
         KEY_STRAIGHT_THUMB_RADIUS,
+        KEY_STRAIGHT_THUMB_HEIGHT,
+        KEY_STRAIGHT_THUMB_LENGTH,
         KEY_M3_TRACK_HEIGHT,
         KEY_M3_INACTIVE_TRACK_HEIGHT,
         KEY_M3_OUTER_CORNER_RADIUS,
@@ -6773,6 +7255,26 @@ object PanelPreferences {
         KEY_PI_INACTIVE_DOT_RADIUS,
         KEY_PI_ACTIVE_SLIDING_THICKNESS,
         KEY_PI_INACTIVE_SLIDING_THICKNESS,
+        // QS Tile On-Press Animation & Parameters
+        KEY_QS_TILE_PRESS_ANIMATION,
+        KEY_QS_PRESS_BOUNCE_SCALE,
+        KEY_QS_PRESS_BOUNCE_BOUNCINESS,
+        KEY_QS_PRESS_BOUNCE_DURATION_MS,
+        KEY_QS_PRESS_SQUEEZE_SCALE_Y,
+        KEY_QS_PRESS_SQUEEZE_SCALE_X,
+        KEY_QS_PRESS_SQUEEZE_BOUNCINESS,
+        KEY_QS_PRESS_TILT_ANGLE,
+        KEY_QS_PRESS_TILT_SCALE,
+        KEY_QS_PRESS_TILT_DEPTH_DP,
+        KEY_QS_PRESS_GLOW_INTENSITY,
+        KEY_QS_PRESS_GLOW_SCALE,
+        KEY_QS_PRESS_GLOW_DURATION_MS,
+        KEY_QS_PRESS_WOBBLE_ANGLE,
+        KEY_QS_PRESS_WOBBLE_SCALE,
+        KEY_QS_PRESS_WOBBLE_DURATION_MS,
+        KEY_QS_PRESS_POP_SCALE,
+        KEY_QS_PRESS_POP_BOUNCINESS,
+        KEY_QS_PRESS_POP_DURATION_MS,
         // Header / Footer / Carrier / Drag Handle Tweaks
         KEY_DATE_POSITION,
         KEY_SHOW_DATE_IN_QQS_HEADER,
@@ -6923,6 +7425,12 @@ object PanelPreferences {
         settingsJson.put(KEY_ENABLE_PANEL_TOP_RIM, _enablePanelTopRim.value)
         settingsJson.put(KEY_ENABLE_TILE_TOP_RIM, _enableTileTopRim.value)
         settingsJson.put(KEY_TOP_RIM_ALPHA, _topRimAlpha.value.toDouble())
+        settingsJson.put(KEY_ENABLE_PANEL_BOTTOM_ACCENT_LINE, _enablePanelBottomAccentLine.value)
+        settingsJson.put(KEY_PANEL_BOTTOM_ACCENT_THICKNESS, _panelBottomAccentThickness.value.toDouble())
+        settingsJson.put(KEY_PANEL_BOTTOM_ACCENT_LENGTH, _panelBottomAccentLength.value.toDouble())
+        settingsJson.put(KEY_PANEL_BOTTOM_ACCENT_SIDE_EXT, _panelBottomAccentSideExt.value.toDouble())
+        settingsJson.put(KEY_PANEL_BOTTOM_ACCENT_END_TAPER, _panelBottomAccentEndTaper.value.toDouble())
+        settingsJson.put(KEY_PANEL_BOTTOM_ACCENT_ALPHA, _panelBottomAccentAlpha.value.toDouble())
 
         // QQS 2x1 Complications & Header Complications
         settingsJson.put(KEY_ENABLE_QQS_COMPLICATIONS_ROW, _enableQqsComplicationsRow.value)
@@ -6964,6 +7472,8 @@ object PanelPreferences {
         settingsJson.put(KEY_WAVY_WOBBLINESS, _wavyWobbliness.value.toDouble())
         settingsJson.put(KEY_WAVY_WAVELENGTH, _wavyWavelength.value.toDouble())
         settingsJson.put(KEY_WAVY_THUMB_RADIUS, _wavyThumbRadius.value.toDouble())
+        settingsJson.put(KEY_WAVY_THUMB_HEIGHT, _wavyThumbHeight.value.toDouble())
+        settingsJson.put(KEY_WAVY_THUMB_LENGTH, _wavyThumbLength.value.toDouble())
         settingsJson.put(KEY_WAVY_SPEED, _wavySpeed.value)
         _sliderInactiveTrackThickness.value?.let { settingsJson.put(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, it.toDouble()) }
         settingsJson.put(KEY_SLIDER_CORNER_RADIUS, _sliderCornerRadius.value.toDouble())
@@ -6975,6 +7485,8 @@ object PanelPreferences {
         settingsJson.put(KEY_STRAIGHT_INACTIVE_THICKNESS, _straightInactiveTrackThickness.value.toDouble())
         settingsJson.put(KEY_STRAIGHT_CORNER_RADIUS, _straightCornerRadius.value.toDouble())
         settingsJson.put(KEY_STRAIGHT_THUMB_RADIUS, _straightThumbRadius.value.toDouble())
+        settingsJson.put(KEY_STRAIGHT_THUMB_HEIGHT, _straightThumbHeight.value.toDouble())
+        settingsJson.put(KEY_STRAIGHT_THUMB_LENGTH, _straightThumbLength.value.toDouble())
         settingsJson.put(KEY_M3_TRACK_HEIGHT, _m3TrackHeight.value.toDouble())
         settingsJson.put(KEY_M3_INACTIVE_TRACK_HEIGHT, _m3InactiveTrackHeight.value.toDouble())
         settingsJson.put(KEY_M3_OUTER_CORNER_RADIUS, _m3OuterCornerRadius.value.toDouble())
@@ -7052,6 +7564,27 @@ object PanelPreferences {
         settingsJson.put(KEY_PI_INACTIVE_DOT_RADIUS, _piInactiveDotRadius.value.toDouble())
         settingsJson.put(KEY_PI_ACTIVE_SLIDING_THICKNESS, _piActiveSlidingThickness.value.toDouble())
         settingsJson.put(KEY_PI_INACTIVE_SLIDING_THICKNESS, _piInactiveSlidingThickness.value.toDouble())
+
+        // QS Tile On-Press Animation & Parameters
+        settingsJson.put(KEY_QS_TILE_PRESS_ANIMATION, _qsTilePressAnimation.value.id)
+        settingsJson.put(KEY_QS_PRESS_BOUNCE_SCALE, _qsTilePressBounceScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_BOUNCE_BOUNCINESS, _qsTilePressBounceBounciness.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_BOUNCE_DURATION_MS, _qsTilePressBounceDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_SQUEEZE_SCALE_Y, _qsTilePressSqueezeScaleY.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_SQUEEZE_SCALE_X, _qsTilePressSqueezeScaleX.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_SQUEEZE_BOUNCINESS, _qsTilePressSqueezeBounciness.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_TILT_ANGLE, _qsTilePressTiltAngle.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_TILT_SCALE, _qsTilePressTiltScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_TILT_DEPTH_DP, _qsTilePressTiltDepthDp.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_GLOW_INTENSITY, _qsTilePressGlowIntensity.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_GLOW_SCALE, _qsTilePressGlowScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_GLOW_DURATION_MS, _qsTilePressGlowDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_WOBBLE_ANGLE, _qsTilePressWobbleAngle.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_WOBBLE_SCALE, _qsTilePressWobbleScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_WOBBLE_DURATION_MS, _qsTilePressWobbleDurationMs.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_POP_SCALE, _qsTilePressPopScale.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_POP_BOUNCINESS, _qsTilePressPopBounciness.value.toDouble())
+        settingsJson.put(KEY_QS_PRESS_POP_DURATION_MS, _qsTilePressPopDurationMs.value.toDouble())
 
         // Header / Footer / Carrier / Drag Handle Tweaks
         settingsJson.put(KEY_DATE_POSITION, _datePosition.value.id)

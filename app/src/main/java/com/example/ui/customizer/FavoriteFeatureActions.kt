@@ -1345,6 +1345,79 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             }
         }
 
+        FavoriteFeature.DESIGN_PANEL_BOTTOM_ACCENT -> {
+            val enableBottomAccent by PanelPreferences.enablePanelBottomAccentLine.collectAsState()
+            val accentThickness by PanelPreferences.panelBottomAccentThickness.collectAsState()
+            val accentLength by PanelPreferences.panelBottomAccentLength.collectAsState()
+            val accentSideExt by PanelPreferences.panelBottomAccentSideExt.collectAsState()
+            val accentEndTaper by PanelPreferences.panelBottomAccentEndTaper.collectAsState()
+            val accentAlpha by PanelPreferences.panelBottomAccentAlpha.collectAsState()
+            val lengthPercent = kotlin.math.round(accentLength * 100f).toInt().coerceIn(20, 100)
+            val endTaperPercent = kotlin.math.round(accentEndTaper * 100f).toInt().coerceIn(0, 100)
+            val alphaPercent = kotlin.math.round(accentAlpha * 100f).toInt().coerceIn(10, 100)
+            Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FeatureSwitchRow(
+                    label = "Bottom Accent Line",
+                    subtitle = "Draws an accent line curving along the bottom edge of the QS and QQS panel.",
+                    checked = enableBottomAccent,
+                    onCheckedChange = { PanelPreferences.setEnablePanelBottomAccentLine(context, it) },
+                    switchTestTag = "feature_panel_bottom_accent_switch"
+                )
+                FeatureSliderBlock(
+                    label = "Line Thickness",
+                    valueText = String.format(java.util.Locale.US, "%.1fdp", accentThickness),
+                    value = accentThickness,
+                    onValueChange = {
+                        val snapped = (kotlin.math.round(it * 2f) / 2f).coerceIn(1.0f, 14.0f)
+                        PanelPreferences.setPanelBottomAccentThickness(context, snapped)
+                    },
+                    valueRange = 1.0f..14.0f,
+                    sliderTestTag = "feature_panel_bottom_accent_thickness_slider"
+                )
+                FeatureSliderBlock(
+                    label = "Line Length",
+                    valueText = "${lengthPercent}%",
+                    value = lengthPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setPanelBottomAccentLength(context, kotlin.math.round(it).coerceIn(20f, 100f) / 100f)
+                    },
+                    valueRange = 20f..100f,
+                    sliderTestTag = "feature_panel_bottom_accent_length_slider"
+                )
+                FeatureSliderBlock(
+                    label = "Side Extension",
+                    valueText = String.format(java.util.Locale.US, "%.1fdp", accentSideExt),
+                    value = accentSideExt,
+                    onValueChange = {
+                        val snapped = (kotlin.math.round(it * 2f) / 2f).coerceIn(0.0f, 32.0f)
+                        PanelPreferences.setPanelBottomAccentSideExt(context, snapped)
+                    },
+                    valueRange = 0.0f..32.0f,
+                    sliderTestTag = "feature_panel_bottom_accent_side_ext_slider"
+                )
+                FeatureSliderBlock(
+                    label = "End Taper",
+                    valueText = "${endTaperPercent}%",
+                    value = endTaperPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setPanelBottomAccentEndTaper(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
+                    },
+                    valueRange = 0f..100f,
+                    sliderTestTag = "feature_panel_bottom_accent_end_taper_slider"
+                )
+                FeatureSliderBlock(
+                    label = "Line Opacity",
+                    valueText = "${alphaPercent}%",
+                    value = alphaPercent.toFloat(),
+                    onValueChange = {
+                        PanelPreferences.setPanelBottomAccentAlpha(context, kotlin.math.round(it).coerceIn(10f, 100f) / 100f)
+                    },
+                    valueRange = 10f..100f,
+                    sliderTestTag = "feature_panel_bottom_accent_alpha_slider"
+                )
+            }
+        }
+
         FavoriteFeature.DESIGN_TILE_TOP_RIM -> {
             val enableTileRim by PanelPreferences.enableTileTopRim.collectAsState()
             FeatureSwitchRow(

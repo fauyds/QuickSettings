@@ -69,10 +69,10 @@ enum class QsDesignSubPage(
     QS_QQS_ICONS(
         id = "design_sub_icons",
         title = "QS/QQS Icons",
-        subtitle = "QQS sizing, quantity, tile shapes, outlines & gradients",
+        subtitle = "QQS sizing, quantity, tile shapes, outlines, gradients & press animations",
         icon = Icons.Default.Widgets,
-        itemCount = 6,
-        highlights = listOf("Tile Shapes", "Outline", "Gradient")
+        itemCount = 7,
+        highlights = listOf("Tile Shapes", "Outline", "Press Anim")
     ),
     QS_QQS_COMPLICATIONS(
         id = "design_sub_complications",

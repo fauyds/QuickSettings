@@ -531,8 +531,9 @@ fun ComplicationTileView(
             else -> (ringSize * 0.40f).coerceIn(22.dp, 28.dp)
         }
 
-        val containerBgModifier = if (!isCompactHeader && showGridCardContainer) {
-            val gridCardShape = RoundedCornerShape(16.dp)
+        val showOuterGridCard = !isCompactHeader && showGridCardContainer
+        val gridCardShape = remember { RoundedCornerShape(16.dp) }
+        val containerBgModifier = if (showOuterGridCard) {
             val gridCardBg = if (isDark) colorScheme.surfaceContainer.copy(alpha = 0.72f) else colorScheme.surface
             Modifier
                 .fillMaxWidth()
@@ -552,21 +553,24 @@ fun ComplicationTileView(
             Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
         }
 
+        val cardInteractionSource = remember { MutableInteractionSource() }
         Column(
             modifier = containerBgModifier
                 .then(
-                    if (isInteractive) {
-                        Modifier.combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = if (!isCompactHeader && showGridCardContainer) {
-                                ripple(color = animatedAccent)
-                            } else {
-                                null
-                            },
-                            role = Role.Button,
-                            onClick = handleTap,
-                            onLongClick = handleLongPress
-                        )
+                    if (isInteractive && showOuterGridCard) {
+                        Modifier
+                            .qsTilePressAnimation(
+                                interactionSource = cardInteractionSource,
+                                enabled = true,
+                                glowShape = gridCardShape
+                            )
+                            .combinedClickable(
+                                interactionSource = cardInteractionSource,
+                                indication = ripple(color = animatedAccent),
+                                role = Role.Button,
+                                onClick = handleTap,
+                                onLongClick = handleLongPress
+                            )
                     } else {
                         Modifier
                     }
@@ -612,12 +616,25 @@ fun ComplicationTileView(
                     .background(ringFillColor)
                     .panelTopRimBackground(enabled = applyRingRim, baseColor = ringFillColor)
             }
+            val ringInteractionSource = remember { MutableInteractionSource() }
             Box(
-                modifier = ringBoxModifier
+                modifier = Modifier
                     .then(
-                        if (isInteractive && (isCompactHeader || !showGridCardContainer)) {
+                        if (isInteractive && !showOuterGridCard) {
+                            Modifier.qsTilePressAnimation(
+                                interactionSource = ringInteractionSource,
+                                enabled = true,
+                                glowShape = complicationShape
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .then(ringBoxModifier)
+                    .then(
+                        if (isInteractive && !showOuterGridCard) {
                             Modifier.combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = ringInteractionSource,
                                 indication = ripple(bounded = true, color = animatedAccent),
                                 role = Role.Button,
                                 onClick = handleTap,

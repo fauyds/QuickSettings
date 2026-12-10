@@ -151,6 +151,8 @@ fun QsTweaksSection(
     val hideCarrierInExpanded by PanelPreferences.hideCarrierInExpanded.collectAsState()
 
     var fontSizesExpanded by rememberSaveable { mutableStateOf(false) }
+    var dragHandleExpanded by rememberSaveable { mutableStateOf(false) }
+    var qqsCarrierExpandSizeExpanded by rememberSaveable { mutableStateOf(false) }
 
     val pinnedIds by PinnedCardsManager.getPinnedCardIds(CustomizeCategory.QS_TWEAKS, context).collectAsState()
     val hiddenIds by PinnedCardsManager.getHiddenCardIds().collectAsState()
@@ -288,44 +290,50 @@ fun QsTweaksSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 20.dp),
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(SettingsTypographyDefaults.TitleDescriptionSpacing)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = (-16).dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .weight(1f)
+                            .then(
+                                if (collapseExpandOptions) Modifier.pinnableClickable { dragHandleExpanded = !dragHandleExpanded } else Modifier
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.DragHandle,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Text(
-                                text = "Drag Handle Length",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = SettingsTypographyDefaults.compactLineHeight(14.sp),
-                                style = SettingsTypographyDefaults.CompactTextStyle,
-                                color = MaterialTheme.colorScheme.onSurface
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.DragHandle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
+
+                        SettingsTitleDescription(
+                            title = "Drag Handle Length",
+                            description = "Customize the width of the quick settings expansion drag pill indicator.",
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text(
                             text = "${dragHandleLength.toInt()} dp",
                             fontSize = 13.sp,
@@ -334,59 +342,81 @@ fun QsTweaksSection(
                             style = SettingsTypographyDefaults.CompactTextStyle,
                             color = MaterialTheme.colorScheme.primary
                         )
-                    }
 
-                    Text(
-                        text = "Customize the width of the quick settings expansion drag pill indicator.",
-                        fontSize = 12.sp,
-                        lineHeight = SettingsTypographyDefaults.compactLineHeight(12.sp),
-                        style = SettingsTypographyDefaults.CompactTextStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        if (collapseExpandOptions) {
+                            val dragHandleChevron by animateFloatAsState(
+                                targetValue = if (dragHandleExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "drag_handle_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { dragHandleExpanded = !dragHandleExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_drag_handle")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (dragHandleExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = dragHandleChevron }
+                                )
+                            }
+                        }
+                    }
                 }
 
-                Slider(
-                    value = dragHandleLength,
-                    onValueChange = { PanelPreferences.setDragHandleLength(context, it) },
-                    valueRange = 20f..80f,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
-                    )
-                )
-
-                if (!isUserHidden("hide_qqs_drag_handle_card")) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    Row(
+                AnimatedVisibility(
+                    visible = !collapseExpandOptions || dragHandleExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        SettingsTitleDescription(
-                            title = "Hide QQS Drag Handle",
-                            description = "Hide the visual drag pill indicator at the bottom of the compact QQS panel.",
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 12.dp),
-                            titleFontSize = 13.sp,
-                            titleFontWeight = FontWeight.SemiBold,
-                            descriptionFontSize = 11.5.sp
+                        Slider(
+                            value = dragHandleLength,
+                            onValueChange = { PanelPreferences.setDragHandleLength(context, it) },
+                            valueRange = 20f..80f,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
                         )
 
-                        Switch(
-                            checked = hideQqsDragHandle,
-                            onCheckedChange = { PanelPreferences.setHideQqsDragHandle(context, it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                            ),
-                            modifier = Modifier.testTag("hide_qqs_drag_handle_toggle")
-                        )
+                        if (!isUserHidden("hide_qqs_drag_handle_card")) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SettingsTitleDescription(
+                                    title = "Hide QQS Drag Handle",
+                                    description = "Hide the visual drag pill indicator at the bottom of the compact QQS panel.",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp),
+                                    titleFontSize = 13.sp,
+                                    titleFontWeight = FontWeight.SemiBold,
+                                    descriptionFontSize = 11.5.sp
+                                )
+
+                                Switch(
+                                    checked = hideQqsDragHandle,
+                                    onCheckedChange = { PanelPreferences.setHideQqsDragHandle(context, it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    modifier = Modifier.testTag("hide_qqs_drag_handle_toggle")
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -2293,32 +2323,71 @@ fun QsTweaksSection(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { qqsCarrierExpandSizeExpanded = !qqsCarrierExpandSizeExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "QQS Carrier & Expand Button Size",
+                                description = "Adjust the scale of the QQS SIM carrier label and the QQS expand/collapse button.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "QQS Carrier & Expand Button Size",
-                            description = "Adjust the scale of the QQS SIM carrier label and the QQS expand/collapse button.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val qqsCarrierChevron by animateFloatAsState(
+                                targetValue = if (qqsCarrierExpandSizeExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "qqs_carrier_expand_size_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { qqsCarrierExpandSizeExpanded = !qqsCarrierExpandSizeExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_qqs_carrier_size")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (qqsCarrierExpandSizeExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = qqsCarrierChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || qqsCarrierExpandSizeExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -2425,6 +2494,8 @@ fun QsTweaksSection(
                                 inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                             )
                         )
+                    }
+                        }
                     }
                 }
             }

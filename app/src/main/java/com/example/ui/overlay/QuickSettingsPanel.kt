@@ -71,8 +71,10 @@ import com.example.model.TileCategory
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawOutline
 import com.example.ui.shape.insideShapeBorder
+import com.example.ui.shape.panelBottomAccentLine
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
+import com.example.ui.tile.qsTilePressAnimation
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8347,6 +8349,7 @@ fun UnifiedQsPanel(
                         bottomEnd = effectiveOuterCorner
                     ),
                     containerColor = bodyBg,
+                    enableBottomAccentLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight()
@@ -8965,6 +8968,7 @@ fun UnifiedQsPanel(
             ContainerCard(
                 shape = RoundedCornerShape(0.dp),
                 containerColor = solidOreoBg,
+                enableBottomAccentLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
@@ -9574,6 +9578,7 @@ fun UnifiedQsPanel(
                     RoundedCornerShape(effectiveOuterCorner)
                 },
                 containerColor = com.example.ui.theme.getQsPanelBackgroundColor(isDark),
+                enableBottomAccentLine = !isSplitCarrier,
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
@@ -10532,6 +10537,7 @@ fun UnifiedQsPanel(
                     bottomEnd = effectiveOuterCorner
                 ),
                 containerColor = com.example.ui.theme.getQsPanelBackgroundColor(isDark),
+                enableBottomAccentLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y = qqsContainerYOffset)
@@ -11946,9 +11952,15 @@ fun Qqs2x1ComplicationCard(
         useFilledActiveBg && showQsTileGradient -> primaryThemeColor
         else -> containerBg
     }
+    val tileInteractionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = modifier
+            .qsTilePressAnimation(
+                interactionSource = tileInteractionSource,
+                enabled = !isUnavailable,
+                glowShape = cardShape
+            )
             .panelTopRim(enabled = enableTileTopRim, shape = cardShape, baseColor = rimBaseColor)
             .clip(cardShape)
             .then(
@@ -12074,6 +12086,8 @@ fun Qqs2x1ComplicationCard(
                 }
             )
             .combinedClickable(
+                interactionSource = tileInteractionSource,
+                indication = ripple(),
                 enabled = !isUnavailable,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -12388,6 +12402,7 @@ fun CircularQsTile(
     }
 
     val compSpec = tile.complicationSpec
+    val tileInteractionSource = remember { MutableInteractionSource() }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -12400,19 +12415,24 @@ fun CircularQsTile(
             }
             .then(
                 if (isInteractive) {
-                    Modifier.combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        enabled = !isUnavailable,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onClick()
-                        },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onLongClick()
-                        }
-                    )
+                    Modifier
+                        .qsTilePressAnimation(
+                            interactionSource = tileInteractionSource,
+                            enabled = !isUnavailable
+                        )
+                        .combinedClickable(
+                            interactionSource = tileInteractionSource,
+                            indication = null,
+                            enabled = !isUnavailable,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onClick()
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongClick()
+                            }
+                        )
                 } else {
                     Modifier
                 }
@@ -12969,10 +12989,12 @@ fun BlurredContainerCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enableBlurOverride: Boolean? = null,
+    enableBottomAccentLine: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
 ) {
     val enablePanelShadows by PanelPreferences.enablePanelShadows.collectAsState()
     val enablePanelTopRim by PanelPreferences.enablePanelTopRim.collectAsState()
+    val enablePanelBottomAccentLine by PanelPreferences.enablePanelBottomAccentLine.collectAsState()
     val rawEnableContainerBlur by PanelPreferences.enableContainerBlur.collectAsState()
     val enableContainerBlur = (enableBlurOverride ?: rawEnableContainerBlur) && isAndroid16FrostedGlassSupported()
     val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
@@ -12980,6 +13002,7 @@ fun BlurredContainerCard(
     val panelShadowOffsetY by PanelPreferences.panelShadowOffsetY.collectAsState()
     val panelShadowAlpha by PanelPreferences.panelShadowAlpha.collectAsState()
     val isDark = LocalIsDarkTheme.current
+    val panelBottomAccentColor = com.example.ui.theme.getMiscElementColor(isDark)
 
     val effectiveContainerColor = frostedContainerColor(
         baseColor = containerColor,
@@ -13056,6 +13079,11 @@ fun BlurredContainerCard(
                 .fillMaxWidth()
                 .wrapContentHeight()
                 .panelTopRim(enabled = enablePanelTopRim, shape = shape)
+                .panelBottomAccentLine(
+                    enabled = enableBottomAccentLine && enablePanelBottomAccentLine,
+                    shape = shape,
+                    accentColor = panelBottomAccentColor
+                )
                 .clip(shape)
                 .frostedGlassSurface(
                     baseColor = containerColor,
@@ -13091,6 +13119,7 @@ fun ContainerCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enableBlurOverride: Boolean? = null,
+    enableBottomAccentLine: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
 ) {
     BlurredContainerCard(
@@ -13100,6 +13129,7 @@ fun ContainerCard(
         onClick = onClick,
         onLongClick = onLongClick,
         enableBlurOverride = enableBlurOverride,
+        enableBottomAccentLine = enableBottomAccentLine,
         content = content
     )
 }
@@ -13338,10 +13368,18 @@ private fun MarshmallowTileItem(
         else -> inactiveTileColor
     }
 
+    val tileInteractionSource = remember { MutableInteractionSource() }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .qsTilePressAnimation(
+                interactionSource = tileInteractionSource,
+                enabled = !isUnavailable
+            )
             .combinedClickable(
+                interactionSource = tileInteractionSource,
+                indication = ripple(),
                 enabled = !isUnavailable,
                 onClick = { onTileClick(tile) },
                 onLongClick = { onTileLongClick(tile) }

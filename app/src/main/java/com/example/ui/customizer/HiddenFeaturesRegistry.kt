@@ -182,6 +182,7 @@ object HiddenFeatureCatalog {
         "progress_bar_slider_style_card" to CardMeta("Progress Bar & Slider Style", CustomizeCategory.QS_DESIGN, Icons.Default.LinearScale, FavoriteFeature.DESIGN_PROGRESS_STYLE.id),
         "panel_corner_styling_card" to CardMeta("Panel Corners", CustomizeCategory.QS_DESIGN, Icons.Default.RoundedCorner, FavoriteFeature.DESIGN_PANEL_CORNERS.id),
         "panel_top_rim_card" to CardMeta("Panel Top Rim", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_PANEL_TOP_RIM.id),
+        "panel_bottom_accent_card" to CardMeta("Bottom Accent Line", CustomizeCategory.QS_DESIGN, Icons.Default.BorderStyle, FavoriteFeature.DESIGN_PANEL_BOTTOM_ACCENT.id),
 
         // QS TWEAKS
         "qs_grid_density_card" to CardMeta("QS Grid Layout Density", CustomizeCategory.QS_TWEAKS, Icons.Default.GridView, FavoriteFeature.TWEAKS_GRID_LAYOUT.id),

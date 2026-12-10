@@ -1037,6 +1037,9 @@ private fun getThemeQsTweaks(theme: SavedTheme): List<String> {
     if (json.optBoolean("enable_panel_top_rim", false)) {
         tweaks.add("Panel Top Rim")
     }
+    if (json.optBoolean("enable_panel_bottom_accent_line", false)) {
+        tweaks.add("Bottom Accent")
+    }
     if (json.optBoolean("enable_tile_top_rim", false)) {
         tweaks.add("Tile Top Rim")
     }

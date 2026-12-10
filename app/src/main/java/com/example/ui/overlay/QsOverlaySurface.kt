@@ -63,6 +63,7 @@ import com.example.data.SavedTheme
 import com.example.ui.components.QsProgressSlider
 import com.example.ui.shape.QsShapeManager
 import com.example.ui.shape.insideShapeBorder
+import com.example.ui.shape.panelBottomAccentLine
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import org.json.JSONObject
@@ -112,9 +113,14 @@ data class QsOverlaySurfaceConfig(
     val wavyThickness: Float = 6f,
     val wavyWobbliness: Float = 1.2f,
     val wavyWavelength: Float = 24f,
+    val wavyThumbRadius: Float = 6f,
+    val wavyThumbHeight: Float = 12f,
+    val wavyThumbLength: Float = 12f,
     val straightThickness: Float = 6f,
     val straightCornerRadius: Float = 4f,
     val straightThumbRadius: Float = 6f,
+    val straightThumbHeight: Float = 12f,
+    val straightThumbLength: Float = 12f,
     val a12InactiveThickness: Float = 16f,
     val a12CornerRadius: Float = 8f,
     val qsPanelBackgroundColor: Int? = null,
@@ -126,7 +132,13 @@ data class QsOverlaySurfaceConfig(
     val maxBrightness: Int = 2047,
     val enablePanelTopRim: Boolean = false,
     val enableTileTopRim: Boolean = false,
-    val topRimAlpha: Float = 0.20f
+    val topRimAlpha: Float = 0.20f,
+    val enablePanelBottomAccentLine: Boolean = false,
+    val panelBottomAccentThickness: Float = 4.0f,
+    val panelBottomAccentLength: Float = 1.0f,
+    val panelBottomAccentSideExt: Float = 0.0f,
+    val panelBottomAccentEndTaper: Float = 0.0f,
+    val panelBottomAccentAlpha: Float = 1.0f
 ) {
     @Composable
     fun getSliderElementColor(isDark: Boolean): Color {
@@ -169,6 +181,12 @@ data class QsOverlaySurfaceConfig(
             val enablePanelTopRim by PanelPreferences.enablePanelTopRim.collectAsState()
             val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
             val topRimAlpha by PanelPreferences.topRimAlpha.collectAsState()
+            val enablePanelBottomAccentLine by PanelPreferences.enablePanelBottomAccentLine.collectAsState()
+            val panelBottomAccentThickness by PanelPreferences.panelBottomAccentThickness.collectAsState()
+            val panelBottomAccentLength by PanelPreferences.panelBottomAccentLength.collectAsState()
+            val panelBottomAccentSideExt by PanelPreferences.panelBottomAccentSideExt.collectAsState()
+            val panelBottomAccentEndTaper by PanelPreferences.panelBottomAccentEndTaper.collectAsState()
+            val panelBottomAccentAlpha by PanelPreferences.panelBottomAccentAlpha.collectAsState()
 
             val showHeaderImg by PanelPreferences.showCustomHeaderImage.collectAsState()
             val headerImgUri by PanelPreferences.customHeaderImageUri.collectAsState()
@@ -200,10 +218,15 @@ data class QsOverlaySurfaceConfig(
             val wavyThick by PanelPreferences.wavyThickness.collectAsState()
             val wavyWobble by PanelPreferences.wavyWobbliness.collectAsState()
             val wavyWaveLen by PanelPreferences.wavyWavelength.collectAsState()
+            val wavyThumb by PanelPreferences.wavyThumbRadius.collectAsState()
+            val wavyThumbH by PanelPreferences.wavyThumbHeight.collectAsState()
+            val wavyThumbL by PanelPreferences.wavyThumbLength.collectAsState()
 
             val straightThick by PanelPreferences.straightThickness.collectAsState()
             val straightCorner by PanelPreferences.straightCornerRadius.collectAsState()
             val straightThumb by PanelPreferences.straightThumbRadius.collectAsState()
+            val straightThumbH by PanelPreferences.straightThumbHeight.collectAsState()
+            val straightThumbL by PanelPreferences.straightThumbLength.collectAsState()
 
             val a12InactThick by PanelPreferences.a12InactiveTrackThickness.collectAsState()
             val a12Corner by PanelPreferences.a12CornerRadius.collectAsState()
@@ -250,9 +273,14 @@ data class QsOverlaySurfaceConfig(
                 wavyThickness = wavyThick,
                 wavyWobbliness = wavyWobble,
                 wavyWavelength = wavyWaveLen,
+                wavyThumbRadius = wavyThumb,
+                wavyThumbHeight = wavyThumbH,
+                wavyThumbLength = wavyThumbL,
                 straightThickness = straightThick,
                 straightCornerRadius = straightCorner,
                 straightThumbRadius = straightThumb,
+                straightThumbHeight = straightThumbH,
+                straightThumbLength = straightThumbL,
                 a12InactiveThickness = a12InactThick,
                 a12CornerRadius = a12Corner,
                 qsPanelBackgroundColor = qsPanelBg,
@@ -264,7 +292,13 @@ data class QsOverlaySurfaceConfig(
                 maxBrightness = maxBrightness,
                 enablePanelTopRim = enablePanelTopRim,
                 enableTileTopRim = enableTileTopRim,
-                topRimAlpha = topRimAlpha
+                topRimAlpha = topRimAlpha,
+                enablePanelBottomAccentLine = enablePanelBottomAccentLine,
+                panelBottomAccentThickness = panelBottomAccentThickness,
+                panelBottomAccentLength = panelBottomAccentLength,
+                panelBottomAccentSideExt = panelBottomAccentSideExt,
+                panelBottomAccentEndTaper = panelBottomAccentEndTaper,
+                panelBottomAccentAlpha = panelBottomAccentAlpha
             )
         }
 
@@ -307,6 +341,12 @@ data class QsOverlaySurfaceConfig(
                     enablePanelTopRim = json.optBoolean("enable_panel_top_rim", false),
                     enableTileTopRim = json.optBoolean("enable_tile_top_rim", false),
                     topRimAlpha = json.optDouble("top_rim_alpha", 0.20).toFloat().coerceIn(0.05f, 0.30f),
+                    enablePanelBottomAccentLine = json.optBoolean("enable_panel_bottom_accent_line", false),
+                    panelBottomAccentThickness = json.optDouble("panel_bottom_accent_thickness", 4.0).toFloat().coerceIn(1.0f, 14.0f),
+                    panelBottomAccentLength = json.optDouble("panel_bottom_accent_length", 1.0).toFloat().coerceIn(0.20f, 1.0f),
+                    panelBottomAccentSideExt = json.optDouble("panel_bottom_accent_side_ext", 0.0).toFloat().coerceIn(0.0f, 32.0f),
+                    panelBottomAccentEndTaper = json.optDouble("panel_bottom_accent_end_taper", 0.0).toFloat().coerceIn(0.0f, 1.0f),
+                    panelBottomAccentAlpha = json.optDouble("panel_bottom_accent_alpha", 1.0).toFloat().coerceIn(0.10f, 1.0f),
                     sliderSyncAll = json.optBoolean("slider_sync_all", true),
                     panelOuterCorner = outerCorner,
                     panelInnerCorner = innerCorner,
@@ -337,9 +377,14 @@ data class QsOverlaySurfaceConfig(
                     wavyThickness = json.optDouble("wavy_thickness", 6.0).toFloat(),
                     wavyWobbliness = json.optDouble("wavy_wobbliness", 1.2).toFloat(),
                     wavyWavelength = json.optDouble("wavy_wavelength", 24.0).toFloat(),
+                    wavyThumbRadius = json.optDouble("wavy_thumb_radius", 6.0).toFloat(),
+                    wavyThumbHeight = json.optDouble("wavy_thumb_height", 12.0).toFloat(),
+                    wavyThumbLength = json.optDouble("wavy_thumb_length", 12.0).toFloat(),
                     straightThickness = json.optDouble("straight_thickness", 6.0).toFloat(),
                     straightCornerRadius = json.optDouble("straight_corner_radius", 4.0).toFloat(),
                     straightThumbRadius = json.optDouble("straight_thumb_radius", 6.0).toFloat(),
+                    straightThumbHeight = json.optDouble("straight_thumb_height", 12.0).toFloat(),
+                    straightThumbLength = json.optDouble("straight_thumb_length", 12.0).toFloat(),
                     a12InactiveThickness = json.optDouble("a12_inactive_thickness", 16.0).toFloat(),
                     a12CornerRadius = json.optDouble("a12_corner_radius", 8.0).toFloat()
                 )
@@ -467,11 +512,22 @@ fun QsOverlaySurface(
 
     // Main Quick Settings Panel Surface Container
     val panelShape = RoundedCornerShape(outerCorner)
+    val panelBottomAccentColor = com.example.ui.theme.getMiscElementColor(isPanelDark)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .offset(y = qqsContainerOffset)
             .panelTopRim(enabled = config.enablePanelTopRim, shape = panelShape, rimAlpha = config.topRimAlpha)
+            .panelBottomAccentLine(
+                enabled = config.enablePanelBottomAccentLine,
+                shape = panelShape,
+                accentColor = panelBottomAccentColor,
+                thicknessDp = config.panelBottomAccentThickness.dp,
+                lengthFraction = config.panelBottomAccentLength,
+                sideExtensionDp = config.panelBottomAccentSideExt.dp,
+                lineAlpha = config.panelBottomAccentAlpha,
+                endTaperFraction = config.panelBottomAccentEndTaper
+            )
             .clip(panelShape)
             .background(monetSurfaceBg)
             .panelTopRimBackground(enabled = config.enablePanelTopRim, rimAlpha = config.topRimAlpha)

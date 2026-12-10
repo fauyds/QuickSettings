@@ -134,6 +134,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BorderStyle
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
@@ -228,6 +229,12 @@ fun QsDesignSection(
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
     val topRimAlpha by PanelPreferences.topRimAlpha.collectAsState()
     val topRimPercent = kotlin.math.round(topRimAlpha * 100f).toInt().coerceIn(5, 30)
+    val enablePanelBottomAccentLine by PanelPreferences.enablePanelBottomAccentLine.collectAsState()
+    val panelBottomAccentThickness by PanelPreferences.panelBottomAccentThickness.collectAsState()
+    val panelBottomAccentLength by PanelPreferences.panelBottomAccentLength.collectAsState()
+    val panelBottomAccentSideExt by PanelPreferences.panelBottomAccentSideExt.collectAsState()
+    val panelBottomAccentEndTaper by PanelPreferences.panelBottomAccentEndTaper.collectAsState()
+    val panelBottomAccentAlpha by PanelPreferences.panelBottomAccentAlpha.collectAsState()
     val collapseExpandOptions by PanelPreferences.collapseExpandOptions.collectAsState()
     val useClearAllFab by PanelPreferences.useClearAllFab.collectAsState()
     val clearAllFabPosition by PanelPreferences.clearAllFabPosition.collectAsState()
@@ -246,6 +253,17 @@ fun QsDesignSection(
     var complicationShapesExpanded by rememberSaveable { mutableStateOf(false) }
     var progressBarSliderExpanded by rememberSaveable { mutableStateOf(false) }
     var panelCornersExpanded by rememberSaveable { mutableStateOf(false) }
+    var panelTopRimExpanded by rememberSaveable { mutableStateOf(false) }
+    var panelBottomAccentExpanded by rememberSaveable { mutableStateOf(false) }
+    var footerIconBgExpanded by rememberSaveable { mutableStateOf(false) }
+    var frostedGlassExpanded by rememberSaveable { mutableStateOf(false) }
+    var containerTransparencyExpanded by rememberSaveable { mutableStateOf(false) }
+    var headerClockExpanded by rememberSaveable { mutableStateOf(false) }
+    var headerDateExpanded by rememberSaveable { mutableStateOf(false) }
+    var batteryIndicatorExpanded by rememberSaveable { mutableStateOf(false) }
+    var indicatorIconsExpanded by rememberSaveable { mutableStateOf(false) }
+    var headerStatusBgExpanded by rememberSaveable { mutableStateOf(false) }
+    var pageIndicatorExpanded by rememberSaveable { mutableStateOf(false) }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -1841,6 +1859,11 @@ fun QsDesignSection(
         }
     }
 
+    // 5b. QS Tile Press Animation Card
+    val qsTilePressAnimationCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        QsTilePressAnimationCard(shape = shape, collapseExpandOptions = collapseExpandOptions)
+    }
+
     // 5. QS Tile Diagonal Gradient Card
     val qsTileGradientCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("qs_tile_gradient_card", CustomizeCategory.QS_DESIGN, "Tile Gradient") {
@@ -2851,6 +2874,8 @@ fun QsDesignSection(
         val wavyWobbliness by PanelPreferences.wavyWobbliness.collectAsState()
         val wavyWavelength by PanelPreferences.wavyWavelength.collectAsState()
         val wavyThumbRadius by PanelPreferences.wavyThumbRadius.collectAsState()
+        val wavyThumbHeight by PanelPreferences.wavyThumbHeight.collectAsState()
+        val wavyThumbLength by PanelPreferences.wavyThumbLength.collectAsState()
         val wavySpeed by PanelPreferences.wavySpeed.collectAsState()
         val wavyInactiveThickness by PanelPreferences.wavyInactiveTrackThickness.collectAsState()
         val wavyCornerRadius by PanelPreferences.wavyCornerRadius.collectAsState()
@@ -2862,6 +2887,8 @@ fun QsDesignSection(
         val straightInactiveThickness by PanelPreferences.straightInactiveTrackThickness.collectAsState()
         val straightCornerRadius by PanelPreferences.straightCornerRadius.collectAsState()
         val straightThumbRadius by PanelPreferences.straightThumbRadius.collectAsState()
+        val straightThumbHeight by PanelPreferences.straightThumbHeight.collectAsState()
+        val straightThumbLength by PanelPreferences.straightThumbLength.collectAsState()
 
         val m3TrackHeight by PanelPreferences.m3TrackHeight.collectAsState()
         val m3InactiveTrackHeight by PanelPreferences.m3InactiveTrackHeight.collectAsState()
@@ -3772,6 +3799,70 @@ fun QsDesignSection(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
+                                        text = "Thumb Height",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${String.format("%.1f", wavyThumbHeight)} dp",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = wavyThumbHeight.coerceIn(2.0f, 40.0f),
+                                    onValueChange = { PanelPreferences.setWavyThumbHeight(context, it) },
+                                    valueRange = 2.0f..40.0f,
+                                    steps = 75,
+                                    modifier = Modifier.fillMaxWidth().testTag("wavy_thumb_height_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Thumb Length",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${String.format("%.1f", wavyThumbLength)} dp",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = wavyThumbLength.coerceIn(2.0f, 40.0f),
+                                    onValueChange = { PanelPreferences.setWavyThumbLength(context, it) },
+                                    valueRange = 2.0f..40.0f,
+                                    steps = 75,
+                                    modifier = Modifier.fillMaxWidth().testTag("wavy_thumb_length_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
                                         text = "Wave Ripple Speed",
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -3920,6 +4011,70 @@ fun QsDesignSection(
                                     valueRange = 2.0f..12.0f,
                                     steps = 19,
                                     modifier = Modifier.fillMaxWidth().testTag("straight_thumb_radius_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Thumb Height",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${String.format("%.1f", straightThumbHeight)} dp",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = straightThumbHeight.coerceIn(2.0f, 40.0f),
+                                    onValueChange = { PanelPreferences.setStraightThumbHeight(context, it) },
+                                    valueRange = 2.0f..40.0f,
+                                    steps = 75,
+                                    modifier = Modifier.fillMaxWidth().testTag("straight_thumb_height_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Thumb Length",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${String.format("%.1f", straightThumbLength)} dp",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = straightThumbLength.coerceIn(2.0f, 40.0f),
+                                    onValueChange = { PanelPreferences.setStraightThumbLength(context, it) },
+                                    valueRange = 2.0f..40.0f,
+                                    steps = 75,
+                                    modifier = Modifier.fillMaxWidth().testTag("straight_thumb_length_slider"),
                                     colors = SliderDefaults.colors(
                                         thumbColor = MaterialTheme.colorScheme.primary,
                                         activeTrackColor = MaterialTheme.colorScheme.primary
@@ -4196,7 +4351,11 @@ fun QsDesignSection(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { panelTopRimExpanded = !panelTopRimExpanded } else Modifier
+                                )
                         ) {
                             Box(
                                 modifier = Modifier
@@ -4220,19 +4379,52 @@ fun QsDesignSection(
                             )
                         }
 
-                        Switch(
-                            checked = enablePanelTopRim,
-                            onCheckedChange = { PanelPreferences.setEnablePanelTopRim(context, it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                            ),
-                            modifier = Modifier.testTag("panel_top_rim_toggle")
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (collapseExpandOptions) {
+                                val topRimChevron by animateFloatAsState(
+                                    targetValue = if (panelTopRimExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "panel_top_rim_chevron"
+                                )
+                                ExpressiveIconButton(
+                                    onClick = { panelTopRimExpanded = !panelTopRimExpanded },
+                                    modifier = Modifier.size(36.dp).testTag("toggle_expand_panel_top_rim")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ExpandMore,
+                                        contentDescription = if (panelTopRimExpanded) "Collapse" else "Expand",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = topRimChevron }
+                                    )
+                                }
+                            }
+
+                            Switch(
+                                checked = enablePanelTopRim,
+                                onCheckedChange = { PanelPreferences.setEnablePanelTopRim(context, it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                    uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                                ),
+                                modifier = Modifier.testTag("panel_top_rim_toggle")
+                            )
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || panelTopRimExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4271,6 +4463,316 @@ fun QsDesignSection(
                                 inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                             )
                         )
+                    }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val panelBottomAccentCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("panel_bottom_accent_card", CustomizeCategory.QS_DESIGN, "Bottom Accent Line") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("panel_bottom_accent_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { panelBottomAccentExpanded = !panelBottomAccentExpanded } else Modifier
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BorderStyle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Bottom Accent Line",
+                                description = "Draw an accent line curving along the bottom edge and corners of the QS and QQS panel.",
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (collapseExpandOptions) {
+                                val bottomAccentChevron by animateFloatAsState(
+                                    targetValue = if (panelBottomAccentExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "panel_bottom_accent_chevron"
+                                )
+                                ExpressiveIconButton(
+                                    onClick = { panelBottomAccentExpanded = !panelBottomAccentExpanded },
+                                    modifier = Modifier.size(36.dp).testTag("toggle_expand_panel_bottom_accent")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ExpandMore,
+                                        contentDescription = if (panelBottomAccentExpanded) "Collapse" else "Expand",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = bottomAccentChevron }
+                                    )
+                                }
+                            }
+
+                            Switch(
+                                checked = enablePanelBottomAccentLine,
+                                onCheckedChange = { PanelPreferences.setEnablePanelBottomAccentLine(context, it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                    uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                                ),
+                                modifier = Modifier.testTag("panel_bottom_accent_toggle")
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || panelBottomAccentExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsTitleDescription(
+                                title = "Line Thickness",
+                                description = "Bottom accent stroke width (1.0dp – 14.0dp)",
+                                titleFontSize = 13.sp,
+                                titleFontWeight = FontWeight.SemiBold,
+                                descriptionFontSize = 11.sp
+                            )
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.1fdp", panelBottomAccentThickness),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("panel_bottom_accent_thickness_value_text")
+                            )
+                        }
+                        Slider(
+                            value = panelBottomAccentThickness,
+                            onValueChange = {
+                                val snapped = (kotlin.math.round(it * 2f) / 2f).coerceIn(1.0f, 14.0f)
+                                PanelPreferences.setPanelBottomAccentThickness(context, snapped)
+                            },
+                            valueRange = 1.0f..14.0f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_bottom_accent_thickness_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val lengthPercent = kotlin.math.round(panelBottomAccentLength * 100f).toInt().coerceIn(20, 100)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsTitleDescription(
+                                title = "Line Length",
+                                description = "Horizontal span across bottom edge & corners (20% – 100%)",
+                                titleFontSize = 13.sp,
+                                titleFontWeight = FontWeight.SemiBold,
+                                descriptionFontSize = 11.sp
+                            )
+                            Text(
+                                text = "${lengthPercent}%",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("panel_bottom_accent_length_value_text")
+                            )
+                        }
+                        Slider(
+                            value = lengthPercent.toFloat(),
+                            onValueChange = {
+                                val snapped = kotlin.math.round(it).coerceIn(20f, 100f) / 100f
+                                PanelPreferences.setPanelBottomAccentLength(context, snapped)
+                            },
+                            valueRange = 20f..100f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_bottom_accent_length_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsTitleDescription(
+                                title = "Side Extension",
+                                description = "Extend accent upward along left and right edges (0dp – 32dp)",
+                                titleFontSize = 13.sp,
+                                titleFontWeight = FontWeight.SemiBold,
+                                descriptionFontSize = 11.sp
+                            )
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.1fdp", panelBottomAccentSideExt),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("panel_bottom_accent_side_ext_value_text")
+                            )
+                        }
+                        Slider(
+                            value = panelBottomAccentSideExt,
+                            onValueChange = {
+                                val snapped = (kotlin.math.round(it * 2f) / 2f).coerceIn(0.0f, 32.0f)
+                                PanelPreferences.setPanelBottomAccentSideExt(context, snapped)
+                            },
+                            valueRange = 0.0f..32.0f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_bottom_accent_side_ext_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val endTaperPercent = kotlin.math.round(panelBottomAccentEndTaper * 100f).toInt().coerceIn(0, 100)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsTitleDescription(
+                                title = "End Taper",
+                                description = "Narrow both ends of the bottom line into sharp pointed tips (0% – 100%)",
+                                titleFontSize = 13.sp,
+                                titleFontWeight = FontWeight.SemiBold,
+                                descriptionFontSize = 11.sp
+                            )
+                            Text(
+                                text = "${endTaperPercent}%",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("panel_bottom_accent_end_taper_value_text")
+                            )
+                        }
+                        Slider(
+                            value = endTaperPercent.toFloat(),
+                            onValueChange = {
+                                val snapped = kotlin.math.round(it).coerceIn(0f, 100f) / 100f
+                                PanelPreferences.setPanelBottomAccentEndTaper(context, snapped)
+                            },
+                            valueRange = 0f..100f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_bottom_accent_end_taper_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val alphaPercent = kotlin.math.round(panelBottomAccentAlpha * 100f).toInt().coerceIn(10, 100)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsTitleDescription(
+                                title = "Line Opacity",
+                                description = "Accent line transparency (10% – 100%)",
+                                titleFontSize = 13.sp,
+                                titleFontWeight = FontWeight.SemiBold,
+                                descriptionFontSize = 11.sp
+                            )
+                            Text(
+                                text = "${alphaPercent}%",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("panel_bottom_accent_alpha_value_text")
+                            )
+                        }
+                        Slider(
+                            value = alphaPercent.toFloat(),
+                            onValueChange = {
+                                val snapped = kotlin.math.round(it).coerceIn(10f, 100f) / 100f
+                                PanelPreferences.setPanelBottomAccentAlpha(context, snapped)
+                            },
+                            valueRange = 10f..100f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_bottom_accent_alpha_slider"),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            )
+                        )
+                    }
+                        }
                     }
                 }
             }
@@ -4728,32 +5230,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { footerIconBgExpanded = !footerIconBgExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Footer Icon Backgrounds",
+                                description = "Enable M3 rounded backgrounds for QS footer action buttons with 10dp outer and 3dp inner corners.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Footer Icon Backgrounds",
-                            description = "Enable M3 rounded backgrounds for QS footer action buttons with 10dp outer and 3dp inner corners.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val footerBgChevron by animateFloatAsState(
+                                targetValue = if (footerIconBgExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "footer_icon_bg_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { footerIconBgExpanded = !footerIconBgExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_footer_icon_bg")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (footerIconBgExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = footerBgChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || footerIconBgExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
                     val footerIconBgEnabled by PanelPreferences.footerIconBackground.collectAsState()
                     val footerOuterSpacingEnabled by PanelPreferences.footerOuterSpacing.collectAsState()
 
@@ -4928,6 +5469,8 @@ fun QsDesignSection(
                             )
                         }
                     }
+                        }
+                    }
                 }
             }
         }
@@ -4947,32 +5490,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { frostedGlassExpanded = !frostedGlassExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Glass Backdrop Effect",
+                                description = "Choose between Frosted Glass blur or optical Liquid Glass refraction for QS panels, notifications, and surface cards.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Glass Backdrop Effect",
-                            description = "Choose between Frosted Glass blur or optical Liquid Glass refraction for QS panels, notifications, and surface cards.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val frostedGlassChevron by animateFloatAsState(
+                                targetValue = if (frostedGlassExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "frosted_glass_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { frostedGlassExpanded = !frostedGlassExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_frosted_glass")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (frostedGlassExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = frostedGlassChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || frostedGlassExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
                     val glassMode by PanelPreferences.glassBackdropMode.collectAsState()
                     val blurOnlyBehindQsCard by PanelPreferences.blurOnlyBehindQsCard.collectAsState()
                     val notificationBlurEnabled by PanelPreferences.enableNotificationBlur.collectAsState()
@@ -5865,9 +6447,11 @@ fun QsDesignSection(
                                     }
                                 }
                             }
+                        }
                     }
                 }
             }
+        }
         }
     }
 
@@ -5889,32 +6473,67 @@ fun QsDesignSection(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Box(
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
+                                    .weight(1f)
+                                    .then(
+                                        if (collapseExpandOptions) Modifier.pinnableClickable { containerTransparencyExpanded = !containerTransparencyExpanded } else Modifier
+                                    )
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Layers,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Layers,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                SettingsTitleDescription(
+                                    title = "QS & Notification Transparency",
+                                    description = "Adjust transparency for QS containers and notification cards independently (0% – 95%).",
+                                    modifier = Modifier.weight(1f),
+                                    descriptionFontSize = 12.sp
                                 )
                             }
 
-                            SettingsTitleDescription(
-                                title = "QS & Notification Transparency",
-                                description = "Adjust transparency for QS containers and notification cards independently (0% – 95%).",
-                                modifier = Modifier.weight(1f),
-                                descriptionFontSize = 12.sp
-                            )
+                            if (collapseExpandOptions) {
+                                val transparencyCardChevron by animateFloatAsState(
+                                    targetValue = if (containerTransparencyExpanded) 180f else 0f,
+                                    animationSpec = ExpressiveMotion.spatialFast(),
+                                    label = "container_transparency_chevron"
+                                )
+                                ExpressiveIconButton(
+                                    onClick = { containerTransparencyExpanded = !containerTransparencyExpanded },
+                                    modifier = Modifier.size(36.dp).testTag("toggle_expand_container_transparency")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ExpandMore,
+                                        contentDescription = if (containerTransparencyExpanded) "Collapse" else "Expand",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = transparencyCardChevron }
+                                    )
+                                }
+                            }
                         }
 
+                        AnimatedVisibility(
+                            visible = !collapseExpandOptions || containerTransparencyExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -6007,6 +6626,7 @@ fun QsDesignSection(
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
@@ -6030,32 +6650,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { headerClockExpanded = !headerClockExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Timer,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Timer,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Header Clock Style",
+                                description = "Choose a layout and typography design for the Quick Settings header clock.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Header Clock Style",
-                            description = "Choose a layout and typography design for the Quick Settings header clock.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val headerClockChevron by animateFloatAsState(
+                                targetValue = if (headerClockExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "header_clock_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { headerClockExpanded = !headerClockExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_header_clock")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (headerClockExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = headerClockChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || headerClockExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     TabbedHeaderClockChooser(
                         selectedStyle = clockStyle,
                         onSelectStyle = { PanelPreferences.setHeaderClockStyle(context, it) },
@@ -6147,6 +6806,8 @@ fun QsDesignSection(
                             )
                         )
                     }
+                        }
+                    }
                 }
             }
         }
@@ -6175,32 +6836,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { headerDateExpanded = !headerDateExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CalendarToday,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Header Date Style",
+                                description = "Choose how the date renders and scale its size in your Quick Settings header.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Header Date Style",
-                            description = "Choose how the date renders and scale its size in your Quick Settings header.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val headerDateChevron by animateFloatAsState(
+                                targetValue = if (headerDateExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "header_date_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { headerDateExpanded = !headerDateExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_header_date")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (headerDateExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = headerDateChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || headerDateExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     TabbedHeaderDateChooser(
                         selectedStyle = dateStyle,
                         onSelectStyle = { PanelPreferences.setHeaderDateStyle(context, it) },
@@ -6317,6 +7017,8 @@ fun QsDesignSection(
                             )
                         )
                     }
+                        }
+                    }
                 }
             }
         }
@@ -6338,32 +7040,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { batteryIndicatorExpanded = !batteryIndicatorExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.BatteryFull,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BatteryFull,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Battery Indicator Style",
+                                description = "Choose from 44 classic, capsule, ring, and meter battery styles, and adjust indicator size.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Battery Indicator Style",
-                            description = "Choose from 44 classic, capsule, ring, and meter battery styles, and adjust indicator size.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val batteryChevron by animateFloatAsState(
+                                targetValue = if (batteryIndicatorExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "battery_indicator_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { batteryIndicatorExpanded = !batteryIndicatorExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_battery_indicator")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (batteryIndicatorExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = batteryChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || batteryIndicatorExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     TabbedBatteryStyleChooser(
                         selectedStyle = batteryStyle,
                         onSelectStyle = { PanelPreferences.setBatteryIndicatorStyle(context, it) },
@@ -6425,6 +7166,8 @@ fun QsDesignSection(
                             )
                         )
                     }
+                        }
+                    }
                 }
             }
         }
@@ -6448,32 +7191,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { indicatorIconsExpanded = !indicatorIconsExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Wifi,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Wifi,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Indicator Icons Style",
+                                description = "Choose a visual style for Bluetooth, Mobile Data, Hotspot, Ringer Mode, and Wi-Fi icons, and adjust their size and distance from the battery indicator.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Indicator Icons Style",
-                            description = "Choose a visual style for Bluetooth, Mobile Data, Hotspot, Ringer Mode, and Wi-Fi icons, and adjust their size and distance from the battery indicator.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val indicatorIconsChevron by animateFloatAsState(
+                                targetValue = if (indicatorIconsExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "indicator_icons_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { indicatorIconsExpanded = !indicatorIconsExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_indicator_icons")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (indicatorIconsExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = indicatorIconsChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || indicatorIconsExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     IndicatorIconsStyleChooser(
                         selectedStyle = indicatorStyle,
                         onSelectStyle = { PanelPreferences.setIndicatorIconsStyle(context, it) },
@@ -6589,6 +7371,8 @@ fun QsDesignSection(
                             )
                         )
                     }
+                        }
+                    }
                 }
             }
         }
@@ -6607,32 +7391,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { headerStatusBgExpanded = !headerStatusBgExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "Header & Status Backgrounds",
+                                description = "Toggle rounded backgrounds and corner radius separately for date, battery, clock, carrier, and indicator icons.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "Header & Status Backgrounds",
-                            description = "Toggle rounded backgrounds and corner radius separately for date, battery, clock, carrier, and indicator icons.",
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val headerStatusBgChevron by animateFloatAsState(
+                                targetValue = if (headerStatusBgExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "header_status_bg_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { headerStatusBgExpanded = !headerStatusBgExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_header_status_bg")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (headerStatusBgExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = headerStatusBgChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || headerStatusBgExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                     val dateBgEnabled by PanelPreferences.dateBackgroundEnabled.collectAsState()
                     val dateBgCorner by PanelPreferences.dateBackgroundCorner.collectAsState()
                     val batteryBgEnabled by PanelPreferences.batteryBackgroundEnabled.collectAsState()
@@ -6951,6 +7774,8 @@ fun QsDesignSection(
                             )
                         }
                     }
+                        }
+                    }
                 }
             }
         }
@@ -6969,32 +7794,71 @@ fun QsDesignSection(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .then(
+                                    if (collapseExpandOptions) Modifier.pinnableClickable { pageIndicatorExpanded = !pageIndicatorExpanded } else Modifier
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.DragHandle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DragHandle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = "QS Page Indicator Style",
+                                description = pageIndicatorStyle.description,
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
                             )
                         }
 
-                        SettingsTitleDescription(
-                            title = "QS Page Indicator Style",
-                            description = pageIndicatorStyle.description,
-                            modifier = Modifier.weight(1f),
-                            descriptionFontSize = 12.sp
-                        )
+                        if (collapseExpandOptions) {
+                            val pageIndicatorChevron by animateFloatAsState(
+                                targetValue = if (pageIndicatorExpanded) 180f else 0f,
+                                animationSpec = ExpressiveMotion.spatialFast(),
+                                label = "page_indicator_chevron"
+                            )
+                            ExpressiveIconButton(
+                                onClick = { pageIndicatorExpanded = !pageIndicatorExpanded },
+                                modifier = Modifier.size(36.dp).testTag("toggle_expand_page_indicator")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = if (pageIndicatorExpanded) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.graphicsLayer { rotationZ = pageIndicatorChevron }
+                                )
+                            }
+                        }
                     }
 
+                    AnimatedVisibility(
+                        visible = !collapseExpandOptions || pageIndicatorExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                     val piActiveLineThickness by PanelPreferences.piActiveLineThickness.collectAsState()
                     val piInactiveLineThickness by PanelPreferences.piInactiveLineThickness.collectAsState()
                     val piActiveLineWidth by PanelPreferences.piActiveLineWidth.collectAsState()
@@ -7289,6 +8153,8 @@ fun QsDesignSection(
                             ) { PanelPreferences.setPiInactiveSlidingThickness(context, it) }
                         }
                     }
+                        }
+                    }
                 }
             }
         }
@@ -7377,6 +8243,7 @@ fun QsDesignSection(
         "tile_outline_card" to tileOutlineCard,
         "complication_outline_card" to complicationOutlineCard,
         "qs_tile_gradient_card" to qsTileGradientCard,
+        "qs_tile_press_animation_card" to qsTilePressAnimationCard,
         "qs_page_indicator_style_card" to pageIndicatorStyleCard,
         "clear_all_fab_card" to clearAllFabCard,
         "show_media_in_notif_container_card" to showMediaInNotifContainerCard,
@@ -7401,6 +8268,7 @@ fun QsDesignSection(
         "progress_bar_slider_style_card" to progressBarSliderStyleCard,
         "panel_corner_styling_card" to panelCornerStylingCard,
         "panel_top_rim_card" to panelTopRimCard,
+        "panel_bottom_accent_card" to panelBottomAccentCard,
         "tile_top_rim_card" to tileTopRimCard
     )
 
@@ -7478,7 +8346,8 @@ fun QsDesignSection(
             "legacy_tile_shapes_support_card",
             "tile_shape_selection_card",
             "tile_outline_card",
-            "qs_tile_gradient_card" -> QsDesignSubPage.QS_QQS_ICONS
+            "qs_tile_gradient_card",
+            "qs_tile_press_animation_card" -> QsDesignSubPage.QS_QQS_ICONS
 
             "qqs_complications_row_card",
             "complication_tile_shape_selection_card",
@@ -7510,6 +8379,7 @@ fun QsDesignSection(
             "show_brightness_controls_background_card",
             "panel_corner_styling_card",
             "panel_top_rim_card",
+            "panel_bottom_accent_card",
             "tile_top_rim_card" -> QsDesignSubPage.OVERALL
 
             else -> null
@@ -7529,6 +8399,7 @@ fun QsDesignSection(
         if (isVisibleUnpinned("tile_shape_selection_card", null)) add(tileShapeSelectionCard)
         if (isVisibleUnpinned("tile_outline_card", null)) add(tileOutlineCard)
         if (isVisibleUnpinned("qs_tile_gradient_card", null)) add(qsTileGradientCard)
+        if (isVisibleUnpinned("qs_tile_press_animation_card", null)) add(qsTilePressAnimationCard)
     }
 
     val unpinnedComplications = buildList {
@@ -7568,6 +8439,7 @@ fun QsDesignSection(
         if (isVisibleUnpinned("show_brightness_controls_background_card", null)) add(showBrightnessControlsBackgroundCard)
         if (!isAndroidOreoStyle && isVisibleUnpinned("panel_corner_styling_card", null)) add(panelCornerStylingCard)
         if (isVisibleUnpinned("panel_top_rim_card", null)) add(panelTopRimCard)
+        if (isVisibleUnpinned("panel_bottom_accent_card", null)) add(panelBottomAccentCard)
         if (isVisibleUnpinned("tile_top_rim_card", null)) add(tileTopRimCard)
     }
 

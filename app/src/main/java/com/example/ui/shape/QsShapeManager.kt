@@ -441,6 +441,270 @@ fun Modifier.panelTopRimBackground(
     )
 }
 
+/**
+ * Draws an inner accent line strictly along the bottom edge and curving cleanly around the
+ * bottom-left and bottom-right rounded corners of the panel surface.
+ */
+@Composable
+fun Modifier.panelBottomAccentLine(
+    enabled: Boolean,
+    shape: Shape,
+    accentColor: androidx.compose.ui.graphics.Color,
+    thicknessDp: Dp? = null,
+    lengthFraction: Float? = null,
+    sideExtensionDp: Dp? = null,
+    lineAlpha: Float? = null,
+    endTaperFraction: Float? = null
+): Modifier {
+    if (!enabled) return this
+    val prefThickness by PanelPreferences.panelBottomAccentThickness.collectAsState()
+    val prefLength by PanelPreferences.panelBottomAccentLength.collectAsState()
+    val prefSideExt by PanelPreferences.panelBottomAccentSideExt.collectAsState()
+    val prefEndTaper by PanelPreferences.panelBottomAccentEndTaper.collectAsState()
+    val prefAlpha by PanelPreferences.panelBottomAccentAlpha.collectAsState()
+
+    val effectiveThickness = thicknessDp ?: prefThickness.coerceIn(1.0f, 14.0f).dp
+    val effectiveLength = (lengthFraction ?: prefLength).coerceIn(0.20f, 1.0f)
+    val effectiveSideExt = sideExtensionDp ?: prefSideExt.coerceIn(0.0f, 32.0f).dp
+    val effectiveEndTaper = (endTaperFraction ?: prefEndTaper).coerceIn(0.0f, 1.0f)
+    val effectiveAlpha = (lineAlpha ?: prefAlpha).coerceIn(0.10f, 1.0f)
+    val resolvedColor = accentColor.copy(alpha = (accentColor.alpha * effectiveAlpha).coerceIn(0f, 1f))
+
+    return this.drawWithContent {
+        drawContent()
+        val strokePx = effectiveThickness.toPx()
+        if (strokePx <= 0f || size.width <= 0f || size.height <= 0f) return@drawWithContent
+        val clampedStroke = strokePx.coerceAtMost(minOf(size.width, size.height) / 2f)
+        val sideExtPx = effectiveSideExt.toPx().coerceAtLeast(0f)
+
+        fun buildTrimmedPath(fullPath: androidx.compose.ui.graphics.Path): androidx.compose.ui.graphics.Path {
+            if (effectiveLength >= 0.999f) return fullPath
+            val measure = androidx.compose.ui.graphics.PathMeasure()
+            measure.setPath(fullPath, false)
+            val totalLen = measure.length
+            if (totalLen <= 0.5f) return fullPath
+            val trim = (totalLen * (1f - effectiveLength) / 2f).coerceIn(0f, totalLen / 2f)
+            val segment = androidx.compose.ui.graphics.Path()
+            measure.getSegment(trim, (totalLen - trim).coerceAtLeast(trim), segment, startWithMoveTo = true)
+            return segment
+        }
+
+        fun buildTaperedRibbonPath(segPath: androidx.compose.ui.graphics.Path): androidx.compose.ui.graphics.Path {
+            val segMeasure = androidx.compose.ui.graphics.PathMeasure()
+            segMeasure.setPath(segPath, false)
+            val segLen = segMeasure.length
+            if (segLen <= 1f) return segPath
+
+            val steps = (segLen / 3f).toInt().coerceIn(60, 220)
+            val outX = FloatArray(steps + 1)
+            val outY = FloatArray(steps + 1)
+            val inX = FloatArray(steps + 1)
+            val inY = FloatArray(steps + 1)
+            val taperStart = (1f - effectiveEndTaper).coerceIn(0f, 1f)
+
+            for (i in 0..steps) {
+                val frac = i.toFloat() / steps.toFloat()
+                val rawS = (segLen * frac).coerceIn(0f, segLen)
+                val safeS = rawS.coerceIn(0.5f, (segLen - 0.5f).coerceAtLeast(0.5f))
+                val pos = segMeasure.getPosition(rawS)
+                val tan = segMeasure.getTangent(safeS)
+                val tanLen = kotlin.math.hypot(tan.x.toDouble(), tan.y.toDouble()).toFloat()
+                val nxIn = if (tanLen > 1e-4f) tan.y / tanLen else 0f
+                val nyIn = if (tanLen > 1e-4f) -tan.x / tanLen else -1f
+
+                val u = kotlin.math.abs(2f * frac - 1f)
+                val t = if (effectiveEndTaper > 0.001f) ((u - taperStart) / effectiveEndTaper).coerceIn(0f, 1f) else 0f
+                val scale = (1f - t * t).coerceIn(0f, 1f)
+                val outerBleed = 1.5f * scale
+                val innerDepth = clampedStroke * scale
+
+                outX[i] = pos.x - nxIn * outerBleed
+                outY[i] = pos.y - nyIn * outerBleed
+                inX[i] = pos.x + nxIn * innerDepth
+                inY[i] = pos.y + nyIn * innerDepth
+            }
+
+            return androidx.compose.ui.graphics.Path().apply {
+                moveTo(outX[0], outY[0])
+                for (i in 1..steps) {
+                    lineTo(outX[i], outY[i])
+                }
+                for (i in steps downTo 0) {
+                    lineTo(inX[i], inY[i])
+                }
+                close()
+            }
+        }
+
+        when (val outline = shape.createOutline(size, layoutDirection, this)) {
+            is Outline.Rectangle -> {
+                val rectPath = androidx.compose.ui.graphics.Path().apply {
+                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                }
+                clipPath(rectPath) {
+                    if (sideExtPx <= 0.5f && effectiveLength >= 0.999f && effectiveEndTaper <= 0.005f) {
+                        drawRect(
+                            color = resolvedColor,
+                            topLeft = Offset(0f, size.height - clampedStroke),
+                            size = Size(size.width, clampedStroke)
+                        )
+                    } else {
+                        val bottomPath = androidx.compose.ui.graphics.Path().apply {
+                            val clampedExt = sideExtPx.coerceAtMost(size.height * 0.45f)
+                            if (clampedExt > 0.5f) {
+                                moveTo(0f, size.height - clampedExt)
+                                lineTo(0f, size.height)
+                            } else {
+                                moveTo(0f, size.height)
+                            }
+                            lineTo(size.width, size.height)
+                            if (clampedExt > 0.5f) {
+                                lineTo(size.width, size.height - clampedExt)
+                            }
+                        }
+                        if (effectiveEndTaper > 0.005f) {
+                            drawPath(
+                                path = buildTaperedRibbonPath(buildTrimmedPath(bottomPath)),
+                                color = resolvedColor
+                            )
+                        } else {
+                            drawPath(
+                                path = buildTrimmedPath(bottomPath),
+                                color = resolvedColor,
+                                style = Stroke(
+                                    width = clampedStroke * 2f,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            is Outline.Rounded -> {
+                val rr = outline.roundRect
+                val rrPath = androidx.compose.ui.graphics.Path().apply { addRoundRect(rr) }
+                val blRx = rr.bottomLeftCornerRadius.x.coerceIn(0f, rr.width / 2f)
+                val blRy = rr.bottomLeftCornerRadius.y.coerceIn(0f, rr.height / 2f)
+                val brRx = rr.bottomRightCornerRadius.x.coerceIn(0f, rr.width / 2f)
+                val brRy = rr.bottomRightCornerRadius.y.coerceIn(0f, rr.height / 2f)
+                val tlRy = rr.topLeftCornerRadius.y.coerceIn(0f, rr.height / 2f)
+                val trRy = rr.topRightCornerRadius.y.coerceIn(0f, rr.height / 2f)
+                val maxLeftExt = (rr.height - blRy - tlRy).coerceAtLeast(0f)
+                val maxRightExt = (rr.height - brRy - trRy).coerceAtLeast(0f)
+                val leftExt = sideExtPx.coerceAtMost(maxLeftExt)
+                val rightExt = sideExtPx.coerceAtMost(maxRightExt)
+
+                clipPath(rrPath) {
+                    if (blRx <= 0.5f && brRx <= 0.5f && sideExtPx <= 0.5f && effectiveLength >= 0.999f && effectiveEndTaper <= 0.005f) {
+                        drawRect(
+                            color = resolvedColor,
+                            topLeft = Offset(rr.left, rr.bottom - clampedStroke),
+                            size = Size(rr.width, clampedStroke)
+                        )
+                    } else {
+                        val bottomPath = androidx.compose.ui.graphics.Path().apply {
+                            if (leftExt > 0.5f) {
+                                moveTo(rr.left, rr.bottom - blRy - leftExt)
+                                lineTo(rr.left, rr.bottom - blRy)
+                            }
+                            if (blRx > 0.5f && blRy > 0.5f) {
+                                arcTo(
+                                    rect = androidx.compose.ui.geometry.Rect(
+                                        left = rr.left,
+                                        top = rr.bottom - 2f * blRy,
+                                        right = rr.left + 2f * blRx,
+                                        bottom = rr.bottom
+                                    ),
+                                    startAngleDegrees = 180f,
+                                    sweepAngleDegrees = -90f,
+                                    forceMoveTo = leftExt <= 0.5f
+                                )
+                            } else if (leftExt <= 0.5f) {
+                                moveTo(rr.left, rr.bottom)
+                            } else {
+                                lineTo(rr.left, rr.bottom)
+                            }
+                            lineTo(rr.right - brRx, rr.bottom)
+                            if (brRx > 0.5f && brRy > 0.5f) {
+                                arcTo(
+                                    rect = androidx.compose.ui.geometry.Rect(
+                                        left = rr.right - 2f * brRx,
+                                        top = rr.bottom - 2f * brRy,
+                                        right = rr.right,
+                                        bottom = rr.bottom
+                                    ),
+                                    startAngleDegrees = 90f,
+                                    sweepAngleDegrees = -90f,
+                                    forceMoveTo = false
+                                )
+                            } else {
+                                lineTo(rr.right, rr.bottom)
+                            }
+                            if (rightExt > 0.5f) {
+                                lineTo(rr.right, rr.bottom - brRy - rightExt)
+                            }
+                        }
+                        if (effectiveEndTaper > 0.005f) {
+                            drawPath(
+                                path = buildTaperedRibbonPath(buildTrimmedPath(bottomPath)),
+                                color = resolvedColor
+                            )
+                        } else {
+                            drawPath(
+                                path = buildTrimmedPath(bottomPath),
+                                color = resolvedColor,
+                                style = Stroke(
+                                    width = clampedStroke * 2f,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            is Outline.Generic -> {
+                clipPath(outline.path) {
+                    val widthSpan = (size.width * effectiveLength).coerceAtLeast(clampedStroke)
+                    val startX = (size.width - widthSpan) / 2f
+                    if (effectiveEndTaper > 0.005f) {
+                        val steps = 64
+                        val outX = FloatArray(steps + 1)
+                        val inY = FloatArray(steps + 1)
+                        val taperStart = (1f - effectiveEndTaper).coerceIn(0f, 1f)
+                        for (i in 0..steps) {
+                            val frac = i.toFloat() / steps.toFloat()
+                            val u = kotlin.math.abs(2f * frac - 1f)
+                            val t = ((u - taperStart) / effectiveEndTaper).coerceIn(0f, 1f)
+                            val scale = (1f - t * t).coerceIn(0f, 1f)
+                            outX[i] = startX + widthSpan * frac
+                            inY[i] = size.height - clampedStroke * scale
+                        }
+                        val ribbon = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(outX[0], size.height)
+                            for (i in 1..steps) {
+                                lineTo(outX[i], size.height)
+                            }
+                            for (i in steps downTo 0) {
+                                lineTo(outX[i], inY[i])
+                            }
+                            close()
+                        }
+                        drawPath(path = ribbon, color = resolvedColor)
+                    } else {
+                        drawRect(
+                            color = resolvedColor,
+                            topLeft = Offset(startX, size.height - clampedStroke),
+                            size = Size(widthSpan, clampedStroke)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 object QsShapeManager {
     private const val PREFS_NAME = "qs_custom_shapes_prefs"
     private const val KEY_IMPORTED_SHAPES = "imported_shapes_json"

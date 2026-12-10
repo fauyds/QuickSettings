@@ -559,6 +559,14 @@ enum class FavoriteFeature(
         icon = Icons.Default.AutoAwesome,
         keywords = "rim top gradient alpha debauchery opacity 5 20 30 0 highlight border glass panel outline stroke"
     ),
+    DESIGN_PANEL_BOTTOM_ACCENT(
+        id = "design_panel_bottom_accent",
+        title = "Bottom Accent Line",
+        category = CustomizeCategory.QS_DESIGN,
+        description = "Draw a dynamic accent line curving along the bottom edge and corners of the QS and QQS panel",
+        icon = Icons.Default.BorderStyle,
+        keywords = "bottom accent line border outline highlight curve corner thickness length width side extension wrap opacity alpha qs qqs"
+    ),
     DESIGN_TILE_TOP_RIM(
         id = "design_tile_top_rim",
         title = "Tile & Complication Top Rim",

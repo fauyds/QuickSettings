@@ -89,6 +89,8 @@ fun WavySlider(
     amplitude: Dp = 3.5.dp,
     wavelength: Dp = 26.dp,
     thumbRadius: Dp = 6.dp,
+    thumbHeight: Dp? = null,
+    thumbLength: Dp? = null,
     wavePeriodMillis: Int = 1300
 ) {
     var isDragging by remember { mutableStateOf(false) }
@@ -106,13 +108,17 @@ fun WavySlider(
         label = "wavy_rubber_stretch"
     )
 
-    val animatedThumbRadius by animateDpAsState(
-        targetValue = if (isDragging) thumbRadius * 1.35f else thumbRadius,
+    val thumbScale = (thumbRadius / 6.dp).coerceAtLeast(0.1f)
+    val baseThumbWidth = (thumbLength?.let { it * thumbScale } ?: (thumbRadius * 2f)).coerceAtLeast(2.dp)
+    val baseThumbHeight = (thumbHeight?.let { it * thumbScale } ?: (thumbRadius * 2f)).coerceAtLeast(2.dp)
+
+    val animatedThumbScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.35f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
         ),
-        label = "thumb_radius"
+        label = "thumb_drag_scale"
     )
 
     val infiniteTransition = rememberInfiniteTransition(label = "wavy_slider_anim")
@@ -136,10 +142,10 @@ fun WavySlider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .height(maxOf(38.dp, baseThumbHeight))
             .then(
                 if (enabled) {
-                    Modifier.pointerInput(valueRange) {
+                    Modifier.pointerInput(valueRange, baseThumbWidth) {
                         awaitEachGesture {
                             // 1. Detect touch down: record dragStartX and current position; NO stretch on touch down
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -148,9 +154,9 @@ fun WavySlider(
                             com.example.service.MediaSessionManagerHelper.isSeekingMediaProgress.value = true
                             val dragStartX = down.position.x
 
-                            val baseThumbRPx = thumbRadius.toPx()
-                            val trackW = (size.width - 2 * baseThumbRPx).coerceAtLeast(1f)
-                            val downFraction = ((down.position.x - baseThumbRPx) / trackW).coerceIn(0f, 1f)
+                            val baseHalfWPx = (baseThumbWidth / 2f).toPx()
+                            val trackW = (size.width - 2 * baseHalfWPx).coerceAtLeast(1f)
+                            val downFraction = ((down.position.x - baseHalfWPx) / trackW).coerceIn(0f, 1f)
                             val downValue = valueRange.start + downFraction * rangeSpan
                             onValueChange(downValue)
 
@@ -176,7 +182,7 @@ fun WavySlider(
                                     activePointerId = change.id
 
                                     val currentTouchX = change.position.x
-                                    val currentFraction = ((currentTouchX - baseThumbRPx) / trackW).coerceIn(0f, 1f)
+                                    val currentFraction = ((currentTouchX - baseHalfWPx) / trackW).coerceIn(0f, 1f)
                                     val newValue = valueRange.start + currentFraction * rangeSpan
                                     onValueChange(newValue)
 
@@ -199,15 +205,16 @@ fun WavySlider(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val baseThumbRPx = thumbRadius.toPx()
-            val thumbRPx = animatedThumbRadius.toPx()
+            val baseHalfWPx = (baseThumbWidth / 2f).toPx()
+            val thumbWPx = baseThumbWidth.toPx() * animatedThumbScale
+            val thumbHPx = baseThumbHeight.toPx() * animatedThumbScale
             val strokePx = strokeWidth.toPx()
             val defaultAmpPx = amplitude.toPx()
             val defaultWaveLenPx = wavelength.toPx()
             val centerY = size.height / 2f
 
-            val startX = baseThumbRPx
-            val endX = size.width - baseThumbRPx
+            val startX = baseHalfWPx
+            val endX = size.width - baseHalfWPx
             val totalTrackWidth = (endX - startX).coerceAtLeast(1f)
             val currentThumbX = startX + fraction * totalTrackWidth
 
@@ -298,18 +305,25 @@ fun WavySlider(
 
             // 3. Draw Thumb
             if (showThumb) {
+                val thumbCornerPx = minOf(thumbWPx, thumbHPx) / 2f
                 // Outer subtle glow proportional to stretch/drag
                 if (isDragging || stretchRatio > 0.05f) {
-                    drawCircle(
+                    val glowPad = minOf(thumbWPx, thumbHPx) * 0.4f
+                    val glowW = thumbWPx + glowPad * 2f
+                    val glowH = thumbHPx + glowPad * 2f
+                    val glowCornerPx = minOf(glowW, glowH) / 2f
+                    drawRoundRect(
                         color = thumbColor.copy(alpha = 0.22f * stretchRatio.coerceIn(0f, 1f)),
-                        radius = thumbRPx * 1.8f,
-                        center = Offset(currentThumbX, centerY)
+                        topLeft = Offset(currentThumbX - glowW / 2f, centerY - glowH / 2f),
+                        size = androidx.compose.ui.geometry.Size(glowW, glowH),
+                        cornerRadius = CornerRadius(glowCornerPx, glowCornerPx)
                     )
                 }
-                drawCircle(
+                drawRoundRect(
                     color = thumbColor,
-                    radius = thumbRPx,
-                    center = Offset(currentThumbX, centerY)
+                    topLeft = Offset(currentThumbX - thumbWPx / 2f, centerY - thumbHPx / 2f),
+                    size = androidx.compose.ui.geometry.Size(thumbWPx, thumbHPx),
+                    cornerRadius = CornerRadius(thumbCornerPx, thumbCornerPx)
                 )
             }
         }
@@ -482,6 +496,8 @@ fun QsProgressSlider(
     amplitude: Dp? = null,
     wavelength: Dp? = null,
     thumbRadius: Dp? = null,
+    thumbHeight: Dp? = null,
+    thumbLength: Dp? = null,
     wavePeriodMillis: Int? = null
 ) {
     val sliderSyncAll by com.example.data.PanelPreferences.sliderSyncAll.collectAsState()
@@ -505,6 +521,8 @@ fun QsProgressSlider(
     val wavyWobblinessPref by com.example.data.PanelPreferences.wavyWobbliness.collectAsState()
     val wavyWavelengthPref by com.example.data.PanelPreferences.wavyWavelength.collectAsState()
     val wavyThumbRadiusPref by com.example.data.PanelPreferences.wavyThumbRadius.collectAsState()
+    val wavyThumbHeightPref by com.example.data.PanelPreferences.wavyThumbHeight.collectAsState()
+    val wavyThumbLengthPref by com.example.data.PanelPreferences.wavyThumbLength.collectAsState()
     val wavySpeedPref by com.example.data.PanelPreferences.wavySpeed.collectAsState()
     val wavyInactiveTrackThicknessPref by com.example.data.PanelPreferences.wavyInactiveTrackThickness.collectAsState()
     val wavyCornerRadiusPref by com.example.data.PanelPreferences.wavyCornerRadius.collectAsState()
@@ -516,6 +534,8 @@ fun QsProgressSlider(
     val straightInactiveTrackThicknessPref by com.example.data.PanelPreferences.straightInactiveTrackThickness.collectAsState()
     val straightCornerRadiusPref by com.example.data.PanelPreferences.straightCornerRadius.collectAsState()
     val straightThumbRadiusPref by com.example.data.PanelPreferences.straightThumbRadius.collectAsState()
+    val straightThumbHeightPref by com.example.data.PanelPreferences.straightThumbHeight.collectAsState()
+    val straightThumbLengthPref by com.example.data.PanelPreferences.straightThumbLength.collectAsState()
 
     val fallbackInactiveTrackThickness by com.example.data.PanelPreferences.sliderInactiveTrackThickness.collectAsState()
     val fallbackCornerRadius by com.example.data.PanelPreferences.sliderCornerRadius.collectAsState()
@@ -557,6 +577,8 @@ fun QsProgressSlider(
             val effectiveStraightInactiveWidth = (straightInactiveTrackThicknessPref ?: fallbackInactiveTrackThickness ?: 4f).dp
             val effectiveStraightCorner = (straightCornerRadiusPref ?: fallbackCornerRadius ?: 4f).dp
             val effectiveStraightThumb = (thumbRadius ?: straightThumbRadiusPref.dp)
+            val effectiveStraightThumbHeight = thumbHeight ?: straightThumbHeightPref.dp
+            val effectiveStraightThumbLength = thumbLength ?: straightThumbLengthPref.dp
             WavySlider(
                 value = value,
                 onValueChange = onValueChange,
@@ -576,6 +598,8 @@ fun QsProgressSlider(
                 amplitude = 0.dp,
                 wavelength = 26.dp,
                 thumbRadius = effectiveStraightThumb,
+                thumbHeight = effectiveStraightThumbHeight,
+                thumbLength = effectiveStraightThumbLength,
                 wavePeriodMillis = 1300
             )
         }
@@ -586,6 +610,8 @@ fun QsProgressSlider(
             val effectiveAmplitude = amplitude ?: wavyWobblinessPref.dp
             val effectiveWavelength = wavelength ?: wavyWavelengthPref.dp
             val effectiveThumbRadius = thumbRadius ?: wavyThumbRadiusPref.dp
+            val effectiveThumbHeight = thumbHeight ?: wavyThumbHeightPref.dp
+            val effectiveThumbLength = thumbLength ?: wavyThumbLengthPref.dp
             val effectiveWavePeriodMillis = wavePeriodMillis ?: wavySpeedPref
             WavySlider(
                 value = value,
@@ -606,6 +632,8 @@ fun QsProgressSlider(
                 amplitude = effectiveAmplitude,
                 wavelength = effectiveWavelength,
                 thumbRadius = effectiveThumbRadius,
+                thumbHeight = effectiveThumbHeight,
+                thumbLength = effectiveThumbLength,
                 wavePeriodMillis = effectiveWavePeriodMillis
             )
         }

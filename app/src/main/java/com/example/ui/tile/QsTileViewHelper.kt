@@ -289,6 +289,7 @@ object QsTileViewHelper {
         }
 
         // 6. Click and Long Click Listeners
+        val canInteract = (onClick != null || onLongClick != null) && !isUnavailable
         if (onClick != null || onLongClick != null) {
             view.setOnClickListener {
                 if (!isUnavailable) {
@@ -309,5 +310,6 @@ object QsTileViewHelper {
             view.setOnClickListener(null)
             view.setOnLongClickListener(null)
         }
+        view.attachQsTilePressTouchAnimation(enabled = canInteract)
     }
 }
