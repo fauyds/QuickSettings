@@ -1444,10 +1444,26 @@ object HeadsUpOverlayManager {
 
                         // DYNAMIC ACTION BUTTONS (Answer / Decline / Snooze / Stop / Custom Actions)
                         if (data.actions.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
+                            val quickActionStyle by PanelPreferences.notificationQuickActionStyle.collectAsState()
+                            val hasCallAction = data.actions.any {
+                                it.title.contains("Answer", ignoreCase = true) ||
+                                    it.title.contains("Decline", ignoreCase = true)
+                            }
+                            val useOreoStrip = quickActionStyle == com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR && !hasCallAction
+                            val stripModifier = if (useOreoStrip) {
+                                Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isDark) Color.Black.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.06f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .horizontalScroll(rememberScrollState())
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                            }
+                            Row(
+                                modifier = stripModifier,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1486,23 +1502,42 @@ object HeadsUpOverlayManager {
                                             action.title.contains("Repeat", ignoreCase = true) ||
                                             action.title.contains("スヌーズ", ignoreCase = true)
 
+                                    val isCallButton = isAnswerAction || isDeclineAction
+
                                     // Vibrant action button styling for incoming calls (green for answer, red for decline)
                                     val btnBgColor = when {
                                         isAnswerAction -> Color(0xFF2E7D32)
                                         isDeclineAction -> Color(0xFFC62828)
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.OUTLINED_PILL ||
+                                            quickActionStyle == com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL ||
+                                            quickActionStyle == com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR -> Color.Transparent
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.ACCENT_SOLID -> MaterialTheme.colorScheme.primary
                                         !isDark -> MaterialTheme.colorScheme.surfaceContainerHighest
                                         else -> MaterialTheme.colorScheme.surfaceContainerHigh
                                     }
 
                                     val btnTextColor = when {
                                         isAnswerAction || isDeclineAction -> Color.White
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.ACCENT_SOLID -> MaterialTheme.colorScheme.onPrimary
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.OUTLINED_PILL ||
+                                            quickActionStyle == com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL -> MaterialTheme.colorScheme.primary
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR ->
+                                            if (isDark) Color(0xFFE0E0E0) else Color(0xFF4A4A4A)
                                         else -> monetOnSurface
                                     }
 
-                                    val btnBorderColor = when {
-                                        isAnswerAction || isDeclineAction -> Color.Transparent
-                                        !isDark -> MaterialTheme.colorScheme.outlineVariant
-                                        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                    val btnBorder = when {
+                                        isCallButton -> null
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.OUTLINED_PILL ->
+                                            androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
+                                        else -> null
+                                    }
+
+                                    val btnShape = when {
+                                        isCallButton -> RoundedCornerShape(percent = 50)
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.SOFT_ROUNDED -> RoundedCornerShape(10.dp)
+                                        quickActionStyle == com.example.data.NotificationQuickActionStyle.TONAL_UNDERLINE -> RoundedCornerShape(7.dp)
+                                        else -> RoundedCornerShape(percent = 50)
                                     }
 
                                     val iconVector = when {
@@ -1522,8 +1557,9 @@ object HeadsUpOverlayManager {
                                                 onActionTrigger(action, null)
                                             }
                                         },
-                                        shape = RoundedCornerShape(percent = 50),
+                                        shape = btnShape,
                                         color = btnBgColor,
+                                        border = btnBorder,
                                         modifier = Modifier.testTag("action_btn_${action.title.filter { it.isLetterOrDigit() }}")
                                     ) {
                                         Row(
@@ -1540,7 +1576,11 @@ object HeadsUpOverlayManager {
                                                 )
                                             }
                                             Text(
-                                                text = action.title,
+                                                text = if (useOreoStrip || quickActionStyle == com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL) {
+                                                    action.title.uppercase()
+                                                } else {
+                                                    action.title
+                                                },
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = btnTextColor

@@ -1733,15 +1733,113 @@ class NotificationAdapter(
             tvTime.text = "• ${timeFormat.format(Date(item.postTime))}"
             tvTime.setTextColor(textSecondaryColor)
 
-            // 5. Header Icons with Monet Theme tint
-            ivExpand.setColorFilter(textSecondaryColor)
-
-            // 6. Expand / Collapse Icon
+            // 5. Header Icons with Monet Theme tint & 6. Expand / Collapse Icon
+            val expandStyle = com.example.data.PanelPreferences.notificationExpandStyle.value
             if (isExpandable) {
                 ivExpand.visibility = View.VISIBLE
-                ivExpand.setImageResource(
-                    if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down
-                )
+                val lpExpand = ivExpand.layoutParams
+                when (expandStyle) {
+                    com.example.data.NotificationExpandButtonStyle.CHEVRON -> {
+                        ivExpand.background = null
+                        ivExpand.setColorFilter(textSecondaryColor)
+                        ivExpand.setImageResource(if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down)
+                        ivExpand.setPadding((6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), (4 * density).toInt())
+                        lpExpand.width = (32 * density).toInt()
+                        lpExpand.height = (26 * density).toInt()
+                    }
+                    com.example.data.NotificationExpandButtonStyle.PILL_CIRCLE -> {
+                        ivExpand.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(ColorUtils.setAlphaComponent(primaryColor, 38))
+                        }
+                        ivExpand.setColorFilter(primaryColor)
+                        ivExpand.setImageResource(if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down)
+                        ivExpand.setPadding((5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt())
+                        lpExpand.width = (26 * density).toInt()
+                        lpExpand.height = (26 * density).toInt()
+                    }
+                    com.example.data.NotificationExpandButtonStyle.ROUNDED_SQUARE -> {
+                        ivExpand.background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 8f * density
+                            setColor(ColorUtils.setAlphaComponent(primaryColor, 32))
+                            setStroke((1f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(primaryColor, 95))
+                        }
+                        ivExpand.setColorFilter(primaryColor)
+                        ivExpand.setImageResource(if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down)
+                        ivExpand.setPadding((5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt())
+                        lpExpand.width = (26 * density).toInt()
+                        lpExpand.height = (26 * density).toInt()
+                    }
+                    com.example.data.NotificationExpandButtonStyle.OUTLINED_RING -> {
+                        ivExpand.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.TRANSPARENT)
+                            setStroke((1.2f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(textSecondaryColor, 150))
+                        }
+                        ivExpand.setColorFilter(textSecondaryColor)
+                        ivExpand.setImageResource(if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down)
+                        ivExpand.setPadding((5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt())
+                        lpExpand.width = (26 * density).toInt()
+                        lpExpand.height = (26 * density).toInt()
+                    }
+                    com.example.data.NotificationExpandButtonStyle.LABEL_PILL -> {
+                        val pillBg = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 1000f
+                            setColor(ColorUtils.setAlphaComponent(primaryColor, 36))
+                        }
+                        ivExpand.background = pillBg
+                        ivExpand.clearColorFilter()
+                        val labelText = if (isExpanded) "Less" else "More"
+                        val arrowRes = if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down
+                        val arrowDrw = androidx.core.content.ContextCompat.getDrawable(context, arrowRes)?.mutate()
+                        arrowDrw?.setTint(primaryColor)
+                        ivExpand.setImageDrawable(object : android.graphics.drawable.Drawable() {
+                            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                color = primaryColor
+                                textSize = 10f * density
+                                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                                textAlign = android.graphics.Paint.Align.LEFT
+                            }
+                            override fun draw(canvas: android.graphics.Canvas) {
+                                val b = bounds
+                                val textW = paint.measureText(labelText)
+                                val iconSize = (12 * density).toInt()
+                                val gap = (2 * density).toInt()
+                                val totalW = textW + gap + iconSize
+                                val startX = b.centerX() - totalW / 2f
+                                val fm = paint.fontMetrics
+                                val baseline = b.centerY() - (fm.ascent + fm.descent) / 2f
+                                canvas.drawText(labelText, startX, baseline, paint)
+                                val iconLeft = (startX + textW + gap).toInt()
+                                val iconTop = b.centerY() - iconSize / 2
+                                arrowDrw?.setBounds(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
+                                arrowDrw?.draw(canvas)
+                            }
+                            override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+                            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+                            @Suppress("OVERRIDE_DEPRECATION")
+                            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+                        })
+                        ivExpand.setPadding(0, 0, 0, 0)
+                        lpExpand.width = (54 * density).toInt()
+                        lpExpand.height = (24 * density).toInt()
+                    }
+                    com.example.data.NotificationExpandButtonStyle.ACCENT_FILLED -> {
+                        val onPrimary = if (ColorUtils.calculateLuminance(primaryColor) > 0.5) Color.BLACK else Color.WHITE
+                        ivExpand.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(primaryColor)
+                        }
+                        ivExpand.setColorFilter(onPrimary)
+                        ivExpand.setImageResource(if (isExpanded) R.drawable.ic_notif_chevron_up else R.drawable.ic_notif_chevron_down)
+                        ivExpand.setPadding((5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt(), (5 * density).toInt())
+                        lpExpand.width = (26 * density).toInt()
+                        lpExpand.height = (26 * density).toInt()
+                    }
+                }
+                ivExpand.layoutParams = lpExpand
                 ivExpand.contentDescription = if (isExpanded) "Collapse" else "Expand"
                 ivExpand.setOnClickListener {
                     val currentlyExpanded = isItemExpanded(item)
@@ -1823,6 +1921,42 @@ class NotificationAdapter(
             llActions.removeAllViews()
             val actionsToShow = if (isExpanded) item.actions else emptyList()
             val replyTarget = if (isExpanded && activeReplyKey == item.key) activeReplyAction else null
+            val quickActionStyle = com.example.data.PanelPreferences.notificationQuickActionStyle.value
+            val isOreoStrip = quickActionStyle == com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR && replyTarget == null
+
+            if (isOreoStrip && actionsToShow.isNotEmpty()) {
+                val stripColor = if (isDark) Color.parseColor("#38000000") else Color.parseColor("#11000000")
+                val dividerColor = if (isDark) Color.parseColor("#24FFFFFF") else Color.parseColor("#18000000")
+                val stripRadii = floatArrayOf(0f, 0f, 0f, 0f, bottomRadius, bottomRadius, bottomRadius, bottomRadius)
+                val stripBg = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadii = stripRadii
+                    setColor(stripColor)
+                }
+                val topDivider = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(dividerColor)
+                }
+                llActions.background = android.graphics.drawable.LayerDrawable(arrayOf(stripBg, topDivider)).apply {
+                    setLayerGravity(1, android.view.Gravity.TOP)
+                    setLayerHeight(1, (1f * density).toInt().coerceAtLeast(1))
+                }
+                llActions.setPadding(
+                    (14 * density).toInt(),
+                    (6 * density).toInt(),
+                    (14 * density).toInt(),
+                    (6 * density).toInt()
+                )
+            } else {
+                llActions.background = null
+                llActions.setPadding(
+                    (68 * density).toInt(),
+                    0,
+                    (14 * density).toInt(),
+                    (12 * density).toInt()
+                )
+            }
+
             if (replyTarget != null) {
                 llActions.visibility = View.VISIBLE
                 val input = EditText(context).apply {
@@ -1891,17 +2025,22 @@ class NotificationAdapter(
                 }
             } else if (actionsToShow.isNotEmpty()) {
                 llActions.visibility = View.VISIBLE
+                val styledTextColor = MonetThemeHelper.getStyledActionTextColor(context, isDark, quickActionStyle, actionTextColor)
+                val isUppercase = quickActionStyle == com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL ||
+                    quickActionStyle == com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR
+                val isBold = quickActionStyle == com.example.data.NotificationQuickActionStyle.ACCENT_SOLID || isUppercase
                 actionsToShow.forEach { action ->
                     val btn = TextView(context).apply {
-                        text = action.title
-                        textSize = 11f
-                        setTextColor(actionTextColor)
-                        background = MonetThemeHelper.createMonetActionButtonDrawable(context, isDark, 1000f)
+                        text = if (isUppercase) action.title.uppercase() else action.title
+                        textSize = if (isOreoStrip) 11.5f else 11f
+                        setTypeface(typeface, if (isBold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                        setTextColor(styledTextColor)
+                        background = MonetThemeHelper.createStyledActionButtonDrawable(context, isDark, quickActionStyle, density)
                         setPadding(
-                            (14 * density).toInt(),
-                            (7 * density).toInt(),
-                            (14 * density).toInt(),
-                            (7 * density).toInt()
+                            if (isOreoStrip) (10 * density).toInt() else (14 * density).toInt(),
+                            if (isOreoStrip) (8 * density).toInt() else (7 * density).toInt(),
+                            if (isOreoStrip) (10 * density).toInt() else (14 * density).toInt(),
+                            if (isOreoStrip) (8 * density).toInt() else (7 * density).toInt()
                         )
                         isClickable = true
                         isFocusable = true
@@ -1919,7 +2058,7 @@ class NotificationAdapter(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply {
-                        marginEnd = (6 * density).toInt()
+                        marginEnd = if (isOreoStrip) (8 * density).toInt() else (6 * density).toInt()
                     }
                     llActions.addView(btn, params)
                 }

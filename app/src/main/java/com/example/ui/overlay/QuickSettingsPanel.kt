@@ -11307,6 +11307,8 @@ fun NotificationItemRow(
                     )
                     .testTag("notification_item_${item.key}")
             ) {
+                val quickActionStyleOuter by PanelPreferences.notificationQuickActionStyle.collectAsState()
+                Column(modifier = Modifier.fillMaxWidth().clip(effectiveShape)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -11358,18 +11360,120 @@ fun NotificationItemRow(
 
                             }
 
+                            val expandStyle by PanelPreferences.notificationExpandStyle.collectAsState()
+                            val quickActionStyle by PanelPreferences.notificationQuickActionStyle.collectAsState()
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (isExpandable) {
-                                    IconButton(
-                                        onClick = { isExpanded = !isExpanded },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                            contentDescription = if (isExpanded) "Collapse" else "Expand",
-                                            tint = Color.LightGray,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                    when (expandStyle) {
+                                        com.example.data.NotificationExpandButtonStyle.CHEVRON -> {
+                                            IconButton(
+                                                onClick = { isExpanded = !isExpanded },
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                    tint = Color.LightGray,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        com.example.data.NotificationExpandButtonStyle.PILL_CIRCLE -> {
+                                            Surface(
+                                                onClick = { isExpanded = !isExpanded },
+                                                shape = CircleShape,
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        com.example.data.NotificationExpandButtonStyle.ROUNDED_SQUARE -> {
+                                            Surface(
+                                                onClick = { isExpanded = !isExpanded },
+                                                shape = RoundedCornerShape(7.dp),
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        com.example.data.NotificationExpandButtonStyle.OUTLINED_RING -> {
+                                            Surface(
+                                                onClick = { isExpanded = !isExpanded },
+                                                shape = CircleShape,
+                                                color = Color.Transparent,
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.LightGray.copy(alpha = 0.6f)),
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                        tint = Color.LightGray,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        com.example.data.NotificationExpandButtonStyle.LABEL_PILL -> {
+                                            Surface(
+                                                onClick = { isExpanded = !isExpanded },
+                                                shape = RoundedCornerShape(50),
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (isExpanded) "Less" else "More",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Icon(
+                                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        com.example.data.NotificationExpandButtonStyle.ACCENT_FILLED -> {
+                                            Surface(
+                                                onClick = { isExpanded = !isExpanded },
+                                                shape = CircleShape,
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
@@ -11567,30 +11671,113 @@ fun NotificationItemRow(
                         }
 
                         // Action Buttons (e.g. Reply, Mark Read, etc.)
-                        if (isExpanded && item.actions.isNotEmpty()) {
+                        if (isExpanded && item.actions.isNotEmpty() && quickActionStyleOuter != com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 item.actions.take(3).forEach { action ->
+                                    val btnShape = when (quickActionStyleOuter) {
+                                        com.example.data.NotificationQuickActionStyle.SOFT_ROUNDED -> RoundedCornerShape(10.dp)
+                                        com.example.data.NotificationQuickActionStyle.TONAL_UNDERLINE -> RoundedCornerShape(7.dp)
+                                        else -> RoundedCornerShape(percent = 50)
+                                    }
+                                    val btnColor = when (quickActionStyleOuter) {
+                                        com.example.data.NotificationQuickActionStyle.OUTLINED_PILL,
+                                        com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL -> Color.Transparent
+                                        com.example.data.NotificationQuickActionStyle.ACCENT_SOLID -> androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                        else -> androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    }
+                                    val btnTextColor = when (quickActionStyleOuter) {
+                                        com.example.data.NotificationQuickActionStyle.ACCENT_SOLID -> androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                                        else -> androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                    }
+                                    val btnBorder = if (quickActionStyleOuter == com.example.data.NotificationQuickActionStyle.OUTLINED_PILL) {
+                                        androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
+                                    } else null
+
                                     Surface(
                                         onClick = { onActionClick(action) },
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        shape = btnShape,
+                                        color = btnColor,
+                                        border = btnBorder,
                                         modifier = Modifier.testTag("notif_action_${action.title}")
                                     ) {
-                                        Text(
-                                            text = action.title,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
+                                        Column(
+                                            modifier = Modifier.width(IntrinsicSize.Max),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = if (quickActionStyleOuter == com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL) {
+                                                    action.title.uppercase()
+                                                } else {
+                                                    action.title
+                                                },
+                                                fontSize = 10.sp,
+                                                fontWeight = if (quickActionStyleOuter == com.example.data.NotificationQuickActionStyle.ACCENT_SOLID || quickActionStyleOuter == com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.SemiBold
+                                                },
+                                                color = btnTextColor,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                            if (quickActionStyleOuter == com.example.data.NotificationQuickActionStyle.TONAL_UNDERLINE) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(2.dp)
+                                                        .background(androidx.compose.material3.MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                }
+                if (isExpanded && item.actions.isNotEmpty() && quickActionStyleOuter == com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR) {
+                    val stripBg = if (isDark) Color.Black.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.06f)
+                    val dividerColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.09f)
+                    val stripTextColor = if (isDark) Color(0xFFE0E0E0) else Color(0xFF4A4A4A)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(stripBg)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(dividerColor)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            item.actions.take(3).forEach { action ->
+                                Surface(
+                                    onClick = { onActionClick(action) },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = Color.Transparent,
+                                    modifier = Modifier.testTag("notif_action_${action.title}")
+                                ) {
+                                    Text(
+                                        text = action.title.uppercase(),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = stripTextColor,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 }
             }
         }

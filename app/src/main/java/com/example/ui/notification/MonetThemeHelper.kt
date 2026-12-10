@@ -378,6 +378,95 @@ object MonetThemeHelper {
         return RippleDrawable(ColorStateList.valueOf(rippleColor), contentShape, maskShape)
     }
 
+    fun getStyledActionTextColor(
+        context: Context,
+        isDark: Boolean,
+        style: com.example.data.NotificationQuickActionStyle,
+        defaultActionTextColor: Int
+    ): Int {
+        val primary = getPrimaryAccent(context, isDark)
+        return when (style) {
+            com.example.data.NotificationQuickActionStyle.PILL_FILLED,
+            com.example.data.NotificationQuickActionStyle.SOFT_ROUNDED,
+            com.example.data.NotificationQuickActionStyle.TONAL_UNDERLINE -> defaultActionTextColor
+            com.example.data.NotificationQuickActionStyle.OUTLINED_PILL,
+            com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL -> primary
+            com.example.data.NotificationQuickActionStyle.ACCENT_SOLID -> {
+                if (androidx.core.graphics.ColorUtils.calculateLuminance(primary) > 0.5) Color.BLACK else Color.WHITE
+            }
+            com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR -> {
+                if (isDark) Color.parseColor("#E0E0E0") else Color.parseColor("#4A4A4A")
+            }
+        }
+    }
+
+    fun createStyledActionButtonDrawable(
+        context: Context,
+        isDark: Boolean,
+        style: com.example.data.NotificationQuickActionStyle,
+        density: Float
+    ): RippleDrawable {
+        val bgColor = getActionBackground(context, isDark)
+        val primary = getPrimaryAccent(context, isDark)
+        val rippleColor = if (isDark) Color.parseColor("#44FFFFFF") else Color.parseColor("#22000000")
+
+        val cornerRadiusPx = when (style) {
+            com.example.data.NotificationQuickActionStyle.SOFT_ROUNDED -> 10f * density
+            com.example.data.NotificationQuickActionStyle.TONAL_UNDERLINE -> 7f * density
+            else -> 1000f
+        }
+
+        val contentDrawable: android.graphics.drawable.Drawable = when (style) {
+            com.example.data.NotificationQuickActionStyle.PILL_FILLED,
+            com.example.data.NotificationQuickActionStyle.SOFT_ROUNDED -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = cornerRadiusPx
+                setColor(bgColor)
+            }
+            com.example.data.NotificationQuickActionStyle.OUTLINED_PILL -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = cornerRadiusPx
+                setColor(Color.TRANSPARENT)
+                setStroke((1.2f * density).toInt().coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(primary, 195))
+            }
+            com.example.data.NotificationQuickActionStyle.ACCENT_SOLID -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = cornerRadiusPx
+                setColor(primary)
+            }
+            com.example.data.NotificationQuickActionStyle.TEXT_MINIMAL,
+            com.example.data.NotificationQuickActionStyle.OREO_ACTION_BAR -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = cornerRadiusPx
+                setColor(Color.TRANSPARENT)
+            }
+            com.example.data.NotificationQuickActionStyle.TONAL_UNDERLINE -> {
+                val base = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = cornerRadiusPx
+                    setColor(bgColor)
+                }
+                val bar = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, cornerRadiusPx, cornerRadiusPx, cornerRadiusPx, cornerRadiusPx)
+                    setColor(primary)
+                }
+                android.graphics.drawable.LayerDrawable(arrayOf(base, bar)).apply {
+                    setLayerGravity(1, android.view.Gravity.BOTTOM)
+                    setLayerHeight(1, (2.5f * density).toInt().coerceAtLeast(2))
+                }
+            }
+        }
+
+        val maskShape = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = cornerRadiusPx
+            setColor(Color.WHITE)
+        }
+
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), contentDrawable, maskShape)
+    }
+
     /**
      * Creates a prominent primary colored pill drawable (e.g. Clear all, Enable button).
      */

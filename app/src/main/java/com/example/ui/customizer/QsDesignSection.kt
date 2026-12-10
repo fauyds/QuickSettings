@@ -1869,6 +1869,16 @@ fun QsDesignSection(
         QsTileRippleEffectCard(shape = shape, collapseExpandOptions = collapseExpandOptions)
     }
 
+    // 5d. Notification Expand/Collapse Style Chooser Card
+    val notificationExpandStyleCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        NotificationExpandStyleCard(shape = shape, collapseExpandOptions = collapseExpandOptions)
+    }
+
+    // 5e. Notification Quick Response Buttons Style Chooser Card
+    val notificationQuickActionStyleCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        NotificationQuickActionStyleCard(shape = shape, collapseExpandOptions = collapseExpandOptions)
+    }
+
     // 5. QS Tile Diagonal Gradient Card
     val qsTileGradientCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("qs_tile_gradient_card", CustomizeCategory.QS_DESIGN, "Tile Gradient") {
@@ -8275,7 +8285,9 @@ fun QsDesignSection(
         "panel_corner_styling_card" to panelCornerStylingCard,
         "panel_top_rim_card" to panelTopRimCard,
         "panel_bottom_accent_card" to panelBottomAccentCard,
-        "tile_top_rim_card" to tileTopRimCard
+        "tile_top_rim_card" to tileTopRimCard,
+        "notification_expand_style_card" to notificationExpandStyleCard,
+        "notification_quick_action_style_card" to notificationQuickActionStyleCard
     )
 
     val hiddenDesignIds = buildSet {
@@ -8387,7 +8399,9 @@ fun QsDesignSection(
             "panel_corner_styling_card",
             "panel_top_rim_card",
             "panel_bottom_accent_card",
-            "tile_top_rim_card" -> QsDesignSubPage.OVERALL
+            "tile_top_rim_card",
+            "notification_expand_style_card",
+            "notification_quick_action_style_card" -> QsDesignSubPage.OVERALL
 
             else -> null
         }
@@ -8449,6 +8463,8 @@ fun QsDesignSection(
         if (isVisibleUnpinned("panel_top_rim_card", null)) add(panelTopRimCard)
         if (isVisibleUnpinned("panel_bottom_accent_card", null)) add(panelBottomAccentCard)
         if (isVisibleUnpinned("tile_top_rim_card", null)) add(tileTopRimCard)
+        if (isVisibleUnpinned("notification_expand_style_card", null)) add(notificationExpandStyleCard)
+        if (isVisibleUnpinned("notification_quick_action_style_card", null)) add(notificationQuickActionStyleCard)
     }
 
     val pinnedCards = pinnedIds

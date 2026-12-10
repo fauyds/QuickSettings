@@ -13,9 +13,14 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp">
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="12dp">
 
         <!-- Leading Avatar / App Icon -->
         <FrameLayout
@@ -142,15 +147,16 @@
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
 
-            <!-- Action Buttons Container -->
-            <LinearLayout
-                android:id="@+id/ll_notif_actions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="gone" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- Action Buttons Container (Full-width capable for Oreo Action Strip) -->
+    <LinearLayout
+        android:id="@+id/ll_notif_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

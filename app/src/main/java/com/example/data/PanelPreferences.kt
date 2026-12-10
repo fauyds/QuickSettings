@@ -672,6 +672,110 @@ enum class QsTileRippleEffect(
     }
 }
 
+enum class NotificationExpandButtonStyle(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    CHEVRON(
+        id = "chevron",
+        label = "Classic Chevron",
+        shortLabel = "Chevron",
+        description = "Clean minimal arrow without a background container"
+    ),
+    PILL_CIRCLE(
+        id = "pill_circle",
+        label = "Circle Badge",
+        shortLabel = "Circle",
+        description = "Tinted circular container around the expand arrow"
+    ),
+    ROUNDED_SQUARE(
+        id = "rounded_square",
+        label = "Soft Squircle",
+        shortLabel = "Squircle",
+        description = "Rounded square chip with subtle outline"
+    ),
+    OUTLINED_RING(
+        id = "outlined_ring",
+        label = "Outlined Ring",
+        shortLabel = "Ring",
+        description = "Crisp circular border framing the arrow"
+    ),
+    LABEL_PILL(
+        id = "label_pill",
+        label = "More / Less Pill",
+        shortLabel = "Text Pill",
+        description = "Compact pill showing More or Less beside the arrow"
+    ),
+    ACCENT_FILLED(
+        id = "accent_filled",
+        label = "Accent Badge",
+        shortLabel = "Accent",
+        description = "High-contrast Monet primary circle badge"
+    );
+
+    companion object {
+        fun fromId(id: String?): NotificationExpandButtonStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CHEVRON
+    }
+}
+
+enum class NotificationQuickActionStyle(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    PILL_FILLED(
+        id = "pill_filled",
+        label = "Tinted Pill",
+        shortLabel = "Tinted",
+        description = "Soft Monet-tinted rounded pill buttons"
+    ),
+    OUTLINED_PILL(
+        id = "outlined_pill",
+        label = "Outlined Pill",
+        shortLabel = "Outlined",
+        description = "Transparent pill with a crisp Monet border"
+    ),
+    SOFT_ROUNDED(
+        id = "soft_rounded",
+        label = "Soft Rounded",
+        shortLabel = "Rounded",
+        description = "Gentle 10dp rounded rectangular action chips"
+    ),
+    ACCENT_SOLID(
+        id = "accent_solid",
+        label = "Solid Accent",
+        shortLabel = "Solid",
+        description = "Bold Monet primary filled buttons with high-contrast text"
+    ),
+    TEXT_MINIMAL(
+        id = "text_minimal",
+        label = "Minimal Text",
+        shortLabel = "Minimal",
+        description = "Borderless text-only action labels with touch ripple"
+    ),
+    TONAL_UNDERLINE(
+        id = "tonal_underline",
+        label = "Tonal Accent Bar",
+        shortLabel = "Tonal Bar",
+        description = "Subtle tinted chip with a crisp bottom accent indicator"
+    ),
+    OREO_ACTION_BAR(
+        id = "oreo_action_bar",
+        label = "Oreo Action Strip",
+        shortLabel = "Action Strip",
+        description = "Borderless buttons inside a darker full-width bottom section"
+    );
+
+    companion object {
+        fun fromId(id: String?): NotificationQuickActionStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: PILL_FILLED
+    }
+}
+
 enum class QsSliderTarget(val id: String, val label: String) {
     BRIGHTNESS("brightness", "Brightness"),
     VOLUME("volume", "Volume"),
@@ -1044,6 +1148,8 @@ object PanelPreferences {
     private const val KEY_CARRIER_DIVIDER_AS_LINE = "carrier_divider_as_line"
     private const val KEY_QS_TILE_PRESS_ANIMATION = "qs_tile_press_animation"
     private const val KEY_QS_TILE_RIPPLE_EFFECT = "qs_tile_ripple_effect"
+    private const val KEY_NOTIFICATION_EXPAND_STYLE = "notification_expand_button_style"
+    private const val KEY_NOTIFICATION_QUICK_ACTION_STYLE = "notification_quick_action_style"
     private const val KEY_QS_PRESS_BOUNCE_SCALE = "qs_press_bounce_scale"
     private const val KEY_QS_PRESS_BOUNCE_BOUNCINESS = "qs_press_bounce_bounciness"
     private const val KEY_QS_PRESS_BOUNCE_DURATION_MS = "qs_press_bounce_duration_ms"
@@ -1204,6 +1310,12 @@ object PanelPreferences {
 
     private val _qsTileRippleEffect = MutableStateFlow(QsTileRippleEffect.STANDARD_RIPPLE)
     val qsTileRippleEffect: StateFlow<QsTileRippleEffect> = _qsTileRippleEffect.asStateFlow()
+
+    private val _notificationExpandStyle = MutableStateFlow(NotificationExpandButtonStyle.CHEVRON)
+    val notificationExpandStyle: StateFlow<NotificationExpandButtonStyle> = _notificationExpandStyle.asStateFlow()
+
+    private val _notificationQuickActionStyle = MutableStateFlow(NotificationQuickActionStyle.PILL_FILLED)
+    val notificationQuickActionStyle: StateFlow<NotificationQuickActionStyle> = _notificationQuickActionStyle.asStateFlow()
 
     private val _qsTilePressBounceScale = MutableStateFlow(0.90f)
     val qsTilePressBounceScale: StateFlow<Float> = _qsTilePressBounceScale.asStateFlow()
@@ -1730,6 +1842,20 @@ object PanelPreferences {
         _qsTileRippleEffect.value = effect
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString(KEY_QS_TILE_RIPPLE_EFFECT, effect.id)
+            .apply()
+    }
+
+    fun setNotificationExpandStyle(context: Context, style: NotificationExpandButtonStyle) {
+        _notificationExpandStyle.value = style
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_NOTIFICATION_EXPAND_STYLE, style.id)
+            .apply()
+    }
+
+    fun setNotificationQuickActionStyle(context: Context, style: NotificationQuickActionStyle) {
+        _notificationQuickActionStyle.value = style
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_NOTIFICATION_QUICK_ACTION_STYLE, style.id)
             .apply()
     }
 
@@ -3187,6 +3313,8 @@ object PanelPreferences {
         _piInactiveSlidingThickness.value = prefs.getFloat(KEY_PI_INACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
         _qsTilePressAnimation.value = QsTilePressAnimation.fromId(prefs.getString(KEY_QS_TILE_PRESS_ANIMATION, null))
         _qsTileRippleEffect.value = QsTileRippleEffect.fromId(prefs.getString(KEY_QS_TILE_RIPPLE_EFFECT, null))
+        _notificationExpandStyle.value = NotificationExpandButtonStyle.fromId(prefs.getString(KEY_NOTIFICATION_EXPAND_STYLE, null))
+        _notificationQuickActionStyle.value = NotificationQuickActionStyle.fromId(prefs.getString(KEY_NOTIFICATION_QUICK_ACTION_STYLE, null))
         _qsTilePressBounceScale.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_SCALE, 0.90f).coerceIn(0.72f, 0.98f)
         _qsTilePressBounceBounciness.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_BOUNCINESS, 0.60f).coerceIn(0.0f, 1.0f)
         _qsTilePressBounceDurationMs.value = prefs.getFloat(KEY_QS_PRESS_BOUNCE_DURATION_MS, 150f).coerceIn(80f, 320f)
@@ -7540,6 +7668,8 @@ object PanelPreferences {
         // QS Tile On-Press Animation & Parameters
         KEY_QS_TILE_PRESS_ANIMATION,
         KEY_QS_TILE_RIPPLE_EFFECT,
+        KEY_NOTIFICATION_EXPAND_STYLE,
+        KEY_NOTIFICATION_QUICK_ACTION_STYLE,
         KEY_QS_PRESS_BOUNCE_SCALE,
         KEY_QS_PRESS_BOUNCE_BOUNCINESS,
         KEY_QS_PRESS_BOUNCE_DURATION_MS,
@@ -7864,6 +7994,8 @@ object PanelPreferences {
         // QS Tile On-Press Animation & Parameters
         settingsJson.put(KEY_QS_TILE_PRESS_ANIMATION, _qsTilePressAnimation.value.id)
         settingsJson.put(KEY_QS_TILE_RIPPLE_EFFECT, _qsTileRippleEffect.value.id)
+        settingsJson.put(KEY_NOTIFICATION_EXPAND_STYLE, _notificationExpandStyle.value.id)
+        settingsJson.put(KEY_NOTIFICATION_QUICK_ACTION_STYLE, _notificationQuickActionStyle.value.id)
         settingsJson.put(KEY_QS_PRESS_BOUNCE_SCALE, _qsTilePressBounceScale.value.toDouble())
         settingsJson.put(KEY_QS_PRESS_BOUNCE_BOUNCINESS, _qsTilePressBounceBounciness.value.toDouble())
         settingsJson.put(KEY_QS_PRESS_BOUNCE_DURATION_MS, _qsTilePressBounceDurationMs.value.toDouble())
