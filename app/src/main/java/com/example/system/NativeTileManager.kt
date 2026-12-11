@@ -600,6 +600,13 @@ class NativeTileManager(
     }
 
     fun isHotspotActive(context: Context): Boolean {
+        try {
+            val stickyApIntent = context.registerReceiver(null, IntentFilter("android.net.wifi.WIFI_AP_STATE_CHANGED"))
+            if (stickyApIntent != null) {
+                val apState = stickyApIntent.getIntExtra("wifi_state", 11)
+                return apState == 13 || apState == 12
+            }
+        } catch (_: Throwable) {}
         val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         return try {
             val method = wifiManager.javaClass.getDeclaredMethod("isWifiApEnabled")

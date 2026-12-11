@@ -353,7 +353,9 @@ class ExampleRobolectricTest {
         val initialThemes = com.example.data.ThemeManager.savedThemes.value
         assertEquals("Themes must NOT contain preset themes by default", 0, initialThemes.size)
 
-        // 3. Save current settings as a new theme
+        // 3. Save current design settings as a new theme (non-design trigger flags stay excluded per 1155cdf+)
+        com.example.data.PanelPreferences.setEnablePanelShadows(context, true)
+        com.example.data.PanelPreferences.setEnablePanelTopRim(context, true)
         com.example.data.PanelPreferences.setDisablePanelAnimations(context, true)
         com.example.data.PanelPreferences.setInvisibleStatusBarTrigger(context, true)
         val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Test Dark Minimalist")
@@ -368,16 +370,20 @@ class ExampleRobolectricTest {
         assertNotNull(preview.shapeLabel)
         org.junit.Assert.assertTrue(preview.panelOuterCorner > 0)
 
-        // 4. Change settings and apply saved theme to verify restoration
+        // 4. Change settings and apply saved theme to verify design restoration & non-design isolation
+        com.example.data.PanelPreferences.setEnablePanelShadows(context, false)
+        com.example.data.PanelPreferences.setEnablePanelTopRim(context, false)
         com.example.data.PanelPreferences.setDisablePanelAnimations(context, false)
         com.example.data.PanelPreferences.setInvisibleStatusBarTrigger(context, false)
-        assertEquals(false, com.example.data.PanelPreferences.disablePanelAnimations.value)
-        assertEquals(false, com.example.data.PanelPreferences.invisibleStatusBarTrigger.value)
+        assertEquals(false, com.example.data.PanelPreferences.enablePanelShadows.value)
+        assertEquals(false, com.example.data.PanelPreferences.enablePanelTopRim.value)
 
         val applied = com.example.data.ThemeManager.applyTheme(context, savedTheme)
         assertEquals(true, applied)
-        assertEquals(true, com.example.data.PanelPreferences.disablePanelAnimations.value)
-        assertEquals(true, com.example.data.PanelPreferences.invisibleStatusBarTrigger.value)
+        assertEquals(true, com.example.data.PanelPreferences.enablePanelShadows.value)
+        assertEquals(true, com.example.data.PanelPreferences.enablePanelTopRim.value)
+        assertEquals(false, com.example.data.PanelPreferences.disablePanelAnimations.value)
+        assertEquals(false, com.example.data.PanelPreferences.invisibleStatusBarTrigger.value)
 
         // 5. Rename theme
         com.example.data.ThemeManager.renameTheme(context, savedTheme.id, "Renamed Profile")
@@ -662,10 +668,15 @@ class ExampleRobolectricTest {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         val engine = com.example.system.PrivilegeEngine(app)
 
-        engine.requestRootPermission()
+        // On non-rooted hosts without su binary, real probe fails closed gracefully
+        org.junit.Assert.assertFalse(engine.requestRootPermission())
+        org.junit.Assert.assertFalse(engine.isRootAvailable.value)
+
+        // When su probe succeeds, requestRootPermission persists and survives refreshPermissions()
+        engine.rootAccessProbe = { true }
+        org.junit.Assert.assertTrue(engine.requestRootPermission())
         org.junit.Assert.assertTrue(engine.isRootAvailable.value)
 
-        // Calling refreshPermissions should preserve granted root state
         engine.refreshPermissions()
         org.junit.Assert.assertTrue("Root state should remain granted after refreshPermissions", engine.isRootAvailable.value)
     }
