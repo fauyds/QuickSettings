@@ -207,7 +207,7 @@ object QsTileViewHelper {
         flIconBg.clipChildren = false
         flIconBg.clipToPadding = false
 
-        android.util.Log.d("TileDebug", "QsTileViewHelper.bindTile: tile='${tile.label}', subtitle='${tile.subtitle}', tvSubtitle=$tvSubtitle")
+        com.example.util.SafeLog.d("TileDebug") { "QsTileViewHelper.bindTile: tileId='${tile.id}', tvSubtitle=$tvSubtitle" }
 
         val isMarshmallow = PanelPreferences.isAndroidMarshmallowStyle(context)
 

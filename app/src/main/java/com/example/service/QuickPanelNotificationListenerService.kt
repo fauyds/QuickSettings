@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.example.util.SafeLog
 import android.util.LruCache
 import com.example.data.NotificationBlacklistManager
 import com.example.data.PanelPreferences
@@ -104,7 +105,7 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
                 instance?.cancelNotification(key)
                 _notifications.value = _notifications.value.filterNot { it.key == key }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to dismiss notification $key: ${e.message}")
+                Log.e(TAG, "Failed to dismiss notification: ${e.message}")
             }
         }
 
@@ -145,7 +146,7 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
                         true
                     } else false
                 } catch (e2: Exception) {
-                    Log.e(TAG, "Failed to launch notification for ${item.packageName}: ${e2.message}")
+                    Log.e(TAG, "Failed to launch notification fallback: ${e2.message}")
                     false
                 }
             }
@@ -358,7 +359,7 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
-        Log.d(TAG, "Notification listener connected")
+        SafeLog.d(TAG) { "Notification listener connected" }
         com.example.AppRuntimeInitializer.ensureInitialized(this)
         MediaSessionManagerHelper.init(this, CLIENT_TAG)
 
@@ -369,9 +370,9 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
                         FLAG_FILTER_TYPE_ONGOING or
                         FLAG_FILTER_TYPE_SILENT
                 migrateNotificationFilter(allFilters, null)
-                Log.d(TAG, "Notification listener filter migrated for ongoing and silent notifications")
+                SafeLog.d(TAG) { "Notification listener filter migrated for ongoing and silent notifications" }
             } catch (e: Throwable) {
-                Log.d(TAG, "Filter migration note: ${e.message}")
+                SafeLog.d(TAG) { "Filter migration note: ${e.message}" }
             }
         }
 
@@ -384,7 +385,7 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
             instance = null
         }
         runCatching { MediaSessionManagerHelper.unregisterClient(CLIENT_TAG) }
-        Log.d(TAG, "Notification listener disconnected")
+        SafeLog.d(TAG) { "Notification listener disconnected" }
     }
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) {
@@ -541,7 +542,9 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
         val isScreenOff = ScreenWakeHelper.isScreenOff(this)
         val isLocked = ScreenWakeHelper.isKeyguardLocked(this)
 
-        Log.d(TAG, "Incoming call/alarm detected: pkg=${sbn.packageName}, isCall=${detection.isCall}, isAlarm=${detection.isAlarm}, screenOff=$isScreenOff, locked=$isLocked")
+        SafeLog.d(TAG) {
+            "Incoming call/alarm detected: isCall=${detection.isCall}, isAlarm=${detection.isAlarm}, screenOff=$isScreenOff, locked=$isLocked"
+        }
 
         // 1. Automatically turn on the screen right away so the display illuminates
         ScreenWakeHelper.wakeScreen(this, if (detection.isCall) "QuickPanel:IncomingCall" else "QuickPanel:Alarm", 25000L)
@@ -560,7 +563,7 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
                         )
                     }
                     n.fullScreenIntent.send(this, 0, null, null, null, null, options.toBundle())
-                    Log.d(TAG, "Triggered fullScreenIntent for incoming call: ${sbn.packageName}")
+                    SafeLog.d(TAG) { "Triggered fullScreenIntent for incoming call" }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed launching fullScreenIntent: ${e.message}", e)
                 }
@@ -633,20 +636,20 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
 
         // Check Heads-Up Snooze (App-level or Global snooze with call/alarm bypass)
         if (HeadsUpSnoozeManager.isSnoozed(sbn.packageName, isCall = isCall, isAlarm = isAlarm)) {
-            Log.d(TAG, "Heads-up for ${sbn.packageName} is temporarily snoozed - suppressing banner.")
+            SafeLog.d(TAG) { "Heads-up is temporarily snoozed - suppressing banner." }
             return
         }
 
         // Screen should turn on only for incoming call and alarm notifications
         if (ScreenWakeHelper.isScreenOff(this) && !isCallOrAlarm) {
-            Log.d(TAG, "Screen is off and notification is not call or alarm - skipping heads-up so screen stays off.")
+            SafeLog.d(TAG) { "Screen is off and notification is not call or alarm - skipping heads-up so screen stays off." }
             return
         }
 
         // Ignore group summary container notifications from chat apps (e.g. Telegram, WhatsApp, Gmail).
         val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY != 0)
         if (isGroupSummary && !isCallOrAlarm) {
-            Log.d(TAG, "Ignoring group summary notification from ${sbn.packageName} for Heads-Up")
+            SafeLog.d(TAG) { "Ignoring group summary notification for Heads-Up" }
             return
         }
 
@@ -1623,7 +1626,7 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
                     return drawableToBitmap(drawable)
                 }
             } catch (e: Throwable) {
-                Log.d(TAG, "Failed loading Icon drawable: ${e.message}")
+                SafeLog.d(TAG) { "Failed loading Icon drawable: ${e.message}" }
             }
         }
         if (obj is IconCompat) {

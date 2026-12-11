@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import com.example.util.SafeLog
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -272,7 +273,7 @@ object HeadsUpOverlayManager {
         key?.let { displayedHeadsUpKeys.remove(it) }
         val current = _currentDataFlow.value ?: return
         if (key != null && current.key == key) {
-            Log.d(TAG, "Dismissing Heads-Up because matching notification was removed: key=$key")
+            SafeLog.d(TAG) { "Dismissing Heads-Up because matching notification was removed" }
             dismissHeadsUpAnimated()
         }
     }
@@ -292,13 +293,13 @@ object HeadsUpOverlayManager {
             com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
         } catch (_: Exception) {}
         if (!PanelPreferences.enableHeadsUpOverlay.value && !data.isCall && !data.isAlarm) {
-            Log.d(TAG, "Heads-Up overlay is disabled in PanelPreferences.")
+            SafeLog.d(TAG) { "Heads-Up overlay is disabled in PanelPreferences." }
             return
         }
 
         // Screen should turn on only for incoming call and alarm notifications
         if (ScreenWakeHelper.isScreenOff(context) && !data.isCall && !data.isAlarm) {
-            Log.d(TAG, "Screen is off and notification is not call or alarm: skipping heads-up overlay to keep screen off.")
+            SafeLog.d(TAG) { "Screen is off and notification is not call or alarm: skipping heads-up overlay to keep screen off." }
             return
         }
 
@@ -322,7 +323,7 @@ object HeadsUpOverlayManager {
                         existing.actions.size == data.actions.size
 
                 if (isIdentical) {
-                    Log.d(TAG, "Identical notification update for key $targetKey ignored — preventing banner flicker.")
+                    SafeLog.d(TAG) { "Identical notification update ignored — preventing banner flicker." }
                     return
                 }
 
@@ -362,7 +363,9 @@ object HeadsUpOverlayManager {
                         }
                     }
                 }
-                Log.d(TAG, "In-place smooth update for active key $targetKey: '${data.title}' - '${data.text}'")
+                SafeLog.d(TAG) {
+                    "In-place smooth update for active Heads-Up (titleLen=${data.title.length}, textLen=${data.text.length})"
+                }
                 return
             }
 
@@ -403,7 +406,7 @@ object HeadsUpOverlayManager {
                         }
                     }
                 }
-                Log.d(TAG, "Replacing active banner with incoming key $targetKey")
+                SafeLog.d(TAG) { "Replacing active Heads-Up banner with incoming notification" }
                 return
             }
         }
@@ -415,7 +418,7 @@ object HeadsUpOverlayManager {
             if (previousAlert != null) {
                 val isContentUnchanged = previousAlert.title == data.title && previousAlert.text == data.text
                 if (isContentUnchanged) {
-                    Log.d(TAG, "Notification $targetKey already alerted with identical text. Suppressing duplicate banner.")
+                    SafeLog.d(TAG) { "Notification already alerted with identical content. Suppressing duplicate banner." }
                     return
                 }
             }
@@ -575,7 +578,7 @@ object HeadsUpOverlayManager {
             currentLifecycleOwner = lifecycleOwner
             currentWindowManager = targetWindowManager
             currentLayoutParams = layoutParams
-            Log.d(TAG, "Custom Heads-Up Overlay inflated successfully for ${data.packageName}")
+            SafeLog.d(TAG) { "Custom Heads-Up Overlay inflated successfully" }
         } catch (e: Exception) {
             Log.e(TAG, "WindowManager addView error: ${e.localizedMessage}", e)
             Handler(Looper.getMainLooper()).post {
@@ -761,7 +764,7 @@ object HeadsUpOverlayManager {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed executing action ${action.title}: ${e.message}")
+            Log.e(TAG, "Failed executing notification action: ${e.message}")
         }
     }
 
@@ -967,7 +970,7 @@ object HeadsUpOverlayManager {
                             targetContext.startActivity(launchIntent)
                         }
                     } catch (e: Exception) {
-                        Log.e(TAG, "Failed launching app for ${data.packageName}: ${e.message}")
+                        Log.e(TAG, "Failed launching notification target app: ${e.message}")
                     }
                     onDismiss()
                 }
