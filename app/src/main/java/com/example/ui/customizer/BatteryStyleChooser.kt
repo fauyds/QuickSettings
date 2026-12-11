@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -182,15 +183,20 @@ internal fun TabbedBatteryStyleChooser(
             }
         }
 
-        // 2x2 Style Cards Pager
-        HorizontalPager(
-            state = pagerState,
-            pageSpacing = 8.dp,
-            beyondViewportPageCount = 1,
+        // 2x2 Style Cards Pager (isolated from enclosing SettingsCard semantics merging)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag(pagerTag)
-        ) { pageIndex ->
+                .semantics(mergeDescendants = true) {}
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                pageSpacing = 8.dp,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(pagerTag)
+            ) { pageIndex ->
             val pageStyles = pages[pageIndex].second
             val rows = remember(pageStyles) { pageStyles.chunked(2) }
             Column(
@@ -314,6 +320,7 @@ internal fun TabbedBatteryStyleChooser(
                     }
                 }
             }
+        }
         }
 
         // Sub-page pills when the active category has > 4 items

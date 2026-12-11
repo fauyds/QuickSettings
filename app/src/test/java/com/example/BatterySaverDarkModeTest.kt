@@ -19,6 +19,7 @@ import com.example.ui.theme.QuickPanelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,16 @@ class BatterySaverDarkModeTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Before
+    fun setup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(com.example.data.PanelPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        context.getSharedPreferences("quickpanel_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        com.example.data.PanelPreferences.init(context, forceRefresh = true)
+    }
 
     @Test
     fun `dark_mode tile state becomes UNAVAILABLE when battery saver is enabled`() {
