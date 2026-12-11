@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
@@ -119,6 +120,7 @@ fun QsTweaksSection(
     val isClassicStyle = isAndroidOreoStyle || isAndroidMarshmallowStyle || isAndroidKitKatStyle
     val gridLayout by PanelPreferences.gridLayout.collectAsState()
     val enableQqsHorizontalScroll by PanelPreferences.enableQqsHorizontalScroll.collectAsState()
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val dragHandleLength by PanelPreferences.dragHandleLength.collectAsState()
     val datePosition by PanelPreferences.datePosition.collectAsState()
     val editButtonPosition by PanelPreferences.editButtonPosition.collectAsState()
@@ -276,6 +278,78 @@ fun QsTweaksSection(
                         ),
                         modifier = Modifier.testTag("enable_qqs_horizontal_scroll_switch")
                     )
+                }
+            }
+        }
+    }
+
+    val experimentalAdvancedEditModeCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("experimental_advanced_edit_mode_card", CustomizeCategory.QS_TWEAKS, "Advanced Edit Mode") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("experimental_advanced_edit_mode_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AspectRatio,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            SettingsTitleDescription(
+                                title = "Advanced Edit Mode",
+                                description = "Switch tile editor to free-form grid resizing with bottom-right handles. Non-1:1 tiles temporarily use rounded rectangles until resized back to 1:1.",
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = experimentalAdvancedEditMode,
+                            onCheckedChange = { PanelPreferences.setExperimentalAdvancedEditMode(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier.testTag("experimental_advanced_edit_mode_switch")
+                        )
+                    }
+                    androidx.compose.material3.Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = "EXPERIMENTAL",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
         }
@@ -2512,6 +2586,7 @@ fun QsTweaksSection(
         "carrier_divider_card" to carrierDividerCard,
         "hide_qqs_empty_notif_labels_card" to hideQqsEmptyNotifLabelsCard,
         "enable_qqs_horizontal_scroll_card" to enableQqsHorizontalScrollCard,
+        "experimental_advanced_edit_mode_card" to experimentalAdvancedEditModeCard,
         "hide_carrier_in_expanded_card" to hideCarrierInExpandedCard,
         "qs_grid_density_card" to gridDensityCard,
         "qs_tile_font_size_card" to tileFontSizeCard,
@@ -2538,6 +2613,7 @@ fun QsTweaksSection(
         if (isAndroidKitKatStyle || isAndroidMarshmallowStyle) {
             add("qs_grid_density_card")
             add("enable_qqs_horizontal_scroll_card")
+            add("experimental_advanced_edit_mode_card")
             add("move_collapse_to_qqs_footer_card")
         }
         if (isAndroidKitKatStyle) {
@@ -2566,6 +2642,7 @@ fun QsTweaksSection(
             "hide_qqs_empty_notif_labels_card" -> QsTweaksSubPage.QQS
 
             "enable_qqs_horizontal_scroll_card",
+            "experimental_advanced_edit_mode_card",
             "hide_carrier_in_expanded_card",
             "qs_grid_density_card" -> QsTweaksSubPage.QS
 
@@ -2603,6 +2680,7 @@ fun QsTweaksSection(
         if (isVisibleUnpinned("enable_qqs_horizontal_scroll_card")) add(enableQqsHorizontalScrollCard)
         if (isVisibleUnpinned("hide_carrier_in_expanded_card")) add(hideCarrierInExpandedCard)
         if (isVisibleUnpinned("qs_grid_density_card")) add(gridDensityCard)
+        if (isVisibleUnpinned("experimental_advanced_edit_mode_card")) add(experimentalAdvancedEditModeCard)
     }
 
     val unpinnedOverall = buildList {

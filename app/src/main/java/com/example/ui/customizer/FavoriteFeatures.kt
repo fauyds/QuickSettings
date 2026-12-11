@@ -202,6 +202,14 @@ enum class FavoriteFeature(
         icon = Icons.Default.SyncAlt,
         keywords = "carousel pager scroll qqs swipe"
     ),
+    TWEAKS_ADVANCED_EDIT_MODE(
+        id = "tweaks_advanced_edit_mode",
+        title = "Advanced Edit Mode (Experimental)",
+        category = CustomizeCategory.QS_TWEAKS,
+        description = "Resize Quick Settings tiles freely on the grid with a bottom-right handle",
+        icon = Icons.Default.AspectRatio,
+        keywords = "experimental advanced edit mode resize span grid custom tile size"
+    ),
     TWEAKS_QQS_TILES(
         id = "tweaks_qqs_tiles",
         title = "Quick-Quick Settings (QQS) Tile Count",

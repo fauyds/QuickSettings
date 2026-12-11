@@ -364,6 +364,9 @@ fun ComplicationTileView(
     showInsideSubline: Boolean = showRingBackground || showProgressArc,
     customRingSize: Dp? = null,
     customIconSize: Dp? = null,
+    customBoxWidth: Dp? = null,
+    customBoxHeight: Dp? = null,
+    forceRoundedRectShape: Boolean = false,
     inactiveIconTintOverride: Color? = null,
     enableTopRim: Boolean? = null,
     onClickOverride: (() -> Unit)? = null,
@@ -598,24 +601,31 @@ fun ComplicationTileView(
             val shapeItem = remember(complicationShapeId, allShapes) {
                 QsShapeManager.getShapeItem(complicationShapeId)
             }
-            val complicationShape = remember(shapeItem.id, shapeItem.pathData) {
-                QsShapeManager.getComposeShape(shapeItem.id)
+            val complicationShape = remember(shapeItem.id, shapeItem.pathData, forceRoundedRectShape) {
+                if (forceRoundedRectShape) {
+                    com.example.ui.overlay.AdvancedNonSquareTileShape
+                } else {
+                    QsShapeManager.getComposeShape(shapeItem.id)
+                }
             }
-            val normalizedContour = remember(shapeItem.id, shapeItem.pathData, shapeItem.viewportWidth, shapeItem.viewportHeight) {
-                buildNormalizedShapeContour(shapeItem)
+            val normalizedContour = remember(shapeItem.id, shapeItem.pathData, shapeItem.viewportWidth, shapeItem.viewportHeight, forceRoundedRectShape) {
+                if (forceRoundedRectShape) null else buildNormalizedShapeContour(shapeItem)
             }
             val trackComposePath = remember { Path() }
             val progressComposePath = remember { Path() }
+            val pathMeasure = remember { androidx.compose.ui.graphics.PathMeasure() }
+            val resolvedBoxWidth = customBoxWidth ?: ringSize
+            val resolvedBoxHeight = customBoxHeight ?: ringSize
 
             val outlineStrokeColor = if (model.isActive) animatedAccent else inactiveTileColor
-            val ringBoxModifier = if (!showRingBackground && !showProgressArc && ringSize < 40.dp) {
+            val ringBoxModifier = if (!showRingBackground && !showProgressArc && ringSize < 40.dp && customBoxWidth == null && customBoxHeight == null) {
                 Modifier
                     .height(ringSize)
                     .widthIn(min = ringSize)
             } else {
                 val applyRingRim = effectiveTopRim && showRingBackground
                 Modifier
-                    .size(ringSize)
+                    .size(width = resolvedBoxWidth, height = resolvedBoxHeight)
                     .panelTopRim(enabled = applyRingRim, shape = complicationShape, baseColor = ringFillColor)
                     .then(
                         if (isOutlineMode) {
@@ -679,7 +689,53 @@ fun ComplicationTileView(
 
                         val safeProgress = animatedProgress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
                         val contour = normalizedContour
-                        if (shapeItem.id == "circle" || contour == null || contour.pointCount < 4) {
+                        if (forceRoundedRectShape) {
+                            val cornerRadiusPx = com.example.ui.overlay.AdvancedNonSquareCornerDp.toPx()
+                                .coerceAtMost(minOf(drawW, drawH) / 2f)
+                            val strokeStyle = Stroke(
+                                width = strokePx,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                            trackComposePath.reset()
+                            trackComposePath.addRoundRect(
+                                androidx.compose.ui.geometry.RoundRect(
+                                    left = inset,
+                                    top = inset,
+                                    right = inset + drawW,
+                                    bottom = inset + drawH,
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadiusPx, cornerRadiusPx)
+                                )
+                            )
+                            drawPath(
+                                path = trackComposePath,
+                                color = trackColor,
+                                style = strokeStyle
+                            )
+                            if (safeProgress > 0.005f) {
+                                if (safeProgress >= 0.995f) {
+                                    drawPath(
+                                        path = trackComposePath,
+                                        color = progressArcColor,
+                                        style = strokeStyle
+                                    )
+                                } else {
+                                    progressComposePath.reset()
+                                    pathMeasure.setPath(trackComposePath, forceClosed = true)
+                                    pathMeasure.getSegment(
+                                        startDistance = 0f,
+                                        stopDistance = pathMeasure.length * safeProgress,
+                                        destination = progressComposePath,
+                                        startWithMoveTo = true
+                                    )
+                                    drawPath(
+                                        path = progressComposePath,
+                                        color = progressArcColor,
+                                        style = strokeStyle
+                                    )
+                                }
+                            }
+                        } else if (shapeItem.id == "circle" || contour == null || contour.pointCount < 4) {
                             val arcSize = Size(width = drawW, height = drawH)
                             val topLeft = Offset(inset, inset)
 

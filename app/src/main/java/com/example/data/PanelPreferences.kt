@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import com.example.model.QsGridLayout
+import com.example.model.TileGridSpan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -874,6 +875,8 @@ object PanelPreferences {
     private const val KEY_DISABLE_CLEAR_ALL_LABEL = "disable_clear_all_label"
     private const val KEY_CLEAR_ALL_ICON_SIZE = "clear_all_icon_size"
     private const val KEY_ENABLE_QQS_HORIZONTAL_SCROLL = "enable_qqs_horizontal_scroll"
+    private const val KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE = "experimental_advanced_edit_mode"
+    private const val KEY_TILE_CELL_SPANS = "tile_cell_spans"
     private const val KEY_ENABLE_QQS_COMPLICATIONS_ROW = "enable_qqs_complications_row"
     private const val KEY_QQS_2X1_COMPLICATION_IDS = "qqs_2x1_complication_ids"
     private const val KEY_QQS_2X1_HORIZONTAL_LINE = "qqs_2x1_horizontal_line"
@@ -2885,6 +2888,48 @@ object PanelPreferences {
     private val _enableQqsHorizontalScroll = MutableStateFlow(false)
     val enableQqsHorizontalScroll: StateFlow<Boolean> = _enableQqsHorizontalScroll.asStateFlow()
 
+    private val _experimentalAdvancedEditMode = MutableStateFlow(false)
+    val experimentalAdvancedEditMode: StateFlow<Boolean> = _experimentalAdvancedEditMode.asStateFlow()
+
+    private val _tileCellSpans = MutableStateFlow<Map<String, TileGridSpan>>(emptyMap())
+    val tileCellSpans: StateFlow<Map<String, TileGridSpan>> = _tileCellSpans.asStateFlow()
+
+    private fun parseTileCellSpansJson(raw: String?): Map<String, TileGridSpan> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, TileGridSpan>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val tileId = keys.next()
+                val entry = obj.optJSONObject(tileId) ?: continue
+                val c = entry.optInt("c", 1).coerceAtLeast(1)
+                val r = entry.optInt("r", 1).coerceAtLeast(1)
+                if (c > 1 || r > 1) {
+                    result[tileId] = TileGridSpan(c, r)
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeTileCellSpansJson(map: Map<String, TileGridSpan>): String {
+        val obj = org.json.JSONObject()
+        map.forEach { (tileId, span) ->
+            val c = span.colSpan.coerceAtLeast(1)
+            val r = span.rowSpan.coerceAtLeast(1)
+            if (c > 1 || r > 1) {
+                obj.put(tileId, org.json.JSONObject().apply {
+                    put("c", c)
+                    put("r", r)
+                })
+            }
+        }
+        return obj.toString()
+    }
+
     private val _enableQqsComplicationsRow = MutableStateFlow(false)
     val enableQqsComplicationsRow: StateFlow<Boolean> = _enableQqsComplicationsRow.asStateFlow()
 
@@ -3200,6 +3245,8 @@ object PanelPreferences {
         _disableClearAllLabel.value = prefs.getBoolean(KEY_DISABLE_CLEAR_ALL_LABEL, false)
         _clearAllIconSize.value = prefs.getInt(KEY_CLEAR_ALL_ICON_SIZE, 24)
         _enableQqsHorizontalScroll.value = prefs.getBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, false)
+        _experimentalAdvancedEditMode.value = prefs.getBoolean(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, false)
+        _tileCellSpans.value = parseTileCellSpansJson(getSafeString(prefs, KEY_TILE_CELL_SPANS, null))
         _enableQqsComplicationsRow.value = prefs.getBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false)
         val savedQqs2x1Ids = prefs.getString(KEY_QQS_2X1_COMPLICATION_IDS, null)
         _qqs2x1ComplicationIds.value = if (!savedQqs2x1Ids.isNullOrBlank()) {
@@ -4013,6 +4060,8 @@ object PanelPreferences {
             putBoolean(getStyleKey(KEY_DISABLE_CLEAR_ALL_LABEL, style), _disableClearAllLabel.value)
             putInt(getStyleKey(KEY_CLEAR_ALL_ICON_SIZE, style), _clearAllIconSize.value)
             putBoolean(getStyleKey(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, style), _enableQqsHorizontalScroll.value)
+            putBoolean(getStyleKey(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, style), _experimentalAdvancedEditMode.value)
+            putString(getStyleKey(KEY_TILE_CELL_SPANS, style), serializeTileCellSpansJson(_tileCellSpans.value))
             putBoolean(getStyleKey(KEY_ENABLE_QQS_COMPLICATIONS_ROW, style), _enableQqsComplicationsRow.value)
             putString(getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style), _qqs2x1ComplicationIds.value.joinToString(","))
             putBoolean(getStyleKey(KEY_QQS_2X1_HORIZONTAL_LINE, style), _qqs2x1HorizontalLine.value)
@@ -4227,6 +4276,9 @@ object PanelPreferences {
         val targetDisableClearAllLabel = if (isInitialized) readStyleBool(KEY_DISABLE_CLEAR_ALL_LABEL, false) else false
         val targetClearAllIconSize = if (isInitialized) readStyleInt(KEY_CLEAR_ALL_ICON_SIZE, 24) else 24
         val targetEnableQqsHorizontalScroll = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, false) else false
+        val targetExperimentalAdvancedEditMode = if (isInitialized) readStyleBool(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, false) else false
+        val targetTileCellSpansRaw = if (isInitialized) readStyleString(KEY_TILE_CELL_SPANS, "{}") else "{}"
+        val targetTileCellSpans = parseTileCellSpansJson(targetTileCellSpansRaw)
         val targetEnableQqsComplicationsRow = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false) else false
         val styleQqs2x1Raw = if (isInitialized) {
             val style2x1Key = getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style)
@@ -4380,6 +4432,8 @@ object PanelPreferences {
         _disableClearAllLabel.value = targetDisableClearAllLabel
         _clearAllIconSize.value = targetClearAllIconSize
         _enableQqsHorizontalScroll.value = targetEnableQqsHorizontalScroll
+        _experimentalAdvancedEditMode.value = targetExperimentalAdvancedEditMode
+        _tileCellSpans.value = targetTileCellSpans
         _enableQqsComplicationsRow.value = targetEnableQqsComplicationsRow
         _qqs2x1ComplicationIds.value = targetQqs2x1ComplicationIds
         _qqs2x1HorizontalLine.value = targetQqs2x1HorizontalLine
@@ -4466,6 +4520,8 @@ object PanelPreferences {
             putBoolean(KEY_DISABLE_CLEAR_ALL_LABEL, targetDisableClearAllLabel)
             putInt(KEY_CLEAR_ALL_ICON_SIZE, targetClearAllIconSize)
             putBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, targetEnableQqsHorizontalScroll)
+            putBoolean(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, targetExperimentalAdvancedEditMode)
+            putString(KEY_TILE_CELL_SPANS, serializeTileCellSpansJson(targetTileCellSpans))
             putBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, targetEnableQqsComplicationsRow)
             putString(KEY_QQS_2X1_COMPLICATION_IDS, targetQqs2x1ComplicationIds.joinToString(","))
             putBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, targetQqs2x1HorizontalLine)
@@ -4822,6 +4878,46 @@ object PanelPreferences {
         prefs.edit()
             .putBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, enable)
             .putBoolean(getStyleKey(KEY_ENABLE_QQS_HORIZONTAL_SCROLL), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setExperimentalAdvancedEditMode(context: Context, enable: Boolean) {
+        _experimentalAdvancedEditMode.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, enable)
+            .putBoolean(getStyleKey(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileCellSpan(context: Context, tileId: String, colSpan: Int, rowSpan: Int) {
+        val c = colSpan.coerceAtLeast(1)
+        val r = rowSpan.coerceAtLeast(1)
+        val updated = _tileCellSpans.value.toMutableMap()
+        if (c == 1 && r == 1) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = TileGridSpan(c, r)
+        }
+        val snapshot = updated.toMap()
+        _tileCellSpans.value = snapshot
+        val serialized = serializeTileCellSpansJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CELL_SPANS, serialized)
+            .putString(getStyleKey(KEY_TILE_CELL_SPANS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAllTileCellSpans(context: Context) {
+        _tileCellSpans.value = emptyMap()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CELL_SPANS, "{}")
+            .putString(getStyleKey(KEY_TILE_CELL_SPANS), "{}")
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -7515,6 +7611,8 @@ object PanelPreferences {
         KEY_QQS_TILE_SIZE,
         KEY_QQS_TILE_COUNT,
         KEY_ENABLE_QQS_HORIZONTAL_SCROLL,
+        KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE,
+        KEY_TILE_CELL_SPANS,
         KEY_QS_TILE_LABEL_FONT_SIZE,
         KEY_QS_TILE_SUBTITLE_FONT_SIZE,
         KEY_HIDE_DATE_IN_EXPANDED,
@@ -7830,6 +7928,8 @@ object PanelPreferences {
         settingsJson.put(KEY_QQS_TILE_SIZE, _qqsTileSize.value)
         settingsJson.put(KEY_QQS_TILE_COUNT, _qqsTileCount.value)
         settingsJson.put(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, _enableQqsHorizontalScroll.value)
+        settingsJson.put(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, _experimentalAdvancedEditMode.value)
+        settingsJson.put(KEY_TILE_CELL_SPANS, serializeTileCellSpansJson(_tileCellSpans.value))
         settingsJson.put(KEY_QS_TILE_LABEL_FONT_SIZE, _qsTileLabelFontSize.value.toDouble())
         settingsJson.put(KEY_QS_TILE_SUBTITLE_FONT_SIZE, _qsTileSubtitleFontSize.value.toDouble())
         settingsJson.put(KEY_HIDE_DATE_IN_EXPANDED, _hideDateInExpanded.value)

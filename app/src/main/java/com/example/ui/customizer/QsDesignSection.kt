@@ -233,7 +233,6 @@ fun QsDesignSection(
     val panelBottomAccentThickness by PanelPreferences.panelBottomAccentThickness.collectAsState()
     val panelBottomAccentLength by PanelPreferences.panelBottomAccentLength.collectAsState()
     val panelBottomAccentSideExt by PanelPreferences.panelBottomAccentSideExt.collectAsState()
-    val panelBottomAccentEndTaper by PanelPreferences.panelBottomAccentEndTaper.collectAsState()
     val panelBottomAccentAlpha by PanelPreferences.panelBottomAccentAlpha.collectAsState()
     val collapseExpandOptions by PanelPreferences.collapseExpandOptions.collectAsState()
     val useClearAllFab by PanelPreferences.useClearAllFab.collectAsState()
@@ -4696,48 +4695,6 @@ fun QsDesignSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("panel_bottom_accent_side_ext_slider"),
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
-                            )
-                        )
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val endTaperPercent = kotlin.math.round(panelBottomAccentEndTaper * 100f).toInt().coerceIn(0, 100)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SettingsTitleDescription(
-                                title = "End Taper",
-                                description = "Narrow both ends of the bottom line into sharp pointed tips (0% – 100%)",
-                                titleFontSize = 13.sp,
-                                titleFontWeight = FontWeight.SemiBold,
-                                descriptionFontSize = 11.sp
-                            )
-                            Text(
-                                text = "${endTaperPercent}%",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.testTag("panel_bottom_accent_end_taper_value_text")
-                            )
-                        }
-                        Slider(
-                            value = endTaperPercent.toFloat(),
-                            onValueChange = {
-                                val snapped = kotlin.math.round(it).coerceIn(0f, 100f) / 100f
-                                PanelPreferences.setPanelBottomAccentEndTaper(context, snapped)
-                            },
-                            valueRange = 0f..100f,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("panel_bottom_accent_end_taper_slider"),
                             colors = SliderDefaults.colors(
                                 thumbColor = MaterialTheme.colorScheme.primary,
                                 activeTrackColor = MaterialTheme.colorScheme.primary,

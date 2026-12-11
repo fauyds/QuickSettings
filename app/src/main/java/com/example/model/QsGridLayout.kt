@@ -33,3 +33,10 @@ enum class QsGridLayout(
         }
     }
 }
+
+data class TileGridSpan(
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1
+) {
+    val isSquareAspect: Boolean get() = colSpan == rowSpan
+}

@@ -187,6 +187,7 @@ object HiddenFeatureCatalog {
         // QS TWEAKS
         "qs_grid_density_card" to CardMeta("QS Grid Layout Density", CustomizeCategory.QS_TWEAKS, Icons.Default.GridView, FavoriteFeature.TWEAKS_GRID_LAYOUT.id),
         "enable_qqs_horizontal_scroll_card" to CardMeta("QQS Horizontal Scroll", CustomizeCategory.QS_TWEAKS, Icons.Default.SyncAlt, FavoriteFeature.TWEAKS_QQS_HORIZONTAL_SCROLL.id),
+        "experimental_advanced_edit_mode_card" to CardMeta("Advanced Edit Mode", CustomizeCategory.QS_TWEAKS, Icons.Default.AspectRatio, FavoriteFeature.TWEAKS_ADVANCED_EDIT_MODE.id),
         "qs_drag_handle_length_card" to CardMeta("Drag Handle Options", CustomizeCategory.QS_TWEAKS, Icons.Default.DragHandle, FavoriteFeature.TWEAKS_DRAG_HANDLE.id),
         "date_position_card" to CardMeta("Date Position in Header", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_DATE_POSITION.id),
         "edit_pencil_location_card" to CardMeta("Edit Pencil Icon Location", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.TWEAKS_EDIT_POSITION.id),

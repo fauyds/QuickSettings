@@ -127,9 +127,9 @@ enum class QsTweaksSubPage(
     QS(
         id = "tweaks_sub_qs",
         title = "QS",
-        subtitle = "Horizontal scroll, grid density & carrier",
+        subtitle = "Horizontal scroll, grid density, advanced editor & carrier",
         icon = Icons.Default.GridView,
-        itemCount = 3,
+        itemCount = 4,
         highlights = emptyList()
     ),
     OVERALL(

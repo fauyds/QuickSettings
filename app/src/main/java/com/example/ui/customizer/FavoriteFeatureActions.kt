@@ -1350,10 +1350,8 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             val accentThickness by PanelPreferences.panelBottomAccentThickness.collectAsState()
             val accentLength by PanelPreferences.panelBottomAccentLength.collectAsState()
             val accentSideExt by PanelPreferences.panelBottomAccentSideExt.collectAsState()
-            val accentEndTaper by PanelPreferences.panelBottomAccentEndTaper.collectAsState()
             val accentAlpha by PanelPreferences.panelBottomAccentAlpha.collectAsState()
             val lengthPercent = kotlin.math.round(accentLength * 100f).toInt().coerceIn(20, 100)
-            val endTaperPercent = kotlin.math.round(accentEndTaper * 100f).toInt().coerceIn(0, 100)
             val alphaPercent = kotlin.math.round(accentAlpha * 100f).toInt().coerceIn(10, 100)
             Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeatureSwitchRow(
@@ -1394,16 +1392,6 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     },
                     valueRange = 0.0f..32.0f,
                     sliderTestTag = "feature_panel_bottom_accent_side_ext_slider"
-                )
-                FeatureSliderBlock(
-                    label = "End Taper",
-                    valueText = "${endTaperPercent}%",
-                    value = endTaperPercent.toFloat(),
-                    onValueChange = {
-                        PanelPreferences.setPanelBottomAccentEndTaper(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
-                    },
-                    valueRange = 0f..100f,
-                    sliderTestTag = "feature_panel_bottom_accent_end_taper_slider"
                 )
                 FeatureSliderBlock(
                     label = "Line Opacity",
@@ -1878,6 +1866,17 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
                 onCheckedChange = { PanelPreferences.setEnableQqsHorizontalScroll(context, it) },
                 modifier = modifier,
                 switchTestTag = "feature_qqs_horizontal_scroll_switch"
+            )
+        }
+
+        FavoriteFeature.TWEAKS_ADVANCED_EDIT_MODE -> {
+            val advancedEdit by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+            FeatureSwitchRow(
+                label = "Advanced Edit Mode (Experimental)",
+                checked = advancedEdit,
+                onCheckedChange = { PanelPreferences.setExperimentalAdvancedEditMode(context, it) },
+                modifier = modifier,
+                switchTestTag = "feature_advanced_edit_mode_switch"
             )
         }
 
