@@ -37,7 +37,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -56,6 +55,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
@@ -280,6 +280,14 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             }
             return boundsHeightPx >= minShadeHeightPx
         }
+
+        internal const val CONTENT_EVENT_MIN_INTERVAL_MS = 45L
+
+        internal fun shouldProcessAccessibilityContentEvent(
+            nowMs: Long,
+            lastProcessedMs: Long,
+            minIntervalMs: Long = CONTENT_EVENT_MIN_INTERVAL_MS
+        ): Boolean = lastProcessedMs <= 0L || (nowMs - lastProcessedMs) >= minIntervalMs
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -638,6 +646,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
     private var lastHunEventTime = 0L
     private var lastDetectorCheckTime = 0L
     private var lastWindowsImmersiveCheckTime = 0L
+    private var lastContentEventProcessTimeMs = 0L
     @Volatile
     private var lastDispatchedTriggerImmersive: Boolean? = null
 
@@ -1008,8 +1017,14 @@ class QuickPanelAccessibilityService : AccessibilityService() {
 
         // Ignore high-frequency TYPE_WINDOW_CONTENT_CHANGED / third-party window churn (e.g. YouTube playback HUD, captions, scroll)
         // before doing any Binder IPC (event.source), string allocation, or background coroutine dispatch.
-        if (!isCandidateShadePkg) {
+        if (!isCandidateShadePkg || !isInterceptionEnabled || powerManager?.isInteractive == false) {
             return
+        }
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (!shouldProcessAccessibilityContentEvent(now, lastContentEventProcessTimeMs)) {
+                return
+            }
+            lastContentEventProcessTimeMs = now
         }
 
         val cls = event.className?.toString() ?: ""
@@ -1049,7 +1064,6 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         }
 
         // 1. PowerManager interactive check (Screen off / AOD)
-        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (powerManager?.isInteractive == false) {
             return
         }
@@ -1060,8 +1074,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                 display?.state
             } else {
                 @Suppress("DEPRECATION")
-                val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-                wm?.defaultDisplay?.state
+                windowManager?.defaultDisplay?.state
             }
         } catch (e: Exception) { null }
 
@@ -1073,8 +1086,8 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         }
 
         // 3. Keyguard & Immersive Check
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val isCurrentlyLocked = keyguardManager?.isKeyguardLocked == true || keyguardManager?.inKeyguardRestrictedInputMode() == true
+        val km = keyguardManager
+        val isCurrentlyLocked = km?.isKeyguardLocked == true || km?.inKeyguardRestrictedInputMode() == true
 
         // Filter out any keyguard, bouncer, or lockscreen events explicitly
         val isKeyguardNode = cls.contains("keyguard", ignoreCase = true) ||
@@ -2055,6 +2068,23 @@ class QuickPanelAccessibilityService : AccessibilityService() {
 
                     // Sync behind-window SurfaceFlinger blur radius (full-screen or scoped behind QS/QQS + carrier + notification cards)
                     LaunchedEffect(enableContainerBlur, blurOnlyBehindQsCard, containerBlurRadiusDp, crossWindowBlurSupported, targetBackdropAlpha, density, glassPerformanceMode) {
+                        if (!enableContainerBlur || !crossWindowBlurSupported) {
+                            val view = this@apply
+                            if (applyWindowBlurBehind(panelParams, 0) && view.isAttachedToWindow) {
+                                try {
+                                    windowManager?.updateViewLayout(view, panelParams)
+                                } catch (_: Exception) {
+                                }
+                            }
+                            qsBlurHost.updateAll(
+                                regions = emptyMap(),
+                                radiusPx = 0,
+                                offsetX = 0,
+                                offsetY = 0,
+                                notificationRegions = emptyList()
+                            )
+                            return@LaunchedEffect
+                        }
                         snapshotFlow {
                             val denom = targetBackdropAlpha.coerceAtLeast(0.01f)
                             val fraction = (backdropAlpha.value / denom).coerceIn(0f, 1f)
@@ -2312,14 +2342,11 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                     val alarmVol by nativeTileManager.alarmVolume.collectAsState()
                     val notifVol by nativeTileManager.notificationVolume.collectAsState()
 
-                    val allExtraRefractionRegions = remember(qsBlurRegions, notifBlurRegions) {
-                        val extraCardRegions = qsBlurRegions
-                            .filterKeys { it != "qs_card" }
-                            .values
-                            .filter { it.isValid }
-                        extraCardRegions + notifBlurRegions.filter { it.isValid }
-                    }
-                    val revealFraction = (backdropAlpha.value / targetBackdropAlpha.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+                    val trackBlurRegions = enableContainerBlur && (crossWindowBlurSupported || glassSupported)
+                    val renderRefractionBackdrop = glassSupported &&
+                        enableContainerBlur &&
+                        glassBackdropMode == GlassBackdropMode.LIQUID &&
+                        capturedBackdrop != null
 
                     // Stationary Full-Screen Container: Live Screen AGSL Refraction Backdrop + Dim Scrim + Interactive Panel
                     Box(
@@ -2331,29 +2358,44 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                                 onClick = { startDismiss() }
                             )
                     ) {
-                        LiveScreenRefractionBackdrop(
-                            screenBitmap = capturedBackdrop,
-                            enableBlur = enableContainerBlur,
-                            enableRefraction = glassSupported && glassBackdropMode == GlassBackdropMode.LIQUID,
-                            refractionSensitivity = glassRefractionSensitivity,
-                            refractionStyle = refractionStyle,
-                            refractionScale = glassRefractionScale,
-                            refractionDispersion = glassRefractionDispersion,
-                            refractionStyleParam = glassRefractionStyleParam,
-                            diamondCrossedCut = diamondCrossedCut,
-                            bevelSensitivity = glassBevelSensitivity,
-                            blurRadiusDp = containerBlurRadiusDp,
-                            transparency = qsTransparency,
-                            isDark = isDarkOverlay,
-                            revealAlpha = revealFraction,
-                            qsCardBounds = qsBlurRegions["qs_card"],
-                            extraBlurRegions = allExtraRefractionRegions,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        if (renderRefractionBackdrop) {
+                            val allExtraRefractionRegions = remember(qsBlurRegions, notifBlurRegions) {
+                                val extraCardRegions = qsBlurRegions
+                                    .filterKeys { it != "qs_card" }
+                                    .values
+                                    .filter { it.isValid }
+                                extraCardRegions + notifBlurRegions.filter { it.isValid }
+                            }
+                            val revealFraction = (backdropAlpha.value / targetBackdropAlpha.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+                            LiveScreenRefractionBackdrop(
+                                screenBitmap = capturedBackdrop,
+                                enableBlur = enableContainerBlur,
+                                enableRefraction = true,
+                                refractionSensitivity = glassRefractionSensitivity,
+                                refractionStyle = refractionStyle,
+                                refractionScale = glassRefractionScale,
+                                refractionDispersion = glassRefractionDispersion,
+                                refractionStyleParam = glassRefractionStyleParam,
+                                diamondCrossedCut = diamondCrossedCut,
+                                bevelSensitivity = glassBevelSensitivity,
+                                blurRadiusDp = containerBlurRadiusDp,
+                                transparency = qsTransparency,
+                                isDark = isDarkOverlay,
+                                revealAlpha = revealFraction,
+                                qsCardBounds = qsBlurRegions["qs_card"],
+                                extraBlurRegions = allExtraRefractionRegions,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black.copy(alpha = backdropAlpha.value))
+                                .drawBehind {
+                                    val alpha = backdropAlpha.value
+                                    if (alpha > 0f) {
+                                        drawRect(Color.Black.copy(alpha = alpha))
+                                    }
+                                }
                         )
                         // Animated Panel Content Container (Slides/springs on open and glide-up on close; panel & notifications stay freely movable)
                         Box(
@@ -2374,25 +2416,31 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                                 )
                         ) {
                             CompositionLocalProvider(
-                                LocalOnBlurRegionBoundsChanged provides { key, bounds ->
-                                    val next = if (bounds.isValid) {
-                                        if (qsBlurRegions[key] == bounds) qsBlurRegions else qsBlurRegions + (key to bounds)
-                                    } else {
-                                        if (key !in qsBlurRegions) qsBlurRegions else qsBlurRegions - key
+                                LocalOnBlurRegionBoundsChanged provides (if (trackBlurRegions) {
+                                    { key, bounds ->
+                                        val next = if (bounds.isValid) {
+                                            if (qsBlurRegions[key] == bounds) qsBlurRegions else qsBlurRegions + (key to bounds)
+                                        } else {
+                                            if (key !in qsBlurRegions) qsBlurRegions else qsBlurRegions - key
+                                        }
+                                        if (next !== qsBlurRegions) qsBlurRegions = next
                                     }
-                                    if (next !== qsBlurRegions) qsBlurRegions = next
-                                },
-                                LocalOnQsCardBoundsChanged provides { bounds ->
-                                    val next = if (bounds.isValid) {
-                                        if (qsBlurRegions["qs_card"] == bounds) qsBlurRegions else qsBlurRegions + ("qs_card" to bounds)
-                                    } else {
-                                        if ("qs_card" !in qsBlurRegions) qsBlurRegions else qsBlurRegions - "qs_card"
+                                } else null),
+                                LocalOnQsCardBoundsChanged provides (if (trackBlurRegions) {
+                                    { bounds ->
+                                        val next = if (bounds.isValid) {
+                                            if (qsBlurRegions["qs_card"] == bounds) qsBlurRegions else qsBlurRegions + ("qs_card" to bounds)
+                                        } else {
+                                            if ("qs_card" !in qsBlurRegions) qsBlurRegions else qsBlurRegions - "qs_card"
+                                        }
+                                        if (next !== qsBlurRegions) qsBlurRegions = next
                                     }
-                                    if (next !== qsBlurRegions) qsBlurRegions = next
-                                },
-                                LocalOnNotificationBlurRegionsChanged provides { regions ->
-                                    if (notifBlurRegions != regions) notifBlurRegions = regions
-                                }
+                                } else null),
+                                LocalOnNotificationBlurRegionsChanged provides (if (trackBlurRegions) {
+                                    { regions ->
+                                        if (notifBlurRegions != regions) notifBlurRegions = regions
+                                    }
+                                } else null)
                             ) {
                             QuickSettingsPanel(
                                 expansionStage = stage,

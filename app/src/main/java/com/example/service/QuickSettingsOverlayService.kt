@@ -32,7 +32,6 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -51,6 +50,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
@@ -556,6 +556,23 @@ class QuickSettingsOverlayService : Service() {
 
                     // Sync behind-window SurfaceFlinger blur radius (full-screen or scoped behind QS/QQS + carrier + notification cards)
                     LaunchedEffect(enableContainerBlur, blurOnlyBehindQsCard, containerBlurRadiusDp, crossWindowBlurSupported, targetBackdropAlpha, density, glassPerformanceMode) {
+                        if (!enableContainerBlur || !crossWindowBlurSupported) {
+                            val view = this@apply
+                            if (applyWindowBlurBehind(panelParams, 0) && view.isAttachedToWindow) {
+                                try {
+                                    windowManager?.updateViewLayout(view, panelParams)
+                                } catch (_: Exception) {
+                                }
+                            }
+                            qsBlurHost.updateAll(
+                                regions = emptyMap(),
+                                radiusPx = 0,
+                                offsetX = 0,
+                                offsetY = 0,
+                                notificationRegions = emptyList()
+                            )
+                            return@LaunchedEffect
+                        }
                         snapshotFlow {
                             val denom = targetBackdropAlpha.coerceAtLeast(0.01f)
                             val fraction = (backdropAlpha.value / denom).coerceIn(0f, 1f)
@@ -813,11 +830,18 @@ class QuickSettingsOverlayService : Service() {
                     val alarmVol by nativeTileManager.alarmVolume.collectAsState()
                     val notifVol by nativeTileManager.notificationVolume.collectAsState()
 
-                    // Stationary Full-Screen Dark Tinted Backdrop
+                    val trackBlurRegions = enableContainerBlur && crossWindowBlurSupported
+
+                    // Stationary Full-Screen Dark Tinted Backdrop (alpha read in draw phase to avoid frame-by-frame root recomposition)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = backdropAlpha.value))
+                            .drawBehind {
+                                val alpha = backdropAlpha.value
+                                if (alpha > 0f) {
+                                    drawRect(Color.Black.copy(alpha = alpha))
+                                }
+                            }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -843,25 +867,31 @@ class QuickSettingsOverlayService : Service() {
                                 )
                         ) {
                             CompositionLocalProvider(
-                                LocalOnBlurRegionBoundsChanged provides { key, bounds ->
-                                    val next = if (bounds.isValid) {
-                                        if (qsBlurRegions[key] == bounds) qsBlurRegions else qsBlurRegions + (key to bounds)
-                                    } else {
-                                        if (key !in qsBlurRegions) qsBlurRegions else qsBlurRegions - key
+                                LocalOnBlurRegionBoundsChanged provides (if (trackBlurRegions) {
+                                    { key, bounds ->
+                                        val next = if (bounds.isValid) {
+                                            if (qsBlurRegions[key] == bounds) qsBlurRegions else qsBlurRegions + (key to bounds)
+                                        } else {
+                                            if (key !in qsBlurRegions) qsBlurRegions else qsBlurRegions - key
+                                        }
+                                        if (next !== qsBlurRegions) qsBlurRegions = next
                                     }
-                                    if (next !== qsBlurRegions) qsBlurRegions = next
-                                },
-                                LocalOnQsCardBoundsChanged provides { bounds ->
-                                    val next = if (bounds.isValid) {
-                                        if (qsBlurRegions["qs_card"] == bounds) qsBlurRegions else qsBlurRegions + ("qs_card" to bounds)
-                                    } else {
-                                        if ("qs_card" !in qsBlurRegions) qsBlurRegions else qsBlurRegions - "qs_card"
+                                } else null),
+                                LocalOnQsCardBoundsChanged provides (if (trackBlurRegions) {
+                                    { bounds ->
+                                        val next = if (bounds.isValid) {
+                                            if (qsBlurRegions["qs_card"] == bounds) qsBlurRegions else qsBlurRegions + ("qs_card" to bounds)
+                                        } else {
+                                            if ("qs_card" !in qsBlurRegions) qsBlurRegions else qsBlurRegions - "qs_card"
+                                        }
+                                        if (next !== qsBlurRegions) qsBlurRegions = next
                                     }
-                                    if (next !== qsBlurRegions) qsBlurRegions = next
-                                },
-                                LocalOnNotificationBlurRegionsChanged provides { regions ->
-                                    if (notifBlurRegions != regions) notifBlurRegions = regions
-                                }
+                                } else null),
+                                LocalOnNotificationBlurRegionsChanged provides (if (trackBlurRegions) {
+                                    { regions ->
+                                        if (notifBlurRegions != regions) notifBlurRegions = regions
+                                    }
+                                } else null)
                             ) {
                             QuickSettingsPanel(
                                 expansionStage = stage,
