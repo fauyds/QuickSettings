@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import com.example.util.SafeLog
 import androidx.core.content.ContextCompat
 import com.example.model.PrivilegeMode
 import kotlinx.coroutines.CoroutineScope
@@ -610,7 +611,7 @@ class PrivilegeEngine(context: Context) {
 
         if (isRootGranted()) {
             val success = runRootCommand(command)
-            Log.i("PrivilegeEngine", "applyPrimeCoreAffinity via Root(enable=$enable, pid=$pid) -> success: $success")
+            SafeLog.i("PrivilegeEngine") { "applyPrimeCoreAffinity via Root(enable=$enable, pid=$pid) -> success: $success" }
             return success
         }
 
@@ -622,7 +623,7 @@ class PrivilegeEngine(context: Context) {
         }
 
         val (success, output) = executeShizukuShell(command)
-        Log.i("PrivilegeEngine", "applyPrimeCoreAffinity(enable=$enable, pid=$pid) -> success: $success (out: $output)")
+        SafeLog.i("PrivilegeEngine") { "applyPrimeCoreAffinity(enable=$enable, pid=$pid) -> success: $success (outLen=${output.length})" }
         return success
     }
 
@@ -670,7 +671,7 @@ class PrivilegeEngine(context: Context) {
                 else -> if (exitCode == 0) "Success (Exit code: 0)" else "Failed (Exit code: $exitCode)"
             }
             _lastExecutionLog.value = combined
-            Log.d("PrivilegeEngine", "Shizuku shell executed [exit: $exitCode]: $combined")
+            SafeLog.d("PrivilegeEngine") { "Shizuku shell executed [exit: $exitCode, outputChars=${combined.length}]" }
             Pair(exitCode == 0, combined)
         } catch (e: Exception) {
             val error = "Shizuku process runner failed: ${e.message}"
@@ -1040,7 +1041,7 @@ class PrivilegeEngine(context: Context) {
                     Shizuku.addRequestPermissionResultListener(sharedShizukuPermissionListener)
                     shizukuListenersRegistered = true
                 } catch (e: Exception) {
-                    Log.d("PrivilegeEngine", "Error registering Shizuku listeners: ${e.message}")
+                    SafeLog.d("PrivilegeEngine") { "Error registering Shizuku listeners: ${e.message}" }
                 }
             }
         }
@@ -1121,7 +1122,7 @@ class PrivilegeEngine(context: Context) {
                 if (proc != null && lastEndlessActivityMs > 0L) {
                     val idleTime = System.currentTimeMillis() - lastEndlessActivityMs
                     if (idleTime >= minIdleMs) {
-                        Log.d("PrivilegeEngine", "Trimming idle root session after ${idleTime}ms idle...")
+                        SafeLog.d("PrivilegeEngine") { "Trimming idle root session after ${idleTime}ms idle..." }
                         closePersistentRootSessionLocked(gracefulExit = true)
                     }
                 }

@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.service.quicksettings.TileService
 import android.util.Log
+import com.example.util.SafeLog
 import com.example.model.CommandExecutionMode
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
@@ -183,7 +184,7 @@ class ExternalTileScanner(context: Context) {
             try {
                 val mode = effectiveConfig.executionMode
                 if (mode == CommandExecutionMode.SHIZUKU || mode == CommandExecutionMode.ROOT) {
-                    Log.d("ExternalTileScanner", "Executing explicit direct shell dispatch for $componentStr (mode: $mode)")
+                    SafeLog.d("ExternalTileScanner") { "Executing explicit direct shell dispatch (mode: $mode)" }
 
                     // Command 1: am start-service -n $pkg/$cls
                     try {
