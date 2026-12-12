@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AppRuntimeInitializer.ensureInitialized(this)
+        com.example.system.QsAppWidgetHostManager.startListening(this)
         com.example.system.ComplicationDataHub.setAppForegroundActive(true)
         NativeTileManager.setAppForegroundActive(true)
         com.example.service.MediaSessionManagerHelper.ensureListening(this, CLIENT_TAG_MAIN)
@@ -157,6 +158,9 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         com.example.system.ComplicationDataHub.setAppForegroundActive(false)
         NativeTileManager.setAppForegroundActive(false)
+        if (QuickSettingsOverlayService.instance?.isPanelShowing != true) {
+            com.example.system.QsAppWidgetHostManager.stopListening()
+        }
     }
 
     override fun onDestroy() {

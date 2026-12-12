@@ -382,7 +382,8 @@ fun AdaptiveMediaPlayerCard(
     onSeek: (Float) -> Unit = {},
     onOutputDeviceClick: () -> Unit = {},
     onCloseClick: () -> Unit = {},
-    onCardClick: () -> Unit = {}
+    onCardClick: () -> Unit = {},
+    isTileMode: Boolean = false
 ) {
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
@@ -394,7 +395,11 @@ fun AdaptiveMediaPlayerCard(
     val panelGlobalCornerEnabled by PanelPreferences.panelGlobalCornerEnabled.collectAsState()
     val isClassicStyle = isAndroidOreoStyle
     val effectiveCorner = if (panelGlobalCornerEnabled) panelOuterCorner else panelInnerCorner
-    val effectiveCornerRadius = if (isClassicStyle) 0.dp else effectiveCorner.dp
+    val effectiveCornerRadius = when {
+        isClassicStyle -> 0.dp
+        isTileMode -> cornerRadius
+        else -> effectiveCorner.dp
+    }
     val cardShape = if (isClassicStyle) RoundedCornerShape(0.dp) else RoundedCornerShape(effectiveCornerRadius)
     val activeSessions = if (sessions.isNotEmpty()) sessions else listOf(mediaState)
     val coroutineScope = rememberCoroutineScope()
@@ -541,7 +546,7 @@ fun AdaptiveMediaPlayerCard(
             .then(shadowModifier)
     ) {
         val effectiveShape = if (isClassicStyle) RoundedCornerShape(0.dp) else cardShape
-        val effectiveCornerFloat = if (isClassicStyle) 0f else effectiveCorner.toFloat()
+        val effectiveCornerFloat = if (isClassicStyle) 0f else effectiveCornerRadius.value
         Surface(
             shape = effectiveShape,
             color = if (enableContainerBlur) Color.Transparent else cardColor,
@@ -549,12 +554,12 @@ fun AdaptiveMediaPlayerCard(
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (isTileMode) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .reportQsCardBlurBounds(
                     topCornerRadiusDp = effectiveCornerFloat,
                     bottomCornerRadiusDp = effectiveCornerFloat,
                     regionKey = "media_player_card",
-                    isVisible = enableContainerBlur
+                    isVisible = enableContainerBlur && !isTileMode
                 )
                 .panelTopRim(enabled = enablePanelTopRim, shape = effectiveShape)
                 .clip(effectiveShape)
@@ -591,14 +596,15 @@ fun AdaptiveMediaPlayerCard(
         ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (isTileMode) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .panelTopRimBackground(enabled = enablePanelTopRim)
                 .padding(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = if (isExpanded) 4.dp else 4.dp,
-                    bottom = if (isExpanded) 6.dp else 5.dp
-                )
+                    start = if (isTileMode) 10.dp else 12.dp,
+                    end = if (isTileMode) 10.dp else 12.dp,
+                    top = if (isTileMode) 4.dp else 4.dp,
+                    bottom = if (isTileMode) 4.dp else if (isExpanded) 6.dp else 5.dp
+                ),
+            verticalArrangement = if (isTileMode) Arrangement.SpaceBetween else Arrangement.Top
         ) {
             // 1. Top Header Row: Music Note + App Name & Output Switcher Pill & Close "X" Button
             Row(
@@ -609,26 +615,41 @@ fun AdaptiveMediaPlayerCard(
                 // App identity (Music note icon + MUSER)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (isTileMode) 4.dp else 5.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = "Music App",
                         tint = contentColor.copy(alpha = 0.9f),
-                        modifier = Modifier.size(if (isExpanded) 15.dp else 14.dp)
+                        modifier = Modifier.size(
+                            when {
+                                isTileMode -> 12.dp
+                                isExpanded -> 15.dp
+                                else -> 14.dp
+                            }
+                        )
                     )
                     Text(
                         text = currentHeaderState.appName.uppercase(),
-                        fontSize = if (isExpanded) 12.sp else 11.5.sp,
+                        fontSize = when {
+                            isTileMode -> 10.sp
+                            isExpanded -> 12.sp
+                            else -> 11.5.sp
+                        },
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        color = contentColor.copy(alpha = 0.9f)
+                        letterSpacing = 0.4.sp,
+                        color = contentColor.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = androidx.compose.ui.text.TextStyle(
+                            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                        )
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (isTileMode) 4.dp else 6.dp)
                 ) {
                     // Output Switcher Pill ("Phone speaker")
                     Surface(
@@ -639,23 +660,46 @@ fun AdaptiveMediaPlayerCard(
                     ) {
                         Row(
                             modifier = Modifier.padding(
-                                horizontal = if (isExpanded) 8.dp else 7.dp,
-                                vertical = if (isExpanded) 2.5.dp else 2.dp
+                                horizontal = when {
+                                    isTileMode -> 6.dp
+                                    isExpanded -> 8.dp
+                                    else -> 7.dp
+                                },
+                                vertical = when {
+                                    isTileMode -> 1.5.dp
+                                    isExpanded -> 2.5.dp
+                                    else -> 2.dp
+                                }
                             ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
                                 imageVector = if (currentHeaderState.isHeadphonesOrBluetooth) Icons.Outlined.Headphones else Icons.Outlined.PhoneAndroid,
                                 contentDescription = "Audio Output",
                                 tint = contentColor.copy(alpha = 0.9f),
-                                modifier = Modifier.size(if (isExpanded) 12.dp else 11.dp)
+                                modifier = Modifier.size(
+                                    when {
+                                        isTileMode -> 10.dp
+                                        isExpanded -> 12.dp
+                                        else -> 11.dp
+                                    }
+                                )
                             )
                             Text(
                                 text = currentHeaderState.outputDevice,
-                                fontSize = if (isExpanded) 11.sp else 10.5.sp,
+                                fontSize = when {
+                                    isTileMode -> 9.5.sp
+                                    isExpanded -> 11.sp
+                                    else -> 10.5.sp
+                                },
                                 fontWeight = FontWeight.Normal,
-                                color = contentColor.copy(alpha = 0.9f)
+                                color = contentColor.copy(alpha = 0.9f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                                )
                             )
                         }
                     }
@@ -664,20 +708,22 @@ fun AdaptiveMediaPlayerCard(
                     IconButton(
                         onClick = onCloseClick,
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(if (isTileMode) 20.dp else 24.dp)
                             .testTag("media_close_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close Media Card",
                             tint = contentColor.copy(alpha = 0.9f),
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(if (isTileMode) 13.dp else 16.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (isExpanded) 1.dp else 2.dp))
+            if (!isTileMode) {
+                Spacer(modifier = Modifier.height(if (isExpanded) 1.dp else 2.dp))
+            }
 
             // 2. Horizontal Pager with horizontal drag capture & smooth snapping
             HorizontalPager(
@@ -779,17 +825,20 @@ fun AdaptiveMediaPlayerCard(
                         }
                     }
                 } else {
-                    // EXPANDED / FULL QS MODE
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    // EXPANDED / FULL QS MODE (supports compact tile sizing when isTileMode = true)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(if (isTileMode) 1.dp else 0.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (isTileMode) 8.dp else 10.dp)
                         ) {
                             AlbumArtworkView(
                                 mediaState = cardMedia,
-                                size = 52.dp,
-                                cornerRadius = 10.dp
+                                size = if (isTileMode) 36.dp else 52.dp,
+                                cornerRadius = if (isTileMode) 8.dp else 10.dp
                             )
 
                             Column(
@@ -798,24 +847,30 @@ fun AdaptiveMediaPlayerCard(
                             ) {
                                 Text(
                                     text = cardMedia.title,
-                                    fontSize = 15.5.sp,
+                                    fontSize = if (isTileMode) 13.sp else 15.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = contentColor,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                                    )
                                 )
-                                Spacer(modifier = Modifier.height(1.dp))
+                                Spacer(modifier = Modifier.height(if (isTileMode) 2.dp else 1.dp))
                                 Text(
                                     text = cardMedia.artist,
-                                    fontSize = 12.5.sp,
+                                    fontSize = if (isTileMode) 10.5.sp else 12.5.sp,
                                     color = contentColor.copy(alpha = 0.65f),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                                    )
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(if (isTileMode) 2.dp else 6.dp))
 
                         var isDraggingCardSlider by remember { mutableStateOf(false) }
                         var cardLocalProgress by remember { mutableFloatStateOf(cardMedia.progress) }
@@ -846,6 +901,7 @@ fun AdaptiveMediaPlayerCard(
                             thumbColor = accentColor,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(if (isTileMode) Modifier.height(22.dp) else Modifier)
                                 .testTag("media_progress_slider")
                         )
 
@@ -857,19 +913,33 @@ fun AdaptiveMediaPlayerCard(
                         ) {
                             Text(
                                 text = cardMedia.formattedCurrentTime,
-                                fontSize = 11.sp,
+                                fontSize = if (isTileMode) 9.5.sp else 11.sp,
                                 fontWeight = FontWeight.Normal,
-                                color = contentColor.copy(alpha = 0.75f)
+                                color = contentColor.copy(alpha = 0.75f),
+                                style = androidx.compose.ui.text.TextStyle(
+                                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                                )
                             )
                             Text(
                                 text = cardMedia.formattedTotalTime,
-                                fontSize = 11.sp,
+                                fontSize = if (isTileMode) 9.5.sp else 11.sp,
                                 fontWeight = FontWeight.Normal,
-                                color = contentColor.copy(alpha = 0.75f)
+                                color = contentColor.copy(alpha = 0.75f),
+                                style = androidx.compose.ui.text.TextStyle(
+                                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                                )
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(2.dp))
+                        if (!isTileMode) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+
+                        val ctrlBtnSize = if (isTileMode) 28.dp else 34.dp
+                        val playBtnSize = if (isTileMode) 30.dp else 38.dp
+                        val skipIconSize = if (isTileMode) 18.dp else 22.dp
+                        val playIconSize = if (isTileMode) 22.dp else 28.dp
+                        val secondaryIconSize = if (isTileMode) 16.dp else 19.dp
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -881,14 +951,14 @@ fun AdaptiveMediaPlayerCard(
                                 IconButton(
                                     onClick = onShuffleClick,
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(ctrlBtnSize)
                                         .testTag("media_control_shuffle")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Shuffle,
                                         contentDescription = "Shuffle",
                                         tint = if (isShuffleActive) accentColor else contentColor.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(19.dp)
+                                        modifier = Modifier.size(secondaryIconSize)
                                     )
                                 }
                             }
@@ -896,42 +966,42 @@ fun AdaptiveMediaPlayerCard(
                             IconButton(
                                 onClick = onPreviousClick,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(ctrlBtnSize)
                                     .testTag("media_control_previous")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipPrevious,
                                     contentDescription = "Previous Track",
                                     tint = contentColor.copy(alpha = 0.9f),
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(skipIconSize)
                                 )
                             }
 
                             IconButton(
                                 onClick = onPlayPauseClick,
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(playBtnSize)
                                     .testTag("media_control_play_pause")
                             ) {
                                 Icon(
                                     imageVector = if (cardMedia.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = if (cardMedia.isPlaying) "Pause" else "Play",
                                     tint = playPauseColor,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(playIconSize)
                                 )
                             }
 
                             IconButton(
                                 onClick = onNextClick,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(ctrlBtnSize)
                                     .testTag("media_control_next")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipNext,
                                     contentDescription = "Next Track",
                                     tint = contentColor.copy(alpha = 0.9f),
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(skipIconSize)
                                 )
                             }
 
@@ -941,14 +1011,14 @@ fun AdaptiveMediaPlayerCard(
                                 IconButton(
                                     onClick = onRepeatClick,
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(ctrlBtnSize)
                                         .testTag("media_control_repeat")
                                 ) {
                                     Icon(
                                         imageVector = if (isRepeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
                                         contentDescription = "Repeat",
                                         tint = if (isRepeatActive) accentColor else contentColor.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(19.dp)
+                                        modifier = Modifier.size(secondaryIconSize)
                                     )
                                 }
                             }
@@ -957,7 +1027,7 @@ fun AdaptiveMediaPlayerCard(
                                 IconButton(
                                     onClick = onFavoriteClick,
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(ctrlBtnSize)
                                         .testTag("media_control_favorite")
                                 ) {
                                     Icon(
@@ -966,7 +1036,7 @@ fun AdaptiveMediaPlayerCard(
                                         ),
                                         contentDescription = if (cardMedia.isFavorite) "Liked" else "Like",
                                         tint = if (cardMedia.isFavorite) accentColor else contentColor.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(if (isTileMode) 16.dp else 20.dp)
                                     )
                                 }
                             }
@@ -977,26 +1047,27 @@ fun AdaptiveMediaPlayerCard(
 
             // 3. Repositioned Session Indicator Dots to Bottom Layout (Below controls)
             if (activeSessions.size > 1) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(if (isTileMode) 2.dp else 6.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 2.dp),
+                        .padding(bottom = if (isTileMode) 0.dp else 2.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isTileMode) 4.dp else 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         activeSessions.forEachIndexed { idx, _ ->
                             val isSelected = idx == pagerState.currentPage
-                            val chipWidth = if (isSelected) 18.dp else 6.dp
+                            val dotHeight = if (isTileMode) 4.dp else 6.dp
+                            val chipWidth = if (isSelected) (if (isTileMode) 14.dp else 18.dp) else dotHeight
                             val chipColor = if (isSelected) accentColor else contentColor.copy(alpha = 0.35f)
 
                             Box(
                                 modifier = Modifier
-                                    .height(6.dp)
+                                    .height(dotHeight)
                                     .width(chipWidth)
                                     .clip(CircleShape)
                                     .background(chipColor)

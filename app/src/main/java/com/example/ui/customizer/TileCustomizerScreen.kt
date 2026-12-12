@@ -1,6 +1,9 @@
 package com.example.ui.customizer
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.material.icons.filled.GridView
+import com.example.model.icon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,13 +28,17 @@ import com.example.ui.theme.SegmentedButtonShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -103,10 +111,22 @@ fun TileCustomizerScreen(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    val activeTiles = remember(tiles) { tiles.filter { it.isVisible } }
-    val availableTiles = remember(tiles) { tiles.filter { !it.isVisible } }
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+    val activeTiles = remember(tiles, experimentalAdvancedEditMode) {
+        tiles.filter {
+            it.isVisible && (experimentalAdvancedEditMode || (it.category != TileCategory.WIDGET && !com.example.ui.overlay.isAppWidgetTileId(it.id)))
+        }
+    }
+    val availableTiles = remember(tiles, experimentalAdvancedEditMode) {
+        tiles.filter {
+            !it.isVisible && (experimentalAdvancedEditMode || (it.category != TileCategory.WIDGET && !com.example.ui.overlay.isAppWidgetTileId(it.id)))
+        }
+    }
     val availableQsTiles = remember(availableTiles) { availableTiles.filter { !it.isComplicationTile } }
     val availableComplications = remember(availableTiles) { availableTiles.filter { it.isComplicationTile } }
+    val expandedCategories = remember { mutableStateMapOf<String, Boolean>() }
+    val isCatExpanded: (String) -> Boolean = { key -> expandedCategories.getOrDefault(key, true) }
+    val toggleCatExpanded: (String) -> Unit = { key -> expandedCategories[key] = !isCatExpanded(key) }
     val editorContext = androidx.compose.ui.platform.LocalContext.current
     val enableQqsComplicationsRow by PanelPreferences.enableQqsComplicationsRow.collectAsState()
     val qqs2x1ComplicationIds by PanelPreferences.qqs2x1ComplicationIds.collectAsState()
@@ -738,62 +758,94 @@ fun TileCustomizerScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val isActiveExp = isCatExpanded("active_tiles")
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { toggleCatExpanded("active_tiles") }
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "ACTIVE (${activeTiles.size})",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary
-                    )
-                    Text(
-                        text = if (isKitKat) "Tiles displayed in Quick Settings" else if (isMarshmallow) "Top tiles appear in header" else "Top $qqsTileCount in QQS",
-                        fontSize = 11.sp,
-                        color = if (isKitKat) (if (isDark) Color(0xFF888888) else Color(0xFF666666)) else if (isMarshmallow) (if (isDark) Color(0xFF90A4AE) else Color(0xFF78909C)) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.GridView,
+                            contentDescription = null,
+                            tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "ACTIVE (${activeTiles.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (isKitKat) "Displayed in QS" else if (isMarshmallow) "Top tiles in header" else "Top $qqsTileCount in QQS",
+                            fontSize = 11.sp,
+                            color = if (isKitKat) (if (isDark) Color(0xFF888888) else Color(0xFF666666)) else if (isMarshmallow) (if (isDark) Color(0xFF90A4AE) else Color(0xFF78909C)) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Icon(
+                            imageVector = if (isActiveExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isActiveExp) "Collapse Active" else "Expand Active",
+                            tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
-                if (activeTiles.isEmpty()) {
-                    Text("No active tiles. Add from below.", color = Color.Gray, fontSize = 12.sp)
-                } else {
-                    activeTiles.forEachIndexed { index, tile ->
-                        val globalFrom = tiles.indexOfFirst { it.id == tile.id }
-                        val show2x1Toggle = enableQqsComplicationsRow && !isKitKat && !isMarshmallow && tile.isComplicationTile
-                        ActiveTileReorderItem(
-                            index = index,
-                            tile = tile,
-                            isFirst = index == 0,
-                            isLast = index == activeTiles.lastIndex,
-                            isKitKat = isKitKat,
-                            isMarshmallow = isMarshmallow,
-                            isIn2x1Row = if (show2x1Toggle) qqs2x1ComplicationIds.contains(tile.id) else null,
-                            onToggle2x1Row = if (show2x1Toggle) {
-                                { PanelPreferences.toggleQqs2x1ComplicationId(editorContext, tile.id) }
-                            } else null,
-                            onMoveUp = {
-                                if (index > 0 && globalFrom != -1) {
-                                    val prevGlobal = tiles.indexOfFirst { it.id == activeTiles[index - 1].id }
-                                    if (prevGlobal != -1) onMoveTile(globalFrom, prevGlobal)
-                                }
-                            },
-                            onMoveDown = {
-                                if (index < activeTiles.lastIndex && globalFrom != -1) {
-                                    val nextGlobal = tiles.indexOfFirst { it.id == activeTiles[index + 1].id }
-                                    if (nextGlobal != -1) onMoveTile(globalFrom, nextGlobal)
-                                }
-                            },
-                            onRemove = { onToggleVisibility(tile.id, true) }
-                        )
+                AnimatedVisibility(visible = isActiveExp) {
+                    if (activeTiles.isEmpty()) {
+                        Text("No active tiles. Add from below.", color = Color.Gray, fontSize = 12.sp)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            activeTiles.forEachIndexed { index, tile ->
+                                val globalFrom = tiles.indexOfFirst { it.id == tile.id }
+                                val show2x1Toggle = enableQqsComplicationsRow && !isKitKat && !isMarshmallow && tile.isComplicationTile
+                                ActiveTileReorderItem(
+                                    index = index,
+                                    tile = tile,
+                                    isFirst = index == 0,
+                                    isLast = index == activeTiles.lastIndex,
+                                    isKitKat = isKitKat,
+                                    isMarshmallow = isMarshmallow,
+                                    isIn2x1Row = if (show2x1Toggle) qqs2x1ComplicationIds.contains(tile.id) else null,
+                                    onToggle2x1Row = if (show2x1Toggle) {
+                                        { PanelPreferences.toggleQqs2x1ComplicationId(editorContext, tile.id) }
+                                    } else null,
+                                    onMoveUp = {
+                                        if (index > 0 && globalFrom != -1) {
+                                            val prevGlobal = tiles.indexOfFirst { it.id == activeTiles[index - 1].id }
+                                            if (prevGlobal != -1) onMoveTile(globalFrom, prevGlobal)
+                                        }
+                                    },
+                                    onMoveDown = {
+                                        if (index < activeTiles.lastIndex && globalFrom != -1) {
+                                            val nextGlobal = tiles.indexOfFirst { it.id == activeTiles[index + 1].id }
+                                            if (nextGlobal != -1) onMoveTile(globalFrom, nextGlobal)
+                                        }
+                                    },
+                                    onRemove = { onToggleVisibility(tile.id, true) }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // BOTTOM CARD: AVAILABLE QS TILES & COMPLICATIONS
+        // BOTTOM CARD: AVAILABLE QS TILES, COMPLICATIONS & APP WIDGETS
         SettingsCard(
             shape = bottomCardShape,
             canPin = false,
@@ -806,59 +858,301 @@ fun TileCustomizerScreen(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "AVAILABLE QS TILES (${availableQsTiles.size})",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
-                )
+                val availableAppWidgets = remember(availableQsTiles) {
+                    availableQsTiles.filter {
+                        it.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(it.id)
+                    }
+                }
+                val pureAvailableQsTiles = remember(availableQsTiles) {
+                    availableQsTiles.filterNot {
+                        it.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(it.id)
+                    }
+                }
 
-                if (availableQsTiles.isEmpty()) {
+                if (experimentalAdvancedEditMode) {
+                    val isWidgetsExp = isCatExpanded("app_widgets")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { toggleCatExpanded("app_widgets") }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Widgets,
+                                contentDescription = null,
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "APP WIDGETS (${availableAppWidgets.size})",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                                color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ExpressiveSurfaceButton(
+                                onClick = {
+                                    com.example.ui.overlay.AppWidgetPickerActivity.start(editorContext)
+                                },
+                                restingCorner = 50.dp,
+                                pressedCorner = 12.dp,
+                                color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                modifier = Modifier.testTag("customizer_add_app_widget_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Widgets,
+                                        contentDescription = null,
+                                        tint = if (isKitKat || isMarshmallow) Color.White else MonetOnPrimary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = if (isKitKat) "ADD WIDGET" else "Add App Widget",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isKitKat || isMarshmallow) Color.White else MonetOnPrimary
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = if (isWidgetsExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isWidgetsExp) "Collapse App Widgets" else "Expand App Widgets",
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = isWidgetsExp) {
+                        if (availableAppWidgets.isEmpty()) {
+                            Text(
+                                text = "Tap Add App Widget to embed widgets from installed apps into Quick Settings.",
+                                color = if (isKitKat) (if (isDark) Color(0xFFAAAAAA) else Color(0xFF555555)) else if (isMarshmallow) (if (isDark) Color(0xFFB0BEC5) else Color(0xFF546E7A)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                availableAppWidgets.forEach { tile ->
+                                    HiddenTileItem(
+                                        tile = tile,
+                                        isKitKat = isKitKat,
+                                        isMarshmallow = isMarshmallow,
+                                        onAdd = { onToggleVisibility(tile.id, false) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val standardCategories = listOf(
+                    TileCategory.CONNECTIVITY,
+                    TileCategory.HARDWARE,
+                    TileCategory.AUDIO_DISPLAY,
+                    TileCategory.SYSTEM,
+                    TileCategory.THIRD_PARTY
+                )
+                val categorizedTiles = remember(pureAvailableQsTiles) {
+                    standardCategories.mapNotNull { cat ->
+                        val inCat = pureAvailableQsTiles.filter { it.category == cat }
+                        if (inCat.isNotEmpty()) cat to inCat else null
+                    }
+                }
+                val otherTiles = remember(pureAvailableQsTiles) {
+                    pureAvailableQsTiles.filter { it.category !in standardCategories }
+                }
+
+                if (pureAvailableQsTiles.isEmpty()) {
                     Text(
                         text = "All QS tiles are currently added to your Quick Settings panel.",
                         color = if (isKitKat) (if (isDark) Color(0xFFAAAAAA) else Color(0xFF555555)) else if (isMarshmallow) (if (isDark) Color(0xFFB0BEC5) else Color(0xFF546E7A)) else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 } else {
-                    availableQsTiles.forEach { tile ->
-                        HiddenTileItem(
-                            tile = tile,
-                            isKitKat = isKitKat,
-                            isMarshmallow = isMarshmallow,
-                            onAdd = { onToggleVisibility(tile.id, false) }
-                        )
+                    categorizedTiles.forEach { (cat, tilesInCat) ->
+                        val isCatExp = isCatExpanded(cat.name)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { toggleCatExpanded(cat.name) }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Icon(
+                                    imageVector = cat.icon,
+                                    contentDescription = null,
+                                    tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "${cat.title.uppercase()} (${tilesInCat.size})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp,
+                                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isCatExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isCatExp) "Collapse ${cat.title}" else "Expand ${cat.title}",
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(visible = isCatExp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                tilesInCat.forEach { tile ->
+                                    HiddenTileItem(
+                                        tile = tile,
+                                        isKitKat = isKitKat,
+                                        isMarshmallow = isMarshmallow,
+                                        onAdd = { onToggleVisibility(tile.id, false) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (otherTiles.isNotEmpty()) {
+                        val isOtherExp = isCatExpanded("other_tiles")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { toggleCatExpanded("other_tiles") }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Apps,
+                                    contentDescription = null,
+                                    tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "OTHER TILES (${otherTiles.size})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp,
+                                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isOtherExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isOtherExp) "Collapse Other Tiles" else "Expand Other Tiles",
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(visible = isOtherExp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                otherTiles.forEach { tile ->
+                                    HiddenTileItem(
+                                        tile = tile,
+                                        isKitKat = isKitKat,
+                                        isMarshmallow = isMarshmallow,
+                                        onAdd = { onToggleVisibility(tile.id, false) }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                Text(
-                    text = "COMPLICATIONS (${availableComplications.size})",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-
-                if (availableComplications.isEmpty()) {
-                    Text(
-                        text = "All complications are currently added to your Quick Settings panel.",
-                        color = if (isKitKat) (if (isDark) Color(0xFFAAAAAA) else Color(0xFF555555)) else if (isMarshmallow) (if (isDark) Color(0xFFB0BEC5) else Color(0xFF546E7A)) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp
-                    )
-                } else {
-                    availableComplications.forEach { tile ->
-                        val show2x1Toggle = enableQqsComplicationsRow && !isKitKat && !isMarshmallow
-                        HiddenTileItem(
-                            tile = tile,
-                            isKitKat = isKitKat,
-                            isMarshmallow = isMarshmallow,
-                            isIn2x1Row = if (show2x1Toggle) qqs2x1ComplicationIds.contains(tile.id) else null,
-                            onToggle2x1Row = if (show2x1Toggle) {
-                                { PanelPreferences.toggleQqs2x1ComplicationId(editorContext, tile.id) }
-                            } else null,
-                            onAdd = { onToggleVisibility(tile.id, false) }
+                val isCompExp = isCatExpanded("complications")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { toggleCatExpanded("complications") }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Text(
+                            text = "COMPLICATIONS (${availableComplications.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isCompExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (isCompExp) "Collapse Complications" else "Expand Complications",
+                        tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = isCompExp) {
+                    if (availableComplications.isEmpty()) {
+                        Text(
+                            text = "All complications are currently added to your Quick Settings panel.",
+                            color = if (isKitKat) (if (isDark) Color(0xFFAAAAAA) else Color(0xFF555555)) else if (isMarshmallow) (if (isDark) Color(0xFFB0BEC5) else Color(0xFF546E7A)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            availableComplications.forEach { tile ->
+                                val show2x1Toggle = enableQqsComplicationsRow && !isKitKat && !isMarshmallow
+                                HiddenTileItem(
+                                    tile = tile,
+                                    isKitKat = isKitKat,
+                                    isMarshmallow = isMarshmallow,
+                                    isIn2x1Row = if (show2x1Toggle) qqs2x1ComplicationIds.contains(tile.id) else null,
+                                    onToggle2x1Row = if (show2x1Toggle) {
+                                        { PanelPreferences.toggleQqs2x1ComplicationId(editorContext, tile.id) }
+                                    } else null,
+                                    onAdd = { onToggleVisibility(tile.id, false) }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1279,6 +1573,25 @@ fun ActiveTileReorderItem(
                 )
             }
 
+            // Permanent delete button for App Widgets
+            val widgetIdActive = com.example.ui.overlay.extractAppWidgetId(tile.id)
+            if (widgetIdActive != null) {
+                val activeCtx = androidx.compose.ui.platform.LocalContext.current
+                ExpressiveIconButton(
+                    onClick = {
+                        com.example.system.QsAppWidgetHostManager.deleteWidgetTile(activeCtx, widgetIdActive)
+                    },
+                    modifier = Modifier.size(32.dp).testTag("delete_widget_${tile.id}")
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete App Widget",
+                        tint = removeTint,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+
             // Remove to available
             ExpressiveIconButton(
                 onClick = onRemove,
@@ -1437,6 +1750,24 @@ fun HiddenTileItem(
                         color = if (isIn2x1Row) MaterialTheme.colorScheme.onPrimary else addBtnTint,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            val widgetIdHidden = com.example.ui.overlay.extractAppWidgetId(tile.id)
+            if (widgetIdHidden != null) {
+                val hiddenCtx = androidx.compose.ui.platform.LocalContext.current
+                ExpressiveIconButton(
+                    onClick = {
+                        com.example.system.QsAppWidgetHostManager.deleteWidgetTile(hiddenCtx, widgetIdHidden)
+                    },
+                    modifier = Modifier.size(30.dp).testTag("delete_hidden_widget_${tile.id}")
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete App Widget",
+                        tint = Color(0xFFFF6B6B),
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

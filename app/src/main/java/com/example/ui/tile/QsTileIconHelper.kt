@@ -30,7 +30,13 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.AvTimer
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -83,9 +89,22 @@ object QsTileIconHelper {
             "comp_storage" -> Icons.Default.Storage
             "comp_brightness" -> Icons.Default.BrightnessMedium
             "comp_volume" -> Icons.Default.VolumeUp
+            "comp_bt_battery" -> Icons.Default.Bluetooth
+            "comp_cpu" -> Icons.Default.Memory
+            "comp_ram" -> Icons.Default.Storage
+            "comp_net_speed" -> Icons.Default.Speed
+            "comp_timer" -> Icons.Default.Timer
+            "comp_countdown" -> Icons.Default.Event
+            "comp_download" -> Icons.Default.Download
+            "comp_stopwatch" -> Icons.Default.AvTimer
+            "comp_signal" -> Icons.Default.SignalCellularAlt
             else -> {
-                val config = com.example.data.TileCommandRepository.getConfig(tile.id)
-                if (config.iconName.isNotBlank()) GoogleIconLibrary.findIconByName(config.iconName) else Icons.Default.Settings
+                if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
+                    Icons.Default.Widgets
+                } else {
+                    val config = com.example.data.TileCommandRepository.getConfig(tile.id)
+                    if (config.iconName.isNotBlank()) GoogleIconLibrary.findIconByName(config.iconName) else Icons.Default.Settings
+                }
             }
         }
     }

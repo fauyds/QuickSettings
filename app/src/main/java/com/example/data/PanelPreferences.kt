@@ -3,8 +3,16 @@ package com.example.data
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import com.example.model.BrightnessTileSliderStyle
+import com.example.model.LargeTileCustomStyle
+import com.example.model.LargeTileStylePreset
 import com.example.model.QsGridLayout
 import com.example.model.TileGridSpan
+import com.example.model.Media4x1Config
+import com.example.model.TileIconBgStyle
+import com.example.model.TileInsideIconPosition
+import com.example.model.TileInsideLabelPosition
+import com.example.model.Volume2x2Variant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -877,6 +885,44 @@ object PanelPreferences {
     private const val KEY_ENABLE_QQS_HORIZONTAL_SCROLL = "enable_qqs_horizontal_scroll"
     private const val KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE = "experimental_advanced_edit_mode"
     private const val KEY_TILE_CELL_SPANS = "tile_cell_spans"
+    private const val KEY_LARGE_TILE_STYLES = "large_tile_styles"
+    private const val KEY_GLOBAL_TILE_STYLE = "global_tile_style"
+    private const val KEY_TILE_CUSTOM_SHAPES = "tile_custom_shapes"
+    private const val KEY_REPLACE_XML_WITH_ROUNDED_SHAPE = "replace_xml_with_rounded_shape"
+    private const val KEY_GLOBAL_TILE_ACTIVE_CORNER_DP = "global_tile_active_corner_dp"
+    private const val KEY_GLOBAL_TILE_INACTIVE_CORNER_DP = "global_tile_inactive_corner_dp"
+    private const val KEY_TILE_CORNER_STYLES = "tile_corner_styles"
+    private const val KEY_TILE_INSIDE_STYLES = "tile_inside_styles"
+    private const val KEY_TILE_INSIDE_ICON_POSITION = "tile_inside_icon_position"
+    private const val KEY_TILE_ICON_BG_ENABLED = "tile_icon_bg_enabled"
+    private const val KEY_TILE_ICON_BG_USE_ROUNDED = "tile_icon_bg_use_rounded"
+    private const val KEY_TILE_ICON_BG_CORNER_DP = "tile_icon_bg_corner_dp"
+    private const val KEY_TILE_ICON_BG_SHAPE_ID = "tile_icon_bg_shape_id"
+    private const val KEY_TILE_ICON_BG_STYLE = "tile_icon_bg_style"
+    private const val KEY_TILE_LABELS_INSIDE = "tile_labels_inside"
+    private const val KEY_TILE_INSIDE_LABEL_POSITION = "tile_inside_label_position"
+    private const val KEY_TILE_INSIDE_ICON_SIZE_DP = "tile_inside_icon_size_dp"
+    private const val KEY_TILE_INSIDE_LABEL_SIZE_SP = "tile_inside_label_size_sp"
+    private const val KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP = "tile_inside_icon_offset_padding_dp"
+    private const val KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP = "tile_inside_label_offset_padding_dp"
+    private const val KEY_ADVANCED_TILE_SPACING_DP = "advanced_tile_spacing_dp"
+    private const val KEY_ADVANCED_TILE_HEIGHT_DP = "advanced_tile_height_dp"
+    private const val KEY_APP_WIDGET_REMOVE_BACKGROUND = "app_widget_remove_background"
+    const val DEFAULT_ADVANCED_TILE_SPACING_DP = 9.0f
+    const val MIN_ADVANCED_TILE_SPACING_DP = 0.0f
+    const val MAX_ADVANCED_TILE_SPACING_DP = 24.0f
+    const val AUTO_ADVANCED_TILE_HEIGHT_DP = 0.0f
+    const val MIN_ADVANCED_TILE_HEIGHT_DP = 56.0f
+    const val MAX_ADVANCED_TILE_HEIGHT_DP = 148.0f
+    private const val KEY_BRIGHTNESS_TILE_SLIDER_STYLE = "brightness_tile_slider_style"
+    private const val KEY_VOLUME_TILE_SLIDER_STYLE = "volume_tile_slider_style"
+    private const val KEY_VOLUME_2X2_VARIANT = "volume_2x2_variant"
+    private const val KEY_MEDIA_4X1_HIDE_ARTWORK = "media_4x1_hide_artwork"
+    private const val KEY_MEDIA_4X1_SHOW_PREV = "media_4x1_show_prev"
+    private const val KEY_MEDIA_4X1_SHOW_PLAY_PAUSE = "media_4x1_show_play_pause"
+    private const val KEY_MEDIA_4X1_SHOW_NEXT = "media_4x1_show_next"
+    private const val KEY_BATTERY_COMPLICATION_CORNER_DP = "battery_complication_corner_dp"
+    const val DEFAULT_BATTERY_COMPLICATION_CORNER_DP = 8f
     private const val KEY_ENABLE_QQS_COMPLICATIONS_ROW = "enable_qqs_complications_row"
     private const val KEY_QQS_2X1_COMPLICATION_IDS = "qqs_2x1_complication_ids"
     private const val KEY_QQS_2X1_HORIZONTAL_LINE = "qqs_2x1_horizontal_line"
@@ -2930,6 +2976,335 @@ object PanelPreferences {
         return obj.toString()
     }
 
+    private val _largeTileStyles = MutableStateFlow<Map<String, LargeTileCustomStyle>>(emptyMap())
+    val largeTileStyles: StateFlow<Map<String, LargeTileCustomStyle>> = _largeTileStyles.asStateFlow()
+
+    private val _globalTileStyle = MutableStateFlow(LargeTileCustomStyle())
+    val globalTileStyle: StateFlow<LargeTileCustomStyle> = _globalTileStyle.asStateFlow()
+
+    private val _tileCustomShapes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val tileCustomShapes: StateFlow<Map<String, String>> = _tileCustomShapes.asStateFlow()
+
+    private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {
+        if (raw.isNullOrBlank()) return LargeTileCustomStyle()
+        return try {
+            val entry = org.json.JSONObject(raw)
+            val preset = LargeTileStylePreset.fromId(entry.optString("p", "default"))
+            val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
+            val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
+            val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
+            LargeTileCustomStyle(
+                preset = preset,
+                customAccentArgb = accent,
+                topRimOverride = rim,
+                removeBackground = noBg
+            )
+        } catch (_: Exception) {
+            LargeTileCustomStyle()
+        }
+    }
+
+    private fun serializeSingleLargeTileStyleJson(style: LargeTileCustomStyle): String {
+        if (style.isDefault) return "{}"
+        return org.json.JSONObject().apply {
+            put("p", style.preset.id)
+            if (style.customAccentArgb != null) put("a", style.customAccentArgb)
+            if (style.topRimOverride != null) put("r", style.topRimOverride)
+            if (style.removeBackground != null) put("nb", style.removeBackground)
+        }.toString()
+    }
+
+    private fun parseLargeTileStylesJson(raw: String?): Map<String, LargeTileCustomStyle> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, LargeTileCustomStyle>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val tileId = keys.next()
+                val entry = obj.optJSONObject(tileId) ?: continue
+                val preset = LargeTileStylePreset.fromId(entry.optString("p", "default"))
+                val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
+                val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
+                val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
+                val style = LargeTileCustomStyle(
+                    preset = preset,
+                    customAccentArgb = accent,
+                    topRimOverride = rim,
+                    removeBackground = noBg
+                )
+                if (!style.isDefault) {
+                    result[tileId] = style
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeLargeTileStylesJson(map: Map<String, LargeTileCustomStyle>): String {
+        val obj = org.json.JSONObject()
+        map.forEach { (tileId, style) ->
+            if (!style.isDefault) {
+                obj.put(tileId, org.json.JSONObject().apply {
+                    put("p", style.preset.id)
+                    if (style.customAccentArgb != null) put("a", style.customAccentArgb)
+                    if (style.topRimOverride != null) put("r", style.topRimOverride)
+                    if (style.removeBackground != null) put("nb", style.removeBackground)
+                })
+            }
+        }
+        return obj.toString()
+    }
+
+    private fun parseTileCustomShapesJson(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val tileId = keys.next()
+                val shapeId = obj.optString(tileId, "").trim()
+                if (shapeId.isNotEmpty()) {
+                    result[tileId] = shapeId
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeTileCustomShapesJson(map: Map<String, String>): String {
+        val obj = org.json.JSONObject()
+        map.forEach { (tileId, shapeId) ->
+            val trimmed = shapeId.trim()
+            if (trimmed.isNotEmpty()) {
+                obj.put(tileId, trimmed)
+            }
+        }
+        return obj.toString()
+    }
+
+    private val _replaceCustomXmlWithRoundedShape = MutableStateFlow(false)
+    val replaceCustomXmlWithRoundedShape: StateFlow<Boolean> = _replaceCustomXmlWithRoundedShape.asStateFlow()
+
+    private val _globalTileActiveCornerDp = MutableStateFlow(22.0f)
+    val globalTileActiveCornerDp: StateFlow<Float> = _globalTileActiveCornerDp.asStateFlow()
+
+    private val _globalTileInactiveCornerDp = MutableStateFlow(22.0f)
+    val globalTileInactiveCornerDp: StateFlow<Float> = _globalTileInactiveCornerDp.asStateFlow()
+
+    private val _tileCornerStyles = MutableStateFlow<Map<String, com.example.model.TileCornerStyle>>(emptyMap())
+    val tileCornerStyles: StateFlow<Map<String, com.example.model.TileCornerStyle>> = _tileCornerStyles.asStateFlow()
+
+    private val _tileInsideStyles = MutableStateFlow<Map<String, com.example.model.TileInsideStyle>>(emptyMap())
+    val tileInsideStyles: StateFlow<Map<String, com.example.model.TileInsideStyle>> = _tileInsideStyles.asStateFlow()
+
+    private val _tileInsideIconPosition = MutableStateFlow(TileInsideIconPosition.CENTER)
+    val tileInsideIconPosition: StateFlow<TileInsideIconPosition> = _tileInsideIconPosition.asStateFlow()
+
+    private val _tileIconBgEnabled = MutableStateFlow(false)
+    val tileIconBgEnabled: StateFlow<Boolean> = _tileIconBgEnabled.asStateFlow()
+
+    private val _tileIconBgUseRounded = MutableStateFlow(true)
+    val tileIconBgUseRounded: StateFlow<Boolean> = _tileIconBgUseRounded.asStateFlow()
+
+    private val _tileIconBgCornerDp = MutableStateFlow(12.0f)
+    val tileIconBgCornerDp: StateFlow<Float> = _tileIconBgCornerDp.asStateFlow()
+
+    private val _tileIconBgShapeId = MutableStateFlow("circle")
+    val tileIconBgShapeId: StateFlow<String> = _tileIconBgShapeId.asStateFlow()
+
+    private val _tileIconBgStyle = MutableStateFlow(TileIconBgStyle.SOFT_TINTED)
+    val tileIconBgStyle: StateFlow<TileIconBgStyle> = _tileIconBgStyle.asStateFlow()
+
+    private val _tileLabelsInside = MutableStateFlow(false)
+    val tileLabelsInside: StateFlow<Boolean> = _tileLabelsInside.asStateFlow()
+
+    private val _tileInsideLabelPosition = MutableStateFlow(TileInsideLabelPosition.BOTTOM_CENTER)
+    val tileInsideLabelPosition: StateFlow<TileInsideLabelPosition> = _tileInsideLabelPosition.asStateFlow()
+
+    private val _tileInsideIconSizeDp = MutableStateFlow(com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP)
+    val tileInsideIconSizeDp: StateFlow<Float> = _tileInsideIconSizeDp.asStateFlow()
+
+    private val _tileInsideLabelSizeSp = MutableStateFlow(com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP)
+    val tileInsideLabelSizeSp: StateFlow<Float> = _tileInsideLabelSizeSp.asStateFlow()
+
+    private val _tileInsideIconOffsetPaddingDp = MutableStateFlow(com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+    val tileInsideIconOffsetPaddingDp: StateFlow<Float> = _tileInsideIconOffsetPaddingDp.asStateFlow()
+
+    private val _tileInsideLabelOffsetPaddingDp = MutableStateFlow(com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+    val tileInsideLabelOffsetPaddingDp: StateFlow<Float> = _tileInsideLabelOffsetPaddingDp.asStateFlow()
+
+    private val _advancedTileSpacingDp = MutableStateFlow(DEFAULT_ADVANCED_TILE_SPACING_DP)
+    val advancedTileSpacingDp: StateFlow<Float> = _advancedTileSpacingDp.asStateFlow()
+
+    private val _advancedTileHeightDp = MutableStateFlow(AUTO_ADVANCED_TILE_HEIGHT_DP)
+    val advancedTileHeightDp: StateFlow<Float> = _advancedTileHeightDp.asStateFlow()
+
+    private val _brightnessTileSliderStyle = MutableStateFlow(BrightnessTileSliderStyle.MATERIAL_3)
+    val brightnessTileSliderStyle: StateFlow<BrightnessTileSliderStyle> = _brightnessTileSliderStyle.asStateFlow()
+
+    private val _volumeTileSliderStyle = MutableStateFlow(BrightnessTileSliderStyle.MATERIAL_3)
+    val volumeTileSliderStyle: StateFlow<BrightnessTileSliderStyle> = _volumeTileSliderStyle.asStateFlow()
+
+    private val _volume2x2Variant = MutableStateFlow(Volume2x2Variant.SLIDER_STEPPER)
+    val volume2x2Variant: StateFlow<Volume2x2Variant> = _volume2x2Variant.asStateFlow()
+
+    private val _media4x1Config = MutableStateFlow(Media4x1Config())
+    val media4x1Config: StateFlow<Media4x1Config> = _media4x1Config.asStateFlow()
+
+    private val _batteryComplicationCornerDp = MutableStateFlow(DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
+    val batteryComplicationCornerDp: StateFlow<Float> = _batteryComplicationCornerDp.asStateFlow()
+
+    private val _appWidgetRemoveBackground = MutableStateFlow(false)
+    val appWidgetRemoveBackground: StateFlow<Boolean> = _appWidgetRemoveBackground.asStateFlow()
+
+    private fun parseTileCornerStylesJson(raw: String?): Map<String, com.example.model.TileCornerStyle> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, com.example.model.TileCornerStyle>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val tileId = keys.next()
+                val entry = obj.optJSONObject(tileId) ?: continue
+                val activeCorner = entry.optDouble("a", 22.0).toFloat().coerceIn(0f, 48f)
+                val inactiveCorner = entry.optDouble("i", 22.0).toFloat().coerceIn(0f, 48f)
+                val roundedOverride = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
+                val style = com.example.model.TileCornerStyle(
+                    activeCornerDp = activeCorner,
+                    inactiveCornerDp = inactiveCorner,
+                    replaceXmlWithRounded = roundedOverride
+                )
+                if (!style.isDefault) {
+                    result[tileId] = style
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeTileCornerStylesJson(map: Map<String, com.example.model.TileCornerStyle>): String {
+        val obj = org.json.JSONObject()
+        map.forEach { (tileId, style) ->
+            if (!style.isDefault) {
+                obj.put(tileId, org.json.JSONObject().apply {
+                    put("a", style.activeCornerDp.coerceIn(0f, 48f).toDouble())
+                    put("i", style.inactiveCornerDp.coerceIn(0f, 48f).toDouble())
+                    if (style.replaceXmlWithRounded != null) put("r", style.replaceXmlWithRounded)
+                })
+            }
+        }
+        return obj.toString()
+    }
+
+    private fun parseTileInsideStylesJson(raw: String?): Map<String, com.example.model.TileInsideStyle> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, com.example.model.TileInsideStyle>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val tileId = keys.next()
+                val entry = obj.optJSONObject(tileId) ?: continue
+                val iconPos = if (entry.has("ip") && !entry.isNull("ip")) {
+                    TileInsideIconPosition.fromId(entry.optString("ip"))
+                } else null
+                val iconBgEn = if (entry.has("ibe") && !entry.isNull("ibe")) entry.optBoolean("ibe") else null
+                val iconBgRnd = if (entry.has("ibr") && !entry.isNull("ibr")) entry.optBoolean("ibr") else null
+                val iconBgCor = if (entry.has("ibc") && !entry.isNull("ibc")) {
+                    entry.optDouble("ibc", 12.0).toFloat().coerceIn(0f, 28f)
+                } else null
+                val iconBgShp = if (entry.has("ibs") && !entry.isNull("ibs")) {
+                    entry.optString("ibs").takeIf { it.isNotBlank() }
+                } else null
+                val iconBgStl = if (entry.has("ibst") && !entry.isNull("ibst")) {
+                    TileIconBgStyle.fromId(entry.optString("ibst"))
+                } else null
+                val hideLbl = if (entry.has("hl") && !entry.isNull("hl")) entry.optBoolean("hl") else null
+                val lblInside = if (entry.has("li") && !entry.isNull("li")) entry.optBoolean("li") else null
+                val lblPos = if (entry.has("lp") && !entry.isNull("lp")) {
+                    TileInsideLabelPosition.fromId(entry.optString("lp"))
+                } else null
+                val iconSz = if (entry.has("is") && !entry.isNull("is")) {
+                    entry.optDouble("is", com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP.toDouble()).toFloat()
+                        .coerceIn(com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP, com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP)
+                } else null
+                val lblSz = if (entry.has("ls") && !entry.isNull("ls")) {
+                    entry.optDouble("ls", com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP.toDouble()).toFloat()
+                        .coerceIn(com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP, com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP)
+                } else null
+                val iconPad = if (entry.has("iop") && !entry.isNull("iop")) {
+                    entry.optDouble("iop", com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP.toDouble()).toFloat()
+                        .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+                } else null
+                val lblPad = if (entry.has("lop") && !entry.isNull("lop")) {
+                    entry.optDouble("lop", com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP.toDouble()).toFloat()
+                        .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+                } else null
+                val style = com.example.model.TileInsideStyle(
+                    iconPosition = iconPos,
+                    iconBgEnabled = iconBgEn,
+                    iconBgUseRounded = iconBgRnd,
+                    iconBgCornerDp = iconBgCor,
+                    iconBgShapeId = iconBgShp,
+                    iconBgStyle = iconBgStl,
+                    hideLabel = hideLbl,
+                    labelsInside = lblInside,
+                    labelPosition = lblPos,
+                    iconSizeDp = iconSz,
+                    labelSizeSp = lblSz,
+                    iconOffsetPaddingDp = iconPad,
+                    labelOffsetPaddingDp = lblPad
+                )
+                if (!style.isDefault) {
+                    result[tileId] = style
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeTileInsideStylesJson(map: Map<String, com.example.model.TileInsideStyle>): String {
+        val obj = org.json.JSONObject()
+        map.forEach { (tileId, style) ->
+            if (!style.isDefault) {
+                obj.put(tileId, org.json.JSONObject().apply {
+                    style.iconPosition?.let { put("ip", it.id) }
+                    style.iconBgEnabled?.let { put("ibe", it) }
+                    style.iconBgUseRounded?.let { put("ibr", it) }
+                    style.iconBgCornerDp?.let { put("ibc", it.coerceIn(0f, 28f).toDouble()) }
+                    style.iconBgShapeId?.takeIf { it.isNotBlank() }?.let { put("ibs", it) }
+                    style.iconBgStyle?.let { put("ibst", it.id) }
+                    style.hideLabel?.let { put("hl", it) }
+                    style.labelsInside?.let { put("li", it) }
+                    style.labelPosition?.let { put("lp", it.id) }
+                    style.iconSizeDp?.let {
+                        put("is", it.coerceIn(com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP, com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP).toDouble())
+                    }
+                    style.labelSizeSp?.let {
+                        put("ls", it.coerceIn(com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP, com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP).toDouble())
+                    }
+                    style.iconOffsetPaddingDp?.let {
+                        put("iop", it.coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP).toDouble())
+                    }
+                    style.labelOffsetPaddingDp?.let {
+                        put("lop", it.coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP).toDouble())
+                    }
+                })
+            }
+        }
+        return obj.toString()
+    }
+
     private val _enableQqsComplicationsRow = MutableStateFlow(false)
     val enableQqsComplicationsRow: StateFlow<Boolean> = _enableQqsComplicationsRow.asStateFlow()
 
@@ -3247,6 +3622,48 @@ object PanelPreferences {
         _enableQqsHorizontalScroll.value = prefs.getBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, false)
         _experimentalAdvancedEditMode.value = prefs.getBoolean(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, false)
         _tileCellSpans.value = parseTileCellSpansJson(getSafeString(prefs, KEY_TILE_CELL_SPANS, null))
+        _largeTileStyles.value = parseLargeTileStylesJson(getSafeString(prefs, KEY_LARGE_TILE_STYLES, null))
+        _globalTileStyle.value = parseSingleLargeTileStyleJson(getSafeString(prefs, KEY_GLOBAL_TILE_STYLE, null))
+        _tileCustomShapes.value = parseTileCustomShapesJson(getSafeString(prefs, KEY_TILE_CUSTOM_SHAPES, null))
+        _replaceCustomXmlWithRoundedShape.value = prefs.getBoolean(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, false)
+        _globalTileActiveCornerDp.value = prefs.getFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f)
+        _globalTileInactiveCornerDp.value = prefs.getFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f)
+        _tileCornerStyles.value = parseTileCornerStylesJson(getSafeString(prefs, KEY_TILE_CORNER_STYLES, null))
+        _tileInsideStyles.value = parseTileInsideStylesJson(getSafeString(prefs, KEY_TILE_INSIDE_STYLES, null))
+        _tileInsideIconPosition.value = TileInsideIconPosition.fromId(getSafeString(prefs, KEY_TILE_INSIDE_ICON_POSITION, null))
+        _tileIconBgEnabled.value = prefs.getBoolean(KEY_TILE_ICON_BG_ENABLED, false)
+        _tileIconBgUseRounded.value = prefs.getBoolean(KEY_TILE_ICON_BG_USE_ROUNDED, true)
+        _tileIconBgCornerDp.value = prefs.getFloat(KEY_TILE_ICON_BG_CORNER_DP, 12.0f).coerceIn(0f, 28f)
+        _tileIconBgShapeId.value = getSafeString(prefs, KEY_TILE_ICON_BG_SHAPE_ID, "circle")?.ifBlank { "circle" } ?: "circle"
+        _tileIconBgStyle.value = TileIconBgStyle.fromId(getSafeString(prefs, KEY_TILE_ICON_BG_STYLE, null))
+        _tileLabelsInside.value = prefs.getBoolean(KEY_TILE_LABELS_INSIDE, false)
+        _tileInsideLabelPosition.value = TileInsideLabelPosition.fromId(getSafeString(prefs, KEY_TILE_INSIDE_LABEL_POSITION, null))
+        _tileInsideIconSizeDp.value = prefs.getFloat(KEY_TILE_INSIDE_ICON_SIZE_DP, com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP)
+            .coerceIn(com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP, com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP)
+        _tileInsideLabelSizeSp.value = prefs.getFloat(KEY_TILE_INSIDE_LABEL_SIZE_SP, com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP)
+            .coerceIn(com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP, com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP)
+        _tileInsideIconOffsetPaddingDp.value = prefs.getFloat(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+            .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+        _tileInsideLabelOffsetPaddingDp.value = prefs.getFloat(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+            .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+        _advancedTileSpacingDp.value = prefs.getFloat(KEY_ADVANCED_TILE_SPACING_DP, DEFAULT_ADVANCED_TILE_SPACING_DP)
+            .coerceIn(MIN_ADVANCED_TILE_SPACING_DP, MAX_ADVANCED_TILE_SPACING_DP)
+        val rawTileHeight = prefs.getFloat(KEY_ADVANCED_TILE_HEIGHT_DP, AUTO_ADVANCED_TILE_HEIGHT_DP)
+        _advancedTileHeightDp.value = if (rawTileHeight <= 0.5f) AUTO_ADVANCED_TILE_HEIGHT_DP else rawTileHeight.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+        _brightnessTileSliderStyle.value = BrightnessTileSliderStyle.fromId(getSafeString(prefs, KEY_BRIGHTNESS_TILE_SLIDER_STYLE, null))
+        _volumeTileSliderStyle.value = BrightnessTileSliderStyle.fromId(getSafeString(prefs, KEY_VOLUME_TILE_SLIDER_STYLE, null))
+        _volume2x2Variant.value = Volume2x2Variant.fromId(getSafeString(prefs, KEY_VOLUME_2X2_VARIANT, null))
+        _media4x1Config.value = Media4x1Config(
+            hideArtwork = prefs.getBoolean(KEY_MEDIA_4X1_HIDE_ARTWORK, false),
+            showPrevButton = prefs.getBoolean(KEY_MEDIA_4X1_SHOW_PREV, false),
+            showPlayPauseButton = prefs.getBoolean(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, true),
+            showNextButton = prefs.getBoolean(KEY_MEDIA_4X1_SHOW_NEXT, false)
+        )
+        _batteryComplicationCornerDp.value = prefs.getFloat(
+            KEY_BATTERY_COMPLICATION_CORNER_DP,
+            DEFAULT_BATTERY_COMPLICATION_CORNER_DP
+        ).coerceIn(0f, 20f)
+        _appWidgetRemoveBackground.value = prefs.getBoolean(KEY_APP_WIDGET_REMOVE_BACKGROUND, false)
         _enableQqsComplicationsRow.value = prefs.getBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false)
         val savedQqs2x1Ids = prefs.getString(KEY_QQS_2X1_COMPLICATION_IDS, null)
         _qqs2x1ComplicationIds.value = if (!savedQqs2x1Ids.isNullOrBlank()) {
@@ -4062,6 +4479,36 @@ object PanelPreferences {
             putBoolean(getStyleKey(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, style), _enableQqsHorizontalScroll.value)
             putBoolean(getStyleKey(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, style), _experimentalAdvancedEditMode.value)
             putString(getStyleKey(KEY_TILE_CELL_SPANS, style), serializeTileCellSpansJson(_tileCellSpans.value))
+            putString(getStyleKey(KEY_LARGE_TILE_STYLES, style), serializeLargeTileStylesJson(_largeTileStyles.value))
+            putString(getStyleKey(KEY_GLOBAL_TILE_STYLE, style), serializeSingleLargeTileStyleJson(_globalTileStyle.value))
+            putString(getStyleKey(KEY_TILE_CUSTOM_SHAPES, style), serializeTileCustomShapesJson(_tileCustomShapes.value))
+            putBoolean(getStyleKey(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, style), _replaceCustomXmlWithRoundedShape.value)
+            putFloat(getStyleKey(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, style), _globalTileActiveCornerDp.value)
+            putFloat(getStyleKey(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, style), _globalTileInactiveCornerDp.value)
+            putString(getStyleKey(KEY_TILE_CORNER_STYLES, style), serializeTileCornerStylesJson(_tileCornerStyles.value))
+            putString(getStyleKey(KEY_TILE_INSIDE_STYLES, style), serializeTileInsideStylesJson(_tileInsideStyles.value))
+            putString(getStyleKey(KEY_TILE_INSIDE_ICON_POSITION, style), _tileInsideIconPosition.value.id)
+            putBoolean(getStyleKey(KEY_TILE_ICON_BG_ENABLED, style), _tileIconBgEnabled.value)
+            putBoolean(getStyleKey(KEY_TILE_ICON_BG_USE_ROUNDED, style), _tileIconBgUseRounded.value)
+            putFloat(getStyleKey(KEY_TILE_ICON_BG_CORNER_DP, style), _tileIconBgCornerDp.value)
+            putString(getStyleKey(KEY_TILE_ICON_BG_SHAPE_ID, style), _tileIconBgShapeId.value)
+            putString(getStyleKey(KEY_TILE_ICON_BG_STYLE, style), _tileIconBgStyle.value.id)
+            putBoolean(getStyleKey(KEY_TILE_LABELS_INSIDE, style), _tileLabelsInside.value)
+            putString(getStyleKey(KEY_TILE_INSIDE_LABEL_POSITION, style), _tileInsideLabelPosition.value.id)
+            putFloat(getStyleKey(KEY_TILE_INSIDE_ICON_SIZE_DP, style), _tileInsideIconSizeDp.value)
+            putFloat(getStyleKey(KEY_TILE_INSIDE_LABEL_SIZE_SP, style), _tileInsideLabelSizeSp.value)
+            putFloat(getStyleKey(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP, style), _tileInsideIconOffsetPaddingDp.value)
+            putFloat(getStyleKey(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, style), _tileInsideLabelOffsetPaddingDp.value)
+            putFloat(getStyleKey(KEY_ADVANCED_TILE_SPACING_DP, style), _advancedTileSpacingDp.value)
+            putFloat(getStyleKey(KEY_ADVANCED_TILE_HEIGHT_DP, style), _advancedTileHeightDp.value)
+            putString(getStyleKey(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, style), _brightnessTileSliderStyle.value.id)
+            putString(getStyleKey(KEY_VOLUME_TILE_SLIDER_STYLE, style), _volumeTileSliderStyle.value.id)
+            putString(getStyleKey(KEY_VOLUME_2X2_VARIANT, style), _volume2x2Variant.value.id)
+            putBoolean(getStyleKey(KEY_MEDIA_4X1_HIDE_ARTWORK, style), _media4x1Config.value.hideArtwork)
+            putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_PREV, style), _media4x1Config.value.showPrevButton)
+            putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, style), _media4x1Config.value.showPlayPauseButton)
+            putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_NEXT, style), _media4x1Config.value.showNextButton)
+            putFloat(getStyleKey(KEY_BATTERY_COMPLICATION_CORNER_DP, style), _batteryComplicationCornerDp.value)
             putBoolean(getStyleKey(KEY_ENABLE_QQS_COMPLICATIONS_ROW, style), _enableQqsComplicationsRow.value)
             putString(getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style), _qqs2x1ComplicationIds.value.joinToString(","))
             putBoolean(getStyleKey(KEY_QQS_2X1_HORIZONTAL_LINE, style), _qqs2x1HorizontalLine.value)
@@ -4279,6 +4726,81 @@ object PanelPreferences {
         val targetExperimentalAdvancedEditMode = if (isInitialized) readStyleBool(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, false) else false
         val targetTileCellSpansRaw = if (isInitialized) readStyleString(KEY_TILE_CELL_SPANS, "{}") else "{}"
         val targetTileCellSpans = parseTileCellSpansJson(targetTileCellSpansRaw)
+        val targetLargeTileStyles = parseLargeTileStylesJson(if (isInitialized) readStyleString(KEY_LARGE_TILE_STYLES, "{}") else "{}")
+        val targetGlobalTileStyle = parseSingleLargeTileStyleJson(if (isInitialized) readStyleString(KEY_GLOBAL_TILE_STYLE, "{}") else "{}")
+        val targetTileCustomShapes = parseTileCustomShapesJson(if (isInitialized) readStyleString(KEY_TILE_CUSTOM_SHAPES, "{}") else "{}")
+        val targetReplaceXmlWithRounded = if (isInitialized) readStyleBool(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, false) else false
+        val targetGlobalTileActiveCornerDp = if (isInitialized) readStyleFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f) else 22.0f
+        val targetGlobalTileInactiveCornerDp = if (isInitialized) readStyleFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f) else 22.0f
+        val targetTileCornerStyles = parseTileCornerStylesJson(if (isInitialized) readStyleString(KEY_TILE_CORNER_STYLES, "{}") else "{}")
+        val targetTileInsideStyles = parseTileInsideStylesJson(if (isInitialized) readStyleString(KEY_TILE_INSIDE_STYLES, "{}") else "{}")
+        val targetTileInsideIconPosition = TileInsideIconPosition.fromId(
+            if (isInitialized) readStyleString(KEY_TILE_INSIDE_ICON_POSITION, TileInsideIconPosition.CENTER.id)
+            else TileInsideIconPosition.CENTER.id
+        )
+        val targetTileIconBgEnabled = if (isInitialized) readStyleBool(KEY_TILE_ICON_BG_ENABLED, false) else false
+        val targetTileIconBgUseRounded = if (isInitialized) readStyleBool(KEY_TILE_ICON_BG_USE_ROUNDED, true) else true
+        val targetTileIconBgCornerDp = if (isInitialized) readStyleFloat(KEY_TILE_ICON_BG_CORNER_DP, 12.0f).coerceIn(0f, 28f) else 12.0f
+        val targetTileIconBgShapeId = if (isInitialized) readStyleString(KEY_TILE_ICON_BG_SHAPE_ID, "circle").ifBlank { "circle" } else "circle"
+        val targetTileIconBgStyle = TileIconBgStyle.fromId(
+            if (isInitialized) readStyleString(KEY_TILE_ICON_BG_STYLE, TileIconBgStyle.SOFT_TINTED.id)
+            else TileIconBgStyle.SOFT_TINTED.id
+        )
+        val targetTileLabelsInside = if (isInitialized) readStyleBool(KEY_TILE_LABELS_INSIDE, false) else false
+        val targetTileInsideLabelPosition = TileInsideLabelPosition.fromId(
+            if (isInitialized) readStyleString(KEY_TILE_INSIDE_LABEL_POSITION, TileInsideLabelPosition.BOTTOM_CENTER.id)
+            else TileInsideLabelPosition.BOTTOM_CENTER.id
+        )
+        val targetTileInsideIconSizeDp = if (isInitialized) {
+            readStyleFloat(KEY_TILE_INSIDE_ICON_SIZE_DP, com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP)
+                .coerceIn(com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP, com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP)
+        } else com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP
+        val targetTileInsideLabelSizeSp = if (isInitialized) {
+            readStyleFloat(KEY_TILE_INSIDE_LABEL_SIZE_SP, com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP)
+                .coerceIn(com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP, com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP)
+        } else com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP
+        val targetTileInsideIconOffsetPaddingDp = if (isInitialized) {
+            readStyleFloat(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+                .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+        } else com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+        val targetTileInsideLabelOffsetPaddingDp = if (isInitialized) {
+            readStyleFloat(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+                .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+        } else com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+        val targetAdvancedTileSpacingDp = if (isInitialized) {
+            readStyleFloat(KEY_ADVANCED_TILE_SPACING_DP, DEFAULT_ADVANCED_TILE_SPACING_DP)
+                .coerceIn(MIN_ADVANCED_TILE_SPACING_DP, MAX_ADVANCED_TILE_SPACING_DP)
+        } else DEFAULT_ADVANCED_TILE_SPACING_DP
+        val rawTargetTileHeightDp = if (isInitialized) {
+            readStyleFloat(KEY_ADVANCED_TILE_HEIGHT_DP, AUTO_ADVANCED_TILE_HEIGHT_DP)
+        } else AUTO_ADVANCED_TILE_HEIGHT_DP
+        val targetAdvancedTileHeightDp = if (rawTargetTileHeightDp <= 0.5f) {
+            AUTO_ADVANCED_TILE_HEIGHT_DP
+        } else {
+            rawTargetTileHeightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+        }
+        val targetBrightnessTileSliderStyle = BrightnessTileSliderStyle.fromId(
+            if (isInitialized) readStyleString(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, BrightnessTileSliderStyle.MATERIAL_3.id)
+            else BrightnessTileSliderStyle.MATERIAL_3.id
+        )
+        val targetVolumeTileSliderStyle = BrightnessTileSliderStyle.fromId(
+            if (isInitialized) readStyleString(KEY_VOLUME_TILE_SLIDER_STYLE, BrightnessTileSliderStyle.MATERIAL_3.id)
+            else BrightnessTileSliderStyle.MATERIAL_3.id
+        )
+        val targetVolume2x2Variant = Volume2x2Variant.fromId(
+            if (isInitialized) readStyleString(KEY_VOLUME_2X2_VARIANT, Volume2x2Variant.SLIDER_STEPPER.id)
+            else Volume2x2Variant.SLIDER_STEPPER.id
+        )
+        val targetMedia4x1Config = Media4x1Config(
+            hideArtwork = if (isInitialized) readStyleBool(KEY_MEDIA_4X1_HIDE_ARTWORK, false) else false,
+            showPrevButton = if (isInitialized) readStyleBool(KEY_MEDIA_4X1_SHOW_PREV, false) else false,
+            showPlayPauseButton = if (isInitialized) readStyleBool(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, true) else true,
+            showNextButton = if (isInitialized) readStyleBool(KEY_MEDIA_4X1_SHOW_NEXT, false) else false
+        )
+        val targetBatteryComplicationCornerDp = (
+            if (isInitialized) readStyleFloat(KEY_BATTERY_COMPLICATION_CORNER_DP, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
+            else DEFAULT_BATTERY_COMPLICATION_CORNER_DP
+        ).coerceIn(0f, 20f)
         val targetEnableQqsComplicationsRow = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false) else false
         val styleQqs2x1Raw = if (isInitialized) {
             val style2x1Key = getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style)
@@ -4434,6 +4956,33 @@ object PanelPreferences {
         _enableQqsHorizontalScroll.value = targetEnableQqsHorizontalScroll
         _experimentalAdvancedEditMode.value = targetExperimentalAdvancedEditMode
         _tileCellSpans.value = targetTileCellSpans
+        _largeTileStyles.value = targetLargeTileStyles
+        _globalTileStyle.value = targetGlobalTileStyle
+        _tileCustomShapes.value = targetTileCustomShapes
+        _replaceCustomXmlWithRoundedShape.value = targetReplaceXmlWithRounded
+        _globalTileActiveCornerDp.value = targetGlobalTileActiveCornerDp
+        _globalTileInactiveCornerDp.value = targetGlobalTileInactiveCornerDp
+        _tileCornerStyles.value = targetTileCornerStyles
+        _tileInsideStyles.value = targetTileInsideStyles
+        _tileInsideIconPosition.value = targetTileInsideIconPosition
+        _tileIconBgEnabled.value = targetTileIconBgEnabled
+        _tileIconBgUseRounded.value = targetTileIconBgUseRounded
+        _tileIconBgCornerDp.value = targetTileIconBgCornerDp
+        _tileIconBgShapeId.value = targetTileIconBgShapeId
+        _tileIconBgStyle.value = targetTileIconBgStyle
+        _tileLabelsInside.value = targetTileLabelsInside
+        _tileInsideLabelPosition.value = targetTileInsideLabelPosition
+        _tileInsideIconSizeDp.value = targetTileInsideIconSizeDp
+        _tileInsideLabelSizeSp.value = targetTileInsideLabelSizeSp
+        _tileInsideIconOffsetPaddingDp.value = targetTileInsideIconOffsetPaddingDp
+        _tileInsideLabelOffsetPaddingDp.value = targetTileInsideLabelOffsetPaddingDp
+        _advancedTileSpacingDp.value = targetAdvancedTileSpacingDp
+        _advancedTileHeightDp.value = targetAdvancedTileHeightDp
+        _brightnessTileSliderStyle.value = targetBrightnessTileSliderStyle
+        _volumeTileSliderStyle.value = targetVolumeTileSliderStyle
+        _volume2x2Variant.value = targetVolume2x2Variant
+        _media4x1Config.value = targetMedia4x1Config
+        _batteryComplicationCornerDp.value = targetBatteryComplicationCornerDp
         _enableQqsComplicationsRow.value = targetEnableQqsComplicationsRow
         _qqs2x1ComplicationIds.value = targetQqs2x1ComplicationIds
         _qqs2x1HorizontalLine.value = targetQqs2x1HorizontalLine
@@ -4522,6 +5071,36 @@ object PanelPreferences {
             putBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, targetEnableQqsHorizontalScroll)
             putBoolean(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, targetExperimentalAdvancedEditMode)
             putString(KEY_TILE_CELL_SPANS, serializeTileCellSpansJson(targetTileCellSpans))
+            putString(KEY_LARGE_TILE_STYLES, serializeLargeTileStylesJson(targetLargeTileStyles))
+            putString(KEY_GLOBAL_TILE_STYLE, serializeSingleLargeTileStyleJson(targetGlobalTileStyle))
+            putString(KEY_TILE_CUSTOM_SHAPES, serializeTileCustomShapesJson(targetTileCustomShapes))
+            putBoolean(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, targetReplaceXmlWithRounded)
+            putFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, targetGlobalTileActiveCornerDp)
+            putFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, targetGlobalTileInactiveCornerDp)
+            putString(KEY_TILE_CORNER_STYLES, serializeTileCornerStylesJson(targetTileCornerStyles))
+            putString(KEY_TILE_INSIDE_STYLES, serializeTileInsideStylesJson(targetTileInsideStyles))
+            putString(KEY_TILE_INSIDE_ICON_POSITION, targetTileInsideIconPosition.id)
+            putBoolean(KEY_TILE_ICON_BG_ENABLED, targetTileIconBgEnabled)
+            putBoolean(KEY_TILE_ICON_BG_USE_ROUNDED, targetTileIconBgUseRounded)
+            putFloat(KEY_TILE_ICON_BG_CORNER_DP, targetTileIconBgCornerDp)
+            putString(KEY_TILE_ICON_BG_SHAPE_ID, targetTileIconBgShapeId)
+            putString(KEY_TILE_ICON_BG_STYLE, targetTileIconBgStyle.id)
+            putBoolean(KEY_TILE_LABELS_INSIDE, targetTileLabelsInside)
+            putString(KEY_TILE_INSIDE_LABEL_POSITION, targetTileInsideLabelPosition.id)
+            putFloat(KEY_TILE_INSIDE_ICON_SIZE_DP, targetTileInsideIconSizeDp)
+            putFloat(KEY_TILE_INSIDE_LABEL_SIZE_SP, targetTileInsideLabelSizeSp)
+            putFloat(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP, targetTileInsideIconOffsetPaddingDp)
+            putFloat(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, targetTileInsideLabelOffsetPaddingDp)
+            putFloat(KEY_ADVANCED_TILE_SPACING_DP, targetAdvancedTileSpacingDp)
+            putFloat(KEY_ADVANCED_TILE_HEIGHT_DP, targetAdvancedTileHeightDp)
+            putString(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, targetBrightnessTileSliderStyle.id)
+            putString(KEY_VOLUME_TILE_SLIDER_STYLE, targetVolumeTileSliderStyle.id)
+            putString(KEY_VOLUME_2X2_VARIANT, targetVolume2x2Variant.id)
+            putBoolean(KEY_MEDIA_4X1_HIDE_ARTWORK, targetMedia4x1Config.hideArtwork)
+            putBoolean(KEY_MEDIA_4X1_SHOW_PREV, targetMedia4x1Config.showPrevButton)
+            putBoolean(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, targetMedia4x1Config.showPlayPauseButton)
+            putBoolean(KEY_MEDIA_4X1_SHOW_NEXT, targetMedia4x1Config.showNextButton)
+            putFloat(KEY_BATTERY_COMPLICATION_CORNER_DP, targetBatteryComplicationCornerDp)
             putBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, targetEnableQqsComplicationsRow)
             putString(KEY_QQS_2X1_COMPLICATION_IDS, targetQqs2x1ComplicationIds.joinToString(","))
             putBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, targetQqs2x1HorizontalLine)
@@ -4918,6 +5497,415 @@ object PanelPreferences {
         prefs.edit()
             .putString(KEY_TILE_CELL_SPANS, "{}")
             .putString(getStyleKey(KEY_TILE_CELL_SPANS), "{}")
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setLargeTileCustomStyle(context: Context, tileId: String, style: LargeTileCustomStyle?) {
+        val updated = _largeTileStyles.value.toMutableMap()
+        if (style == null || style.isDefault) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = style
+        }
+        val snapshot = updated.toMap()
+        _largeTileStyles.value = snapshot
+        val serialized = serializeLargeTileStylesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_LARGE_TILE_STYLES, serialized)
+            .putString(getStyleKey(KEY_LARGE_TILE_STYLES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setGlobalTileStyle(context: Context, style: LargeTileCustomStyle?) {
+        val resolved = style?.takeIf { !it.isDefault } ?: LargeTileCustomStyle()
+        _globalTileStyle.value = resolved
+        val serialized = serializeSingleLargeTileStyleJson(resolved)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_GLOBAL_TILE_STYLE, serialized)
+            .putString(getStyleKey(KEY_GLOBAL_TILE_STYLE), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAppWidgetRemoveBackground(context: Context, value: Boolean) {
+        _appWidgetRemoveBackground.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_APP_WIDGET_REMOVE_BACKGROUND, value)
+            .putBoolean(getStyleKey(KEY_APP_WIDGET_REMOVE_BACKGROUND), value)
+            .apply()
+    }
+
+    fun resetAllLargeTileStyles(context: Context) {
+        _largeTileStyles.value = emptyMap()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_LARGE_TILE_STYLES, "{}")
+            .putString(getStyleKey(KEY_LARGE_TILE_STYLES), "{}")
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileCustomShapeId(context: Context, tileId: String, shapeId: String?) {
+        val updated = _tileCustomShapes.value.toMutableMap()
+        val trimmed = shapeId?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = trimmed
+        }
+        val snapshot = updated.toMap()
+        _tileCustomShapes.value = snapshot
+        val serialized = serializeTileCustomShapesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CUSTOM_SHAPES, serialized)
+            .putString(getStyleKey(KEY_TILE_CUSTOM_SHAPES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAllTileCustomShapes(context: Context) {
+        _tileCustomShapes.value = emptyMap()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CUSTOM_SHAPES, "{}")
+            .putString(getStyleKey(KEY_TILE_CUSTOM_SHAPES), "{}")
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setReplaceCustomXmlWithRoundedShape(context: Context, replace: Boolean) {
+        _replaceCustomXmlWithRoundedShape.value = replace
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, replace)
+            .putBoolean(getStyleKey(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE), replace)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setGlobalTileActiveCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0f, 48f)
+        _globalTileActiveCornerDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, clamped)
+            .putFloat(getStyleKey(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setGlobalTileInactiveCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0f, 48f)
+        _globalTileInactiveCornerDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, clamped)
+            .putFloat(getStyleKey(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileCornerStyle(context: Context, tileId: String, style: com.example.model.TileCornerStyle?) {
+        val updated = _tileCornerStyles.value.toMutableMap()
+        if (style == null || style.isDefault) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = style.copy(
+                activeCornerDp = style.activeCornerDp.coerceIn(0f, 48f),
+                inactiveCornerDp = style.inactiveCornerDp.coerceIn(0f, 48f)
+            )
+        }
+        val snapshot = updated.toMap()
+        _tileCornerStyles.value = snapshot
+        val serialized = serializeTileCornerStylesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CORNER_STYLES, serialized)
+            .putString(getStyleKey(KEY_TILE_CORNER_STYLES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAllTileCornerStyles(context: Context) {
+        _tileCornerStyles.value = emptyMap()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CORNER_STYLES, "{}")
+            .putString(getStyleKey(KEY_TILE_CORNER_STYLES), "{}")
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideStyle(context: Context, tileId: String, style: com.example.model.TileInsideStyle?) {
+        val updated = _tileInsideStyles.value.toMutableMap()
+        if (style == null || style.isDefault) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = style.copy(
+                iconBgCornerDp = style.iconBgCornerDp?.coerceIn(0f, 28f),
+                iconBgShapeId = style.iconBgShapeId?.takeIf { it.isNotBlank() },
+                iconSizeDp = style.iconSizeDp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP,
+                    com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP
+                ),
+                labelSizeSp = style.labelSizeSp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP,
+                    com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP
+                ),
+                iconOffsetPaddingDp = style.iconOffsetPaddingDp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+                    com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+                ),
+                labelOffsetPaddingDp = style.labelOffsetPaddingDp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+                    com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+                )
+            )
+        }
+        val snapshot = updated.toMap()
+        _tileInsideStyles.value = snapshot
+        val serialized = serializeTileInsideStylesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_INSIDE_STYLES, serialized)
+            .putString(getStyleKey(KEY_TILE_INSIDE_STYLES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAllTileInsideStyles(context: Context) {
+        _tileInsideStyles.value = emptyMap()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_INSIDE_STYLES, "{}")
+            .putString(getStyleKey(KEY_TILE_INSIDE_STYLES), "{}")
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideIconPosition(context: Context, position: TileInsideIconPosition) {
+        _tileInsideIconPosition.value = position
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_INSIDE_ICON_POSITION, position.id)
+            .putString(getStyleKey(KEY_TILE_INSIDE_ICON_POSITION), position.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileIconBgEnabled(context: Context, enabled: Boolean) {
+        _tileIconBgEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_TILE_ICON_BG_ENABLED, enabled)
+            .putBoolean(getStyleKey(KEY_TILE_ICON_BG_ENABLED), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileIconBgUseRounded(context: Context, useRounded: Boolean) {
+        _tileIconBgUseRounded.value = useRounded
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_TILE_ICON_BG_USE_ROUNDED, useRounded)
+            .putBoolean(getStyleKey(KEY_TILE_ICON_BG_USE_ROUNDED), useRounded)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileIconBgCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0f, 28f)
+        _tileIconBgCornerDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TILE_ICON_BG_CORNER_DP, clamped)
+            .putFloat(getStyleKey(KEY_TILE_ICON_BG_CORNER_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileIconBgShapeId(context: Context, shapeId: String) {
+        val clean = shapeId.trim().ifBlank { "circle" }
+        _tileIconBgShapeId.value = clean
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_ICON_BG_SHAPE_ID, clean)
+            .putString(getStyleKey(KEY_TILE_ICON_BG_SHAPE_ID), clean)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileIconBgStyle(context: Context, style: TileIconBgStyle) {
+        _tileIconBgStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_ICON_BG_STYLE, style.id)
+            .putString(getStyleKey(KEY_TILE_ICON_BG_STYLE), style.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileLabelsInside(context: Context, inside: Boolean) {
+        _tileLabelsInside.value = inside
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_TILE_LABELS_INSIDE, inside)
+            .putBoolean(getStyleKey(KEY_TILE_LABELS_INSIDE), inside)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideLabelPosition(context: Context, position: TileInsideLabelPosition) {
+        _tileInsideLabelPosition.value = position
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_INSIDE_LABEL_POSITION, position.id)
+            .putString(getStyleKey(KEY_TILE_INSIDE_LABEL_POSITION), position.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideIconSizeDp(context: Context, sizeDp: Float) {
+        val clamped = sizeDp.coerceIn(
+            com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP,
+            com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP
+        )
+        _tileInsideIconSizeDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TILE_INSIDE_ICON_SIZE_DP, clamped)
+            .putFloat(getStyleKey(KEY_TILE_INSIDE_ICON_SIZE_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideLabelSizeSp(context: Context, sizeSp: Float) {
+        val clamped = sizeSp.coerceIn(
+            com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP,
+            com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP
+        )
+        _tileInsideLabelSizeSp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TILE_INSIDE_LABEL_SIZE_SP, clamped)
+            .putFloat(getStyleKey(KEY_TILE_INSIDE_LABEL_SIZE_SP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideIconOffsetPaddingDp(context: Context, paddingDp: Float) {
+        val clamped = paddingDp.coerceIn(
+            com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+            com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+        )
+        _tileInsideIconOffsetPaddingDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP, clamped)
+            .putFloat(getStyleKey(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileInsideLabelOffsetPaddingDp(context: Context, paddingDp: Float) {
+        val clamped = paddingDp.coerceIn(
+            com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+            com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+        )
+        _tileInsideLabelOffsetPaddingDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, clamped)
+            .putFloat(getStyleKey(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedTileSpacingDp(context: Context, spacingDp: Float) {
+        val clamped = spacingDp.coerceIn(MIN_ADVANCED_TILE_SPACING_DP, MAX_ADVANCED_TILE_SPACING_DP)
+        _advancedTileSpacingDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_ADVANCED_TILE_SPACING_DP, clamped)
+            .putFloat(getStyleKey(KEY_ADVANCED_TILE_SPACING_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedTileHeightDp(context: Context, heightDp: Float) {
+        val resolved = if (heightDp <= 0.5f) {
+            AUTO_ADVANCED_TILE_HEIGHT_DP
+        } else {
+            heightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+        }
+        _advancedTileHeightDp.value = resolved
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_ADVANCED_TILE_HEIGHT_DP, resolved)
+            .putFloat(getStyleKey(KEY_ADVANCED_TILE_HEIGHT_DP), resolved)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setBrightnessTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
+        _brightnessTileSliderStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, style.id)
+            .putString(getStyleKey(KEY_BRIGHTNESS_TILE_SLIDER_STYLE), style.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setVolumeTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
+        _volumeTileSliderStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_VOLUME_TILE_SLIDER_STYLE, style.id)
+            .putString(getStyleKey(KEY_VOLUME_TILE_SLIDER_STYLE), style.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setVolume2x2Variant(context: Context, variant: Volume2x2Variant) {
+        _volume2x2Variant.value = variant
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_VOLUME_2X2_VARIANT, variant.id)
+            .putString(getStyleKey(KEY_VOLUME_2X2_VARIANT), variant.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setMedia4x1Config(context: Context, config: Media4x1Config) {
+        _media4x1Config.value = config
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_MEDIA_4X1_HIDE_ARTWORK, config.hideArtwork)
+            .putBoolean(KEY_MEDIA_4X1_SHOW_PREV, config.showPrevButton)
+            .putBoolean(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, config.showPlayPauseButton)
+            .putBoolean(KEY_MEDIA_4X1_SHOW_NEXT, config.showNextButton)
+            .putBoolean(getStyleKey(KEY_MEDIA_4X1_HIDE_ARTWORK), config.hideArtwork)
+            .putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_PREV), config.showPrevButton)
+            .putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE), config.showPlayPauseButton)
+            .putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_NEXT), config.showNextButton)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setBatteryComplicationCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0f, 20f)
+        _batteryComplicationCornerDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_BATTERY_COMPLICATION_CORNER_DP, clamped)
+            .putFloat(getStyleKey(KEY_BATTERY_COMPLICATION_CORNER_DP), clamped)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -7613,6 +8601,36 @@ object PanelPreferences {
         KEY_ENABLE_QQS_HORIZONTAL_SCROLL,
         KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE,
         KEY_TILE_CELL_SPANS,
+        KEY_LARGE_TILE_STYLES,
+        KEY_GLOBAL_TILE_STYLE,
+        KEY_TILE_CUSTOM_SHAPES,
+        KEY_REPLACE_XML_WITH_ROUNDED_SHAPE,
+        KEY_GLOBAL_TILE_ACTIVE_CORNER_DP,
+        KEY_GLOBAL_TILE_INACTIVE_CORNER_DP,
+        KEY_TILE_CORNER_STYLES,
+        KEY_TILE_INSIDE_STYLES,
+        KEY_TILE_INSIDE_ICON_POSITION,
+        KEY_TILE_ICON_BG_ENABLED,
+        KEY_TILE_ICON_BG_USE_ROUNDED,
+        KEY_TILE_ICON_BG_CORNER_DP,
+        KEY_TILE_ICON_BG_SHAPE_ID,
+        KEY_TILE_ICON_BG_STYLE,
+        KEY_TILE_LABELS_INSIDE,
+        KEY_TILE_INSIDE_LABEL_POSITION,
+        KEY_TILE_INSIDE_ICON_SIZE_DP,
+        KEY_TILE_INSIDE_LABEL_SIZE_SP,
+        KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP,
+        KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP,
+        KEY_ADVANCED_TILE_SPACING_DP,
+        KEY_ADVANCED_TILE_HEIGHT_DP,
+        KEY_BRIGHTNESS_TILE_SLIDER_STYLE,
+        KEY_VOLUME_TILE_SLIDER_STYLE,
+        KEY_VOLUME_2X2_VARIANT,
+        KEY_MEDIA_4X1_HIDE_ARTWORK,
+        KEY_MEDIA_4X1_SHOW_PREV,
+        KEY_MEDIA_4X1_SHOW_PLAY_PAUSE,
+        KEY_MEDIA_4X1_SHOW_NEXT,
+        KEY_BATTERY_COMPLICATION_CORNER_DP,
         KEY_QS_TILE_LABEL_FONT_SIZE,
         KEY_QS_TILE_SUBTITLE_FONT_SIZE,
         KEY_HIDE_DATE_IN_EXPANDED,
@@ -7930,6 +8948,36 @@ object PanelPreferences {
         settingsJson.put(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, _enableQqsHorizontalScroll.value)
         settingsJson.put(KEY_EXPERIMENTAL_ADVANCED_EDIT_MODE, _experimentalAdvancedEditMode.value)
         settingsJson.put(KEY_TILE_CELL_SPANS, serializeTileCellSpansJson(_tileCellSpans.value))
+        settingsJson.put(KEY_LARGE_TILE_STYLES, serializeLargeTileStylesJson(_largeTileStyles.value))
+        settingsJson.put(KEY_GLOBAL_TILE_STYLE, serializeSingleLargeTileStyleJson(_globalTileStyle.value))
+        settingsJson.put(KEY_TILE_CUSTOM_SHAPES, serializeTileCustomShapesJson(_tileCustomShapes.value))
+        settingsJson.put(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, _replaceCustomXmlWithRoundedShape.value)
+        settingsJson.put(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, _globalTileActiveCornerDp.value.toDouble())
+        settingsJson.put(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, _globalTileInactiveCornerDp.value.toDouble())
+        settingsJson.put(KEY_TILE_CORNER_STYLES, serializeTileCornerStylesJson(_tileCornerStyles.value))
+        settingsJson.put(KEY_TILE_INSIDE_STYLES, serializeTileInsideStylesJson(_tileInsideStyles.value))
+        settingsJson.put(KEY_TILE_INSIDE_ICON_POSITION, _tileInsideIconPosition.value.id)
+        settingsJson.put(KEY_TILE_ICON_BG_ENABLED, _tileIconBgEnabled.value)
+        settingsJson.put(KEY_TILE_ICON_BG_USE_ROUNDED, _tileIconBgUseRounded.value)
+        settingsJson.put(KEY_TILE_ICON_BG_CORNER_DP, _tileIconBgCornerDp.value.toDouble())
+        settingsJson.put(KEY_TILE_ICON_BG_SHAPE_ID, _tileIconBgShapeId.value)
+        settingsJson.put(KEY_TILE_ICON_BG_STYLE, _tileIconBgStyle.value.id)
+        settingsJson.put(KEY_TILE_LABELS_INSIDE, _tileLabelsInside.value)
+        settingsJson.put(KEY_TILE_INSIDE_LABEL_POSITION, _tileInsideLabelPosition.value.id)
+        settingsJson.put(KEY_TILE_INSIDE_ICON_SIZE_DP, _tileInsideIconSizeDp.value.toDouble())
+        settingsJson.put(KEY_TILE_INSIDE_LABEL_SIZE_SP, _tileInsideLabelSizeSp.value.toDouble())
+        settingsJson.put(KEY_TILE_INSIDE_ICON_OFFSET_PADDING_DP, _tileInsideIconOffsetPaddingDp.value.toDouble())
+        settingsJson.put(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, _tileInsideLabelOffsetPaddingDp.value.toDouble())
+        settingsJson.put(KEY_ADVANCED_TILE_SPACING_DP, _advancedTileSpacingDp.value.toDouble())
+        settingsJson.put(KEY_ADVANCED_TILE_HEIGHT_DP, _advancedTileHeightDp.value.toDouble())
+        settingsJson.put(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, _brightnessTileSliderStyle.value.id)
+        settingsJson.put(KEY_VOLUME_TILE_SLIDER_STYLE, _volumeTileSliderStyle.value.id)
+        settingsJson.put(KEY_VOLUME_2X2_VARIANT, _volume2x2Variant.value.id)
+        settingsJson.put(KEY_MEDIA_4X1_HIDE_ARTWORK, _media4x1Config.value.hideArtwork)
+        settingsJson.put(KEY_MEDIA_4X1_SHOW_PREV, _media4x1Config.value.showPrevButton)
+        settingsJson.put(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, _media4x1Config.value.showPlayPauseButton)
+        settingsJson.put(KEY_MEDIA_4X1_SHOW_NEXT, _media4x1Config.value.showNextButton)
+        settingsJson.put(KEY_BATTERY_COMPLICATION_CORNER_DP, _batteryComplicationCornerDp.value.toDouble())
         settingsJson.put(KEY_QS_TILE_LABEL_FONT_SIZE, _qsTileLabelFontSize.value.toDouble())
         settingsJson.put(KEY_QS_TILE_SUBTITLE_FONT_SIZE, _qsTileSubtitleFontSize.value.toDouble())
         settingsJson.put(KEY_HIDE_DATE_IN_EXPANDED, _hideDateInExpanded.value)

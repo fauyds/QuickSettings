@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.ui.graphics.Color
 import com.example.data.local.TileEntity
 import com.example.data.repository.TileRepository
@@ -336,7 +337,8 @@ class TileRegistry(
         MediaSessionManagerHelper.mediaState,
         nativeTileManager.bluetoothBatteryLevel,
         PanelPreferences.minBrightness,
-        PanelPreferences.maxBrightness
+        PanelPreferences.maxBrightness,
+        QsAppWidgetHostManager.boundWidgets
     ) { args ->
         @Suppress("UNCHECKED_CAST")
         val entities = args[0] as List<TileEntity>
@@ -381,18 +383,41 @@ class TileRegistry(
         val btBatteryLevel = args[34] as? Int
         val minB = args[35] as Int
         val maxB = args[36] as Int
+        @Suppress("UNCHECKED_CAST")
+        val boundWidgetMap = args[37] as Map<Int, BoundAppWidgetMeta>
         val storageStats = ComplicationTileController.readInternalStorageFraction()
 
         val externalMap = externalTiles.associateBy { it.id }
 
         val dbTiles = entities.sortedBy { it.orderIndex }.map { entity ->
-            val isThirdParty = entity.isExternal || 
-                entity.categoryName.equals("THIRD_PARTY", ignoreCase = true) || 
-                entity.categoryName.equals("EXTERNAL", ignoreCase = true) || 
-                entity.tileId.contains("/") || 
-                entity.packageName != null
+            val appWidgetId = com.example.ui.overlay.extractAppWidgetId(entity.tileId)
+            val isAppWidget = appWidgetId != null || entity.categoryName.equals(TileCategory.WIDGET.name, ignoreCase = true)
+            val isThirdParty = !isAppWidget && (
+                entity.isExternal ||
+                    entity.categoryName.equals("THIRD_PARTY", ignoreCase = true) ||
+                    entity.categoryName.equals("EXTERNAL", ignoreCase = true) ||
+                    entity.tileId.contains("/") ||
+                    entity.packageName != null
+                )
 
-            if (isThirdParty) {
+            if (isAppWidget) {
+                val meta = appWidgetId?.let { boundWidgetMap[it] }
+                QsTileModel(
+                    id = entity.tileId,
+                    label = meta?.label ?: entity.label.ifBlank { "App Widget" },
+                    subtitle = meta?.appName ?: entity.subtitle.ifBlank { "Widget" },
+                    state = TileState.INACTIVE,
+                    iconVector = Icons.Default.Widgets,
+                    category = TileCategory.WIDGET,
+                    isExternal = false,
+                    packageName = null,
+                    serviceClassName = null,
+                    settingsAction = null,
+                    orderIndex = entity.orderIndex,
+                    isVisible = entity.isVisible,
+                    isQqsFavorite = entity.isQqsFavorite
+                )
+            } else if (isThirdParty) {
                 val ext = externalMap[entity.tileId] ?: externalMap.values.firstOrNull {
                     (entity.packageName != null && it.packageName == entity.packageName && it.serviceClassName == entity.serviceClassName) ||
                     (entity.tileId.contains("/") && it.packageName == entity.tileId.substringBefore('/') && it.serviceClassName == entity.tileId.substringAfter('/')) ||
@@ -645,7 +670,7 @@ class TileRegistry(
                         ComplicationTileModel(
                             id = entity.tileId,
                             title = entity.label,
-                            subline = "",
+                            subline = if (hasDevice) "${effectivePct}%" else if (btOn) "On" else "Off",
                             progress = if (hasDevice) (effectivePct / 100f).coerceIn(0f, 1f) else 0f,
                             icon = vector,
                             accentColor = null,
@@ -922,6 +947,9 @@ class TileRegistry(
      */
     fun handleTileClick(tile: QsTileModel) {
         if (tile.state == TileState.UNAVAILABLE) {
+            return
+        }
+        if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
             return
         }
         if (tile.id == "dark_mode" && nativeTileManager.isBatterySaverEnabled.value) {
@@ -1394,6 +1422,31 @@ class TileRegistry(
         }
 
         if (ComplicationDataHub.openMicroWindowForTile(tile.id)) {
+            return
+        }
+
+        if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
+            val appWidgetId = com.example.ui.overlay.extractAppWidgetId(tile.id)
+            if (appWidgetId != null) {
+                val info = QsAppWidgetHostManager.getProviderInfo(context, appWidgetId)
+                if (info != null && QsAppWidgetHostManager.supportsReconfiguration(info)) {
+                    com.example.ui.overlay.AppWidgetPickerActivity.start(
+                        context = context,
+                        reconfigureWidgetId = appWidgetId
+                    )
+                    return
+                }
+                val pkg = QsAppWidgetHostManager.boundWidgets.value[appWidgetId]?.providerPackage
+                    ?: info?.provider?.packageName
+                if (!pkg.isNullOrBlank()) {
+                    val launchIntent = runCatching { context.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull()
+                    if (launchIntent != null) {
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(launchIntent) }
+                        return
+                    }
+                }
+            }
             return
         }
 

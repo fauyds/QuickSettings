@@ -431,6 +431,7 @@ class QuickSettingsOverlayService : Service() {
         }
         expansionStage.value = resolvedInitialStage
         nativeTileManager.refreshAllStates()
+        com.example.system.QsAppWidgetHostManager.startListening(this)
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -982,6 +983,9 @@ class QuickSettingsOverlayService : Service() {
         expansionStage.value = QsExpansionStage.COLLAPSED
         dismissAnimatedCallback = null
         com.example.system.ComplicationDataHub.closeMicroWindow()
+        if (QuickPanelAccessibilityService.instance?.isPanelShowing != true) {
+            com.example.system.QsAppWidgetHostManager.stopListening()
+        }
         runCatching { com.example.system.MemoryTrimCoordinator.checkSoftThresholdThrottled(this, "overlay_service_closed") }
     }
 

@@ -1925,6 +1925,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         }
         expansionStage.value = resolvedInitialStage
         nativeTileManager.refreshAllStates()
+        com.example.system.QsAppWidgetHostManager.startListening(this)
 
         val panelParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -2515,6 +2516,9 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         dismissAnimatedCallback = null
         clearCapturedBackdropBitmap()
         com.example.system.ComplicationDataHub.closeMicroWindow()
+        if (QuickSettingsOverlayService.instance?.isPanelShowing != true) {
+            com.example.system.QsAppWidgetHostManager.stopListening()
+        }
         runCatching { com.example.system.MemoryTrimCoordinator.checkSoftThresholdThrottled(this, "accessibility_overlay_closed") }
     }
 

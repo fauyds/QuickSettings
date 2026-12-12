@@ -187,6 +187,7 @@ import androidx.compose.material.icons.filled.Star
 import com.example.ui.shape.QsShapeItem
 import com.example.ui.shape.QsShapeManager
 import com.example.ui.shape.insideShapeBorder
+import kotlin.math.roundToInt
 
 @Composable
 fun QsDesignSection(

@@ -30,6 +30,7 @@ object AppRuntimeInitializer {
             runCatching { ThemeManager.init(appCtx) }
             runCatching { SystemThemeObserver.init(appCtx) }
             runCatching { ComplicationDataHub.init(appCtx) }
+            runCatching { com.example.system.QsAppWidgetHostManager.init(appCtx) }
             initialized = true
         }
     }

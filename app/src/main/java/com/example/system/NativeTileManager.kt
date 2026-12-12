@@ -165,6 +165,9 @@ class NativeTileManager(
     private val _notificationVolume = MutableStateFlow(0.5f)
     val notificationVolume: StateFlow<Float> = _notificationVolume.asStateFlow()
 
+    private val _ringerMode = MutableStateFlow(AudioManager.RINGER_MODE_NORMAL)
+    val ringerMode: StateFlow<Int> = _ringerMode.asStateFlow()
+
     // Battery state
     private val _batteryPercentage = MutableStateFlow(100)
     val batteryPercentage: StateFlow<Int> = _batteryPercentage.asStateFlow()
@@ -924,6 +927,11 @@ class NativeTileManager(
             _notificationVolume.value = am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION).let {
                 am.getStreamVolume(AudioManager.STREAM_NOTIFICATION).toFloat() / it.coerceAtLeast(1)
             }
+            _ringerMode.value = try {
+                am.ringerMode
+            } catch (_: Throwable) {
+                AudioManager.RINGER_MODE_NORMAL
+            }
         }
     }
 
@@ -1048,11 +1056,16 @@ class NativeTileManager(
             _isCaffeineEnabled.value = caffeine
             _isHeadsUpEnabled.value = headsUp
 
-            audioManager?.let {
+            audioManager?.let { am ->
                 _mediaVolume.value = curMedia
                 _ringVolume.value = curRing
                 _alarmVolume.value = curAlarm
                 _notificationVolume.value = curNotif
+                _ringerMode.value = try {
+                    am.ringerMode
+                } catch (_: Throwable) {
+                    AudioManager.RINGER_MODE_NORMAL
+                }
             }
             refreshBatteryState()
         }
@@ -2089,6 +2102,60 @@ class NativeTileManager(
             setStreamVolume(AudioManager.STREAM_MUSIC, savedMediaVolume.coerceAtLeast(0.5f))
             try { setStreamVolume(AudioManager.STREAM_RING, savedRingVolume.coerceAtLeast(0.5f)) } catch (_: Throwable) {}
             try { setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVolume.coerceAtLeast(0.5f)) } catch (_: Throwable) {}
+        }
+        refreshVolumeStates()
+    }
+
+    fun setRingerMode(mode: Int) {
+        val am = audioManager ?: return
+        val targetMode = when (mode) {
+            AudioManager.RINGER_MODE_SILENT -> AudioManager.RINGER_MODE_SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
+            else -> AudioManager.RINGER_MODE_NORMAL
+        }
+        try {
+            when (targetMode) {
+                AudioManager.RINGER_MODE_NORMAL -> {
+                    am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                    if (_ringVolume.value <= 0.02f) {
+                        setStreamVolume(AudioManager.STREAM_RING, savedRingVolume.coerceAtLeast(0.5f))
+                    }
+                    if (_notificationVolume.value <= 0.02f) {
+                        setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVolume.coerceAtLeast(0.5f))
+                    }
+                }
+                AudioManager.RINGER_MODE_VIBRATE -> {
+                    if (_ringVolume.value > 0.02f) savedRingVolume = _ringVolume.value
+                    if (_notificationVolume.value > 0.02f) savedNotifVolume = _notificationVolume.value
+                    am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+                }
+                AudioManager.RINGER_MODE_SILENT -> {
+                    if (_ringVolume.value > 0.02f) savedRingVolume = _ringVolume.value
+                    if (_notificationVolume.value > 0.02f) savedNotifVolume = _notificationVolume.value
+                    if (privilegeEngine.hasNotificationPolicyPermission()) {
+                        am.ringerMode = AudioManager.RINGER_MODE_SILENT
+                    } else {
+                        try {
+                            am.ringerMode = AudioManager.RINGER_MODE_SILENT
+                        } catch (_: SecurityException) {
+                            // Fall back to opening DND access settings if silent mode is blocked by policy
+                            try {
+                                val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                }
+            }
+            _ringerMode.value = try {
+                am.ringerMode
+            } catch (_: Throwable) {
+                targetMode
+            }
+        } catch (_: Throwable) {
+            _ringerMode.value = targetMode
         }
         refreshVolumeStates()
     }

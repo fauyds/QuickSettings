@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SignalCellularAlt
@@ -67,7 +69,14 @@ import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
 import com.example.data.local.TileEntity
+import com.example.model.BrightnessTileSliderStyle
+import com.example.model.LargeTileCustomStyle
+import com.example.model.LargeTileStylePreset
 import com.example.model.TileCategory
+import com.example.model.icon
+import com.example.model.TileIconBgStyle
+import com.example.model.TileInsideIconPosition
+import com.example.model.TileInsideLabelPosition
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawOutline
 import com.example.ui.shape.insideShapeBorder
@@ -178,6 +187,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
@@ -774,12 +784,14 @@ fun QuickSettingsPanel(
 
             val isAndroidKitKatStyle by PanelPreferences.isAndroidKitKatStyle.collectAsState()
             val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
+            val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
             val hiddenTileIds by PanelPreferences.hiddenTileIds.collectAsState()
 
-            val kitKatActiveTiles = remember(tiles, hiddenTileIds) {
+            val kitKatActiveTiles = remember(tiles, hiddenTileIds, experimentalAdvancedEditMode) {
                 tiles.filter {
                     it.isVisible &&
                     it.id !in hiddenTileIds &&
+                    (experimentalAdvancedEditMode || (it.category != TileCategory.WIDGET && !isAppWidgetTileId(it.id))) &&
                     (if (it.id == "sound_profile") "sound_mode" !in hiddenTileIds && "volume" !in hiddenTileIds else true)
                 }
             }
@@ -4689,6 +4701,10 @@ fun KitKatEditTileCard(
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
     val enabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
     val disabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
+    val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+    val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
     val chosenShapeId = if (isActive) enabledTileShapeId else disabledTileShapeId
 
     val inactiveIconColor = if (isDark) Color(0xFF999999) else textSecondary
@@ -4749,7 +4765,23 @@ fun KitKatEditTileCard(
                         customRingSize = 44.dp
                     )
                 } else if (enableLegacyTileShapes) {
-                    val tileShape = com.example.ui.shape.QsShapeManager.getComposeShape(chosenShapeId)
+                    val oreoCornerStyle = tileCornerStyles[tile.id]
+                    val oreoUsesRounded = resolveTileUsesRoundedShape(
+                        allowCustomShapeByAspect = true,
+                        globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
+                        perTileReplaceXmlWithRounded = oreoCornerStyle?.replaceXmlWithRounded
+                    )
+                    val oreoCornerDp = resolveEffectiveTileCornerDp(
+                        isActive = isActive,
+                        perTileCornerStyle = oreoCornerStyle,
+                        globalActiveCornerDp = globalTileActiveCornerDp,
+                        globalInactiveCornerDp = globalTileInactiveCornerDp
+                    )
+                    val tileShape = if (oreoUsesRounded) {
+                        RoundedCornerShape(oreoCornerDp.dp)
+                    } else {
+                        com.example.ui.shape.QsShapeManager.getComposeShape(chosenShapeId)
+                    }
                     val inactiveBgColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
                     val oreoOutlineColor = if (isActive) tileAccent else inactiveBgColor
                     val legacyBg = if (tileOutlineEnabled) Color.Transparent else if (isActive) tileAccent else inactiveBgColor
@@ -6596,7 +6628,9 @@ fun EditStudioTileView(
     tileHeightOverride: Dp? = null,
     customShapeWidth: Dp? = null,
     customShapeHeight: Dp? = null,
-    allowCustomShape: Boolean = true
+    allowCustomShape: Boolean = true,
+    perTileCustomShapeId: String? = null,
+    largeTileStyle: LargeTileCustomStyle? = null
 ) {
     if (isKitKat) {
         KitKatEditTileCard(
@@ -6622,6 +6656,8 @@ fun EditStudioTileView(
             customShapeWidth = customShapeWidth,
             customShapeHeight = customShapeHeight,
             allowCustomShape = allowCustomShape,
+            perTileCustomShapeId = perTileCustomShapeId,
+            largeTileStyle = largeTileStyle,
             onClick = {},
             onLongClick = {}
         )
@@ -6658,8 +6694,60 @@ fun EditModeTileStudio(
     val show2x1ComplicationEditor = enableQqsComplicationsRow && !isLegacyFlat
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileCellSpans by PanelPreferences.tileCellSpans.collectAsState()
+    val largeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
+    val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+    val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+    val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+    val enabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
+    val disabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
+    val complicationTileShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
+    val inactiveComplicationTileShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
+    val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+    val brightnessTileSliderStyle by PanelPreferences.brightnessTileSliderStyle.collectAsState()
+    val volumeTileSliderStyle by PanelPreferences.volumeTileSliderStyle.collectAsState()
+    val volume2x2Variant by PanelPreferences.volume2x2Variant.collectAsState()
+    val media4x1Config by PanelPreferences.media4x1Config.collectAsState()
+    val batteryComplicationCornerDp by PanelPreferences.batteryComplicationCornerDp.collectAsState()
+    val liveEditMediaState by com.example.service.MediaSessionManagerHelper.mediaState.collectAsState()
+    val liveEditMediaSessions by com.example.service.MediaSessionManagerHelper.sessionsList.collectAsState()
+    val liveEditSelectedMediaIdx by com.example.service.MediaSessionManagerHelper.selectedSessionIndex.collectAsState()
+    val editDisplayMedia = remember(liveEditMediaState) {
+        liveEditMediaState ?: MediaState.Preview.copy(isPlaying = true, progress = 0.42f)
+    }
+    val editDisplayMediaSessions = remember(liveEditMediaSessions, editDisplayMedia) {
+        liveEditMediaSessions.ifEmpty { listOf(editDisplayMedia) }
+    }
+    val editSelectedMediaIdx = liveEditSelectedMediaIdx.coerceIn(
+        0,
+        (editDisplayMediaSessions.size - 1).coerceAtLeast(0)
+    )
+    val minBrightness by PanelPreferences.minBrightness.collectAsState()
+    val maxBrightness by PanelPreferences.maxBrightness.collectAsState()
+    val liveBrightnessFlow = remember {
+        com.example.system.NativeTileManager.instance?.brightness
+            ?: kotlinx.coroutines.flow.MutableStateFlow(128)
+    }
+    val currentDeviceBrightness by liveBrightnessFlow.collectAsState()
+    val liveVolumeFlow = remember {
+        com.example.system.NativeTileManager.instance?.mediaVolume
+            ?: kotlinx.coroutines.flow.MutableStateFlow(0.5f)
+    }
+    val currentDeviceVolume by liveVolumeFlow.collectAsState()
+    val liveRingerModeFlow = remember {
+        com.example.system.NativeTileManager.instance?.ringerMode
+            ?: kotlinx.coroutines.flow.MutableStateFlow(android.media.AudioManager.RINGER_MODE_NORMAL)
+    }
+    val currentDeviceRingerMode by liveRingerModeFlow.collectAsState()
     val isAdvancedEditEnabled = experimentalAdvancedEditMode && !isLegacyFlat
+    var customizeTileId by remember { mutableStateOf<String?>(null) }
+    var showGlobalInsideStylePopup by remember { mutableStateOf(false) }
 
     var localActive by remember(activeTiles) { mutableStateOf(activeTiles) }
     var localInactive by remember(inactiveTiles) { mutableStateOf(inactiveTiles) }
@@ -6702,6 +6790,13 @@ fun EditModeTileStudio(
     // Lock/unlock parent vertical scroll while dragging or resizing to prevent gesture cancellation
     LaunchedEffect(draggedTileId, resizingTileId) {
         onDragStateChange(draggedTileId != null || resizingTileId != null)
+    }
+
+    LaunchedEffect(isAdvancedEditEnabled) {
+        slotBoundsMap.clear()
+        if (!isAdvancedEditEnabled) {
+            showGlobalInsideStylePopup = false
+        }
     }
 
     // Edge-Zone Auto-Scroll Engine (top 12% / bottom 12% of visible viewport)
@@ -6788,7 +6883,10 @@ fun EditModeTileStudio(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (isKitKat) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = "QUICK SETTINGS TILES",
                             fontSize = 12.sp,
@@ -6804,6 +6902,7 @@ fun EditModeTileStudio(
                     }
                 } else if (isMarshmallow) {
                     Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -6829,7 +6928,7 @@ fun EditModeTileStudio(
                         }
                     }
                 } else {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = if (isAdvancedEditEnabled) "ADVANCED TILE EDITOR" else "EDIT QUICK SETTINGS",
                             fontSize = 11.sp,
@@ -6839,7 +6938,7 @@ fun EditModeTileStudio(
                         )
                         Text(
                             text = if (isAdvancedEditEnabled) {
-                                "Hold to reorder • Drag bottom-right corner to resize • Tap '-'"
+                                "Hold to reorder • Tap palette to customize • Corner to resize"
                             } else {
                                 "Hold & drag to reorder tiles. Tap '-' to remove."
                             },
@@ -6863,26 +6962,99 @@ fun EditModeTileStudio(
                     isMarshmallow -> com.example.ui.theme.getQsTilesOnElementColor(isDark)
                     else -> androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                 }
-                Surface(
-                    onClick = {
-                        onTilesUpdated(localActive, localInactive)
-                        onDone()
-                    },
-                    shape = RoundedCornerShape(if (isKitKat || isMarshmallow) panelOuterCorner.dp else 16.dp),
-                    color = doneButtonBg,
-                    contentColor = doneIconTint,
-                    modifier = Modifier.testTag("inline_done_button")
+                val globalButtonBg = when {
+                    isKitKat -> Color(0xFF33B5E5).copy(alpha = 0.18f)
+                    isMarshmallow -> legacyAccent.copy(alpha = 0.18f)
+                    else -> androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
+                }
+                val globalButtonFg = when {
+                    isKitKat -> Color(0xFF33B5E5)
+                    isMarshmallow -> legacyAccent
+                    else -> androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer
+                }
+                val headerActionShape = RoundedCornerShape(if (isKitKat || isMarshmallow) panelOuterCorner.dp else 16.dp)
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(8.dp)
+                    if (isAdvancedEditEnabled) {
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                AppWidgetPickerActivity.start(context)
+                            },
+                            shape = headerActionShape,
+                            color = globalButtonBg,
+                            contentColor = globalButtonFg,
+                            modifier = Modifier.testTag("edit_studio_add_widget_button")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Widgets,
+                                    contentDescription = "Add App Widget",
+                                    tint = globalButtonFg,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                showGlobalInsideStylePopup = true
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            shape = headerActionShape,
+                            color = globalButtonBg,
+                            contentColor = globalButtonFg,
+                            modifier = Modifier.testTag("inline_global_tile_style_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Global tile customization",
+                                    tint = globalButtonFg,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Global",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = globalButtonFg,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            onTilesUpdated(localActive, localInactive)
+                            onDone()
+                        },
+                        shape = headerActionShape,
+                        color = doneButtonBg,
+                        contentColor = doneIconTint,
+                        modifier = Modifier.testTag("inline_done_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Done",
-                            tint = doneIconTint,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Done",
+                                tint = doneIconTint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -7217,34 +7389,63 @@ fun EditModeTileStudio(
                         activeGridContainerBounds = coords.boundsInRoot()
                     }
             ) {
+                var isActiveTilesExpanded by remember { mutableStateOf(true) }
                 val renderActiveGroup: @Composable (String, List<QsTileModel>, String) -> Unit = { headerTitle, groupTiles, emptyMsg ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { isActiveTilesExpanded = !isActiveTilesExpanded }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = headerTitle,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = legacyAccent
-                        )
-                        Text(
-                            text = if (isAdvancedEditEnabled) "Drag corner to resize • Tap '-'" else "Hold to drag • Tap '-'",
-                            fontSize = 10.sp,
-                            color = if (isDark) Color(0xFFAAAAAA) else Color(0xFF666666)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GridView,
+                                contentDescription = null,
+                                tint = legacyAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = headerTitle,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = legacyAccent
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (isAdvancedEditEnabled) "Customize • Drag" else "Hold to drag",
+                                fontSize = 10.sp,
+                                color = if (isDark) Color(0xFFAAAAAA) else Color(0xFF666666)
+                            )
+                            Icon(
+                                imageVector = if (isActiveTilesExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isActiveTilesExpanded) "Collapse" else "Expand",
+                                tint = legacyAccent.copy(alpha = 0.8f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-                    if (groupTiles.isEmpty()) {
-                        Text(
-                            text = emptyMsg,
-                            fontSize = 11.5.sp,
-                            color = if (isDark) Color.Gray else Color(0xFF777777),
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-                    } else if (isAdvancedEditEnabled) {
-                        val columns = gridLayout.columns.coerceAtLeast(1)
+                    AnimatedVisibility(visible = isActiveTilesExpanded) {
+                        if (groupTiles.isEmpty()) {
+                            Text(
+                                text = emptyMsg,
+                                fontSize = 11.5.sp,
+                                color = if (isDark) Color.Gray else Color(0xFF777777),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        } else if (isAdvancedEditEnabled) {
+                            val columns = gridLayout.columns.coerceAtLeast(1)
                         val maxRows = gridLayout.rows.coerceAtLeast(1)
                         val placedPages = remember(groupTiles, tileCellSpans, columns, maxRows) {
                             computeAdvancedTilePlacements(groupTiles, tileCellSpans, columns, maxRows)
@@ -7282,10 +7483,21 @@ fun EditModeTileStudio(
                                         )
                                     }
                                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                        val hGap = 8.dp
-                                        val vGap = 10.dp
+                                        val hGap = advancedTileSpacingDp.coerceIn(
+                                            PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                                            PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+                                        ).dp
+                                        val vGap = hGap
+                                        val hasCustomTileHeight = advancedTileHeightDp > 0.5f
                                         val cellW = ((maxWidth - hGap * (columns - 1)) / columns).coerceAtLeast(48.dp)
-                                        val cellH = if (disableLabelsInExpanded) 76.dp else 96.dp
+                                        val hideOutsideLabels = disableLabelsInExpanded || tileLabelsInside
+                                        val cellH = resolveEffectiveAdvancedRowHeightDp(
+                                            advancedModeEnabled = true,
+                                            customTileHeightDp = advancedTileHeightDp,
+                                            disableLabels = disableLabelsInExpanded,
+                                            labelsInside = tileLabelsInside,
+                                            defaultWithLabelsDp = 96.dp
+                                        )
                                         advancedCellWidthDp = cellW
                                         advancedCellHeightDp = cellH
                                         val cellWPx = with(density) { cellW.toPx() }
@@ -7294,11 +7506,6 @@ fun EditModeTileStudio(
                                         val vGapPx = with(density) { vGap.toPx() }
                                         val stepWPx = cellWPx + hGapPx
                                         val stepHPx = cellHPx + vGapPx
-                                        val baseShapeSize = computeAdvancedBaseShapeSize(
-                                            columns = columns,
-                                            cellWidth = cellW,
-                                            hideLabels = disableLabelsInExpanded
-                                        )
 
                                         val activeResizingOnPage = pagePlacedTiles.firstOrNull { it.tile.id == resizingTileId }
                                         val activeResizingExtraBottomPx = if (activeResizingOnPage != null) {
@@ -7413,13 +7620,27 @@ fun EditModeTileStudio(
                                                     isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
                                                 }
 
+                                                val tileNoOutsideLabel = isTileOutsideLabelHidden(
+                                                    tileId = tile.id,
+                                                    advancedModeEnabled = true,
+                                                    globalDisableLabels = disableLabelsInExpanded,
+                                                    globalLabelsInside = tileLabelsInside,
+                                                    perTileInsideStyles = tileInsideStyles
+                                                )
+                                                val tileBaseShapeSize = computeAdvancedBaseShapeSize(
+                                                    columns = columns,
+                                                    cellWidth = cellW,
+                                                    hideLabels = tileNoOutsideLabel
+                                                )
                                                 val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
                                                     tileWidth = liveWDp,
                                                     tileHeight = liveHDp,
                                                     singleCellWidth = cellW,
                                                     singleCellHeight = cellH,
-                                                    baseShapeSize = baseShapeSize,
-                                                    isSquareAspect = allowCustomShape
+                                                    baseShapeSize = tileBaseShapeSize,
+                                                    isSquareAspect = allowCustomShape,
+                                                    noOutsideLabel = tileNoOutsideLabel,
+                                                    hasCustomTileHeight = hasCustomTileHeight
                                                 )
 
                                                 val originXPx = (placed.col * stepWPx).roundToInt()
@@ -7640,18 +7861,285 @@ fun EditModeTileStudio(
                                                         if (isDragging) {
                                                             Spacer(modifier = Modifier.fillMaxSize())
                                                         } else {
-                                                            Box(
-                                                                modifier = Modifier.fillMaxSize(),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                if (isHoverTarget) {
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .fillMaxSize()
-                                                                            .clip(RoundedCornerShape(20.dp))
-                                                                            .background(hoverSlotBg)
+                                                        val isSquareAspect = isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
+                                                        val isPlacedBrightnessSlider = isBrightnessSliderTile(tile.id, placed.colSpan, placed.rowSpan)
+                                                        val isLiveBrightnessSlider = isBrightnessSliderTile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isPlacedBrightness2x2 = isBrightness2x2Tile(tile.id, placed.colSpan, placed.rowSpan)
+                                                        val isLiveBrightness2x2 = isBrightness2x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isPlacedVolumeSlider = isVolumeSliderTile(tile.id, placed.colSpan, placed.rowSpan)
+                                                        val isLiveVolumeSlider = isVolumeSliderTile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isPlacedVolume2x2 = isVolume2x2Tile(tile.id, placed.colSpan, placed.rowSpan)
+                                                        val isLiveVolume2x2 = isVolume2x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isPlacedMedia4x1 = isMedia4x1Tile(tile.id, placed.colSpan, placed.rowSpan)
+                                                        val isLiveMedia4x1 = isMedia4x1Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isPlacedMedia2x2 = isMedia2x2Tile(tile.id, placed.colSpan, placed.rowSpan)
+                                                        val isLiveMedia2x2 = isMedia2x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isLiveMedia4x2 = isMedia4x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isLiveBatteryWidget = isBatteryWidgetTile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isLiveBatteryVertical = isBattery1x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val liveRichCompKind = resolveRichComplicationWidgetKind(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isLiveAppWidget = isAppWidgetTileId(tile.id)
+                                                        val effectiveLargeStyle = resolveEffectiveLargeTileStyle(
+                                                            advancedModeEnabled = true,
+                                                            colSpan = placed.colSpan,
+                                                            rowSpan = placed.rowSpan,
+                                                            storedStyle = largeTileStyles[tile.id],
+                                                            globalStyle = globalTileStyle
+                                                        )
+                                                        val perTileShapeId = if (allowCustomShape) tileCustomShapes[tile.id] else null
+
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxSize()
+                                                                .pointerInput(tile.id) {
+                                                                    detectTapGestures(
+                                                                        onTap = {
+                                                                            if (resizingTileId == null && draggedTileId == null) {
+                                                                                customizeTileId = tile.id
+                                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                            }
+                                                                        }
                                                                     )
-                                                                }
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            if (isHoverTarget) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxSize()
+                                                                        .clip(RoundedCornerShape(20.dp))
+                                                                        .background(hoverSlotBg)
+                                                                )
+                                                            }
+                                                            if (isLiveBrightness2x2) {
+                                                                val brightnessCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                Brightness2x2ComplicationCell(
+                                                                    tile = tile,
+                                                                    brightness = currentDeviceBrightness,
+                                                                    minBrightness = minBrightness,
+                                                                    maxBrightness = maxBrightness,
+                                                                    style = brightnessTileSliderStyle,
+                                                                    cornerDp = brightnessCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    onBrightnessChange = {}
+                                                                )
+                                                            } else if (isLiveBrightnessSlider) {
+                                                                val brightnessCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                BrightnessComplicationSliderCell(
+                                                                    tile = tile,
+                                                                    brightness = currentDeviceBrightness,
+                                                                    minBrightness = minBrightness,
+                                                                    maxBrightness = maxBrightness,
+                                                                    isVertical = isVerticalComplicationSliderTile(snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan),
+                                                                    style = brightnessTileSliderStyle,
+                                                                    cornerDp = brightnessCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    onBrightnessChange = {}
+                                                                )
+                                                            } else if (isLiveVolume2x2) {
+                                                                val volumeCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                Volume2x2ComplicationCell(
+                                                                    tile = tile,
+                                                                    volume = currentDeviceVolume,
+                                                                    ringerMode = currentDeviceRingerMode,
+                                                                    variant = volume2x2Variant,
+                                                                    style = volumeTileSliderStyle,
+                                                                    cornerDp = volumeCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    onVolumeChange = {},
+                                                                    onRingerModeChange = {}
+                                                                )
+                                                            } else if (isLiveVolumeSlider) {
+                                                                val volumeCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                VolumeComplicationSliderCell(
+                                                                    tile = tile,
+                                                                    volume = currentDeviceVolume,
+                                                                    isVertical = isVerticalComplicationSliderTile(snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan),
+                                                                    style = volumeTileSliderStyle,
+                                                                    cornerDp = volumeCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    onVolumeChange = {}
+                                                                )
+                                                            } else if (isLiveMedia4x1) {
+                                                                val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                Media4x1ComplicationCell(
+                                                                    tile = tile,
+                                                                    mediaState = editDisplayMedia,
+                                                                    config = media4x1Config,
+                                                                    cornerDp = mediaCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    onPlayPauseClick = {},
+                                                                    onPreviousClick = {},
+                                                                    onNextClick = {},
+                                                                    onSeek = {}
+                                                                )
+                                                            } else if (isLiveMedia2x2) {
+                                                                val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                Media2x2ComplicationCell(
+                                                                    tile = tile,
+                                                                    mediaState = editDisplayMedia,
+                                                                    cornerDp = mediaCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    onPlayPauseClick = {},
+                                                                    onPreviousClick = {},
+                                                                    onNextClick = {}
+                                                                )
+                                                            } else if (isLiveMedia4x2) {
+                                                                val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                Media4x2ComplicationCell(
+                                                                    tile = tile,
+                                                                    mediaState = editDisplayMedia,
+                                                                    sessions = editDisplayMediaSessions,
+                                                                    selectedSessionIndex = editSelectedMediaIdx,
+                                                                    cornerDp = mediaCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
+                                                                )
+                                                            } else if (isLiveBatteryWidget) {
+                                                                val batteryCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                BatteryComplicationCell(
+                                                                    tile = tile,
+                                                                    isVertical = isLiveBatteryVertical,
+                                                                    cornerDp = batteryCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
+                                                                )
+                                                            } else if (liveRichCompKind != null) {
+                                                                val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                RichComplicationWidgetCell(
+                                                                    kind = liveRichCompKind,
+                                                                    tile = tile,
+                                                                    colSpan = snappedPreviewSpan.colSpan,
+                                                                    rowSpan = snappedPreviewSpan.rowSpan,
+                                                                    cornerDp = widgetCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
+                                                                )
+                                                            } else if (isLiveAppWidget) {
+                                                                val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                AppWidgetTileCell(
+                                                                    tile = tile,
+                                                                    cornerDp = widgetCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
+                                                                )
+                                                            } else {
                                                                 EditStudioTileView(
                                                                     tile = tile,
                                                                     tileWidth = liveWDp,
@@ -7663,8 +8151,78 @@ fun EditModeTileStudio(
                                                                     tileHeightOverride = liveHDp,
                                                                     customShapeWidth = shapeW,
                                                                     customShapeHeight = shapeH,
-                                                                    allowCustomShape = allowCustomShape
+                                                                    allowCustomShape = allowCustomShape,
+                                                                    perTileCustomShapeId = perTileShapeId,
+                                                                    largeTileStyle = effectiveLargeStyle
                                                                 )
+                                                            }
+
+                                                            // Top-left Customize icon for every tile
+                                                            if (draggedTileId == null && !isResizing) {
+                                                                val placedRichCompKind = resolveRichComplicationWidgetKind(tile.id, placed.colSpan, placed.rowSpan)
+                                                                val isPlacedAppWidget = isAppWidgetTileId(tile.id)
+                                                                val hasCustomShape = isSquareAspect && !isPlacedBrightness2x2 && !isPlacedVolume2x2 && !isPlacedMedia2x2 && placedRichCompKind == null && !isPlacedAppWidget && !tileCustomShapes[tile.id].isNullOrEmpty()
+                                                                val hasCustomCorner = tileCornerStyles[tile.id] != null
+                                                                val hasCustomInside = tileInsideStyles[tile.id]?.let { !it.isDefault } == true
+                                                                val hasCustomLarge = (placed.colSpan > 1 || placed.rowSpan > 1 || placedRichCompKind != null || isPlacedAppWidget) &&
+                                                                    largeTileStyles[tile.id]?.let { !it.isDefault } == true
+                                                                val hasCustomMedia4x1 = isPlacedMedia4x1 && !media4x1Config.isDefault
+                                                                val hasCustomBatteryCorner = isBatteryWidgetTile(tile.id, placed.colSpan, placed.rowSpan) &&
+                                                                    kotlin.math.abs(batteryComplicationCornerDp - PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP) > 0.05f
+                                                                val hasCustomSlider = ((isPlacedBrightnessSlider || isPlacedBrightness2x2) &&
+                                                                    brightnessTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
+                                                                    ((isPlacedVolumeSlider || isPlacedVolume2x2) &&
+                                                                        volumeTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
+                                                                    (isPlacedVolume2x2 &&
+                                                                        volume2x2Variant != com.example.model.Volume2x2Variant.SLIDER_STEPPER)
+                                                                val hasAnyCustomization = hasCustomShape ||
+                                                                    hasCustomCorner ||
+                                                                    hasCustomInside ||
+                                                                    hasCustomLarge ||
+                                                                    hasCustomSlider ||
+                                                                    hasCustomMedia4x1 ||
+                                                                    hasCustomBatteryCorner
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .align(Alignment.TopStart)
+                                                                        .padding(top = 2.dp, start = 2.dp)
+                                                                        .size(22.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(
+                                                                            if (hasAnyCustomization) legacyAccent
+                                                                            else if (isDark) Color(0xFF2B2B2B)
+                                                                            else Color.White
+                                                                        )
+                                                                        .border(
+                                                                            width = 1.dp,
+                                                                            color = if (hasAnyCustomization) {
+                                                                                Color.White.copy(alpha = 0.7f)
+                                                                            } else {
+                                                                                legacyAccent.copy(alpha = 0.7f)
+                                                                            },
+                                                                            shape = CircleShape
+                                                                        )
+                                                                        .semantics {
+                                                                            contentDescription = "Customize ${tile.label}"
+                                                                        }
+                                                                        .testTag("tile_customize_button_${tile.id}")
+                                                                        .clickable(
+                                                                            interactionSource = remember { MutableInteractionSource() },
+                                                                            indication = null
+                                                                        ) {
+                                                                            customizeTileId = tile.id
+                                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                        },
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Default.Palette,
+                                                                        contentDescription = null,
+                                                                        tint = if (hasAnyCustomization) Color.White else legacyAccent,
+                                                                        modifier = Modifier.size(12.dp)
+                                                                    )
+                                                                }
+                                                            }
 
                                                                 if (draggedTileId == null && !isResizing) {
                                                                     Box(
@@ -8100,10 +8658,19 @@ fun EditModeTileStudio(
                         }
                     }
                 }
+                }
+
+                val visibleLocalActive = remember(localActive, isAdvancedEditEnabled) {
+                    if (isAdvancedEditEnabled) {
+                        localActive
+                    } else {
+                        localActive.filterNot { it.category == TileCategory.WIDGET || isAppWidgetTileId(it.id) }
+                    }
+                }
 
                 renderActiveGroup(
-                    "ACTIVE TILES (${localActive.size})",
-                    localActive,
+                    "ACTIVE TILES (${visibleLocalActive.size})",
+                    visibleLocalActive,
                     "No active tiles. Add one below."
                 )
             }
@@ -8333,6 +8900,17 @@ fun EditModeTileStudio(
                     }
                 }
 
+                val widgetInactive = inactiveQsTiles.filter {
+                    it.category == TileCategory.WIDGET || isAppWidgetTileId(it.id)
+                }
+                val pureInactiveQsTiles = inactiveQsTiles.filterNot {
+                    it.category == TileCategory.WIDGET || isAppWidgetTileId(it.id)
+                }
+
+                val expandedInactiveCategories = remember { mutableStateMapOf<String, Boolean>() }
+                val isCatExpanded: (String) -> Boolean = { key -> expandedInactiveCategories.getOrDefault(key, true) }
+                val toggleCatExpanded: (String) -> Unit = { key -> expandedInactiveCategories[key] = !isCatExpanded(key) }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -8348,7 +8926,7 @@ fun EditModeTileStudio(
                         text = if (isOverInactiveDropZone) {
                             "DROP TO REMOVE FROM ACTIVE PANEL"
                         } else {
-                            "AVAILABLE QS TILES (${inactiveQsTiles.size})"
+                            "AVAILABLE TILES (${if (isAdvancedEditEnabled) inactiveQsTiles.size else pureInactiveQsTiles.size})"
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -8363,7 +8941,93 @@ fun EditModeTileStudio(
                     )
                 }
 
-                if (inactiveQsTiles.isEmpty()) {
+                if (isAdvancedEditEnabled) {
+                    val isWidgetsExp = isCatExpanded("widgets")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { toggleCatExpanded("widgets") }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Widgets,
+                                contentDescription = null,
+                                tint = activeAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "APP WIDGETS (${widgetInactive.size})",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = activeAccent
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    AppWidgetPickerActivity.start(context)
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = activeAccent.copy(alpha = 0.16f),
+                                contentColor = activeAccent,
+                                modifier = Modifier.testTag("available_add_app_widget_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = activeAccent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Add Widget",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = activeAccent
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = if (isWidgetsExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isWidgetsExp) "Collapse App Widgets" else "Expand App Widgets",
+                                tint = activeAccent.copy(alpha = 0.8f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = isWidgetsExp) {
+                        if (widgetInactive.isNotEmpty()) {
+                            renderInactiveGrid(widgetInactive)
+                        } else {
+                            Text(
+                                text = "Tap Add Widget above to embed home screen widgets into Quick Settings.",
+                                fontSize = 11.5.sp,
+                                color = if (isDark) Color.Gray else Color(0xFF777777),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (pureInactiveQsTiles.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -8377,79 +9041,187 @@ fun EditModeTileStudio(
                         )
                     }
                 } else {
-                    val systemInactive = inactiveQsTiles.filter { !it.isExternal }
-                    val externalInactive = inactiveQsTiles.filter { it.isExternal }
-
-                    if (systemInactive.isNotEmpty()) {
-                        Text(
-                            text = "SYSTEM TILES",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                    val definedCategories = remember {
+                        listOf(
+                            TileCategory.CONNECTIVITY,
+                            TileCategory.HARDWARE,
+                            TileCategory.AUDIO_DISPLAY,
+                            TileCategory.SYSTEM,
+                            TileCategory.THIRD_PARTY
                         )
-                        renderInactiveGrid(systemInactive)
                     }
 
-                    if (externalInactive.isNotEmpty()) {
-                        Text(
-                            text = "THIRD-PARTY APP TILES",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                        )
-                        renderInactiveGrid(externalInactive)
+                    definedCategories.forEach { cat ->
+                        val catTiles = remember(pureInactiveQsTiles, cat) {
+                            when (cat) {
+                                TileCategory.THIRD_PARTY -> pureInactiveQsTiles.filter {
+                                    it.isExternal || it.category == TileCategory.THIRD_PARTY || it.category == TileCategory.EXTERNAL || it.id.contains("/")
+                                }
+                                else -> pureInactiveQsTiles.filter {
+                                    !it.isExternal && it.category == cat && !it.id.contains("/")
+                                }
+                            }
+                        }
+                        if (catTiles.isNotEmpty()) {
+                            val isExp = isCatExpanded("cat_${cat.name}")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { toggleCatExpanded("cat_${cat.name}") }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f, fill = false)
+                                ) {
+                                    Icon(
+                                        imageVector = cat.icon,
+                                        contentDescription = null,
+                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "${cat.title.uppercase()} (${catTiles.size})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (isExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = if (isExp) "Collapse ${cat.title}" else "Expand ${cat.title}",
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            AnimatedVisibility(visible = isExp) {
+                                renderInactiveGrid(catTiles)
+                            }
+                        }
+                    }
+
+                    val otherTiles = remember(pureInactiveQsTiles) {
+                        pureInactiveQsTiles.filter { tile ->
+                            val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
+                            !isExt && tile.category !in setOf(TileCategory.CONNECTIVITY, TileCategory.HARDWARE, TileCategory.AUDIO_DISPLAY, TileCategory.SYSTEM)
+                        }
+                    }
+                    if (otherTiles.isNotEmpty()) {
+                        val isExp = isCatExpanded("cat_other")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { toggleCatExpanded("cat_other") }
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Apps,
+                                    contentDescription = null,
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "OTHER TILES (${otherTiles.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isExp) "Collapse Other Tiles" else "Expand Other Tiles",
+                                tint = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        AnimatedVisibility(visible = isExp) {
+                            renderInactiveGrid(otherTiles)
+                        }
                     }
                 }
 
+                val isCompExp = isCatExpanded("complications")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { toggleCatExpanded("complications") }
+                        .padding(top = 6.dp, bottom = 4.dp, start = 2.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.AutoAwesome,
-                        contentDescription = null,
-                        tint = activeAccent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = if (isOverInactiveDropZone) {
-                            "DROP TO REMOVE FROM ACTIVE PANEL"
-                        } else {
-                            "COMPLICATIONS (${inactiveComplications.size})"
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = activeAccent
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = if (isOverInactiveDropZone) "Release to drop" else "Tap '+' or drag to add",
-                        fontSize = 10.sp,
-                        color = if (isDark) Color.Gray else Color(0xFF666666)
-                    )
-                }
-
-                if (inactiveComplications.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false)
                     ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = activeAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
-                            text = "All complications are currently in your active panel",
-                            fontSize = 12.sp,
-                            color = if (isDark) Color.Gray else Color(0xFF888888)
+                            text = if (isOverInactiveDropZone) {
+                                "DROP TO REMOVE FROM ACTIVE PANEL"
+                            } else {
+                                "COMPLICATIONS (${inactiveComplications.size})"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = activeAccent
                         )
                     }
-                } else {
-                    renderInactiveGrid(inactiveComplications)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (isOverInactiveDropZone) "Release to drop" else "Tap '+' or drag to add",
+                            fontSize = 10.sp,
+                            color = if (isDark) Color.Gray else Color(0xFF666666)
+                        )
+                        Icon(
+                            imageVector = if (isCompExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isCompExp) "Collapse Complications" else "Expand Complications",
+                            tint = activeAccent.copy(alpha = 0.8f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = isCompExp) {
+                    if (inactiveComplications.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "All complications are currently in your active panel",
+                                fontSize = 12.sp,
+                                color = if (isDark) Color.Gray else Color(0xFF888888)
+                            )
+                        }
+                    } else {
+                        renderInactiveGrid(inactiveComplications)
+                    }
                 }
             }
 
@@ -8506,10 +9278,17 @@ fun EditModeTileStudio(
                     val dragW = (advancedCellWidthDp * cSpan) + (8.dp * (cSpan - 1))
                     val dragH = (advancedCellHeightDp * rSpan) + (10.dp * (rSpan - 1))
                     val dragCustomAllowed = isTileShapeCustomAllowed(cSpan, rSpan)
+                    val dragNoOutsideLabel = isTileOutsideLabelHidden(
+                        tileId = draggedTile.id,
+                        advancedModeEnabled = true,
+                        globalDisableLabels = disableLabelsInExpanded,
+                        globalLabelsInside = tileLabelsInside,
+                        perTileInsideStyles = tileInsideStyles
+                    )
                     val dragBaseShape = computeAdvancedBaseShapeSize(
                         columns = cols,
                         cellWidth = advancedCellWidthDp,
-                        hideLabels = disableLabelsInExpanded
+                        hideLabels = dragNoOutsideLabel
                     )
                     val (dragShapeW, dragShapeH) = computeAdvancedShapeBoxSize(
                         tileWidth = dragW,
@@ -8517,7 +9296,8 @@ fun EditModeTileStudio(
                         singleCellWidth = advancedCellWidthDp,
                         singleCellHeight = advancedCellHeightDp,
                         baseShapeSize = dragBaseShape,
-                        isSquareAspect = dragCustomAllowed
+                        isSquareAspect = dragCustomAllowed,
+                        noOutsideLabel = dragNoOutsideLabel
                     )
                     val tileHalfW = with(density) { (dragW / 2f).toPx() }
                     val tileHalfH = with(density) { (dragH / 2f).toPx() }
@@ -8537,21 +9317,264 @@ fun EditModeTileStudio(
                                 scaleY = 1.06f
                                 alpha = 0.95f
                                 shadowElevation = 24f
-                            }
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        EditStudioTileView(
-                            tile = draggedTile,
-                            tileWidth = dragW,
-                            isKitKat = false,
-                            isMarshmallow = false,
-                            isActive = true,
-                            columns = cols,
-                            singleCellWidth = advancedCellWidthDp,
-                            tileHeightOverride = dragH,
-                            customShapeWidth = dragShapeW,
-                            customShapeHeight = dragShapeH,
-                            allowCustomShape = dragCustomAllowed
+                        val dragEffectiveLargeStyle = resolveEffectiveLargeTileStyle(
+                            advancedModeEnabled = true,
+                            colSpan = cSpan,
+                            rowSpan = rSpan,
+                            storedStyle = largeTileStyles[draggedTile.id],
+                            globalStyle = globalTileStyle
                         )
+                        val dragPerTileShapeId = if (dragCustomAllowed) tileCustomShapes[draggedTile.id] else null
+
+                        if (isBrightness2x2Tile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Brightness2x2ComplicationCell(
+                                tile = draggedTile,
+                                brightness = currentDeviceBrightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                style = brightnessTileSliderStyle,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                onBrightnessChange = {}
+                            )
+                        } else if (isBrightnessSliderTile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            BrightnessComplicationSliderCell(
+                                tile = draggedTile,
+                                brightness = currentDeviceBrightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                isVertical = isVerticalComplicationSliderTile(cSpan, rSpan),
+                                style = brightnessTileSliderStyle,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                onBrightnessChange = {}
+                            )
+                        } else if (isVolume2x2Tile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Volume2x2ComplicationCell(
+                                tile = draggedTile,
+                                volume = currentDeviceVolume,
+                                ringerMode = currentDeviceRingerMode,
+                                variant = volume2x2Variant,
+                                style = volumeTileSliderStyle,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                onVolumeChange = {},
+                                onRingerModeChange = {}
+                            )
+                        } else if (isVolumeSliderTile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            VolumeComplicationSliderCell(
+                                tile = draggedTile,
+                                volume = currentDeviceVolume,
+                                isVertical = isVerticalComplicationSliderTile(cSpan, rSpan),
+                                style = volumeTileSliderStyle,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                onVolumeChange = {}
+                            )
+                        } else if (isMedia4x1Tile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Media4x1ComplicationCell(
+                                tile = draggedTile,
+                                mediaState = editDisplayMedia,
+                                config = media4x1Config,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                onPlayPauseClick = {},
+                                onPreviousClick = {},
+                                onNextClick = {},
+                                onSeek = {}
+                            )
+                        } else if (isMedia2x2Tile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Media2x2ComplicationCell(
+                                tile = draggedTile,
+                                mediaState = editDisplayMedia,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                onPlayPauseClick = {},
+                                onPreviousClick = {},
+                                onNextClick = {}
+                            )
+                        } else if (isMedia4x2Tile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Media4x2ComplicationCell(
+                                tile = draggedTile,
+                                mediaState = editDisplayMedia,
+                                sessions = editDisplayMediaSessions,
+                                selectedSessionIndex = editSelectedMediaIdx,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
+                            )
+                        } else if (isBatteryWidgetTile(draggedTile.id, cSpan, rSpan)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            BatteryComplicationCell(
+                                tile = draggedTile,
+                                isVertical = isBattery1x2Tile(draggedTile.id, cSpan, rSpan),
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
+                            )
+                        } else if (resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null) {
+                            val dragRichKind = resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan)!!
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            RichComplicationWidgetCell(
+                                kind = dragRichKind,
+                                tile = draggedTile,
+                                colSpan = cSpan,
+                                rowSpan = rSpan,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
+                            )
+                        } else if (isAppWidgetTileId(draggedTile.id)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            AppWidgetTileCell(
+                                tile = draggedTile,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
+                            )
+                        } else {
+                            EditStudioTileView(
+                                tile = draggedTile,
+                                tileWidth = dragW,
+                                isKitKat = false,
+                                isMarshmallow = false,
+                                isActive = true,
+                                columns = cols,
+                                singleCellWidth = advancedCellWidthDp,
+                                tileHeightOverride = dragH,
+                                customShapeWidth = dragShapeW,
+                                customShapeHeight = dragShapeH,
+                                allowCustomShape = dragCustomAllowed,
+                                perTileCustomShapeId = dragPerTileShapeId,
+                                largeTileStyle = dragEffectiveLargeStyle
+                            )
+                        }
                     }
                 } else {
                     val tileHalfW = with(density) { (targetTileWidth / 2f).toPx() }
@@ -8584,6 +9607,92 @@ fun EditModeTileStudio(
                     }
                 }
             }
+        }
+
+        // Unified per-tile customization popup (opened from the customize icon on any tile)
+        val activeCustomizeTarget = remember(
+            customizeTileId,
+            localActive,
+            tileCellSpans,
+            gridLayout,
+            isAdvancedEditEnabled
+        ) {
+            if (!isAdvancedEditEnabled) null
+            else customizeTileId?.let { id ->
+                val tileObj = localActive.firstOrNull { it.id == id } ?: return@let null
+                val cols = gridLayout.columns.coerceAtLeast(1)
+                val rows = gridLayout.rows.coerceAtLeast(1)
+                val raw = tileCellSpans[id] ?: TileGridSpan(1, 1)
+                val cSpan = raw.colSpan.coerceIn(1, cols)
+                val rSpan = raw.rowSpan.coerceIn(1, rows)
+                Triple(tileObj, cSpan, rSpan)
+            }
+        }
+        if (activeCustomizeTarget != null) {
+            val (targetTile, cSpan, rSpan) = activeCustomizeTarget
+            val globalShapeForTile = if (targetTile.complicationSpec != null) {
+                if (targetTile.state == TileState.ACTIVE) complicationTileShapeId
+                else inactiveComplicationTileShapeId
+            } else {
+                if (targetTile.state == TileState.ACTIVE) enabledTileShapeId else disabledTileShapeId
+            }
+            val isTargetVolumeSlider = isVolumeSliderTile(targetTile.id, cSpan, rSpan)
+            val isTargetVolume2x2 = isVolume2x2Tile(targetTile.id, cSpan, rSpan)
+            UnifiedTileCustomizePopup(
+                tile = targetTile,
+                colSpan = cSpan,
+                rowSpan = rSpan,
+                currentPerTileShapeId = tileCustomShapes[targetTile.id],
+                globalShapeId = globalShapeForTile,
+                currentLargeStyle = largeTileStyles[targetTile.id],
+                currentCornerStyle = tileCornerStyles[targetTile.id],
+                currentInsideStyle = tileInsideStyles[targetTile.id],
+                currentBrightnessSliderStyle = if (isTargetVolumeSlider || isTargetVolume2x2) volumeTileSliderStyle else brightnessTileSliderStyle,
+                currentVolume2x2Variant = volume2x2Variant,
+                currentMedia4x1Config = media4x1Config,
+                globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
+                globalActiveCornerDp = globalTileActiveCornerDp,
+                globalInactiveCornerDp = globalTileInactiveCornerDp,
+                onSelectShape = { selectedId ->
+                    PanelPreferences.setTileCustomShapeId(context, targetTile.id, selectedId)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onLargeStyleChange = { updatedStyle ->
+                    PanelPreferences.setLargeTileCustomStyle(context, targetTile.id, updatedStyle)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onCornerStyleChange = { updatedCornerStyle ->
+                    PanelPreferences.setTileCornerStyle(context, targetTile.id, updatedCornerStyle)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onInsideStyleChange = { updatedInsideStyle ->
+                    PanelPreferences.setTileInsideStyle(context, targetTile.id, updatedInsideStyle)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onSelectBrightnessSliderStyle = { selectedStyle ->
+                    if (isTargetVolumeSlider || isTargetVolume2x2) {
+                        PanelPreferences.setVolumeTileSliderStyle(context, selectedStyle)
+                    } else {
+                        PanelPreferences.setBrightnessTileSliderStyle(context, selectedStyle)
+                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onSelectVolume2x2Variant = { selectedVariant ->
+                    PanelPreferences.setVolume2x2Variant(context, selectedVariant)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onMedia4x1ConfigChange = { updatedConfig ->
+                    PanelPreferences.setMedia4x1Config(context, updatedConfig)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onDismiss = { customizeTileId = null }
+            )
+        }
+
+        if (isAdvancedEditEnabled && showGlobalInsideStylePopup) {
+            GlobalTileInsideStylePopup(
+                onDismiss = { showGlobalInsideStylePopup = false }
+            )
         }
     }
 }
@@ -8715,15 +9824,25 @@ fun UnifiedQsPanel(
             availableRawTiles.filter { !it.isVisible }
         }
     }
+    val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
+    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+    val liveActiveTiles = remember(activeTiles, experimentalAdvancedEditMode) {
+        if (experimentalAdvancedEditMode) {
+            activeTiles
+        } else {
+            activeTiles.filterNot { it.category == TileCategory.WIDGET || isAppWidgetTileId(it.id) }
+        }
+    }
     val enableQqsHorizontalScroll by PanelPreferences.enableQqsHorizontalScroll.collectAsState()
     val enableQqsComplicationsRow by PanelPreferences.enableQqsComplicationsRow.collectAsState()
     val qqs2x1ComplicationIds by PanelPreferences.qqs2x1ComplicationIds.collectAsState()
     val qqsTileCount by PanelPreferences.qqsTileCount.collectAsState()
-    val qqsTiles = remember(activeTiles, qqsTileCount, enableQqsHorizontalScroll) {
+    val qqsTiles = remember(liveActiveTiles, qqsTileCount, enableQqsHorizontalScroll) {
         if (enableQqsHorizontalScroll) {
-            activeTiles
+            liveActiveTiles
         } else {
-            activeTiles.take(qqsTileCount.coerceIn(2, 6))
+            liveActiveTiles.take(qqsTileCount.coerceIn(2, 6))
         }
     }
     val qqs2x1Tiles = remember(tiles, qqs2x1ComplicationIds, enableQqsComplicationsRow) {
@@ -8739,17 +9858,14 @@ fun UnifiedQsPanel(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
-    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
-    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileCellSpans by PanelPreferences.tileCellSpans.collectAsState()
     val effectiveRows = if (isLandscape) 1 else gridLayout.rows.coerceAtLeast(1)
     val effectiveColumns = gridLayout.columns.coerceAtLeast(1)
-    val tilesPerPage = remember(activeTiles, effectiveRows, effectiveColumns) { (effectiveColumns * effectiveRows).coerceAtLeast(1) }
-    val tilePages = remember(activeTiles, tilesPerPage) { activeTiles.chunked(tilesPerPage) }
-    val placedTilePages = remember(activeTiles, tileCellSpans, effectiveColumns, effectiveRows, experimentalAdvancedEditMode) {
+    val tilesPerPage = remember(liveActiveTiles, effectiveRows, effectiveColumns) { (effectiveColumns * effectiveRows).coerceAtLeast(1) }
+    val tilePages = remember(liveActiveTiles, tilesPerPage) { liveActiveTiles.chunked(tilesPerPage) }
+    val placedTilePages = remember(liveActiveTiles, tileCellSpans, effectiveColumns, effectiveRows, experimentalAdvancedEditMode) {
         if (experimentalAdvancedEditMode) {
-            computeAdvancedTilePlacements(activeTiles, tileCellSpans, effectiveColumns, effectiveRows)
+            computeAdvancedTilePlacements(liveActiveTiles, tileCellSpans, effectiveColumns, effectiveRows)
         } else {
             emptyList()
         }
@@ -9586,7 +10702,7 @@ fun UnifiedQsPanel(
                                 }
 
                                 MarshmallowTilesGrid(
-                                    activeTiles = activeTiles,
+                                    activeTiles = liveActiveTiles,
                                     primaryAccent = primaryColor,
                                     onTileClick = onTileClick,
                                     onTileLongClick = onTileLongClick
@@ -9964,8 +11080,27 @@ fun UnifiedQsPanel(
                         val maxRows = effectiveRows
                         val columns = effectiveColumns
                         val compositionContext = rememberCompositionContext()
-                        val tileRowHeight = 96.dp
-                        val viewPagerHeightDp = (tileRowHeight * maxRows) + (10.dp * (maxRows - 1).coerceAtLeast(0))
+                        val oreoDisableLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
+                        val oreoLabelsInsidePref by PanelPreferences.tileLabelsInside.collectAsState()
+                        val oreoAdvancedSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
+                        val oreoAdvancedHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+                        val oreoLabelsInside = experimentalAdvancedEditMode && oreoLabelsInsidePref
+                        val tileRowHeight = resolveEffectiveAdvancedRowHeightDp(
+                            advancedModeEnabled = experimentalAdvancedEditMode,
+                            customTileHeightDp = oreoAdvancedHeightDp,
+                            disableLabels = oreoDisableLabels,
+                            labelsInside = oreoLabelsInside,
+                            defaultWithLabelsDp = 96.dp
+                        )
+                        val effectiveOreoRowGap = if (experimentalAdvancedEditMode) {
+                            oreoAdvancedSpacingDp.coerceIn(
+                                PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                                PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+                            ).dp
+                        } else {
+                            10.dp
+                        }
+                        val viewPagerHeightDp = (tileRowHeight * maxRows) + (effectiveOreoRowGap * (maxRows - 1).coerceAtLeast(0))
 
                         AndroidView(
                             factory = { ctx ->
@@ -9998,6 +11133,8 @@ fun UnifiedQsPanel(
                                         columns = columns,
                                         maxRows = maxRows,
                                         placeholderTile = placeholderTile,
+                                        brightness = brightness,
+                                        onBrightnessChange = onBrightnessChange,
                                         onTileClick = onTileClick,
                                         onTileLongClick = onTileLongClick
                                     )
@@ -10019,6 +11156,8 @@ fun UnifiedQsPanel(
                                     newColumns = columns,
                                     newMaxRows = maxRows,
                                     newPlaceholderTile = placeholderTile,
+                                    newBrightness = brightness,
+                                    newOnBrightnessChange = onBrightnessChange,
                                     newOnTileClick = onTileClick,
                                     newOnTileLongClick = onTileLongClick
                                 )
@@ -10692,8 +11831,26 @@ fun UnifiedQsPanel(
                                     val columns = effectiveColumns
                                     val compositionContext = rememberCompositionContext()
                                     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
-                                    val tileRowHeight = if (disableLabelsInExpanded) 76.dp else 100.dp
-                                    val viewPagerHeightDp = (tileRowHeight * maxRows) + (10.dp * (maxRows - 1).coerceAtLeast(0))
+                                    val tileLabelsInsidePref by PanelPreferences.tileLabelsInside.collectAsState()
+                                    val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
+                                    val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+                                    val tileLabelsInside = experimentalAdvancedEditMode && tileLabelsInsidePref
+                                    val tileRowHeight = resolveEffectiveAdvancedRowHeightDp(
+                                        advancedModeEnabled = experimentalAdvancedEditMode,
+                                        customTileHeightDp = advancedTileHeightDp,
+                                        disableLabels = disableLabelsInExpanded,
+                                        labelsInside = tileLabelsInside,
+                                        defaultWithLabelsDp = 100.dp
+                                    )
+                                    val effectiveRowGap = if (experimentalAdvancedEditMode) {
+                                        advancedTileSpacingDp.coerceIn(
+                                            PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                                            PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+                                        ).dp
+                                    } else {
+                                        10.dp
+                                    }
+                                    val viewPagerHeightDp = (tileRowHeight * maxRows) + (effectiveRowGap * (maxRows - 1).coerceAtLeast(0))
 
                                     AndroidView(
                                         factory = { ctx ->
@@ -10731,6 +11888,8 @@ fun UnifiedQsPanel(
                                                     columns = columns,
                                                     maxRows = maxRows,
                                                     placeholderTile = placeholderTile,
+                                                    brightness = brightness,
+                                                    onBrightnessChange = onBrightnessChange,
                                                     onTileClick = onTileClick,
                                                     onTileLongClick = onTileLongClick
                                                 )
@@ -10752,6 +11911,8 @@ fun UnifiedQsPanel(
                                                 newColumns = columns,
                                                 newMaxRows = maxRows,
                                                 newPlaceholderTile = placeholderTile,
+                                                newBrightness = brightness,
+                                                newOnBrightnessChange = onBrightnessChange,
                                                 newOnTileClick = onTileClick,
                                                 newOnTileLongClick = onTileLongClick
                                             )
@@ -11522,6 +12683,8 @@ private class TilePagerAdapter(
     columns: Int,
     maxRows: Int,
     placeholderTile: QsTileModel,
+    brightness: Int,
+    onBrightnessChange: (Int) -> Unit,
     onTileClick: (QsTileModel) -> Unit,
     onTileLongClick: (QsTileModel) -> Unit
 ) : RecyclerView.Adapter<TilePageViewHolder>() {
@@ -11533,6 +12696,8 @@ private class TilePagerAdapter(
     private var columnsState by mutableIntStateOf(columns)
     private var maxRowsState by mutableIntStateOf(maxRows)
     private var placeholderState by mutableStateOf(placeholderTile)
+    private var brightnessState by mutableIntStateOf(brightness)
+    private var onBrightnessChangeState by mutableStateOf(onBrightnessChange)
     private var onClickState by mutableStateOf(onTileClick)
     private var onLongClickState by mutableStateOf(onTileLongClick)
 
@@ -11544,6 +12709,8 @@ private class TilePagerAdapter(
         newColumns: Int,
         newMaxRows: Int,
         newPlaceholderTile: QsTileModel,
+        newBrightness: Int,
+        newOnBrightnessChange: (Int) -> Unit,
         newOnTileClick: (QsTileModel) -> Unit,
         newOnTileLongClick: (QsTileModel) -> Unit
     ) {
@@ -11556,6 +12723,8 @@ private class TilePagerAdapter(
         columnsState = newColumns
         maxRowsState = newMaxRows
         placeholderState = newPlaceholderTile
+        brightnessState = newBrightness
+        onBrightnessChangeState = newOnBrightnessChange
         onClickState = newOnTileClick
         onLongClickState = newOnTileLongClick
         if (oldCount != newCount) {
@@ -11595,6 +12764,8 @@ private class TilePagerAdapter(
                 columns = columnsState,
                 maxRows = maxRowsState,
                 placeholderTile = placeholderState,
+                brightness = brightnessState,
+                onBrightnessChange = onBrightnessChangeState,
                 onTileClick = onClickState,
                 onTileLongClick = onLongClickState
             )
@@ -11616,15 +12787,85 @@ private fun TilePageGrid(
     columns: Int,
     maxRows: Int,
     placeholderTile: QsTileModel,
+    brightness: Int,
+    onBrightnessChange: (Int) -> Unit,
     onTileClick: (QsTileModel) -> Unit,
     onTileLongClick: (QsTileModel) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val tileLabelsInsidePref by PanelPreferences.tileLabelsInside.collectAsState()
+    val tileLabelsInside = useAdvancedGrid && tileLabelsInsidePref
+    val hideOutsideLabels = disableLabelsInExpanded || tileLabelsInside
     if (useAdvancedGrid) {
         val density = LocalDensity.current
-        val hGap = 8.dp
-        val vGap = 10.dp
+        val context = LocalContext.current
+        val isDark = LocalIsDarkTheme.current
+        val largeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
+        val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+        val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+        val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+        val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+        val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+        val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+        val brightnessTileSliderStyle by PanelPreferences.brightnessTileSliderStyle.collectAsState()
+        val volumeTileSliderStyle by PanelPreferences.volumeTileSliderStyle.collectAsState()
+        val volume2x2Variant by PanelPreferences.volume2x2Variant.collectAsState()
+        val media4x1Config by PanelPreferences.media4x1Config.collectAsState()
+        val liveMediaState by com.example.service.MediaSessionManagerHelper.mediaState.collectAsState()
+        val liveMediaSessions by com.example.service.MediaSessionManagerHelper.sessionsList.collectAsState()
+        val liveSelectedMediaIdx by com.example.service.MediaSessionManagerHelper.selectedSessionIndex.collectAsState()
+        val displayMediaState = remember(liveMediaState) {
+            liveMediaState ?: MediaState(
+                title = "No Media",
+                artist = "Not playing",
+                progress = 0f
+            )
+        }
+        val displayMediaSessions = remember(liveMediaSessions, displayMediaState) {
+            liveMediaSessions.ifEmpty { listOf(displayMediaState) }
+        }
+        val safeSelectedMediaIdx = liveSelectedMediaIdx.coerceIn(
+            0,
+            (displayMediaSessions.size - 1).coerceAtLeast(0)
+        )
+        val minBrightness by PanelPreferences.minBrightness.collectAsState()
+        val maxBrightness by PanelPreferences.maxBrightness.collectAsState()
+        val liveMediaVolumeFlow = remember(context) {
+            com.example.system.NativeTileManager.instance?.mediaVolume ?: run {
+                val initialVol = try {
+                    val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                    if (am != null) {
+                        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                        am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
+                    } else 0.5f
+                } catch (_: Exception) {
+                    0.5f
+                }
+                kotlinx.coroutines.flow.MutableStateFlow(initialVol)
+            }
+        }
+        val liveMediaVolume by liveMediaVolumeFlow.collectAsState()
+        val liveRingerModeFlow = remember(context) {
+            com.example.system.NativeTileManager.instance?.ringerMode ?: run {
+                val initialMode = try {
+                    val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                    am?.ringerMode ?: android.media.AudioManager.RINGER_MODE_NORMAL
+                } catch (_: Exception) {
+                    android.media.AudioManager.RINGER_MODE_NORMAL
+                }
+                kotlinx.coroutines.flow.MutableStateFlow(initialMode)
+            }
+        }
+        val liveRingerMode by liveRingerModeFlow.collectAsState()
+        val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
+        val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+        val hasCustomTileHeight = advancedTileHeightDp > 0.5f
+        val hGap = advancedTileSpacingDp.coerceIn(
+            PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+            PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+        ).dp
+        val vGap = hGap
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxWidth()
@@ -11635,25 +12876,43 @@ private fun TilePageGrid(
             val cellH = advancedRowHeight
             val stepWPx = with(density) { (cellW + hGap).toPx() }
             val stepHPx = with(density) { (cellH + vGap).toPx() }
-            val baseShapeSize = computeAdvancedBaseShapeSize(
-                columns = cols,
-                cellWidth = cellW,
-                hideLabels = disableLabelsInExpanded
-            )
 
             placedPageTiles.forEach { placed ->
                 key(placed.tile.id) {
                     val spanW = (cellW * placed.colSpan) + (hGap * (placed.colSpan - 1))
                     val spanH = (cellH * placed.rowSpan) + (vGap * (placed.rowSpan - 1))
                     val allowCustom = isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
+                    val tileNoOutsideLabel = isTileOutsideLabelHidden(
+                        tileId = placed.tile.id,
+                        advancedModeEnabled = true,
+                        globalDisableLabels = disableLabelsInExpanded,
+                        globalLabelsInside = tileLabelsInside,
+                        perTileInsideStyles = tileInsideStyles
+                    )
+                    val tileBaseShapeSize = computeAdvancedBaseShapeSize(
+                        columns = cols,
+                        cellWidth = cellW,
+                        hideLabels = tileNoOutsideLabel
+                    )
                     val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
                         tileWidth = spanW,
                         tileHeight = spanH,
                         singleCellWidth = cellW,
                         singleCellHeight = cellH,
-                        baseShapeSize = baseShapeSize,
-                        isSquareAspect = allowCustom
+                        baseShapeSize = tileBaseShapeSize,
+                        isSquareAspect = allowCustom,
+                        noOutsideLabel = tileNoOutsideLabel,
+                        hasCustomTileHeight = hasCustomTileHeight
                     )
+                    val effectiveLargeStyle = resolveEffectiveLargeTileStyle(
+                        advancedModeEnabled = true,
+                        colSpan = placed.colSpan,
+                        rowSpan = placed.rowSpan,
+                        storedStyle = largeTileStyles[placed.tile.id],
+                        globalStyle = globalTileStyle
+                    )
+                    val perTileShapeId = if (allowCustom) tileCustomShapes[placed.tile.id] else null
+
                     Box(
                         modifier = Modifier
                             .offset {
@@ -11665,19 +12924,351 @@ private fun TilePageGrid(
                             .size(width = spanW, height = spanH),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularQsTile(
-                            tile = placed.tile,
-                            morphProgress = 1f,
-                            tileWidth = spanW,
-                            columns = cols,
-                            singleCellWidth = cellW,
-                            tileHeightOverride = spanH,
-                            customShapeWidth = shapeW,
-                            customShapeHeight = shapeH,
-                            allowCustomShape = allowCustom,
-                            onClick = { onTileClick(placed.tile) },
-                            onLongClick = { onTileLongClick(placed.tile) }
-                        )
+                        if (isBrightness2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val sliderCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Brightness2x2ComplicationCell(
+                                tile = placed.tile,
+                                brightness = brightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                style = brightnessTileSliderStyle,
+                                cornerDp = sliderCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onBrightnessChange = onBrightnessChange
+                            )
+                        } else if (isBrightnessSliderTile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val sliderCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            BrightnessComplicationSliderCell(
+                                tile = placed.tile,
+                                brightness = brightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                isVertical = isVerticalComplicationSliderTile(placed.colSpan, placed.rowSpan),
+                                style = brightnessTileSliderStyle,
+                                cornerDp = sliderCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onBrightnessChange = onBrightnessChange
+                            )
+                        } else if (isVolume2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val sliderCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Volume2x2ComplicationCell(
+                                tile = placed.tile,
+                                volume = liveMediaVolume,
+                                ringerMode = liveRingerMode,
+                                variant = volume2x2Variant,
+                                style = volumeTileSliderStyle,
+                                cornerDp = sliderCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onVolumeChange = { nextFrac ->
+                                    val mgr = com.example.system.NativeTileManager.instance
+                                    if (mgr != null) {
+                                        mgr.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, nextFrac)
+                                    } else {
+                                        try {
+                                            val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                                            if (am != null) {
+                                                val maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                                am.setStreamVolume(
+                                                    android.media.AudioManager.STREAM_MUSIC,
+                                                    (nextFrac * maxVol).roundToInt().coerceIn(0, maxVol),
+                                                    0
+                                                )
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
+                                },
+                                onRingerModeChange = { targetMode ->
+                                    val mgr = com.example.system.NativeTileManager.instance
+                                    if (mgr != null) {
+                                        mgr.setRingerMode(targetMode)
+                                    } else {
+                                        try {
+                                            val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                                            am?.ringerMode = targetMode
+                                        } catch (_: Exception) {}
+                                    }
+                                }
+                            )
+                        } else if (isVolumeSliderTile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val sliderCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            VolumeComplicationSliderCell(
+                                tile = placed.tile,
+                                volume = liveMediaVolume,
+                                isVertical = isVerticalComplicationSliderTile(placed.colSpan, placed.rowSpan),
+                                style = volumeTileSliderStyle,
+                                cornerDp = sliderCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onVolumeChange = { nextFrac ->
+                                    val mgr = com.example.system.NativeTileManager.instance
+                                    if (mgr != null) {
+                                        mgr.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, nextFrac)
+                                    } else {
+                                        try {
+                                            val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                                            if (am != null) {
+                                                val maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                                am.setStreamVolume(
+                                                    android.media.AudioManager.STREAM_MUSIC,
+                                                    (nextFrac * maxVol).roundToInt().coerceIn(0, maxVol),
+                                                    0
+                                                )
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
+                                }
+                            )
+                        } else if (isMedia4x1Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Media4x1ComplicationCell(
+                                tile = placed.tile,
+                                mediaState = displayMediaState,
+                                config = media4x1Config,
+                                cornerDp = mediaCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onPlayPauseClick = {
+                                    com.example.service.MediaSessionManagerHelper.playPause()
+                                },
+                                onPreviousClick = {
+                                    com.example.service.MediaSessionManagerHelper.previous()
+                                },
+                                onNextClick = {
+                                    com.example.service.MediaSessionManagerHelper.next()
+                                },
+                                onSeek = { nextProgress ->
+                                    com.example.service.MediaSessionManagerHelper.seekTo(nextProgress)
+                                },
+                                onOpenAppClick = {
+                                    com.example.service.MediaSessionManagerHelper.openActivePlayerApp(context)
+                                }
+                            )
+                        } else if (isMedia2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Media2x2ComplicationCell(
+                                tile = placed.tile,
+                                mediaState = displayMediaState,
+                                cornerDp = mediaCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onPlayPauseClick = {
+                                    com.example.service.MediaSessionManagerHelper.playPause()
+                                },
+                                onPreviousClick = {
+                                    com.example.service.MediaSessionManagerHelper.previous()
+                                },
+                                onNextClick = {
+                                    com.example.service.MediaSessionManagerHelper.next()
+                                },
+                                onOpenAppClick = {
+                                    com.example.service.MediaSessionManagerHelper.openActivePlayerApp(context)
+                                }
+                            )
+                        } else if (isMedia4x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            Media4x2ComplicationCell(
+                                tile = placed.tile,
+                                mediaState = displayMediaState,
+                                sessions = displayMediaSessions,
+                                selectedSessionIndex = safeSelectedMediaIdx,
+                                cornerDp = mediaCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onSelectSession = { index ->
+                                    com.example.service.MediaSessionManagerHelper.selectSession(index)
+                                },
+                                onPlayPauseClick = {
+                                    com.example.service.MediaSessionManagerHelper.playPause()
+                                },
+                                onPreviousClick = {
+                                    com.example.service.MediaSessionManagerHelper.previous()
+                                },
+                                onNextClick = {
+                                    com.example.service.MediaSessionManagerHelper.next()
+                                },
+                                onFavoriteClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleFavorite()
+                                },
+                                onRepeatClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleRepeat()
+                                },
+                                onShuffleClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleShuffle()
+                                },
+                                onSeek = { nextProgress ->
+                                    com.example.service.MediaSessionManagerHelper.seekTo(nextProgress)
+                                },
+                                onOutputDeviceClick = {
+                                    com.example.service.MediaSessionManagerHelper.openAudioOutputPicker(context)
+                                },
+                                onCardClick = {
+                                    com.example.service.MediaSessionManagerHelper.openActivePlayerApp(context)
+                                }
+                            )
+                        } else if (isBatteryWidgetTile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                            val batteryCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            BatteryComplicationCell(
+                                tile = placed.tile,
+                                isVertical = isBattery1x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan),
+                                cornerDp = batteryCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else if (resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan) != null) {
+                            val richKind = resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan)!!
+                            val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            RichComplicationWidgetCell(
+                                kind = richKind,
+                                tile = placed.tile,
+                                colSpan = placed.colSpan,
+                                rowSpan = placed.rowSpan,
+                                cornerDp = widgetCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else if (isAppWidgetTileId(placed.tile.id)) {
+                            val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            AppWidgetTileCell(
+                                tile = placed.tile,
+                                cornerDp = widgetCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else {
+                            CircularQsTile(
+                                tile = placed.tile,
+                                morphProgress = 1f,
+                                tileWidth = spanW,
+                                columns = cols,
+                                singleCellWidth = cellW,
+                                tileHeightOverride = spanH,
+                                customShapeWidth = shapeW,
+                                customShapeHeight = shapeH,
+                                allowCustomShape = allowCustom,
+                                perTileCustomShapeId = perTileShapeId,
+                                largeTileStyle = effectiveLargeStyle,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        }
                     }
                 }
             }
@@ -11695,15 +13286,21 @@ private fun TilePageGrid(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (disableLabelsInExpanded && isCompactColumns) 12.dp else 10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (hideOutsideLabels && isCompactColumns) 12.dp else 10.dp)
     ) {
         for (rowIndex in 0 until maxRows) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (disableLabelsInExpanded && isCompactColumns) Modifier.height(72.dp) else Modifier),
+                    .then(
+                        when {
+                            disableLabelsInExpanded && isCompactColumns -> Modifier.height(72.dp)
+                            tileLabelsInside && isCompactColumns -> Modifier.height(80.dp)
+                            else -> Modifier
+                        }
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = if (disableLabelsInExpanded && isCompactColumns) Alignment.CenterVertically else Alignment.Top
+                verticalAlignment = if (hideOutsideLabels && isCompactColumns) Alignment.CenterVertically else Alignment.Top
             ) {
                 if (rowIndex < rows.size) {
                     val rowTiles = rows[rowIndex]
@@ -13268,15 +14865,22 @@ fun CircularQsTile(
     customShapeWidth: Dp? = null,
     customShapeHeight: Dp? = null,
     allowCustomShape: Boolean = true,
+    perTileCustomShapeId: String? = null,
+    largeTileStyle: LargeTileCustomStyle? = null,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = LocalHapticFeedback.current
 
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val qqsTileSizeValue by PanelPreferences.qqsTileSize.collectAsState()
     val enabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
     val disabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
+    val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+    val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
     val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
     val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
@@ -13291,13 +14895,27 @@ fun CircularQsTile(
     val cardContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
     val systemOutlineColor = androidx.compose.material3.MaterialTheme.colorScheme.outline
 
-    val chosenShapeId = if (isActive) enabledTileShapeId else disabledTileShapeId
+    val resolvedCornerStyle = if (experimentalAdvancedEditMode) tileCornerStyles[tile.id] else null
+    val useRoundedShape = experimentalAdvancedEditMode && resolveTileUsesRoundedShape(
+        allowCustomShapeByAspect = allowCustomShape,
+        globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
+        perTileReplaceXmlWithRounded = resolvedCornerStyle?.replaceXmlWithRounded
+    )
+    val effectiveCornerDp = resolveEffectiveTileCornerDp(
+        isActive = isActive,
+        perTileCornerStyle = resolvedCornerStyle,
+        globalActiveCornerDp = globalTileActiveCornerDp,
+        globalInactiveCornerDp = globalTileInactiveCornerDp
+    )
+
+    val chosenShapeId = perTileCustomShapeId?.takeIf { it.isNotBlank() }
+        ?: if (isActive) enabledTileShapeId else disabledTileShapeId
 
     val customTileShape = remember(chosenShapeId) {
         com.example.ui.shape.QsShapeManager.getComposeShape(chosenShapeId)
     }
-    val tileShape = remember(customTileShape, allowCustomShape) {
-        if (allowCustomShape) customTileShape else AdvancedNonSquareTileShape
+    val tileShape = remember(customTileShape, useRoundedShape, effectiveCornerDp) {
+        if (useRoundedShape) RoundedCornerShape(effectiveCornerDp.dp) else customTileShape
     }
 
     val inactiveTileColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
@@ -13311,19 +14929,94 @@ fun CircularQsTile(
         }
     }
 
+    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val perTileInside = if (experimentalAdvancedEditMode) {
+        tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
+    } else {
+        null
+    }
+
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val tileInsideIconPosition by PanelPreferences.tileInsideIconPosition.collectAsState()
+    val tileIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
+    val tileIconBgUseRounded by PanelPreferences.tileIconBgUseRounded.collectAsState()
+    val tileIconBgCornerDp by PanelPreferences.tileIconBgCornerDp.collectAsState()
+    val tileIconBgShapeId by PanelPreferences.tileIconBgShapeId.collectAsState()
+    val tileIconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
+    val tileInsideLabelPosition by PanelPreferences.tileInsideLabelPosition.collectAsState()
+    val tileInsideIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
+    val tileInsideLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
+    val tileInsideIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
+    val tileInsideLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
+    val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
+
+    val effectiveDisableLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveTileLabelsInside = if (experimentalAdvancedEditMode) {
+        perTileInside?.labelsInside ?: tileLabelsInside
+    } else {
+        false
+    }
+    val effectiveTileInsideIconPos = if (experimentalAdvancedEditMode) {
+        perTileInside?.iconPosition ?: tileInsideIconPosition
+    } else {
+        TileInsideIconPosition.CENTER
+    }
+    val effectiveTileIconBgEnabled = if (experimentalAdvancedEditMode) {
+        perTileInside?.iconBgEnabled ?: tileIconBgEnabled
+    } else {
+        false
+    }
+    val effectiveTileIconBgUseRounded = perTileInside?.iconBgUseRounded ?: tileIconBgUseRounded
+    val effectiveTileIconBgCornerDp = (perTileInside?.iconBgCornerDp ?: tileIconBgCornerDp).coerceIn(0f, 28f)
+    val effectiveTileIconBgShapeId = perTileInside?.iconBgShapeId?.takeIf { it.isNotBlank() } ?: tileIconBgShapeId
+    val effectiveTileIconBgStyle = if (experimentalAdvancedEditMode) {
+        perTileInside?.iconBgStyle ?: tileIconBgStyle
+    } else {
+        TileIconBgStyle.SOFT_TINTED
+    }
+    val effectiveTileInsideLabelPos = if (experimentalAdvancedEditMode) {
+        perTileInside?.labelPosition ?: tileInsideLabelPosition
+    } else {
+        TileInsideLabelPosition.BOTTOM_CENTER
+    }
+    val effectiveInsideIconSizeDp = (perTileInside?.iconSizeDp ?: tileInsideIconSizeDp)
+        .coerceIn(com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP, com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP)
+    val hasCustomInsideIconSize = experimentalAdvancedEditMode && (
+        perTileInside?.iconSizeDp != null ||
+            kotlin.math.abs(tileInsideIconSizeDp - com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f
+        )
+    val effectiveInsideLabelSizeSp = (perTileInside?.labelSizeSp ?: tileInsideLabelSizeSp)
+        .coerceIn(com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP, com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP)
+    val hasCustomInsideLabelSize = experimentalAdvancedEditMode && (
+        perTileInside?.labelSizeSp != null ||
+            kotlin.math.abs(tileInsideLabelSizeSp - com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f
+        )
+    val effectiveIconOffsetPaddingDp = (perTileInside?.iconOffsetPaddingDp ?: tileInsideIconOffsetPaddingDp)
+        .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+    val hasCustomIconOffsetPadding = experimentalAdvancedEditMode && (
+        perTileInside?.iconOffsetPaddingDp != null ||
+            kotlin.math.abs(tileInsideIconOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
+        )
+    val effectiveLabelOffsetPaddingDp = (perTileInside?.labelOffsetPaddingDp ?: tileInsideLabelOffsetPaddingDp)
+        .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+    val hasCustomLabelOffsetPadding = experimentalAdvancedEditMode && (
+        perTileInside?.labelOffsetPaddingDp != null ||
+            kotlin.math.abs(tileInsideLabelOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
+        )
+
     val isExpanded = morphProgress >= 0.5f
-    val hideLabels = isExpanded && disableLabelsInExpanded
+    val showInsideLabels = isExpanded && !effectiveDisableLabels && effectiveTileLabelsInside && tile.label.isNotBlank()
+    val hideLabels = isExpanded && (effectiveDisableLabels || effectiveTileLabelsInside)
     val isCompactColumns = columns == 3 || columns == 4
 
     val circleSize = if (isExpanded) {
         if (hideLabels) {
-            if (columns == 4) {
-                (singleCellWidth * 0.94f).coerceIn(62.dp, 72.dp)
-            } else if (columns == 3) {
-                (singleCellWidth * 0.78f).coerceIn(56.dp, 76.dp)
-            } else {
-                (singleCellWidth * 0.72f).coerceIn(56.dp, 84.dp)
+            when (columns) {
+                4 -> tileWidth.coerceAtLeast(56.dp)
+                3 -> (tileWidth * 0.78f).coerceIn(56.dp, 84.dp)
+                else -> (tileWidth * 0.72f).coerceIn(56.dp, 92.dp)
             }
         } else {
             56.dp
@@ -13332,9 +15025,23 @@ fun CircularQsTile(
         baseQqsSize
     }
     val iconSize = if (isExpanded) {
-        if (hideLabels) circleSize * 0.46f else 26.dp
+        if (hasCustomInsideIconSize) {
+            effectiveInsideIconSizeDp.dp
+        } else {
+            when {
+                showInsideLabels -> (circleSize * 0.34f).coerceIn(17.dp, 23.dp)
+                effectiveTileIconBgEnabled -> (circleSize * 0.36f).coerceIn(18.dp, 24.dp)
+                hideLabels -> circleSize * 0.46f
+                else -> 26.dp
+            }
+        }
     } else {
         baseQqsSize * 0.46f
+    }
+    val resolvedInsideLabelFontSp = if (hasCustomInsideLabelSize) {
+        effectiveInsideLabelSizeSp
+    } else {
+        (qsTileLabelFontSize * 0.88f).coerceIn(8.5f, 12.5f)
     }
     val labelAlpha = if (hideLabels) 0f else morphProgress.coerceIn(0f, 1f)
     val tileHeight = if (isExpanded) {
@@ -13354,19 +15061,56 @@ fun CircularQsTile(
         PanelPreferences.getInactiveTilesSat(isDark).collectAsState().value != 1f ||
         PanelPreferences.getInactiveTilesVal(isDark).collectAsState().value != 1f
 
-    val (backgroundColor, iconColor) = remember(tile.state, isDark, primaryColor, onPrimaryColor, cardContainerColor, tileOutlineEnabled, inactiveTileColor, inactiveOnTileColor, renderShapeBg, isInactiveTilesCustomized) {
+    val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+    val activeLargeStyle = if (experimentalAdvancedEditMode) {
+        largeTileStyle?.takeIf { !it.isDefault } ?: globalTileStyle.takeIf { !it.isDefault }
+    } else {
+        null
+    }
+    val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val effectiveTopRim = activeLargeStyle?.topRimOverride ?: enableTileTopRim
+    val styledPrimaryColor = activeLargeStyle?.let { st ->
+        st.customAccentArgb?.let { Color(it) } ?: when (st.preset) {
+            LargeTileStylePreset.SECONDARY -> colorScheme.secondary
+            LargeTileStylePreset.TERTIARY -> colorScheme.tertiary
+            else -> null
+        }
+    } ?: primaryColor
+    val styledOnPrimaryColor = if (activeLargeStyle?.customAccentArgb != null) {
+        if (styledPrimaryColor.luminance() > 0.5f) Color(0xFF111827) else Color.White
+    } else when (activeLargeStyle?.preset) {
+        LargeTileStylePreset.SECONDARY -> colorScheme.onSecondary
+        LargeTileStylePreset.TERTIARY -> colorScheme.onTertiary
+        else -> onPrimaryColor
+    }
+    val isEffectiveOutline = tileOutlineEnabled || activeLargeStyle?.preset == LargeTileStylePreset.OUTLINE
+    val effectiveOutlineColor = if (tile.state == TileState.ACTIVE) styledPrimaryColor else outlineColor
+
+    val (backgroundColor, iconColor) = remember(
+        tile.state,
+        isDark,
+        styledPrimaryColor,
+        styledOnPrimaryColor,
+        cardContainerColor,
+        isEffectiveOutline,
+        inactiveTileColor,
+        inactiveOnTileColor,
+        renderShapeBg,
+        isInactiveTilesCustomized,
+        activeLargeStyle
+    ) {
         val disabledGrayTint = (if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)).copy(alpha = 0.50f)
         if (!renderShapeBg) {
             val inactiveFg = if (isInactiveTilesCustomized) inactiveTileColor else (if (isDark) Color(0xFFCCCCCC) else Color(0xFF555555))
             val fg = when (tile.state) {
-                TileState.ACTIVE -> primaryColor
+                TileState.ACTIVE -> styledPrimaryColor
                 TileState.INACTIVE -> inactiveFg
                 TileState.UNAVAILABLE -> disabledGrayTint
             }
             Pair(Color.Transparent, fg)
         } else {
             val inactiveBg = inactiveTileColor
-            val inactiveText = if (!tileOutlineEnabled && isInactiveTilesCustomized) {
+            val inactiveText = if (!isEffectiveOutline && isInactiveTilesCustomized) {
                 inactiveOnTileColor
             } else if (isDark) {
                 Color.White.copy(alpha = 0.90f)
@@ -13376,27 +15120,83 @@ fun CircularQsTile(
             val unavailableBg = (if (isDark) Color(0xFF555555) else Color(0xFFBDBDBD)).copy(alpha = 0.35f)
             val unavailableText = disabledGrayTint
 
-            val bg = if (tileOutlineEnabled) {
+            val bg = if (isEffectiveOutline) {
                 Color.Transparent
+            } else if (activeLargeStyle != null) {
+                when (activeLargeStyle.preset) {
+                    LargeTileStylePreset.TONAL -> when (tile.state) {
+                        TileState.ACTIVE -> styledPrimaryColor.copy(alpha = if (isDark) 0.34f else 0.22f)
+                        TileState.INACTIVE -> inactiveBg.copy(alpha = 0.72f)
+                        TileState.UNAVAILABLE -> unavailableBg
+                    }
+                    LargeTileStylePreset.GLASS -> when (tile.state) {
+                        TileState.ACTIVE -> styledPrimaryColor.copy(alpha = 0.24f)
+                        TileState.INACTIVE -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f)
+                        TileState.UNAVAILABLE -> unavailableBg
+                    }
+                    LargeTileStylePreset.CONTRAST -> when (tile.state) {
+                        TileState.ACTIVE -> if (isDark) Color(0xFFF3F4F6) else Color(0xFF18181B)
+                        TileState.INACTIVE -> if (isDark) Color(0xFF27272A) else Color(0xFFE4E4E7)
+                        TileState.UNAVAILABLE -> unavailableBg
+                    }
+                    else -> when (tile.state) {
+                        TileState.ACTIVE -> styledPrimaryColor
+                        TileState.INACTIVE -> inactiveBg
+                        TileState.UNAVAILABLE -> unavailableBg
+                    }
+                }
             } else {
                 when (tile.state) {
-                    TileState.ACTIVE -> primaryColor
+                    TileState.ACTIVE -> styledPrimaryColor
                     TileState.INACTIVE -> inactiveBg
                     TileState.UNAVAILABLE -> unavailableBg
                 }
             }
-            val fg = when (tile.state) {
-                TileState.ACTIVE -> if (tileOutlineEnabled) primaryColor else onPrimaryColor
-                TileState.INACTIVE -> inactiveText
-                TileState.UNAVAILABLE -> unavailableText
+            val fg = if (isEffectiveOutline) {
+                when (tile.state) {
+                    TileState.ACTIVE -> styledPrimaryColor
+                    TileState.INACTIVE -> inactiveText
+                    TileState.UNAVAILABLE -> unavailableText
+                }
+            } else if (activeLargeStyle != null) {
+                when (activeLargeStyle.preset) {
+                    LargeTileStylePreset.TONAL -> when (tile.state) {
+                        TileState.ACTIVE -> if (isDark) Color.White else styledPrimaryColor
+                        TileState.INACTIVE -> inactiveText
+                        TileState.UNAVAILABLE -> unavailableText
+                    }
+                    LargeTileStylePreset.GLASS -> when (tile.state) {
+                        TileState.ACTIVE -> if (isDark) Color.White else styledPrimaryColor
+                        TileState.INACTIVE -> if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E293B)
+                        TileState.UNAVAILABLE -> unavailableText
+                    }
+                    LargeTileStylePreset.CONTRAST -> when (tile.state) {
+                        TileState.ACTIVE -> if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
+                        TileState.INACTIVE -> if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)
+                        TileState.UNAVAILABLE -> unavailableText
+                    }
+                    else -> when (tile.state) {
+                        TileState.ACTIVE -> styledOnPrimaryColor
+                        TileState.INACTIVE -> inactiveText
+                        TileState.UNAVAILABLE -> unavailableText
+                    }
+                }
+            } else {
+                when (tile.state) {
+                    TileState.ACTIVE -> styledOnPrimaryColor
+                    TileState.INACTIVE -> inactiveText
+                    TileState.UNAVAILABLE -> unavailableText
+                }
             }
             Pair(bg, fg)
         }
     }
 
     val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val primaryThemeColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
-    val tertiaryThemeColor = androidx.compose.material3.MaterialTheme.colorScheme.tertiary
+    val useLargeGradient = activeLargeStyle?.preset == LargeTileStylePreset.GRADIENT
+    val useAnyGradient = showQsTileGradient || useLargeGradient
+    val primaryThemeColor = if (activeLargeStyle?.customAccentArgb != null) styledPrimaryColor else colorScheme.primary
+    val tertiaryThemeColor = colorScheme.tertiary
 
     val tileGradientBrush = remember(primaryThemeColor, tertiaryThemeColor) {
         Brush.linearGradient(
@@ -13470,7 +15270,7 @@ fun CircularQsTile(
                     .qsTileRippleEffect(
                         interactionSource = tileInteractionSource,
                         enabled = isInteractive && !isUnavailable,
-                        rippleShape = if (renderShapeBg && !allowCustomShape) AdvancedNonSquareTileShape else null,
+                        rippleShape = if (renderShapeBg && useRoundedShape) RoundedCornerShape(effectiveCornerDp.dp) else null,
                         rippleColor = iconColor
                     ),
                 contentAlignment = Alignment.Center
@@ -13480,23 +15280,40 @@ fun CircularQsTile(
                     showGridCardContainer = false,
                     isInteractive = false,
                     showTitle = false,
-                    showBelowSubline = renderShapeBg && (isExpanded || compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING),
+                    showBelowSubline = renderShapeBg && !showInsideLabels && (isExpanded || compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING),
                     showRingBackground = renderShapeBg,
                     showInsideSubline = true,
                     customRingSize = effectiveRingSize,
-                    customBoxWidth = customShapeWidth,
-                    customBoxHeight = customShapeHeight,
-                    forceRoundedRectShape = !allowCustomShape
+                    customIconSize = if (isExpanded && hasCustomInsideIconSize) effectiveInsideIconSizeDp.dp else null,
+                    customBoxWidth = customShapeWidth ?: if (isExpanded && hideLabels) tileWidth else null,
+                    customBoxHeight = customShapeHeight ?: if (isExpanded && hideLabels) minOf(tileWidth, circleSize) else null,
+                    forceRoundedRectShape = useRoundedShape,
+                    roundedCornerDp = effectiveCornerDp.dp,
+                    customShapeIdOverride = if (!useRoundedShape) perTileCustomShapeId else null,
+                    largeTileStyle = activeLargeStyle,
+                    insideIconPosition = if (isExpanded) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER,
+                    iconBgEnabled = isExpanded && effectiveTileIconBgEnabled,
+                    iconBgUseRounded = effectiveTileIconBgUseRounded,
+                    iconBgCornerDp = effectiveTileIconBgCornerDp,
+                    iconBgShapeId = effectiveTileIconBgShapeId,
+                    iconBgStyle = effectiveTileIconBgStyle,
+                    insideLabelText = if (showInsideLabels) tile.label else null,
+                    insideLabelPosition = effectiveTileInsideLabelPos,
+                    insideLabelFontSizeSp = resolvedInsideLabelFontSp,
+                    insideIconOffsetPaddingDp = effectiveIconOffsetPaddingDp,
+                    insideLabelOffsetPaddingDp = effectiveLabelOffsetPaddingDp
                 )
             }
         } else {
             val rimBaseColor = when {
-                tileOutlineEnabled -> Color.Transparent
-                isActive && showQsTileGradient -> primaryThemeColor
+                isEffectiveOutline -> Color.Transparent
+                isActive && useAnyGradient -> primaryThemeColor
                 else -> backgroundColor
             }
             val shapeBoxSizeModifier = if (customShapeWidth != null && customShapeHeight != null) {
                 Modifier.size(width = customShapeWidth, height = customShapeHeight)
+            } else if (isExpanded && hideLabels) {
+                Modifier.size(width = tileWidth, height = minOf(tileWidth, circleSize))
             } else {
                 Modifier.size(circleSize)
             }
@@ -13506,22 +15323,27 @@ fun CircularQsTile(
                         interactionSource = tileInteractionSource,
                         enabled = isInteractive && !isUnavailable
                     )
-                    .panelTopRim(enabled = enableTileTopRim && renderShapeBg, shape = tileShape, baseColor = rimBaseColor)
+                    .panelTopRim(enabled = effectiveTopRim && renderShapeBg, shape = tileShape, baseColor = rimBaseColor)
                     .then(
-                        if (renderShapeBg && tileOutlineEnabled) {
-                            if (isActive && showQsTileGradient) {
-                                Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, tileGradientBrush, tileShape)
-                            } else {
-                                Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, outlineColor, tileShape)
+                        when {
+                            renderShapeBg && isEffectiveOutline -> {
+                                if (isActive && useAnyGradient) {
+                                    Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, tileGradientBrush, tileShape)
+                                } else {
+                                    Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, effectiveOutlineColor, tileShape)
+                                }
                             }
-                        } else {
-                            Modifier
+                            renderShapeBg && activeLargeStyle?.preset == LargeTileStylePreset.TONAL ->
+                                Modifier.insideShapeBorder(1.dp, styledPrimaryColor.copy(alpha = 0.35f), tileShape)
+                            renderShapeBg && activeLargeStyle?.preset == LargeTileStylePreset.GLASS ->
+                                Modifier.insideShapeBorder(1.dp, (if (isDark) Color.White else Color.Black).copy(alpha = 0.28f), tileShape)
+                            else -> Modifier
                         }
                     )
                     .then(if (renderShapeBg) Modifier.clip(tileShape) else Modifier)
                     .then(
                         if (renderShapeBg) {
-                            if (isActive && showQsTileGradient && !tileOutlineEnabled) {
+                            if (isActive && useAnyGradient && !isEffectiveOutline) {
                                 Modifier.background(tileGradientBrush)
                             } else {
                                 Modifier.background(backgroundColor)
@@ -13530,7 +15352,7 @@ fun CircularQsTile(
                             Modifier
                         }
                     )
-                    .panelTopRimBackground(enabled = enableTileTopRim && renderShapeBg, baseColor = rimBaseColor)
+                    .panelTopRimBackground(enabled = effectiveTopRim && renderShapeBg, baseColor = rimBaseColor)
                     .qsTileRippleEffect(
                         interactionSource = tileInteractionSource,
                         enabled = isInteractive && !isUnavailable,
@@ -13540,40 +15362,96 @@ fun CircularQsTile(
                 contentAlignment = Alignment.Center
             ) {
                 val isThirdParty = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                if (isThirdParty) {
-                    val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                    val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                    ExternalTileIcon(
-                        packageName = pkg,
-                        serviceClassName = cls,
-                        tintColor = iconColor,
-                        contentDescription = tile.label,
-                        fallbackDrawable = tile.externalDrawable,
-                        modifier = Modifier.size(iconSize)
-                    )
-                } else {
-                    tile.iconVector?.let { vector ->
-                        Icon(
-                            imageVector = vector,
+                val effectiveInsideIconPos = if (isExpanded) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER
+                val effectiveIconBgEnabled = isExpanded && effectiveTileIconBgEnabled
+                val useInsideStylingLayout = isExpanded && (
+                    effectiveInsideIconPos != TileInsideIconPosition.CENTER ||
+                        effectiveIconBgEnabled ||
+                        showInsideLabels ||
+                        hasCustomIconOffsetPadding ||
+                        hasCustomLabelOffsetPadding
+                )
+
+                val iconGraphic: @Composable (Color) -> Unit = { resolvedTint ->
+                    if (isThirdParty) {
+                        val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
+                        val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
+                        ExternalTileIcon(
+                            packageName = pkg,
+                            serviceClassName = cls,
+                            tintColor = resolvedTint,
                             contentDescription = tile.label,
-                            tint = iconColor,
+                            fallbackDrawable = tile.externalDrawable,
                             modifier = Modifier.size(iconSize)
                         )
-                    } ?: Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = tile.label,
-                        tint = iconColor,
-                        modifier = Modifier.size(iconSize)
+                    } else {
+                        tile.iconVector?.let { vector ->
+                            Icon(
+                                imageVector = vector,
+                                contentDescription = tile.label,
+                                tint = resolvedTint,
+                                modifier = Modifier.size(iconSize)
+                            )
+                        } ?: Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = tile.label,
+                            tint = resolvedTint,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
+                }
+
+                if (!useInsideStylingLayout) {
+                    iconGraphic(iconColor)
+                } else {
+                    val iconBackdropShape = remember(effectiveTileIconBgUseRounded, effectiveTileIconBgCornerDp, effectiveTileIconBgShapeId) {
+                        if (effectiveTileIconBgUseRounded) {
+                            RoundedCornerShape(effectiveTileIconBgCornerDp.coerceIn(0f, 28f).dp)
+                        } else {
+                            com.example.ui.shape.QsShapeManager.getComposeShape(effectiveTileIconBgShapeId)
+                        }
+                    }
+                    val iconBackdropSize = (iconSize * 1.48f).coerceIn(22.dp, 56.dp)
+                    val iconInBgTint = resolveTileIconBgForegroundTint(
+                        iconBgEnabled = effectiveIconBgEnabled,
+                        iconBgStyle = effectiveTileIconBgStyle,
+                        baseFgColor = iconColor,
+                        gradientStart = primaryThemeColor,
+                        gradientEnd = tertiaryThemeColor
                     )
+
+                    TileInsideIconAndLabelLayout(
+                        showInsideLabel = showInsideLabels,
+                        iconPosition = effectiveInsideIconPos,
+                        labelPosition = effectiveTileInsideLabelPos,
+                        iconPadding = effectiveIconOffsetPaddingDp.dp,
+                        labelPadding = effectiveLabelOffsetPaddingDp.dp,
+                        labelText = tile.label,
+                        labelFontSize = resolvedInsideLabelFontSp.sp,
+                        labelFontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                        labelColor = iconColor
+                    ) {
+                        Box(
+                            modifier = Modifier.tileIconBackdropModifier(
+                                enabled = effectiveIconBgEnabled,
+                                size = iconBackdropSize,
+                                shape = iconBackdropShape,
+                                style = effectiveTileIconBgStyle,
+                                fgColor = iconColor,
+                                gradientStart = primaryThemeColor,
+                                gradientEnd = tertiaryThemeColor
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            iconGraphic(iconInBgTint)
+                        }
+                    }
                 }
             }
         }
 
         if (labelAlpha > 0.02f) {
             Spacer(modifier = Modifier.height(if (renderShapeBg && compSpec != null && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) 2.dp else 4.dp))
-
-            val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
-            val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
 
             val tileLabelColor = when {
                 isUnavailable -> (if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)).copy(alpha = 0.50f)
@@ -14350,16 +16228,37 @@ private fun MarshmallowTileItem(
         )
     }
 
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val enabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
     val disabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
+    val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+    val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
     val enableLegacyTileShapes by PanelPreferences.enableLegacyTileShapes.collectAsState()
     val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
     val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
 
     val chosenShapeId = if (isActive) enabledTileShapeId else disabledTileShapeId
-    val tileShape = remember(chosenShapeId) {
-        com.example.ui.shape.QsShapeManager.getComposeShape(chosenShapeId)
+    val marshmallowCornerStyle = if (experimentalAdvancedEditMode) tileCornerStyles[tile.id] else null
+    val marshmallowUsesRounded = experimentalAdvancedEditMode && resolveTileUsesRoundedShape(
+        allowCustomShapeByAspect = true,
+        globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
+        perTileReplaceXmlWithRounded = marshmallowCornerStyle?.replaceXmlWithRounded
+    )
+    val marshmallowCornerDp = resolveEffectiveTileCornerDp(
+        isActive = isActive,
+        perTileCornerStyle = marshmallowCornerStyle,
+        globalActiveCornerDp = globalTileActiveCornerDp,
+        globalInactiveCornerDp = globalTileInactiveCornerDp
+    )
+    val tileShape = remember(chosenShapeId, marshmallowUsesRounded, marshmallowCornerDp) {
+        if (marshmallowUsesRounded) {
+            RoundedCornerShape(marshmallowCornerDp.dp)
+        } else {
+            com.example.ui.shape.QsShapeManager.getComposeShape(chosenShapeId)
+        }
     }
 
     val isInactiveTilesCustomized = PanelPreferences.getInactiveTilesUseCustom(isDark).collectAsState().value ||

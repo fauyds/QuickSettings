@@ -1,12 +1,16 @@
 package com.example.ui.overlay
 
 import androidx.compose.ui.unit.dp
+import com.example.model.LargeTileCustomStyle
+import com.example.model.LargeTileStylePreset
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
+import com.example.model.TileCornerStyle
 import com.example.model.TileGridSpan
 import com.example.model.TileState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -187,4 +191,280 @@ class AdvancedTileGridLayoutTest {
         )
         assertTrue(rectW > rectH)
     }
+
+    @Test
+    fun largeTileStylesApplyOnlyToTilesLargerThanOneByOneInAdvancedMode() {
+        val customStyle = LargeTileCustomStyle(
+            preset = LargeTileStylePreset.GRADIENT,
+            customAccentArgb = 0xFF0EA5E9.toInt(),
+            topRimOverride = true
+        )
+
+        // Toggle OFF -> never applies
+        assertNull(resolveEffectiveLargeTileStyle(false, colSpan = 2, rowSpan = 1, storedStyle = customStyle))
+        assertNull(resolveEffectiveLargeTileStyle(false, colSpan = 2, rowSpan = 2, storedStyle = customStyle))
+
+        // Standard 1x1 tile -> never uses large-tile custom style
+        assertNull(resolveEffectiveLargeTileStyle(true, colSpan = 1, rowSpan = 1, storedStyle = customStyle))
+
+        // Default style -> treated as unset
+        assertNull(resolveEffectiveLargeTileStyle(true, colSpan = 2, rowSpan = 1, storedStyle = LargeTileCustomStyle()))
+
+        // Large tiles (>1x1) preserve their independent custom styles
+        assertEquals(customStyle, resolveEffectiveLargeTileStyle(true, colSpan = 2, rowSpan = 1, storedStyle = customStyle))
+        assertEquals(customStyle, resolveEffectiveLargeTileStyle(true, colSpan = 1, rowSpan = 2, storedStyle = customStyle))
+        assertEquals(customStyle, resolveEffectiveLargeTileStyle(true, colSpan = 2, rowSpan = 2, storedStyle = customStyle))
+        assertEquals(customStyle, resolveEffectiveLargeTileStyle(true, colSpan = 4, rowSpan = 3, storedStyle = customStyle))
+    }
+
+    @Test
+    fun perTileCustomShapeSavedForSquareTilesFallsBackToRoundedRectAndRestoresOnResizeBack() {
+        val savedTileShape = "clover"
+        val globalShape = "circle"
+
+        // Toggle OFF -> ignores per-tile override and keeps global shape
+        assertEquals(
+            globalShape,
+            resolveEffectiveCustomShapeId(false, colSpan = 1, rowSpan = 1, perTileShapeId = savedTileShape, globalShapeId = globalShape)
+        )
+
+        // 1x1 square tile uses its saved custom XML shape
+        assertEquals(
+            savedTileShape,
+            resolveEffectiveCustomShapeId(true, colSpan = 1, rowSpan = 1, perTileShapeId = savedTileShape, globalShapeId = globalShape)
+        )
+
+        // Resized to non-1:1 (2x1, 1x2, 3x2) -> returns null so UI uses rounded rectangle fallback
+        assertNull(resolveEffectiveCustomShapeId(true, colSpan = 2, rowSpan = 1, perTileShapeId = savedTileShape, globalShapeId = globalShape))
+        assertNull(resolveEffectiveCustomShapeId(true, colSpan = 1, rowSpan = 2, perTileShapeId = savedTileShape, globalShapeId = globalShape))
+        assertNull(resolveEffectiveCustomShapeId(true, colSpan = 3, rowSpan = 2, perTileShapeId = savedTileShape, globalShapeId = globalShape))
+
+        // Resized back to 1:1 (2x2 or 1x1) -> automatically restores the saved per-tile XML shape
+        assertEquals(
+            savedTileShape,
+            resolveEffectiveCustomShapeId(true, colSpan = 2, rowSpan = 2, perTileShapeId = savedTileShape, globalShapeId = globalShape)
+        )
+        assertEquals(
+            savedTileShape,
+            resolveEffectiveCustomShapeId(true, colSpan = 1, rowSpan = 1, perTileShapeId = savedTileShape, globalShapeId = globalShape)
+        )
+
+        // Without per-tile override, 1:1 falls back to global shape while non-1:1 still returns null
+        assertEquals(
+            globalShape,
+            resolveEffectiveCustomShapeId(true, colSpan = 2, rowSpan = 2, perTileShapeId = null, globalShapeId = globalShape)
+        )
+        assertNull(resolveEffectiveCustomShapeId(true, colSpan = 2, rowSpan = 1, perTileShapeId = null, globalShapeId = globalShape))
+    }
+
+    @Test
+    fun tileRoundedShapeToggleOverridesCustomXmlAndRespectsAspectRules() {
+        // Non-1:1 aspect ratios always use rounded rectangles regardless of toggles
+        assertTrue(
+            resolveTileUsesRoundedShape(
+                allowCustomShapeByAspect = false,
+                globalReplaceXmlWithRounded = false,
+                perTileReplaceXmlWithRounded = false
+            )
+        )
+
+        // 1:1 tiles follow global toggle when per-tile override is unset
+        assertFalse(
+            resolveTileUsesRoundedShape(
+                allowCustomShapeByAspect = true,
+                globalReplaceXmlWithRounded = false,
+                perTileReplaceXmlWithRounded = null
+            )
+        )
+        assertTrue(
+            resolveTileUsesRoundedShape(
+                allowCustomShapeByAspect = true,
+                globalReplaceXmlWithRounded = true,
+                perTileReplaceXmlWithRounded = null
+            )
+        )
+
+        // Per-tile override takes precedence over global toggle on 1:1 tiles
+        assertTrue(
+            resolveTileUsesRoundedShape(
+                allowCustomShapeByAspect = true,
+                globalReplaceXmlWithRounded = false,
+                perTileReplaceXmlWithRounded = true
+            )
+        )
+        assertFalse(
+            resolveTileUsesRoundedShape(
+                allowCustomShapeByAspect = true,
+                globalReplaceXmlWithRounded = true,
+                perTileReplaceXmlWithRounded = false
+            )
+        )
+    }
+
+    @Test
+    fun effectiveTileCornerRadiusResolvesPerTileAndGlobalValuesWithClamping() {
+        // Null per-tile style falls back to global active / inactive corner radii
+        assertEquals(
+            18f,
+            resolveEffectiveTileCornerDp(
+                isActive = true,
+                perTileCornerStyle = null,
+                globalActiveCornerDp = 18f,
+                globalInactiveCornerDp = 10f
+            )
+        )
+        assertEquals(
+            10f,
+            resolveEffectiveTileCornerDp(
+                isActive = false,
+                perTileCornerStyle = null,
+                globalActiveCornerDp = 18f,
+                globalInactiveCornerDp = 10f
+            )
+        )
+
+        // Per-tile corner style overrides global radii independently for active and inactive states
+        val perTile = TileCornerStyle(
+            activeCornerDp = 36f,
+            inactiveCornerDp = 6f,
+            replaceXmlWithRounded = true
+        )
+        assertEquals(
+            36f,
+            resolveEffectiveTileCornerDp(
+                isActive = true,
+                perTileCornerStyle = perTile,
+                globalActiveCornerDp = 18f,
+                globalInactiveCornerDp = 10f
+            )
+        )
+        assertEquals(
+            6f,
+            resolveEffectiveTileCornerDp(
+                isActive = false,
+                perTileCornerStyle = perTile,
+                globalActiveCornerDp = 18f,
+                globalInactiveCornerDp = 10f
+            )
+        )
+
+        // Out-of-range values clamp safely within 0dp..48dp
+        val outOfRange = TileCornerStyle(activeCornerDp = 99f, inactiveCornerDp = -5f)
+        assertEquals(48f, resolveEffectiveTileCornerDp(true, outOfRange, 22f, 22f))
+        assertEquals(0f, resolveEffectiveTileCornerDp(false, outOfRange, 22f, 22f))
+    }
+
+    @Test
+    fun effectiveAdvancedRowHeightResolvesAutoAndCustomHeightsWithClamping() {
+        // Auto height (0f) selects standard defaults based on label mode
+        assertEquals(
+            76.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = true,
+                customTileHeightDp = 0f,
+                disableLabels = true,
+                labelsInside = false
+            )
+        )
+        assertEquals(
+            84.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = true,
+                customTileHeightDp = 0f,
+                disableLabels = false,
+                labelsInside = true
+            )
+        )
+        assertEquals(
+            100.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = true,
+                customTileHeightDp = 0f,
+                disableLabels = false,
+                labelsInside = false,
+                defaultWithLabelsDp = 100.dp
+            )
+        )
+
+        // Custom height applies only when Advanced Edit Mode is enabled and clamps to 56..148 dp
+        assertEquals(
+            120.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = true,
+                customTileHeightDp = 120f,
+                disableLabels = false,
+                labelsInside = false
+            )
+        )
+        assertEquals(
+            56.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = true,
+                customTileHeightDp = 24f,
+                disableLabels = false,
+                labelsInside = false
+            )
+        )
+        assertEquals(
+            148.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = true,
+                customTileHeightDp = 220f,
+                disableLabels = false,
+                labelsInside = false
+            )
+        )
+        assertEquals(
+            96.dp,
+            resolveEffectiveAdvancedRowHeightDp(
+                advancedModeEnabled = false,
+                customTileHeightDp = 132f,
+                disableLabels = false,
+                labelsInside = false
+            )
+        )
+    }
+
+    @Test
+    fun customTileHeightAllowsShapeBoxToGrowAndShrinkDirectly() {
+        val (noLabelW, noLabelH) = computeAdvancedShapeBoxSize(
+            tileWidth = 76.dp,
+            tileHeight = 128.dp,
+            singleCellWidth = 76.dp,
+            singleCellHeight = 128.dp,
+            baseShapeSize = 76.dp,
+            isSquareAspect = true,
+            noOutsideLabel = true,
+            hasCustomTileHeight = true
+        )
+        assertEquals(76.dp, noLabelW)
+        assertEquals(128.dp, noLabelH)
+
+        val (tallW, tallH) = computeAdvancedShapeBoxSize(
+            tileWidth = 76.dp,
+            tileHeight = 136.dp,
+            singleCellWidth = 76.dp,
+            singleCellHeight = 136.dp,
+            baseShapeSize = 56.dp,
+            isSquareAspect = true,
+            noOutsideLabel = false,
+            hasCustomTileHeight = true
+        )
+        assertEquals(72.dp, tallW)
+        assertEquals(106.dp, tallH)
+
+        val (compactW, compactH) = computeAdvancedShapeBoxSize(
+            tileWidth = 76.dp,
+            tileHeight = 68.dp,
+            singleCellWidth = 76.dp,
+            singleCellHeight = 68.dp,
+            baseShapeSize = 56.dp,
+            isSquareAspect = true,
+            noOutsideLabel = false,
+            hasCustomTileHeight = true
+        )
+        assertEquals(38.dp, compactW)
+        assertEquals(38.dp, compactH)
+    }
 }
+

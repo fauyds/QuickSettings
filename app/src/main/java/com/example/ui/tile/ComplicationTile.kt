@@ -53,12 +53,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ComposeView
@@ -83,7 +85,13 @@ import com.example.model.ComplicationAction
 import com.example.model.ComplicationLayoutMode
 import com.example.model.ComplicationSublinePlacement
 import com.example.model.ComplicationTileModel
+import com.example.model.TileIconBgStyle
+import com.example.model.TileInsideIconPosition
+import com.example.model.TileInsideLabelPosition
 import com.example.data.PanelPreferences
+import com.example.ui.overlay.TileInsideIconAndLabelLayout
+import com.example.ui.overlay.resolveTileIconBgForegroundTint
+import com.example.ui.overlay.tileIconBackdropModifier
 import com.example.ui.shape.QsShapeItem
 import com.example.ui.shape.QsShapeManager
 import com.example.ui.shape.insideShapeBorder
@@ -367,8 +375,22 @@ fun ComplicationTileView(
     customBoxWidth: Dp? = null,
     customBoxHeight: Dp? = null,
     forceRoundedRectShape: Boolean = false,
+    roundedCornerDp: Dp = com.example.ui.overlay.AdvancedNonSquareCornerDp,
+    customShapeIdOverride: String? = null,
+    largeTileStyle: com.example.model.LargeTileCustomStyle? = null,
     inactiveIconTintOverride: Color? = null,
     enableTopRim: Boolean? = null,
+    insideIconPosition: TileInsideIconPosition = TileInsideIconPosition.CENTER,
+    iconBgEnabled: Boolean = false,
+    iconBgUseRounded: Boolean = true,
+    iconBgCornerDp: Float = 12f,
+    iconBgShapeId: String = "circle",
+    iconBgStyle: TileIconBgStyle = TileIconBgStyle.SOFT_TINTED,
+    insideLabelText: String? = null,
+    insideLabelPosition: TileInsideLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER,
+    insideLabelFontSizeSp: Float = 10f,
+    insideIconOffsetPaddingDp: Float = 6f,
+    insideLabelOffsetPaddingDp: Float = 6f,
     onClickOverride: (() -> Unit)? = null,
     onLongClickOverride: (() -> Unit)? = null,
     onAction: ((ComplicationAction) -> Unit)? = null,
@@ -379,8 +401,16 @@ fun ComplicationTileView(
     val isDark = LocalIsDarkTheme.current
     val colorScheme = MaterialTheme.colorScheme
 
+    val activeLargeStyle = largeTileStyle?.takeIf { !it.isDefault }
     val qsTilesElementColor = com.example.ui.theme.getQsTilesElementColor(isDark)
-    val resolvedAccentTarget = model.accentColor ?: qsTilesElementColor
+    val styleAccentOverride = activeLargeStyle?.let { st ->
+        st.customAccentArgb?.let { Color(it) } ?: when (st.preset) {
+            com.example.model.LargeTileStylePreset.SECONDARY -> colorScheme.secondary
+            com.example.model.LargeTileStylePreset.TERTIARY -> colorScheme.tertiary
+            else -> null
+        }
+    }
+    val resolvedAccentTarget = styleAccentOverride ?: model.accentColor ?: qsTilesElementColor
     val animatedAccent by animateColorAsState(
         targetValue = resolvedAccentTarget,
         animationSpec = tween(durationMillis = 300),
@@ -407,18 +437,40 @@ fun ComplicationTileView(
     val complicationOutlineEnabled by PanelPreferences.complicationOutlineEnabled.collectAsState()
     val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val tileTopRimPref by PanelPreferences.enableTileTopRim.collectAsState()
-    val effectiveTopRim = enableTopRim ?: tileTopRimPref
-    val isOutlineMode = showRingBackground && complicationOutlineEnabled
+    val effectiveTopRim = activeLargeStyle?.topRimOverride ?: enableTopRim ?: tileTopRimPref
+    val isOutlinePreset = activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.OUTLINE
+    val isOutlineMode = showRingBackground && (complicationOutlineEnabled || isOutlinePreset)
     val isTransparentInner = !showRingBackground || isOutlineMode
 
+    val styledTargetFillColor = if (isTransparentInner) {
+        Color.Transparent
+    } else if (activeLargeStyle != null) {
+        when (activeLargeStyle.preset) {
+            com.example.model.LargeTileStylePreset.TONAL -> if (model.isActive) {
+                animatedAccent.copy(alpha = if (isDark) 0.34f else 0.22f)
+            } else {
+                inactiveTileColor.copy(alpha = 0.72f)
+            }
+            com.example.model.LargeTileStylePreset.GLASS -> if (model.isActive) {
+                animatedAccent.copy(alpha = 0.24f)
+            } else {
+                (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f)
+            }
+            com.example.model.LargeTileStylePreset.CONTRAST -> if (model.isActive) {
+                if (isDark) Color(0xFFF3F4F6) else Color(0xFF18181B)
+            } else {
+                if (isDark) Color(0xFF27272A) else Color(0xFFE4E4E7)
+            }
+            else -> if (model.isActive) animatedAccent else inactiveTileColor
+        }
+    } else if (model.isActive) {
+        animatedAccent
+    } else {
+        inactiveTileColor
+    }
+
     val ringFillColor by animateColorAsState(
-        targetValue = if (isTransparentInner) {
-            Color.Transparent
-        } else if (model.isActive) {
-            animatedAccent
-        } else {
-            inactiveTileColor
-        },
+        targetValue = styledTargetFillColor,
         animationSpec = tween(durationMillis = 250),
         label = "complication_fill_${model.id}"
     )
@@ -430,7 +482,11 @@ fun ComplicationTileView(
             if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
         }
     } else if (model.isActive) {
-        Color.White.copy(alpha = 0.28f)
+        if (activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.CONTRAST && isDark) {
+            Color.Black.copy(alpha = 0.18f)
+        } else {
+            Color.White.copy(alpha = 0.28f)
+        }
     } else {
         if (isDark) animatedAccent.copy(alpha = 0.20f) else animatedAccent.copy(alpha = 0.16f)
     }
@@ -439,7 +495,11 @@ fun ComplicationTileView(
     val defaultProgressArcColor = if (isTransparentInner) {
         animatedAccent
     } else if (model.isActive) {
-        Color.White
+        if (activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.CONTRAST && isDark) {
+            Color(0xFF111827)
+        } else {
+            Color.White
+        }
     } else {
         animatedAccent
     }
@@ -468,8 +528,31 @@ fun ComplicationTileView(
         onSurfaceVariantColor = colorScheme.onSurfaceVariant,
         inactiveIconTintOverride = inactiveIconTintOverride
     )
-    val iconTint = foregroundColors.iconTint
-    val insideSublineColor = foregroundColors.insideSublineColor
+    val styledFgOverride: Color? = if (!isTransparentInner && activeLargeStyle != null) {
+        when (activeLargeStyle.preset) {
+            com.example.model.LargeTileStylePreset.TONAL -> if (model.isActive) {
+                if (isDark) Color.White else animatedAccent
+            } else null
+            com.example.model.LargeTileStylePreset.GLASS -> if (model.isActive) {
+                if (isDark) Color.White else animatedAccent
+            } else {
+                if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF1E293B)
+            }
+            com.example.model.LargeTileStylePreset.CONTRAST -> if (model.isActive) {
+                if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
+            } else {
+                if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)
+            }
+            else -> if (model.isActive && (activeLargeStyle.customAccentArgb != null ||
+                    activeLargeStyle.preset == com.example.model.LargeTileStylePreset.SECONDARY ||
+                    activeLargeStyle.preset == com.example.model.LargeTileStylePreset.TERTIARY)
+            ) {
+                if (animatedAccent.luminance() > 0.5f) Color(0xFF111827) else Color.White
+            } else null
+        }
+    } else null
+    val iconTint = styledFgOverride ?: foregroundColors.iconTint
+    val insideSublineColor = styledFgOverride ?: foregroundColors.insideSublineColor
     val belowSublineColor = foregroundColors.belowSublineColor
 
     val handleTap = {
@@ -593,17 +676,18 @@ fun ComplicationTileView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Complication Container clipped to selected Complication Shape (active vs inactive)
+            // Complication Container clipped to selected Complication Shape (active vs inactive, or per-tile 1:1 override)
             val activeComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
             val inactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
-            val complicationShapeId = if (model.isActive) activeComplicationShapeId else inactiveComplicationShapeId
+            val complicationShapeId = customShapeIdOverride?.takeIf { it.isNotBlank() }
+                ?: if (model.isActive) activeComplicationShapeId else inactiveComplicationShapeId
             val allShapes by QsShapeManager.allShapes.collectAsState()
             val shapeItem = remember(complicationShapeId, allShapes) {
                 QsShapeManager.getShapeItem(complicationShapeId)
             }
-            val complicationShape = remember(shapeItem.id, shapeItem.pathData, forceRoundedRectShape) {
+            val complicationShape = remember(shapeItem.id, shapeItem.pathData, forceRoundedRectShape, roundedCornerDp) {
                 if (forceRoundedRectShape) {
-                    com.example.ui.overlay.AdvancedNonSquareTileShape
+                    RoundedCornerShape(roundedCornerDp)
                 } else {
                     QsShapeManager.getComposeShape(shapeItem.id)
                 }
@@ -617,7 +701,18 @@ fun ComplicationTileView(
             val resolvedBoxWidth = customBoxWidth ?: ringSize
             val resolvedBoxHeight = customBoxHeight ?: ringSize
 
+            val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
             val outlineStrokeColor = if (model.isActive) animatedAccent else inactiveTileColor
+            val useAnyGradient = (model.layoutMode == ComplicationLayoutMode.GRID_TILE && showQsTileGradient) ||
+                activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GRADIENT
+            val useLargeGradient = !isTransparentInner && model.isActive && useAnyGradient
+            val largeGradientBrush = remember(animatedAccent, colorScheme.tertiary) {
+                Brush.linearGradient(
+                    colors = listOf(animatedAccent, colorScheme.tertiary),
+                    start = Offset.Zero,
+                    end = Offset.Infinite
+                )
+            }
             val ringBoxModifier = if (!showRingBackground && !showProgressArc && ringSize < 40.dp && customBoxWidth == null && customBoxHeight == null) {
                 Modifier
                     .height(ringSize)
@@ -628,14 +723,29 @@ fun ComplicationTileView(
                     .size(width = resolvedBoxWidth, height = resolvedBoxHeight)
                     .panelTopRim(enabled = applyRingRim, shape = complicationShape, baseColor = ringFillColor)
                     .then(
-                        if (isOutlineMode) {
-                            Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, outlineStrokeColor, complicationShape)
-                        } else {
-                            Modifier
+                        when {
+                            isOutlineMode -> {
+                                if (model.isActive && useAnyGradient) {
+                                    Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, largeGradientBrush, complicationShape)
+                                } else {
+                                    Modifier.insideShapeBorder(tileOutlineThicknessDp.dp, outlineStrokeColor, complicationShape)
+                                }
+                            }
+                            activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.TONAL ->
+                                Modifier.insideShapeBorder(1.dp, animatedAccent.copy(alpha = 0.35f), complicationShape)
+                            activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GLASS ->
+                                Modifier.insideShapeBorder(1.dp, (if (isDark) Color.White else Color.Black).copy(alpha = 0.28f), complicationShape)
+                            else -> Modifier
                         }
                     )
                     .clip(complicationShape)
-                    .background(ringFillColor)
+                    .then(
+                        if (useLargeGradient) {
+                            Modifier.background(largeGradientBrush)
+                        } else {
+                            Modifier.background(ringFillColor)
+                        }
+                    )
                     .panelTopRimBackground(enabled = applyRingRim, baseColor = ringFillColor)
             }
             val ringInteractionSource = remember { MutableInteractionSource() }
@@ -690,7 +800,7 @@ fun ComplicationTileView(
                         val safeProgress = animatedProgress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
                         val contour = normalizedContour
                         if (forceRoundedRectShape) {
-                            val cornerRadiusPx = com.example.ui.overlay.AdvancedNonSquareCornerDp.toPx()
+                            val cornerRadiusPx = roundedCornerDp.toPx()
                                 .coerceAtMost(minOf(drawW, drawH) / 2f)
                             val strokeStyle = Stroke(
                                 width = strokePx,
@@ -833,13 +943,41 @@ fun ComplicationTileView(
                     }
                 }
 
-                // Center content: Icon + optional Inside-Ring dynamic subline
-                if (hasInsideSubline) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) {
+                // Center / Inside-styled content: Icon (+ optional inside subline) & optional inside label
+                val hasInsideLabel = !insideLabelText.isNullOrBlank()
+                val useCustomInsideBox = iconBgEnabled ||
+                    insideIconPosition != TileInsideIconPosition.CENTER ||
+                    hasInsideLabel ||
+                    kotlin.math.abs(insideIconOffsetPaddingDp - 6f) > 0.05f ||
+                    kotlin.math.abs(insideLabelOffsetPaddingDp - 6f) > 0.05f
+                if (!useCustomInsideBox) {
+                    if (hasInsideSubline) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        ) {
+                            ComplicationCenterIcon(
+                                icon = model.icon,
+                                iconResId = model.iconResId,
+                                tint = iconTint,
+                                size = iconSize,
+                                contentDescription = null
+                            )
+                            Text(
+                                text = model.subline,
+                                fontSize = if (isCompactHeader) 9.sp else 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = insideSublineColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip,
+                                style = TextStyle(
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                    } else {
                         ComplicationCenterIcon(
                             icon = model.icon,
                             iconResId = model.iconResId,
@@ -847,27 +985,91 @@ fun ComplicationTileView(
                             size = iconSize,
                             contentDescription = null
                         )
-                        Text(
-                            text = model.subline,
-                            fontSize = if (isCompactHeader) 9.sp else 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = insideSublineColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip,
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
                     }
                 } else {
-                    ComplicationCenterIcon(
-                        icon = model.icon,
-                        iconResId = model.iconResId,
-                        tint = iconTint,
-                        size = iconSize,
-                        contentDescription = null
+                    val iconBackdropShape = remember(iconBgUseRounded, iconBgCornerDp, iconBgShapeId) {
+                        if (iconBgUseRounded) {
+                            RoundedCornerShape(iconBgCornerDp.coerceIn(0f, 28f).dp)
+                        } else {
+                            QsShapeManager.getComposeShape(iconBgShapeId)
+                        }
+                    }
+                    val effectiveInnerIconSize = when {
+                        customIconSize != null -> customIconSize
+                        hasInsideLabel && resolvedBoxHeight < 90.dp -> (iconSize * 0.85f).coerceIn(14.dp, 22.dp)
+                        else -> iconSize
+                    }
+                    val iconBackdropSize = (effectiveInnerIconSize * 1.45f).coerceIn(22.dp, 56.dp)
+                    val safeIconPadDp = insideIconOffsetPaddingDp.coerceIn(0f, 24f).dp
+                    val safeLabelPadDp = insideLabelOffsetPaddingDp.coerceIn(0f, 24f).dp
+                    val safeLabelSp = insideLabelFontSizeSp.coerceIn(7f, 18f).sp
+                    val iconInBgTint = resolveTileIconBgForegroundTint(
+                        iconBgEnabled = iconBgEnabled,
+                        iconBgStyle = iconBgStyle,
+                        baseFgColor = iconTint,
+                        gradientStart = animatedAccent,
+                        gradientEnd = colorScheme.tertiary
                     )
+
+                    TileInsideIconAndLabelLayout(
+                        showInsideLabel = hasInsideLabel,
+                        iconPosition = insideIconPosition,
+                        labelPosition = insideLabelPosition,
+                        iconPadding = safeIconPadDp,
+                        labelPadding = safeLabelPadDp,
+                        labelText = insideLabelText ?: "",
+                        labelFontSize = safeLabelSp,
+                        labelFontWeight = FontWeight.SemiBold,
+                        labelColor = insideSublineColor
+                    ) {
+                        Box(
+                            modifier = Modifier.tileIconBackdropModifier(
+                                enabled = iconBgEnabled,
+                                size = iconBackdropSize,
+                                shape = iconBackdropShape,
+                                style = iconBgStyle,
+                                fgColor = iconTint,
+                                gradientStart = animatedAccent,
+                                gradientEnd = colorScheme.tertiary
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (hasInsideSubline && !hasInsideLabel) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    ComplicationCenterIcon(
+                                        icon = model.icon,
+                                        iconResId = model.iconResId,
+                                        tint = iconInBgTint,
+                                        size = effectiveInnerIconSize,
+                                        contentDescription = null
+                                    )
+                                    Text(
+                                        text = model.subline,
+                                        fontSize = if (isCompactHeader) 8.5.sp else 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (iconBgEnabled) iconInBgTint else insideSublineColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Clip,
+                                        style = TextStyle(
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            fontFeatureSettings = "tnum"
+                                        )
+                                    )
+                                }
+                            } else {
+                                ComplicationCenterIcon(
+                                    icon = model.icon,
+                                    iconResId = model.iconResId,
+                                    tint = iconInBgTint,
+                                    size = effectiveInnerIconSize,
+                                    contentDescription = null
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

@@ -79,6 +79,9 @@ data class QsOverlaySurfaceConfig(
     val panelGlobalCornerEnabled: Boolean = false,
     val enabledTileShapeId: String = "circle",
     val disabledTileShapeId: String = "circle",
+    val replaceCustomXmlWithRoundedShape: Boolean = false,
+    val globalTileActiveCornerDp: Float = 22.0f,
+    val globalTileInactiveCornerDp: Float = 22.0f,
     val tileOutlineEnabled: Boolean = false,
     val tileOutlineThicknessDp: Float = 1.2f,
     val showQsTileGradient: Boolean = false,
@@ -164,6 +167,9 @@ data class QsOverlaySurfaceConfig(
             val globalCorner by PanelPreferences.panelGlobalCornerEnabled.collectAsState()
             val enabledShape by PanelPreferences.enabledTileShapeId.collectAsState()
             val disabledShape by PanelPreferences.disabledTileShapeId.collectAsState()
+            val replaceXmlWithRounded by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+            val globalTileActiveCorner by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+            val globalTileInactiveCorner by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
             val tileOutline by PanelPreferences.tileOutlineEnabled.collectAsState()
             val tileOutlineThickness by PanelPreferences.tileOutlineThicknessDp.collectAsState()
             val tileGradient by PanelPreferences.showQsTileGradient.collectAsState()
@@ -239,6 +245,9 @@ data class QsOverlaySurfaceConfig(
                 panelGlobalCornerEnabled = globalCorner,
                 enabledTileShapeId = enabledShape,
                 disabledTileShapeId = disabledShape,
+                replaceCustomXmlWithRoundedShape = replaceXmlWithRounded,
+                globalTileActiveCornerDp = globalTileActiveCorner,
+                globalTileInactiveCornerDp = globalTileInactiveCorner,
                 tileOutlineEnabled = tileOutline,
                 tileOutlineThicknessDp = tileOutlineThickness,
                 showQsTileGradient = tileGradient,
@@ -324,6 +333,9 @@ data class QsOverlaySurfaceConfig(
                     themeMode = json.optString("theme_mode", "system"),
                     enabledTileShapeId = enabledShape,
                     disabledTileShapeId = disabledShape,
+                    replaceCustomXmlWithRoundedShape = json.optBoolean("replace_xml_with_rounded_shape", false),
+                    globalTileActiveCornerDp = json.optDouble("global_tile_active_corner_dp", 22.0).toFloat().coerceIn(0f, 48f),
+                    globalTileInactiveCornerDp = json.optDouble("global_tile_inactive_corner_dp", 22.0).toFloat().coerceIn(0f, 48f),
                     tileOutlineEnabled = json.optBoolean("tile_outline_enabled", false),
                     tileOutlineThicknessDp = json.optDouble("tile_outline_thickness", 1.2).toFloat().coerceIn(0.5f, 6.0f),
                     showQsTileGradient = json.optBoolean("show_qs_tile_gradient", false),
@@ -501,8 +513,16 @@ fun QsOverlaySurface(
         MaterialTheme.colorScheme.onPrimary
     }
 
-    val enabledTileShape = QsShapeManager.getComposeShape(config.enabledTileShapeId)
-    val disabledTileShape = QsShapeManager.getComposeShape(config.disabledTileShapeId)
+    val enabledTileShape = if (config.replaceCustomXmlWithRoundedShape) {
+        RoundedCornerShape(config.globalTileActiveCornerDp.coerceIn(0f, 48f).dp)
+    } else {
+        QsShapeManager.getComposeShape(config.enabledTileShapeId)
+    }
+    val disabledTileShape = if (config.replaceCustomXmlWithRoundedShape) {
+        RoundedCornerShape(config.globalTileInactiveCornerDp.coerceIn(0f, 48f).dp)
+    } else {
+        QsShapeManager.getComposeShape(config.disabledTileShapeId)
+    }
 
     val outerCorner = config.panelOuterCorner.dp.coerceIn(8.dp, 28.dp)
     val innerCorner = (if (config.panelGlobalCornerEnabled) config.panelOuterCorner else config.panelInnerCorner).dp.coerceIn(6.dp, 24.dp)

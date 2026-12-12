@@ -1,0 +1,237 @@
+package com.example.ui.overlay
+
+import android.appwidget.AppWidgetHostView
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.data.PanelPreferences
+import com.example.model.LargeTileCustomStyle
+import com.example.model.QsTileModel
+import com.example.system.QsAppWidgetHostManager
+import com.example.ui.shape.insideShapeBorder
+import com.example.ui.shape.panelTopRim
+import com.example.ui.shape.panelTopRimBackground
+import com.example.ui.theme.LocalIsDarkTheme
+import kotlin.math.roundToInt
+
+/**
+ * Container ViewGroup that intercepts touch events when rendered in non-interactive modes
+ * (Edit Mode, drag preview, customize preview) so Compose drag/tap gestures work reliably.
+ */
+private class TouchInterceptingWidgetContainer(context: Context) : FrameLayout(context) {
+    var interceptTouches: Boolean = false
+
+    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
+        return interceptTouches
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppWidgetTileCell(
+    tile: QsTileModel,
+    cornerDp: Float,
+    accentColor: Color,
+    inactiveTrackColor: Color,
+    isInteractive: Boolean,
+    largeTileStyle: LargeTileCustomStyle? = null,
+    tileWidth: Dp,
+    tileHeight: Dp,
+    shapeWidth: Dp,
+    shapeHeight: Dp,
+    onLongClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+    val appWidgetId = remember(tile.id) { extractAppWidgetId(tile.id) }
+    val providerInfo = remember(appWidgetId, context) {
+        if (appWidgetId != null) QsAppWidgetHostManager.getProviderInfo(context, appWidgetId) else null
+    }
+
+    LaunchedEffect(Unit) {
+        QsAppWidgetHostManager.startListening(context)
+    }
+
+    val palette = rememberComplicationWidgetPalette(
+        accentColor = accentColor,
+        inactiveTrackColor = inactiveTrackColor,
+        largeTileStyle = largeTileStyle,
+        isDark = isDark,
+        isActive = false
+    )
+
+    ComplicationWidgetGridCellWrapper(
+        tile = tile,
+        fallbackLabel = "Widget",
+        subtitleOverride = tile.subtitle,
+        accentColor = accentColor,
+        tileWidth = tileWidth,
+        tileHeight = tileHeight,
+        shapeWidth = shapeWidth,
+        shapeHeight = shapeHeight,
+        modifier = modifier
+    ) { cardW, cardH, _ ->
+        val globalRemoveBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+        val isRemoveBg = largeTileStyle?.removeBackground ?: globalRemoveBg
+        val shouldDrawRim = palette.topRimEnabled && !isRemoveBg
+        val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, 36f).dp)
+        val widthDpInt = cardW.value.roundToInt().coerceAtLeast(36)
+        val heightDpInt = cardH.value.roundToInt().coerceAtLeast(36)
+
+        Box(
+            modifier = Modifier
+                .size(width = cardW, height = cardH)
+                .semantics { contentDescription = "${tile.label} app widget" }
+                .then(
+                    if (shouldDrawRim) Modifier.panelTopRim(enabled = true, shape = outerShape, baseColor = palette.rimBaseColor)
+                    else Modifier
+                )
+                .let { m ->
+                    if (!isRemoveBg) {
+                        when {
+                            palette.containerOutlineBrush != null ->
+                                m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, outerShape)
+                            palette.containerOutlineColor != null ->
+                                m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineColor, outerShape)
+                            else -> m
+                        }
+                    } else m
+                }
+                .clip(outerShape)
+                .let { m ->
+                    if (isRemoveBg) {
+                        m.background(Color.Transparent)
+                    } else if (palette.containerBrush != null) {
+                        m.background(palette.containerBrush)
+                    } else {
+                        m.background(palette.containerBg)
+                    }
+                }
+                .then(
+                    if (shouldDrawRim) Modifier.panelTopRimBackground(enabled = true, baseColor = palette.rimBaseColor)
+                    else Modifier
+                )
+                .then(
+                    if (isInteractive) {
+                        Modifier.combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                            onLongClick = onLongClick
+                        )
+                    } else Modifier
+                )
+                .testTag("app_widget_cell_${tile.id}"),
+            contentAlignment = Alignment.Center
+        ) {
+            if (appWidgetId != null && providerInfo != null) {
+                AndroidView(
+                    factory = { ctx ->
+                        val container = TouchInterceptingWidgetContainer(ctx).apply {
+                            interceptTouches = !isInteractive
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        }
+                        val hostView = QsAppWidgetHostManager.createWidgetView(ctx, appWidgetId, providerInfo)
+                        if (hostView != null) {
+                            hostView.layoutParams = FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                            )
+                            hostView.setPadding(0, 0, 0, 0)
+                            applyWidgetBounds(hostView, widthDpInt, heightDpInt)
+                            container.addView(hostView)
+                        }
+                        container
+                    },
+                    update = { container ->
+                        container.interceptTouches = !isInteractive
+                        val existing = container.getChildAt(0) as? AppWidgetHostView
+                        if (existing != null) {
+                            applyWidgetBounds(existing, widthDpInt, heightDpInt)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Widgets,
+                        contentDescription = null,
+                        tint = palette.primaryFill,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = tile.label.ifBlank { "Widget unavailable" },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.titleColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun applyWidgetBounds(hostView: AppWidgetHostView, widthDp: Int, heightDp: Int) {
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            hostView.updateAppWidgetSize(
+                Bundle(),
+                listOf(SizeF(widthDp.toFloat(), heightDp.toFloat()))
+            )
+        } else {
+            hostView.updateAppWidgetSize(null, widthDp, heightDp, widthDp, heightDp)
+        }
+    }
+}

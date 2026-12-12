@@ -1,0 +1,490 @@
+package com.example.ui.overlay
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.PanelPreferences
+import com.example.model.LargeTileCustomStyle
+import com.example.model.LargeTileStylePreset
+import com.example.model.QsTileModel
+import com.example.ui.shape.insideShapeBorder
+import com.example.ui.shape.panelTopRim
+import com.example.ui.shape.panelTopRimBackground
+import com.example.ui.theme.LocalIsDarkTheme
+
+enum class ComplicationWidgetLayoutMode {
+    HORIZONTAL,
+    VERTICAL,
+    EXPANDED
+}
+
+fun resolveComplicationWidgetLayoutMode(colSpan: Int, rowSpan: Int): ComplicationWidgetLayoutMode =
+    when {
+        colSpan <= 1 && rowSpan >= 2 -> ComplicationWidgetLayoutMode.VERTICAL
+        colSpan >= 2 && rowSpan <= 1 -> ComplicationWidgetLayoutMode.HORIZONTAL
+        else -> ComplicationWidgetLayoutMode.EXPANDED
+    }
+
+data class ComplicationWidgetPalette(
+    val containerBg: Color,
+    val containerBrush: Brush?,
+    val containerOutlineColor: Color?,
+    val containerOutlineBrush: Brush?,
+    val containerOutlineWidth: Dp,
+    val topRimEnabled: Boolean,
+    val rimBaseColor: Color,
+    val primaryFill: Color,
+    val trackFill: Color,
+    val iconContainerBg: Color,
+    val titleColor: Color,
+    val subtitleColor: Color,
+    val onFillColor: Color
+)
+
+@Composable
+fun rememberComplicationWidgetPalette(
+    accentColor: Color,
+    inactiveTrackColor: Color,
+    largeTileStyle: LargeTileCustomStyle?,
+    isDark: Boolean,
+    isActive: Boolean = false,
+    semanticAccentOverride: Color? = null
+): ComplicationWidgetPalette {
+    val scheme = MaterialTheme.colorScheme
+    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+
+    val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
+    val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE
+    val useAnyGradient = showQsTileGradient || preset == LargeTileStylePreset.GRADIENT
+    val effectiveTopRim = (largeTileStyle?.topRimOverride ?: enableTileTopRim) && !isEffectiveOutline
+
+    val rawAccent = largeTileStyle?.customAccentArgb?.let { Color(it) }
+        ?: semanticAccentOverride
+        ?: when (preset) {
+            LargeTileStylePreset.SECONDARY -> scheme.secondary
+            LargeTileStylePreset.TERTIARY -> scheme.tertiary
+            LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFFF3F4F6) else Color(0xFF18181B)
+            else -> accentColor
+        }
+
+    val primaryFill by animateColorAsState(
+        targetValue = rawAccent,
+        animationSpec = tween(240),
+        label = "compWidgetPrimary"
+    )
+
+    val isSolidGradient = !isEffectiveOutline && useAnyGradient
+    val containerBg = when {
+        isEffectiveOutline -> Color.Transparent
+        isSolidGradient -> Color.Transparent
+        preset == LargeTileStylePreset.TONAL -> primaryFill.copy(alpha = if (isDark) 0.22f else 0.14f)
+        preset == LargeTileStylePreset.GLASS -> primaryFill.copy(alpha = 0.16f)
+        preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFF18181B) else Color(0xFFF4F4F5)
+        else -> inactiveTrackColor
+    }
+
+    val containerBrush = if (isSolidGradient) {
+        Brush.linearGradient(listOf(primaryFill, scheme.tertiary))
+    } else null
+
+    val containerOutlineBrush = if (
+        isEffectiveOutline &&
+        useAnyGradient &&
+        (isActive || preset == LargeTileStylePreset.GRADIENT || preset == LargeTileStylePreset.OUTLINE)
+    ) {
+        Brush.linearGradient(listOf(primaryFill, scheme.tertiary))
+    } else null
+
+    val containerOutlineColor = if (containerOutlineBrush != null) {
+        null
+    } else if (isEffectiveOutline) {
+        when {
+            preset == LargeTileStylePreset.OUTLINE -> primaryFill.copy(alpha = 0.85f)
+            isActive -> primaryFill
+            else -> inactiveTrackColor
+        }
+    } else {
+        when (preset) {
+            LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.24f)
+            LargeTileStylePreset.TONAL -> primaryFill.copy(alpha = 0.28f)
+            else -> null
+        }
+    }
+    val containerOutlineWidth = when {
+        tileOutlineEnabled -> tileOutlineThicknessDp.coerceIn(0.5f, 6.0f).dp
+        preset == LargeTileStylePreset.OUTLINE -> 1.5.dp
+        else -> 1.dp
+    }
+    val rimBaseColor = when {
+        isEffectiveOutline -> Color.Transparent
+        isSolidGradient -> primaryFill
+        else -> containerBg
+    }
+
+    val avgGradLuminance = (primaryFill.luminance() + scheme.tertiary.luminance()) * 0.5f
+    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
+    val onGradientBtnContent = if (onGradientFg == Color.White) {
+        if (primaryFill.luminance() < 0.45f) primaryFill else Color(0xFF101318)
+    } else {
+        Color.White
+    }
+
+    val isContrast = preset == LargeTileStylePreset.CONTRAST
+    val titleColor = when {
+        isSolidGradient -> onGradientFg
+        isContrast && isDark -> Color(0xFFF4F4F5)
+        isContrast -> Color(0xFF18181B)
+        else -> scheme.onSurface
+    }
+    val subtitleColor = when {
+        isSolidGradient -> onGradientFg.copy(alpha = 0.82f)
+        isContrast && isDark -> Color(0xFFA1A1AA)
+        isContrast -> Color(0xFF52525B)
+        else -> scheme.onSurfaceVariant
+    }
+    val effectivePrimaryFill = if (isSolidGradient) onGradientFg else primaryFill
+    val trackFill = if (isSolidGradient) {
+        onGradientFg.copy(alpha = 0.28f)
+    } else {
+        primaryFill.copy(alpha = if (isDark) 0.22f else 0.16f)
+    }
+    val iconContainerBg = if (isSolidGradient) {
+        onGradientFg.copy(alpha = 0.22f)
+    } else {
+        primaryFill.copy(alpha = if (isDark) 0.24f else 0.16f)
+    }
+    val onFillColor = when {
+        isSolidGradient -> onGradientBtnContent
+        primaryFill.luminance() > 0.48f -> Color(0xFF101318)
+        else -> Color.White
+    }
+
+    return ComplicationWidgetPalette(
+        containerBg = containerBg,
+        containerBrush = containerBrush,
+        containerOutlineColor = containerOutlineColor,
+        containerOutlineBrush = containerOutlineBrush,
+        containerOutlineWidth = containerOutlineWidth,
+        topRimEnabled = effectiveTopRim,
+        rimBaseColor = rimBaseColor,
+        primaryFill = effectivePrimaryFill,
+        trackFill = trackFill,
+        iconContainerBg = iconContainerBg,
+        titleColor = titleColor,
+        subtitleColor = subtitleColor,
+        onFillColor = onFillColor
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ComplicationWidgetCardSurface(
+    palette: ComplicationWidgetPalette,
+    cornerDp: Float,
+    isInteractive: Boolean,
+    semanticDescription: String,
+    tag: String,
+    onClick: () -> Unit = {},
+    onLongClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    content: @Composable BoxWithConstraintsScope.() -> Unit
+) {
+    val view = LocalView.current
+    val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, 36f).dp)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val clickModifier = if (isInteractive) {
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = {
+                runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                onClick()
+            },
+            onLongClick = {
+                runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+                onLongClick()
+            }
+        )
+    } else Modifier
+
+    BoxWithConstraints(
+        modifier = modifier
+            .semantics { contentDescription = semanticDescription }
+            .panelTopRim(enabled = palette.topRimEnabled, shape = outerShape, baseColor = palette.rimBaseColor)
+            .let { m ->
+                when {
+                    palette.containerOutlineBrush != null ->
+                        m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, outerShape)
+                    palette.containerOutlineColor != null ->
+                        m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineColor, outerShape)
+                    else -> m
+                }
+            }
+            .clip(outerShape)
+            .let { m ->
+                if (palette.containerBrush != null) m.background(palette.containerBrush)
+                else m.background(palette.containerBg)
+            }
+            .panelTopRimBackground(enabled = palette.topRimEnabled, baseColor = palette.rimBaseColor)
+            .then(clickModifier)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
+fun resolveComplicationCellShapeDimensions(
+    tileWidth: Dp,
+    tileHeight: Dp,
+    shapeWidth: Dp,
+    shapeHeight: Dp,
+    showOutsideLabel: Boolean,
+    labelReserveDp: Dp = 34.dp
+): Pair<Dp, Dp> {
+    val resolvedWidth = shapeWidth.coerceAtMost(tileWidth)
+    val minAcceptableGap = (labelReserveDp - 2.dp).coerceAtLeast(18.dp)
+    val resolvedHeight = if (showOutsideLabel && (tileHeight - shapeHeight) < minAcceptableGap) {
+        (tileHeight - labelReserveDp).coerceAtLeast(44.dp).coerceAtMost(shapeHeight)
+    } else {
+        shapeHeight.coerceAtMost(tileHeight)
+    }
+    return resolvedWidth to resolvedHeight
+}
+
+@Composable
+fun ComplicationWidgetGridCellWrapper(
+    tile: QsTileModel,
+    fallbackLabel: String,
+    subtitleOverride: String?,
+    accentColor: Color,
+    tileWidth: Dp,
+    tileHeight: Dp,
+    shapeWidth: Dp,
+    shapeHeight: Dp,
+    modifier: Modifier = Modifier,
+    cardContent: @Composable (cardWidth: Dp, cardHeight: Dp, showInsideLabel: Boolean) -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val perTileInside = if (experimentalAdvancedEditMode) {
+        tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
+    } else {
+        null
+    }
+    val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
+    val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
+    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
+
+    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
+        perTileInside?.labelsInside ?: tileLabelsInside
+    } else {
+        false
+    }
+    val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
+    val showInsideLabel = !effectiveHideLabels && effectiveLabelsInside
+    val effectiveLabel = tile.label.ifBlank { fallbackLabel }
+    val effectiveSubtitle = subtitleOverride?.takeIf { it.isNotBlank() }
+        ?: tile.complicationSpec?.subline?.takeIf { it.isNotBlank() }
+        ?: tile.subtitle
+
+    val labelReserveDp = when {
+        !showOutsideLabel -> 0.dp
+        effectiveSubtitle.isNotBlank() -> 34.dp
+        else -> 22.dp
+    }
+    val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
+        tileWidth = tileWidth,
+        tileHeight = tileHeight,
+        shapeWidth = shapeWidth,
+        shapeHeight = shapeHeight,
+        showOutsideLabel = showOutsideLabel,
+        labelReserveDp = labelReserveDp
+    )
+    val upwardShiftPadding = if (showOutsideLabel && effectiveSubtitle.isBlank()) {
+        val unusedVertical = (tileHeight - resolvedShapeHeight - labelReserveDp).coerceAtLeast(0.dp)
+        (unusedVertical * 0.45f).coerceIn(0.dp, 12.dp)
+    } else {
+        0.dp
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .width(tileWidth)
+            .height(tileHeight)
+            .wrapContentHeight(Alignment.CenterVertically)
+            .padding(bottom = upwardShiftPadding)
+    ) {
+        cardContent(resolvedShapeWidth, resolvedShapeHeight, showInsideLabel)
+        if (showOutsideLabel) {
+            Spacer(modifier = Modifier.height(4.dp))
+            val tileLabelColor = if (isAndroidOreoStyle) {
+                accentColor
+            } else if (isDark) Color(0xFFCCCCCC) else Color(0xFF333333)
+            val tileSubtitleColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+            Text(
+                text = effectiveLabel,
+                fontSize = qsTileLabelFontSize.sp,
+                fontWeight = FontWeight.Bold,
+                color = tileLabelColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (effectiveSubtitle.isNotBlank()) {
+                val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else (-1.5).dp
+                Text(
+                    text = effectiveSubtitle,
+                    fontSize = qsTileSubtitleFontSize.sp,
+                    color = tileSubtitleColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.offset(y = subtitleOffset),
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LinearMetricBar(
+    progress: Float,
+    fillColor: Color,
+    trackColor: Color,
+    isVertical: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "linearMetricProgress"
+    )
+    Canvas(modifier = modifier) {
+        val radius = (minOf(size.width, size.height) / 2f).coerceAtLeast(2f)
+        drawRoundRect(
+            color = trackColor,
+            topLeft = Offset.Zero,
+            size = size,
+            cornerRadius = CornerRadius(radius, radius)
+        )
+        if (animated > 0.01f) {
+            if (isVertical) {
+                val h = (size.height * animated).coerceAtLeast(radius * 2f).coerceAtMost(size.height)
+                drawRoundRect(
+                    color = fillColor,
+                    topLeft = Offset(0f, size.height - h),
+                    size = Size(size.width, h),
+                    cornerRadius = CornerRadius(radius, radius)
+                )
+            } else {
+                val w = (size.width * animated).coerceAtLeast(radius * 2f).coerceAtMost(size.width)
+                drawRoundRect(
+                    color = fillColor,
+                    topLeft = Offset.Zero,
+                    size = Size(w, size.height),
+                    cornerRadius = CornerRadius(radius, radius)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SteppedSignalBars(
+    strengthFraction: Float,
+    activeColor: Color,
+    inactiveColor: Color,
+    barCount: Int = 5,
+    modifier: Modifier = Modifier
+) {
+    val activeBars = (strengthFraction.coerceIn(0f, 1f) * barCount + 0.35f).toInt().coerceIn(0, barCount)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        for (i in 1..barCount) {
+            val hFrac = (0.28f + 0.72f * (i.toFloat() / barCount)).coerceIn(0.28f, 1f)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(hFrac)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(if (i <= activeBars) activeColor else inactiveColor)
+            )
+        }
+    }
+}
+
+fun tabularTextStyle(fontSizeSp: Float, weight: FontWeight = FontWeight.Bold): TextStyle = TextStyle(
+    fontSize = fontSizeSp.sp,
+    fontWeight = weight,
+    fontFeatureSettings = "tnum",
+    platformStyle = PlatformTextStyle(includeFontPadding = false)
+)
