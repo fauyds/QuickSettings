@@ -30,37 +30,8 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
-    private fun bypassHiddenApiRestrictions() {
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                val classArrayType = Class.forName("[Ljava.lang.Class;")
-                val getDeclaredMethod = Class::class.java.getDeclaredMethod(
-                    "getDeclaredMethod",
-                    String::class.java,
-                    classArrayType
-                )
-                val vmRuntimeClass = Class.forName("dalvik.system.VMRuntime")
-                val getRuntimeMethod = getDeclaredMethod.invoke(
-                    vmRuntimeClass,
-                    "getRuntime",
-                    null
-                ) as java.lang.reflect.Method
-                val vmRuntime = getRuntimeMethod.invoke(null)
-                val setHiddenApiExemptionsMethod = getDeclaredMethod.invoke(
-                    vmRuntimeClass,
-                    "setHiddenApiExemptions",
-                    classArrayType
-                ) as java.lang.reflect.Method
-                setHiddenApiExemptionsMethod.invoke(vmRuntime, arrayOf("L"))
-            }
-        } catch (e: Throwable) {
-            // Safe fallback
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bypassHiddenApiRestrictions()
         enableEdgeToEdge()
 
         AppRuntimeInitializer.ensureInitialized(this)

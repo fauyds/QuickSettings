@@ -207,7 +207,11 @@ class PrivilegeEngine(context: Context) {
         }
     }
 
+    @androidx.annotation.VisibleForTesting
+    internal var rootAccessProbe: (() -> Boolean)? = null
+
     fun testRootAccess(): Boolean {
+        rootAccessProbe?.let { return it() }
         if (isEndlessRootActive()) {
             if (ensurePersistentRootSession()) return true
         }

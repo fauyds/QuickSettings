@@ -54,8 +54,8 @@ class EndlessRootModeTest {
             .edit()
             .clear()
             .commit()
-        PanelPreferences.init(context)
-        ThemeManager.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
+        ThemeManager.init(context, forceRefresh = true)
         PanelPreferences.setPinnedFeatures(context, emptyList())
         PanelPreferences.unhideAllFeatures(context)
     }
@@ -68,15 +68,19 @@ class EndlessRootModeTest {
         assertTrue(PanelPreferences.endlessRootMode.value)
 
         // Reloads cleanly on init
-        PanelPreferences.init(context)
+        PanelPreferences.init(context, forceRefresh = true)
         assertTrue(PanelPreferences.endlessRootMode.value)
 
-        // Syncs with saved themes
+        // ThemeManager intentionally excludes privilege flags (1155cdf+), while full config export preserves it
         val savedTheme = ThemeManager.saveCurrentSettingsAsTheme(context, "Endless Root Test Theme")
+        val exportedAll = PanelPreferences.exportAllPrefsToJson(context)
         PanelPreferences.setEndlessRootMode(context, false)
         assertFalse(PanelPreferences.endlessRootMode.value)
 
         assertTrue(ThemeManager.applyTheme(context, savedTheme))
+        assertFalse("ThemeManager must not restore privileged endlessRootMode", PanelPreferences.endlessRootMode.value)
+
+        assertTrue(PanelPreferences.importPrefsFromJsonObject(context, exportedAll, clearExisting = false))
         assertTrue(PanelPreferences.endlessRootMode.value)
     }
 
