@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -2251,6 +2254,8 @@ class FrostedGlassBlurTest {
             assertEquals(expectedCount, com.example.data.HeaderClockStyle.entries.count { it.category == cat })
         }
 
+        PanelPreferences.setDatePosition(context, com.example.data.DatePosition.NEXT_TO_TIME)
+
         composeTestRule.setContent {
             QuickPanelTheme(darkTheme = true) {
                 androidx.compose.foundation.layout.Column(
@@ -2310,6 +2315,8 @@ class FrostedGlassBlurTest {
             val expectedCount = if (cat == com.example.data.HeaderDateCategory.BADGES) 8 else 4
             assertEquals(expectedCount, com.example.data.HeaderDateStyle.entries.count { it.category == cat })
         }
+
+        PanelPreferences.setDatePosition(context, com.example.data.DatePosition.NEXT_TO_TIME)
 
         composeTestRule.setContent {
             QuickPanelTheme(darkTheme = true) {
@@ -2455,7 +2462,10 @@ class FrostedGlassBlurTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("analog_digital_pair_preview").assertIsDisplayed()
-        composeTestRule.onNodeWithText("12:35").assertDoesNotExist()
+        composeTestRule.onNode(
+            hasText("12:35") and hasAnyAncestor(hasTestTag("analog_digital_pair_preview")),
+            useUnmergedTree = true
+        ).assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("header_analog_show_digital_switch")
             .performScrollTo()
@@ -2463,7 +2473,11 @@ class FrostedGlassBlurTest {
         composeTestRule.waitForIdle()
 
         assertTrue(PanelPreferences.headerAnalogShowDigital.value)
-        composeTestRule.onNodeWithText("12:35").assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("12:35") and hasAnyAncestor(hasTestTag("analog_digital_pair_preview")),
+            useUnmergedTree = true
+        ).performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

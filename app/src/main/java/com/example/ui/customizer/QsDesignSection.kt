@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -9372,6 +9373,12 @@ internal fun TabbedHeaderClockChooser(
             }
         }
 
+        // Isolate HorizontalPager scroll semantics from enclosing SettingsCard(combinedClickable)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+        ) {
         HorizontalPager(
             state = pagerState,
             pageSpacing = 8.dp,
@@ -9483,6 +9490,7 @@ internal fun TabbedHeaderClockChooser(
                     }
                 }
             }
+        }
         }
 
         if (activeCategoryPageIndices.size > 1) {
@@ -9682,66 +9690,73 @@ internal fun TabbedHeaderDateChooser(
             }
         }
 
-        HorizontalPager(
-            state = pagerState,
-            pageSpacing = 8.dp,
-            beyondViewportPageCount = 1,
+        // Isolate HorizontalPager scroll semantics from enclosing SettingsCard(combinedClickable)
+        // so card children keep vertical performScrollTo() and clean TalkBack boundaries.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag(pagerTag)
-        ) { pageIndex ->
-            val pageStyles = pages[pageIndex].second
-            val rows = remember(pageStyles) { pageStyles.chunked(2) }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                rows.forEachIndexed { rowIndex, rowStyles ->
-                    val isFirstRow = rowIndex == 0
-                    val isLastRow = rowIndex == rows.lastIndex
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        rowStyles.forEachIndexed { colIndex, style ->
-                            val isSelected = selectedStyle == style
-                            val isFirstCol = colIndex == 0
-                            val isLastCol = colIndex == rowStyles.lastIndex
-                            val tileInteraction = remember { MutableInteractionSource() }
-                            val tilePress = rememberExpressivePressProgress(tileInteraction)
-                            val tileScale = lerp(1f, 0.94f, tilePress).coerceIn(0.85f, 1.06f)
-                            val tileShape = animateExpressiveFourCornerShape(
-                                topStart = if (isSelected) 48.dp else if (isFirstRow && isFirstCol) 16.dp else 4.dp,
-                                topEnd = if (isSelected) 48.dp else if (isFirstRow && isLastCol) 16.dp else 4.dp,
-                                bottomEnd = if (isSelected) 48.dp else if (isLastRow && isLastCol) 16.dp else 4.dp,
-                                bottomStart = if (isSelected) 48.dp else if (isLastRow && isFirstCol) 16.dp else 4.dp,
-                                pressProgress = tilePress,
-                                pressedCorner = 12.dp
-                            )
-                            val tileColor by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    ExpressiveTheme.colors.selectorSelected
-                                } else {
-                                    ExpressiveTheme.colors.nestedElementSurface
-                                },
-                                animationSpec = ExpressiveMotion.effectsFast(),
-                                label = "date_tile_bg_${style.id}"
-                            )
-                            Surface(
-                                onClick = { onSelectStyle(style) },
-                                shape = tileShape,
-                                color = tileColor,
-                                interactionSource = tileInteraction,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .graphicsLayer {
-                                        scaleX = tileScale
-                                        scaleY = tileScale
-                                    }
-                                    .heightIn(min = 76.dp)
-                                    .testTag("${itemTagPrefix}_${style.id}")
-                            ) {
+                .semantics(mergeDescendants = true) {}
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                pageSpacing = 8.dp,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(pagerTag)
+            ) { pageIndex ->
+                val pageStyles = pages[pageIndex].second
+                val rows = remember(pageStyles) { pageStyles.chunked(2) }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    rows.forEachIndexed { rowIndex, rowStyles ->
+                        val isFirstRow = rowIndex == 0
+                        val isLastRow = rowIndex == rows.lastIndex
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            rowStyles.forEachIndexed { colIndex, style ->
+                                val isSelected = selectedStyle == style
+                                val isFirstCol = colIndex == 0
+                                val isLastCol = colIndex == rowStyles.lastIndex
+                                val tileInteraction = remember { MutableInteractionSource() }
+                                val tilePress = rememberExpressivePressProgress(tileInteraction)
+                                val tileScale = lerp(1f, 0.94f, tilePress).coerceIn(0.85f, 1.06f)
+                                val tileShape = animateExpressiveFourCornerShape(
+                                    topStart = if (isSelected) 48.dp else if (isFirstRow && isFirstCol) 16.dp else 4.dp,
+                                    topEnd = if (isSelected) 48.dp else if (isFirstRow && isLastCol) 16.dp else 4.dp,
+                                    bottomEnd = if (isSelected) 48.dp else if (isLastRow && isLastCol) 16.dp else 4.dp,
+                                    bottomStart = if (isSelected) 48.dp else if (isLastRow && isFirstCol) 16.dp else 4.dp,
+                                    pressProgress = tilePress,
+                                    pressedCorner = 12.dp
+                                )
+                                val tileColor by animateColorAsState(
+                                    targetValue = if (isSelected) {
+                                        ExpressiveTheme.colors.selectorSelected
+                                    } else {
+                                        ExpressiveTheme.colors.nestedElementSurface
+                                    },
+                                    animationSpec = ExpressiveMotion.effectsFast(),
+                                    label = "date_tile_bg_${style.id}"
+                                )
+                                Surface(
+                                    onClick = { onSelectStyle(style) },
+                                    shape = tileShape,
+                                    color = tileColor,
+                                    interactionSource = tileInteraction,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .graphicsLayer {
+                                            scaleX = tileScale
+                                            scaleY = tileScale
+                                        }
+                                        .heightIn(min = 76.dp)
+                                        .testTag("${itemTagPrefix}_${style.id}")
+                                ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -9789,6 +9804,7 @@ internal fun TabbedHeaderDateChooser(
                     }
                 }
             }
+        }
         }
 
         if (activeCategoryPageIndices.size > 1) {

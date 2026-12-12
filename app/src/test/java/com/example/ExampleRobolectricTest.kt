@@ -7,6 +7,7 @@ import com.example.model.TileCategory
 import com.example.model.TileState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +17,20 @@ import androidx.compose.ui.graphics.toArgb
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+    @Before
+    fun resetSharedPrefs() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(com.example.data.PanelPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        context.getSharedPreferences("quickpanel_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        context.getSharedPreferences("quickpanel_saved_themes_store", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        com.example.data.PanelPreferences.init(context, forceRefresh = true)
+        com.example.data.ThemeManager.init(context, forceRefresh = true)
+        com.example.service.MediaSessionManagerHelper.init(context)
+    }
 
     @Test
     fun `read string from context`() {

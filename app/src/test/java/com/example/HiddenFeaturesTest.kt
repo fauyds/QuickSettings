@@ -215,7 +215,7 @@ class HiddenFeaturesTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Quick Settings Style").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Quick Settings Style").performScrollTo().assertIsDisplayed()
 
         // Long-press Quick Settings Style card -> Pin/Hide dropdown -> Hide
         composeTestRule.onNodeWithText("Quick Settings Style")
@@ -239,7 +239,7 @@ class HiddenFeaturesTest {
         // Legacy alias and favorite ID should also hide panel_style_card even if unpinned/pinned
         PanelPreferences.unhideAllFeatures(context)
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Quick Settings Style").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Quick Settings Style").performScrollTo().assertIsDisplayed()
 
         PanelPreferences.hideFeature(context, "android_oreo_style_card")
         composeTestRule.waitForIdle()

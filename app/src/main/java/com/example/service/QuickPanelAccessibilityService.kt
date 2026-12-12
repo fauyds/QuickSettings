@@ -696,7 +696,8 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             "com.teslacoilsw.launcher",
             "com.microsoft.launcher",
             "ch.deletescape.lawnchair.plah",
-            "app.lawnchair"
+            "app.lawnchair",
+            "app.lawnchair.play"
         )
         try {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -708,6 +709,14 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             // Ignore
         }
         launcherPackages = pkgs
+    }
+
+    internal fun isKnownLauncherPackage(pkg: String?): Boolean {
+        if (pkg.isNullOrBlank()) return false
+        if (launcherPackages.isEmpty()) {
+            updateLauncherPackages()
+        }
+        return launcherPackages.contains(pkg)
     }
 
     private fun isForegroundAppLauncher(): Boolean {
