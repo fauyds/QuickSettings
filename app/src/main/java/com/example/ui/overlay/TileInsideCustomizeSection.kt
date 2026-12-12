@@ -95,9 +95,12 @@ internal fun resolveTileIconBgForegroundTint(
     iconBgStyle: TileIconBgStyle,
     baseFgColor: Color,
     gradientStart: Color,
-    gradientEnd: Color
+    gradientEnd: Color,
+    isDark: Boolean = false,
+    isActive: Boolean = true
 ): Color {
     if (!iconBgEnabled) return baseFgColor
+    if (isDark && !isActive) return baseFgColor
     return when (iconBgStyle) {
         TileIconBgStyle.FILLED -> if (baseFgColor.luminance() > 0.5f) Color(0xFF111827) else Color.White
         TileIconBgStyle.GRADIENT -> {
@@ -115,37 +118,86 @@ internal fun Modifier.tileIconBackdropModifier(
     style: TileIconBgStyle,
     fgColor: Color,
     gradientStart: Color,
-    gradientEnd: Color
+    gradientEnd: Color,
+    isDark: Boolean = false,
+    isActive: Boolean = true
 ): Modifier {
     if (!enabled) return this
     val sized = this.size(size)
+    val useDarkDisabledBackdrop = isDark && !isActive
     return when (style) {
         TileIconBgStyle.SOFT_TINTED -> sized
             .clip(shape)
-            .background(fgColor.copy(alpha = 0.18f))
+            .background(
+                if (useDarkDisabledBackdrop) Color.Black.copy(alpha = 0.30f)
+                else fgColor.copy(alpha = 0.18f)
+            )
         TileIconBgStyle.FILLED -> sized
             .clip(shape)
-            .background(fgColor.copy(alpha = 0.94f))
-        TileIconBgStyle.OUTLINED -> sized
-            .insideShapeBorder(1.5.dp, fgColor.copy(alpha = 0.72f), shape)
-            .clip(shape)
-        TileIconBgStyle.TONAL_RING -> sized
-            .insideShapeBorder(1.2.dp, fgColor.copy(alpha = 0.45f), shape)
-            .clip(shape)
-            .background(fgColor.copy(alpha = 0.14f))
-        TileIconBgStyle.GLASS -> {
-            val isLightFg = fgColor.luminance() > 0.5f
-            val borderCol = if (isLightFg) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.22f)
-            val topCol = if (isLightFg) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
-            val botCol = if (isLightFg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
+            .background(
+                if (useDarkDisabledBackdrop) Color.Black.copy(alpha = 0.36f)
+                else fgColor.copy(alpha = 0.94f)
+            )
+        TileIconBgStyle.OUTLINED -> if (useDarkDisabledBackdrop) {
             sized
-                .insideShapeBorder(1.dp, borderCol, shape)
+                .insideShapeBorder(1.2.dp, fgColor.copy(alpha = 0.32f), shape)
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(topCol, botCol)))
+                .background(Color.Black.copy(alpha = 0.22f))
+        } else {
+            sized
+                .insideShapeBorder(1.5.dp, fgColor.copy(alpha = 0.72f), shape)
+                .clip(shape)
+        }
+        TileIconBgStyle.TONAL_RING -> sized
+            .insideShapeBorder(
+                1.2.dp,
+                if (useDarkDisabledBackdrop) fgColor.copy(alpha = 0.26f)
+                else fgColor.copy(alpha = 0.45f),
+                shape
+            )
+            .clip(shape)
+            .background(
+                if (useDarkDisabledBackdrop) Color.Black.copy(alpha = 0.30f)
+                else fgColor.copy(alpha = 0.14f)
+            )
+        TileIconBgStyle.GLASS -> {
+            if (useDarkDisabledBackdrop) {
+                sized
+                    .insideShapeBorder(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                    .clip(shape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.32f),
+                                Color.Black.copy(alpha = 0.16f)
+                            )
+                        )
+                    )
+            } else {
+                val isLightFg = fgColor.luminance() > 0.5f
+                val borderCol = if (isLightFg) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.22f)
+                val topCol = if (isLightFg) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
+                val botCol = if (isLightFg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
+                sized
+                    .insideShapeBorder(1.dp, borderCol, shape)
+                    .clip(shape)
+                    .background(Brush.verticalGradient(listOf(topCol, botCol)))
+            }
         }
         TileIconBgStyle.GRADIENT -> sized
             .clip(shape)
-            .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
+            .background(
+                if (useDarkDisabledBackdrop) {
+                    Brush.linearGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.42f),
+                            Color.Black.copy(alpha = 0.22f)
+                        )
+                    )
+                } else {
+                    Brush.linearGradient(listOf(gradientStart, gradientEnd))
+                }
+            )
     }
 }
 

@@ -1,6 +1,7 @@
 package com.example.ui.customizer
 
 import android.graphics.Color as AndroidColor
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -268,55 +269,79 @@ fun TwoTabColorPicker(
                 )
             }
         }
-    }
 
-    // Hex Code Editor Dialog
-    if (showHexDialog) {
-        AlertDialog(
-            onDismissRequest = { showHexDialog = false },
-            title = { Text("Enter Hex Color", fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = hexInputText,
-                    onValueChange = { input ->
-                        val filtered = input.filter { it.isLetterOrDigit() }.take(6).uppercase()
-                        hexInputText = filtered
-                    },
-                    prefix = { Text("#", fontWeight = FontWeight.Bold) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = {
-                        try {
-                            val parsedColor = AndroidColor.parseColor("#$hexInputText")
-                            onColorSelected(parsedColor)
-                            showHexDialog = false
-                        } catch (_: Exception) {}
-                    }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        try {
-                            val parsedColor = AndroidColor.parseColor("#$hexInputText")
-                            onColorSelected(parsedColor)
-                            showHexDialog = false
-                        } catch (_: Exception) {}
-                    }
+        // Inline Hex Code Editor (safe inside both Activities and Overlay Popups)
+        AnimatedVisibility(visible = showHexDialog) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Apply", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHexDialog = false }) {
-                    Text("Cancel")
+                    Text(
+                        text = "Enter Hex Color",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    OutlinedTextField(
+                        value = hexInputText,
+                        onValueChange = { input ->
+                            val filtered = input.filter { it.isLetterOrDigit() }.take(6).uppercase()
+                            hexInputText = filtered
+                        },
+                        prefix = { Text("#", fontWeight = FontWeight.Bold) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = {
+                            try {
+                                val parsedColor = AndroidColor.parseColor("#$hexInputText")
+                                onColorSelected(parsedColor)
+                                focusManager.clearFocus()
+                                showHexDialog = false
+                            } catch (_: Exception) {}
+                        }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                focusManager.clearFocus()
+                                showHexDialog = false
+                            }
+                        ) {
+                            Text("Cancel")
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Button(
+                            onClick = {
+                                try {
+                                    val parsedColor = AndroidColor.parseColor("#$hexInputText")
+                                    onColorSelected(parsedColor)
+                                    focusManager.clearFocus()
+                                    showHexDialog = false
+                                } catch (_: Exception) {}
+                            }
+                        ) {
+                            Text("Apply", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
 

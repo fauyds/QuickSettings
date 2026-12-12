@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
@@ -73,6 +74,7 @@ import com.example.model.BrightnessTileSliderStyle
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
 import com.example.model.TileCategory
+import com.example.model.TileGridPosition
 import com.example.model.icon
 import com.example.model.TileIconBgStyle
 import com.example.model.TileInsideIconPosition
@@ -174,11 +176,10 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentHeight
 import android.view.View
 import android.view.ViewGroup
-import androidx.viewpager2.widget.ViewPager2
-import androidx.recyclerview.widget.RecyclerView
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -260,9 +261,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -6696,6 +6700,7 @@ fun EditModeTileStudio(
     val tileCellSpans by PanelPreferences.tileCellSpans.collectAsState()
     val largeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
     val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+    val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
     val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
     val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
@@ -6710,6 +6715,11 @@ fun EditModeTileStudio(
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
     val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
     val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+    val advancedAdditionalRows by PanelPreferences.advancedAdditionalRows.collectAsState()
+    val advancedSeparateRowHeight by PanelPreferences.advancedSeparateRowHeight.collectAsState()
+    val advancedPageRowHeights by PanelPreferences.advancedPageRowHeights.collectAsState()
+    val advancedAllowOverlapEditing by PanelPreferences.advancedAllowOverlapEditing.collectAsState()
+    val savedAdvancedTilePositions by PanelPreferences.advancedTilePositions.collectAsState()
     val brightnessTileSliderStyle by PanelPreferences.brightnessTileSliderStyle.collectAsState()
     val volumeTileSliderStyle by PanelPreferences.volumeTileSliderStyle.collectAsState()
     val volume2x2Variant by PanelPreferences.volume2x2Variant.collectAsState()
@@ -6746,11 +6756,19 @@ fun EditModeTileStudio(
     }
     val currentDeviceRingerMode by liveRingerModeFlow.collectAsState()
     val isAdvancedEditEnabled = experimentalAdvancedEditMode && !isLegacyFlat
+    val isOverlapPlacementMode = isAdvancedEditEnabled && advancedAllowOverlapEditing
     var customizeTileId by remember { mutableStateOf<String?>(null) }
     var showGlobalInsideStylePopup by remember { mutableStateOf(false) }
+    var showEditActionsMenu by remember { mutableStateOf(false) }
+    var isRowHeightResizeMode by remember { mutableStateOf(false) }
+    var resizingRowKey by remember { mutableStateOf<String?>(null) }
+    var resizingRowLiveHeightDp by remember { mutableFloatStateOf(96f) }
 
     var localActive by remember(activeTiles) { mutableStateOf(activeTiles) }
     var localInactive by remember(inactiveTiles) { mutableStateOf(inactiveTiles) }
+    var localTileSpans by remember { mutableStateOf(tileCellSpans) }
+    var localTilePositions by remember { mutableStateOf(savedAdvancedTilePositions) }
+    var extraBlankPages by remember { mutableIntStateOf(0) }
 
     val allEditTileMap = remember(localActive, localInactive) {
         (localActive + localInactive).associateBy { it.id }
@@ -6770,14 +6788,17 @@ fun EditModeTileStudio(
     var dragSourceIndex by remember { mutableIntStateOf(-1) }
     var hoveredTargetIndex by remember { mutableIntStateOf(-1) }
     var hoveredCompSlotIndex by remember { mutableIntStateOf(-1) }
+    var hoveredFreeCell by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     var currentDragCenter by remember { mutableStateOf(Offset.Zero) }
     var autoScrollDirection by remember { mutableIntStateOf(0) } // -1 = up, 1 = down, 0 = idle
     var resizingTileId by remember { mutableStateOf<String?>(null) }
     var resizeDragOffset by remember { mutableStateOf(Offset.Zero) }
+    var liveResizePreviewSpan by remember { mutableStateOf<TileGridSpan?>(null) }
 
     val slotBoundsMap = remember { mutableStateMapOf<Int, Rect>() }
     val compSlotBoundsMap = remember { mutableStateMapOf<Int, Rect>() }
     val tileBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+    val gridCellBoundsMap = remember { mutableStateMapOf<Triple<Int, Int, Int>, Rect>() }
     var compRowContainerBounds by remember { mutableStateOf<Rect?>(null) }
     var activeGridContainerBounds by remember { mutableStateOf<Rect?>(null) }
     var inactiveDropZoneBounds by remember { mutableStateOf<Rect?>(null) }
@@ -6787,15 +6808,168 @@ fun EditModeTileStudio(
     var advancedCellWidthDp by remember { mutableStateOf(74.dp) }
     var advancedCellHeightDp by remember { mutableStateOf(96.dp) }
 
-    // Lock/unlock parent vertical scroll while dragging or resizing to prevent gesture cancellation
-    LaunchedEffect(draggedTileId, resizingTileId) {
-        onDragStateChange(draggedTileId != null || resizingTileId != null)
+    val advancedColumns = gridLayout.columns.coerceAtLeast(1)
+    val advancedMaxRows = resolveEffectiveAdvancedRows(
+        baseRows = gridLayout.rows,
+        additionalRows = advancedAdditionalRows,
+        advancedModeEnabled = true
+    )
+    val effectiveTileSpans = if (isOverlapPlacementMode) localTileSpans else tileCellSpans
+    val visibleLocalActive = remember(localActive, isAdvancedEditEnabled) {
+        if (isAdvancedEditEnabled) {
+            localActive
+        } else {
+            localActive.filterNot { it.category == TileCategory.WIDGET || isAppWidgetTileId(it.id) }
+        }
     }
 
-    LaunchedEffect(isAdvancedEditEnabled) {
+    // Keep draft spans synced when overlap mode is OFF or when global tileCellSpans changes externally
+    LaunchedEffect(tileCellSpans, isOverlapPlacementMode) {
+        if (!isOverlapPlacementMode) {
+            localTileSpans = tileCellSpans
+        }
+    }
+
+    // Keep draft positions synced with saved positions while overlap mode is OFF
+    LaunchedEffect(savedAdvancedTilePositions, isOverlapPlacementMode) {
+        if (!isOverlapPlacementMode) {
+            localTilePositions = savedAdvancedTilePositions
+            extraBlankPages = 0
+        }
+    }
+
+    // Seed locked coordinates for every active tile as soon as overlap placement mode is active
+    LaunchedEffect(
+        isOverlapPlacementMode,
+        visibleLocalActive,
+        effectiveTileSpans,
+        advancedColumns,
+        advancedMaxRows
+    ) {
+        if (isOverlapPlacementMode && visibleLocalActive.isNotEmpty()) {
+            val activeIds = visibleLocalActive.map { it.id }.toSet()
+            val missingAny = visibleLocalActive.any { it.id !in localTilePositions }
+            val hasStale = localTilePositions.keys.any { it !in activeIds }
+            if (missingAny || hasStale) {
+                val seededPages = computeFreePlacementTileLayout(
+                    tiles = visibleLocalActive,
+                    spans = effectiveTileSpans,
+                    explicitPositions = localTilePositions.filterKeys { it in activeIds },
+                    columns = advancedColumns,
+                    maxRows = advancedMaxRows
+                )
+                localTilePositions = extractPositionsFromPlacements(seededPages)
+            }
+        }
+    }
+
+    val advancedPlacedPages = remember(
+        visibleLocalActive,
+        effectiveTileSpans,
+        localTilePositions,
+        isOverlapPlacementMode,
+        advancedColumns,
+        advancedMaxRows,
+        isAdvancedEditEnabled
+    ) {
+        if (!isAdvancedEditEnabled) {
+            emptyList()
+        } else {
+            computeEffectiveAdvancedTilePlacements(
+                tiles = visibleLocalActive,
+                spans = effectiveTileSpans,
+                explicitPositions = localTilePositions,
+                allowOverlapMode = isOverlapPlacementMode,
+                columns = advancedColumns,
+                maxRows = advancedMaxRows
+            )
+        }
+    }
+
+    val displayAdvancedPages = remember(advancedPlacedPages, extraBlankPages, isOverlapPlacementMode) {
+        if (!isOverlapPlacementMode || extraBlankPages <= 0) {
+            advancedPlacedPages
+        } else {
+            advancedPlacedPages + List(extraBlankPages) { emptyList() }
+        }
+    }
+
+    val storedOverlappingTileIds = remember(advancedPlacedPages, isOverlapPlacementMode) {
+        if (!isOverlapPlacementMode) emptySet()
+        else detectOverlappingTileIds(advancedPlacedPages)
+    }
+
+    val liveOverlappingTileIds = remember(
+        advancedPlacedPages,
+        storedOverlappingTileIds,
+        isOverlapPlacementMode,
+        resizingTileId,
+        liveResizePreviewSpan,
+        draggedTileId,
+        hoveredFreeCell,
+        effectiveTileSpans,
+        advancedColumns,
+        advancedMaxRows
+    ) {
+        if (!isOverlapPlacementMode) {
+            emptySet()
+        } else if (resizingTileId != null && liveResizePreviewSpan != null) {
+            detectOverlappingTileIdsWithOverride(
+                pages = advancedPlacedPages,
+                columns = advancedColumns,
+                maxRows = advancedMaxRows,
+                overrideTileId = resizingTileId,
+                overrideColSpan = liveResizePreviewSpan!!.colSpan,
+                overrideRowSpan = liveResizePreviewSpan!!.rowSpan
+            )
+        } else if (draggedTileId != null && hoveredFreeCell != null) {
+            val candSpan = effectiveTileSpans[draggedTileId!!] ?: TileGridSpan(1, 1)
+            detectOverlappingTileIdsWithOverride(
+                pages = advancedPlacedPages,
+                columns = advancedColumns,
+                maxRows = advancedMaxRows,
+                overrideTileId = draggedTileId,
+                overridePageIndex = hoveredFreeCell!!.first,
+                overrideCol = hoveredFreeCell!!.second,
+                overrideRow = hoveredFreeCell!!.third,
+                overrideColSpan = candSpan.colSpan,
+                overrideRowSpan = candSpan.rowSpan
+            )
+        } else {
+            storedOverlappingTileIds
+        }
+    }
+
+    val hasTileOverlap = isOverlapPlacementMode && liveOverlappingTileIds.isNotEmpty()
+
+    val currentIsOverlapMode by rememberUpdatedState(isOverlapPlacementMode)
+    val currentEffectiveTileSpans by rememberUpdatedState(effectiveTileSpans)
+    val currentAdvancedColumns by rememberUpdatedState(advancedColumns)
+    val currentAdvancedMaxRows by rememberUpdatedState(advancedMaxRows)
+
+    // Lock/unlock parent vertical scroll while dragging or resizing to prevent gesture cancellation
+    LaunchedEffect(draggedTileId, resizingTileId, resizingRowKey) {
+        onDragStateChange(draggedTileId != null || resizingTileId != null || resizingRowKey != null)
+    }
+
+    LaunchedEffect(isAdvancedEditEnabled, isOverlapPlacementMode, advancedColumns, advancedMaxRows) {
         slotBoundsMap.clear()
+        gridCellBoundsMap.clear()
+        hoveredFreeCell = null
         if (!isAdvancedEditEnabled) {
             showGlobalInsideStylePopup = false
+            showEditActionsMenu = false
+            isRowHeightResizeMode = false
+            resizingRowKey = null
+        }
+    }
+
+    LaunchedEffect(displayAdvancedPages.size) {
+        val pageCount = displayAdvancedPages.size
+        gridCellBoundsMap.keys.toList().forEach { key ->
+            if (key.first >= pageCount) {
+                gridCellBoundsMap.remove(key)
+            }
         }
     }
 
@@ -6835,6 +7009,30 @@ fun EditModeTileStudio(
         } else {
             autoScrollDirection = 0
         }
+    }
+
+    val findFreeGridCell: (Offset) -> Triple<Int, Int, Int>? = { center ->
+        var exactHit: Triple<Int, Int, Int>? = null
+        var bestNearest: Triple<Int, Int, Int>? = null
+        var bestDistSq = Float.MAX_VALUE
+        for ((cellKey, rect) in gridCellBoundsMap) {
+            if (rect.width <= 0f || rect.height <= 0f) continue
+            if (Rect(rect.left - 6f, rect.top - 6f, rect.right + 6f, rect.bottom + 6f).contains(center)) {
+                exactHit = cellKey
+                break
+            }
+            val cx = (rect.left + rect.right) * 0.5f
+            val cy = (rect.top + rect.bottom) * 0.5f
+            val dx = center.x - cx
+            val dy = center.y - cy
+            val distSq = dx * dx + dy * dy
+            val maxRadius = maxOf(rect.width, rect.height) * 0.85f
+            if (distSq <= maxRadius * maxRadius && distSq < bestDistSq) {
+                bestDistSq = distSq
+                bestNearest = cellKey
+            }
+        }
+        exactHit ?: bestNearest
     }
 
     val targetTileWidth = when (gridLayout.columns) {
@@ -6937,13 +7135,21 @@ fun EditModeTileStudio(
                             color = legacyAccent
                         )
                         Text(
-                            text = if (isAdvancedEditEnabled) {
-                                "Hold to reorder • Tap palette to customize • Corner to resize"
-                            } else {
-                                "Hold & drag to reorder tiles. Tap '-' to remove."
+                            text = when {
+                                hasTileOverlap ->
+                                    "Resolve overlapping tiles to save"
+                                isAdvancedEditEnabled && isRowHeightResizeMode ->
+                                    "Drag row handles to resize row heights • Tap × to reset"
+                                isOverlapPlacementMode ->
+                                    "Free placement • Tiles stay in place while dragging or resizing"
+                                isAdvancedEditEnabled ->
+                                    "Hold to reorder • Tap palette to customize • Corner to resize"
+                                else ->
+                                    "Hold & drag to reorder tiles. Tap '-' to remove."
                             },
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
+                            fontWeight = if (hasTileOverlap) FontWeight.SemiBold else FontWeight.Normal,
                             style = TextStyle(
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 lineHeightStyle = LineHeightStyle(
@@ -6951,7 +7157,7 @@ fun EditModeTileStudio(
                                     trim = LineHeightStyle.Trim.Both
                                 )
                             ),
-                            color = if (isDark) Color.LightGray else Color(0xFF666666)
+                            color = if (hasTileOverlap) Color(0xFFEF4444) else if (isDark) Color.LightGray else Color(0xFF666666)
                         )
                     }
                 }
@@ -6973,62 +7179,193 @@ fun EditModeTileStudio(
                     else -> androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer
                 }
                 val headerActionShape = RoundedCornerShape(if (isKitKat || isMarshmallow) panelOuterCorner.dp else 16.dp)
+                val plusIconRotation by animateFloatAsState(
+                    targetValue = if (showEditActionsMenu) 45f else 0f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "edit_plus_menu_rotation"
+                )
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isAdvancedEditEnabled) {
-                        Surface(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                AppWidgetPickerActivity.start(context)
-                            },
-                            shape = headerActionShape,
-                            color = globalButtonBg,
-                            contentColor = globalButtonFg,
-                            modifier = Modifier.testTag("edit_studio_add_widget_button")
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(8.dp)
+                        if (isRowHeightResizeMode) {
+                            Surface(
+                                onClick = {
+                                    isRowHeightResizeMode = false
+                                    resizingRowKey = null
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = legacyAccent,
+                                contentColor = doneIconTint,
+                                modifier = Modifier.testTag("edit_studio_exit_row_height_mode_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Widgets,
-                                    contentDescription = "Add App Widget",
-                                    tint = globalButtonFg,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Height,
+                                        contentDescription = "Exit row height resize mode",
+                                        tint = doneIconTint,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "Rows",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = doneIconTint,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
 
-                        Surface(
-                            onClick = {
-                                showGlobalInsideStylePopup = true
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            },
-                            shape = headerActionShape,
-                            color = globalButtonBg,
-                            contentColor = globalButtonFg,
-                            modifier = Modifier.testTag("inline_global_tile_style_button")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        Box {
+                            Surface(
+                                onClick = {
+                                    showEditActionsMenu = !showEditActionsMenu
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                shape = headerActionShape,
+                                color = if (showEditActionsMenu) legacyAccent else globalButtonBg,
+                                contentColor = if (showEditActionsMenu) doneIconTint else globalButtonFg,
+                                modifier = Modifier.testTag("edit_studio_plus_menu_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = "Global tile customization",
-                                    tint = globalButtonFg,
-                                    modifier = Modifier.size(15.dp)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Tile editor actions",
+                                        tint = if (showEditActionsMenu) doneIconTint else globalButtonFg,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .rotate(plusIconRotation)
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = showEditActionsMenu,
+                                onDismissRequest = { showEditActionsMenu = false },
+                                containerColor = com.example.ui.theme.ExpressiveTheme.colors.cardSurface,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.testTag("edit_studio_plus_dropdown_menu")
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "Row Height",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isRowHeightResizeMode) {
+                                                    legacyAccent
+                                                } else {
+                                                    androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                            if (isRowHeightResizeMode) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .background(legacyAccent.copy(alpha = 0.16f))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "ON",
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = legacyAccent
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Height,
+                                            contentDescription = null,
+                                            tint = if (isRowHeightResizeMode) legacyAccent else globalButtonFg,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        val nextMode = !isRowHeightResizeMode
+                                        isRowHeightResizeMode = nextMode
+                                        if (nextMode) {
+                                            resizingTileId = null
+                                            resizeDragOffset = Offset.Zero
+                                            draggedTileId = null
+                                            customizeTileId = null
+                                            if (!advancedSeparateRowHeight) {
+                                                PanelPreferences.setAdvancedSeparateRowHeight(context, true)
+                                            }
+                                        } else {
+                                            resizingRowKey = null
+                                        }
+                                        showEditActionsMenu = false
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.testTag("edit_studio_menu_row_height_button")
                                 )
-                                Text(
-                                    text = "Global",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = globalButtonFg,
-                                    maxLines = 1
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Global",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Tune,
+                                            contentDescription = null,
+                                            tint = globalButtonFg,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showEditActionsMenu = false
+                                        showGlobalInsideStylePopup = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.testTag("edit_studio_menu_global_button")
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Widget",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Widgets,
+                                            contentDescription = null,
+                                            tint = globalButtonFg,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showEditActionsMenu = false
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        AppWidgetPickerActivity.start(context)
+                                    },
+                                    modifier = Modifier.testTag("edit_studio_menu_widget_button")
                                 )
                             }
                         }
@@ -7036,12 +7373,19 @@ fun EditModeTileStudio(
 
                     Surface(
                         onClick = {
-                            onTilesUpdated(localActive, localInactive)
-                            onDone()
+                            if (!hasTileOverlap) {
+                                if (isOverlapPlacementMode) {
+                                    PanelPreferences.setAdvancedTilePositions(context, localTilePositions)
+                                    PanelPreferences.setTileCellSpansBatch(context, localTileSpans)
+                                }
+                                onTilesUpdated(localActive, localInactive)
+                                onDone()
+                            }
                         },
+                        enabled = !hasTileOverlap,
                         shape = headerActionShape,
-                        color = doneButtonBg,
-                        contentColor = doneIconTint,
+                        color = if (hasTileOverlap) doneButtonBg.copy(alpha = 0.28f) else doneButtonBg,
+                        contentColor = if (hasTileOverlap) doneIconTint.copy(alpha = 0.42f) else doneIconTint,
                         modifier = Modifier.testTag("inline_done_button")
                     ) {
                         Box(
@@ -7050,11 +7394,60 @@ fun EditModeTileStudio(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Done",
-                                tint = doneIconTint,
+                                contentDescription = if (hasTileOverlap) {
+                                    "Done disabled: resolve overlapping tiles to save"
+                                } else {
+                                    "Done"
+                                },
+                                tint = if (hasTileOverlap) doneIconTint.copy(alpha = 0.42f) else doneIconTint,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = hasTileOverlap) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFEF4444).copy(alpha = if (isDark) 0.18f else 0.12f))
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFFEF4444).copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .testTag("edit_studio_overlap_warning_banner"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = Color(0xFFEF4444),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Resolve overlapping tiles to save",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(Color(0xFFEF4444))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "${liveOverlappingTileIds.size}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -7264,6 +7657,12 @@ fun EditModeTileStudio(
                                                                         } else if (droppedInAvailable) {
                                                                             if (qqs2x1EditTiles.size > 1) {
                                                                                 PanelPreferences.removeQqs2x1ComplicationId(context, activeId)
+                                                                                if (localActive.none { it.id == activeId }) {
+                                                                                    localTilePositions = localTilePositions - activeId
+                                                                                    localTileSpans = localTileSpans - activeId
+                                                                                    if (customizeTileId == activeId) customizeTileId = null
+                                                                                    PanelPreferences.resetTileStylingOptions(context, activeId)
+                                                                                }
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                             }
                                                                         } else if (droppedInActiveGrid) {
@@ -7351,6 +7750,12 @@ fun EditModeTileStudio(
                                                                             indication = null
                                                                         ) {
                                                                             PanelPreferences.removeQqs2x1ComplicationId(context, tile.id)
+                                                                            if (localActive.none { it.id == tile.id }) {
+                                                                                localTilePositions = localTilePositions - tile.id
+                                                                                localTileSpans = localTileSpans - tile.id
+                                                                                if (customizeTileId == tile.id) customizeTileId = null
+                                                                                PanelPreferences.resetTileStylingOptions(context, tile.id)
+                                                                            }
                                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                         }
                                                                         .testTag("edit_studio_remove_2x1_${tile.id}"),
@@ -7445,224 +7850,247 @@ fun EditModeTileStudio(
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                         } else if (isAdvancedEditEnabled) {
-                            val columns = gridLayout.columns.coerceAtLeast(1)
-                        val maxRows = gridLayout.rows.coerceAtLeast(1)
-                        val placedPages = remember(groupTiles, tileCellSpans, columns, maxRows) {
-                            computeAdvancedTilePlacements(groupTiles, tileCellSpans, columns, maxRows)
-                        }
-                        val cardContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
-                        val hoverSlotBg = if (isDark) {
-                            Color(
-                                red = (cardContainerColor.red * 0.55f).coerceIn(0f, 1f),
-                                green = (cardContainerColor.green * 0.55f).coerceIn(0f, 1f),
-                                blue = (cardContainerColor.blue * 0.55f).coerceIn(0f, 1f),
-                                alpha = 1f
-                            )
-                        } else {
-                            Color(
-                                red = (cardContainerColor.red * 0.80f).coerceIn(0f, 1f),
-                                green = (cardContainerColor.green * 0.80f).coerceIn(0f, 1f),
-                                blue = (cardContainerColor.blue * 0.80f).coerceIn(0f, 1f),
-                                alpha = 1f
-                            )
-                        }
+                            val columns = advancedColumns
+                            val maxRows = advancedMaxRows
+                            val placedPages = displayAdvancedPages
+                            val cardContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
+                            val hoverSlotBg = if (isDark) {
+                                Color(
+                                    red = (cardContainerColor.red * 0.55f).coerceIn(0f, 1f),
+                                    green = (cardContainerColor.green * 0.55f).coerceIn(0f, 1f),
+                                    blue = (cardContainerColor.blue * 0.55f).coerceIn(0f, 1f),
+                                    alpha = 1f
+                                )
+                            } else {
+                                Color(
+                                    red = (cardContainerColor.red * 0.80f).coerceIn(0f, 1f),
+                                    green = (cardContainerColor.green * 0.80f).coerceIn(0f, 1f),
+                                    blue = (cardContainerColor.blue * 0.80f).coerceIn(0f, 1f),
+                                    alpha = 1f
+                                )
+                            }
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            placedPages.forEachIndexed { pageIndex, pagePlacedTiles ->
-                                key("advanced_edit_page_$pageIndex") {
-                                    if (placedPages.size > 1) {
-                                        Text(
-                                            text = "PAGE ${pageIndex + 1}",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.8.sp,
-                                            color = if (isDark) Color(0xFF999999) else Color(0xFF666666)
-                                        )
-                                    }
-                                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                        val hGap = advancedTileSpacingDp.coerceIn(
-                                            PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
-                                            PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
-                                        ).dp
-                                        val vGap = hGap
-                                        val hasCustomTileHeight = advancedTileHeightDp > 0.5f
-                                        val cellW = ((maxWidth - hGap * (columns - 1)) / columns).coerceAtLeast(48.dp)
-                                        val hideOutsideLabels = disableLabelsInExpanded || tileLabelsInside
-                                        val cellH = resolveEffectiveAdvancedRowHeightDp(
-                                            advancedModeEnabled = true,
-                                            customTileHeightDp = advancedTileHeightDp,
-                                            disableLabels = disableLabelsInExpanded,
-                                            labelsInside = tileLabelsInside,
-                                            defaultWithLabelsDp = 96.dp
-                                        )
-                                        advancedCellWidthDp = cellW
-                                        advancedCellHeightDp = cellH
-                                        val cellWPx = with(density) { cellW.toPx() }
-                                        val cellHPx = with(density) { cellH.toPx() }
-                                        val hGapPx = with(density) { hGap.toPx() }
-                                        val vGapPx = with(density) { vGap.toPx() }
-                                        val stepWPx = cellWPx + hGapPx
-                                        val stepHPx = cellHPx + vGapPx
-
-                                        val activeResizingOnPage = pagePlacedTiles.firstOrNull { it.tile.id == resizingTileId }
-                                        val activeResizingExtraBottomPx = if (activeResizingOnPage != null) {
-                                            val rBaseHPx = (cellHPx * activeResizingOnPage.rowSpan) + (vGapPx * (activeResizingOnPage.rowSpan - 1))
-                                            val rMaxHPx = (cellHPx * maxRows) + (vGapPx * (maxRows - 1))
-                                            val rMinHPx = cellHPx * 0.65f
-                                            val rLiveHPx = (rBaseHPx + resizeDragOffset.y).coerceIn(rMinHPx, rMaxHPx.coerceAtLeast(rMinHPx))
-                                            val snappedH = computeSnappedGridSpan(
-                                                rawWidthPx = cellWPx,
-                                                rawHeightPx = rLiveHPx,
-                                                cellWidthPx = cellWPx,
-                                                cellHeightPx = cellHPx,
-                                                hGapPx = hGapPx,
-                                                vGapPx = vGapPx,
-                                                maxColSpan = columns,
-                                                maxRowSpan = maxRows
-                                            ).rowSpan
-                                            val snapHPx = (cellHPx * snappedH) + (vGapPx * (snappedH - 1))
-                                            activeResizingOnPage.row * stepHPx + maxOf(rLiveHPx, snapHPx)
-                                        } else {
-                                            0f
-                                        }
-                                        val basePageHeightDp = (cellH * maxRows) + (vGap * (maxRows - 1))
-                                        val basePageHeightPx = with(density) { basePageHeightDp.toPx() }
-                                        val resolvedPageHeightDp = with(density) {
-                                            maxOf(basePageHeightPx, activeResizingExtraBottomPx).toDp()
-                                        }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(resolvedPageHeightDp)
-                                        ) {
-                                            // Subtle background slot guides for all cells in the grid
-                                            for (r in 0 until maxRows) {
-                                                for (c in 0 until columns) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .offset {
-                                                                IntOffset(
-                                                                    x = (c * stepWPx).roundToInt(),
-                                                                    y = (r * stepHPx).roundToInt()
-                                                                )
-                                                            }
-                                                            .size(width = cellW, height = cellH)
-                                                            .clip(RoundedCornerShape(18.dp))
-                                                            .border(
-                                                                width = 1.dp,
-                                                                color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.06f),
-                                                                shape = RoundedCornerShape(18.dp)
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                placedPages.forEachIndexed { pageIndex, pagePlacedTiles ->
+                                    key("advanced_edit_page_$pageIndex") {
+                                        val isEmptyBlankPage = pagePlacedTiles.isEmpty()
+                                        if (placedPages.size > 1) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = if (isEmptyBlankPage) {
+                                                        "PAGE ${pageIndex + 1} • BLANK"
+                                                    } else {
+                                                        "PAGE ${pageIndex + 1}"
+                                                    },
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 0.8.sp,
+                                                    color = if (isEmptyBlankPage) {
+                                                        legacyAccent
+                                                    } else if (isDark) {
+                                                        Color(0xFF999999)
+                                                    } else {
+                                                        Color(0xFF666666)
+                                                    }
+                                                )
+                                                if (isOverlapPlacementMode && isEmptyBlankPage) {
+                                                    Surface(
+                                                        onClick = {
+                                                            val (nextPos, nextExtra) = removeEmptyPageAt(
+                                                                positions = localTilePositions,
+                                                                removePageIndex = pageIndex,
+                                                                currentOccupiedPageCount = advancedPlacedPages.size,
+                                                                currentExtraBlankPages = extraBlankPages
                                                             )
-                                                    )
+                                                            localTilePositions = nextPos
+                                                            extraBlankPages = nextExtra
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        },
+                                                        shape = RoundedCornerShape(percent = 50),
+                                                        color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.08f),
+                                                        modifier = Modifier.testTag("edit_studio_remove_blank_page_$pageIndex")
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Close,
+                                                                contentDescription = "Remove blank page ${pageIndex + 1}",
+                                                                tint = if (isDark) Color(0xFFCCCCCC) else Color(0xFF555555),
+                                                                modifier = Modifier.size(11.dp)
+                                                            )
+                                                            Text(
+                                                                text = "Remove",
+                                                                fontSize = 9.5.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = if (isDark) Color(0xFFCCCCCC) else Color(0xFF555555)
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
-
-                                            pagePlacedTiles.forEach { placed ->
-                                                val tile = placed.tile
-                                                val slotIndex = localActive.indexOfFirst { it.id == tile.id }
-                                                val isDragging = draggedTileId == tile.id && dragSourceKind == "active"
-                                                val isResizing = resizingTileId == tile.id
-                                                val isHoverTarget = draggedTileId != null && hoveredTargetIndex == slotIndex && !isResizing
-
-                                                val maxColSpan = (columns - placed.col).coerceAtLeast(1)
-                                                val maxRowSpan = maxRows
-
-                                                val baseWPx = (cellWPx * placed.colSpan) + (hGapPx * (placed.colSpan - 1))
-                                                val baseHPx = (cellHPx * placed.rowSpan) + (vGapPx * (placed.rowSpan - 1))
-                                                val maxWPx = (cellWPx * maxColSpan) + (hGapPx * (maxColSpan - 1))
-                                                val maxHPx = (cellHPx * maxRowSpan) + (vGapPx * (maxRowSpan - 1))
-                                                val minWPx = cellWPx * 0.65f
-                                                val minHPx = cellHPx * 0.65f
-
-                                                val liveWPx = if (isResizing) {
-                                                    (baseWPx + resizeDragOffset.x).coerceIn(minWPx, maxWPx.coerceAtLeast(minWPx))
+                                        }
+                                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                            val hGap = advancedTileSpacingDp.coerceIn(
+                                                PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                                                PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+                                            ).dp
+                                            val vGap = hGap
+                                            val hasCustomTileHeight = advancedTileHeightDp > 0.5f
+                                            val cellW = ((maxWidth - hGap * (columns - 1)) / columns).coerceAtLeast(24.dp)
+                                            val hideOutsideLabels = disableLabelsInExpanded || tileLabelsInside
+                                            val cellH = resolveEffectiveAdvancedRowHeightDp(
+                                                advancedModeEnabled = true,
+                                                customTileHeightDp = advancedTileHeightDp,
+                                                disableLabels = disableLabelsInExpanded,
+                                                labelsInside = tileLabelsInside,
+                                                defaultWithLabelsDp = 96.dp
+                                            )
+                                            val storedPageRowHeightsDp = resolvePageRowHeightsDp(
+                                                pageIndex = pageIndex,
+                                                rowCount = maxRows,
+                                                defaultRowHeight = cellH,
+                                                separateRowHeightEnabled = advancedSeparateRowHeight,
+                                                pageRowHeights = advancedPageRowHeights
+                                            )
+                                            val pageRowHeightsDp = List(maxRows) { r ->
+                                                if (resizingRowKey == "${pageIndex}_${r}") {
+                                                    resizingRowLiveHeightDp.coerceIn(
+                                                        PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
+                                                        PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
+                                                    ).dp
                                                 } else {
-                                                    baseWPx
+                                                    storedPageRowHeightsDp[r]
                                                 }
-                                                val liveHPx = if (isResizing) {
-                                                    (baseHPx + resizeDragOffset.y).coerceIn(minHPx, maxHPx.coerceAtLeast(minHPx))
-                                                } else {
-                                                    baseHPx
+                                            }
+                                            val pageRowHeightsPx = pageRowHeightsDp.map { with(density) { it.toPx() } }
+                                            val rowTopOffsetsPx = List(maxRows) { r ->
+                                                with(density) { computeRowTopOffsetDp(pageRowHeightsDp, r, vGap).toPx() }
+                                            }
+                                            advancedCellWidthDp = cellW
+                                            advancedCellHeightDp = cellH
+                                            val cellWPx = with(density) { cellW.toPx() }
+                                            val cellHPx = with(density) { cellH.toPx() }
+                                            val hGapPx = with(density) { hGap.toPx() }
+                                            val vGapPx = with(density) { vGap.toPx() }
+                                            val stepWPx = cellWPx + hGapPx
+
+                                            val activeResizingOnPage = pagePlacedTiles.firstOrNull { it.tile.id == resizingTileId }
+                                            val activeRowResizingOnPage = resizingRowKey?.startsWith("${pageIndex}_") == true
+                                            val activeResizingExtraBottomPx = if (activeResizingOnPage != null) {
+                                                val rBaseHPx = with(density) {
+                                                    computeRowSpanHeightDp(pageRowHeightsDp, activeResizingOnPage.row, activeResizingOnPage.rowSpan, vGap).toPx()
                                                 }
-
-                                                val liveWDp = with(density) { liveWPx.toDp() }
-                                                val liveHDp = with(density) { liveHPx.toDp() }
-
-                                                val snappedPreviewSpan = if (isResizing) {
-                                                    computeSnappedGridSpan(
-                                                        rawWidthPx = liveWPx,
-                                                        rawHeightPx = liveHPx,
-                                                        cellWidthPx = cellWPx,
-                                                        cellHeightPx = cellHPx,
-                                                        hGapPx = hGapPx,
-                                                        vGapPx = vGapPx,
-                                                        maxColSpan = maxColSpan,
-                                                        maxRowSpan = maxRowSpan
-                                                    )
-                                                } else {
-                                                    TileGridSpan(placed.colSpan, placed.rowSpan)
+                                                val rMaxSpan = (maxRows - activeResizingOnPage.row).coerceAtLeast(1)
+                                                val rMaxHPx = with(density) {
+                                                    computeRowSpanHeightDp(pageRowHeightsDp, activeResizingOnPage.row, rMaxSpan, vGap).toPx()
                                                 }
-
-                                                val allowCustomShape = if (isResizing) {
-                                                    isTileShapeCustomAllowedDuringDrag(
-                                                        snappedColSpan = snappedPreviewSpan.colSpan,
-                                                        snappedRowSpan = snappedPreviewSpan.rowSpan,
-                                                        liveWidthPx = liveWPx,
-                                                        liveHeightPx = liveHPx,
-                                                        cellWidthPx = cellWPx,
-                                                        cellHeightPx = cellHPx
-                                                    )
-                                                } else {
-                                                    isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
-                                                }
-
-                                                val tileNoOutsideLabel = isTileOutsideLabelHidden(
-                                                    tileId = tile.id,
-                                                    advancedModeEnabled = true,
-                                                    globalDisableLabels = disableLabelsInExpanded,
-                                                    globalLabelsInside = tileLabelsInside,
-                                                    perTileInsideStyles = tileInsideStyles
+                                                val rFirstRowPx = pageRowHeightsPx.getOrElse(activeResizingOnPage.row) { cellHPx }
+                                                val rMinHPx = rFirstRowPx * 0.65f
+                                                val rLiveHPx = (rBaseHPx + resizeDragOffset.y).coerceIn(rMinHPx, rMaxHPx.coerceAtLeast(rMinHPx))
+                                                val snappedH = computeSnappedRowSpanForVariableRows(
+                                                    rawHeightPx = rLiveHPx,
+                                                    startRow = activeResizingOnPage.row,
+                                                    rowHeightsPx = pageRowHeightsPx,
+                                                    vGapPx = vGapPx,
+                                                    maxRowSpan = rMaxSpan
                                                 )
-                                                val tileBaseShapeSize = computeAdvancedBaseShapeSize(
-                                                    columns = columns,
-                                                    cellWidth = cellW,
-                                                    hideLabels = tileNoOutsideLabel
-                                                )
-                                                val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
-                                                    tileWidth = liveWDp,
-                                                    tileHeight = liveHDp,
-                                                    singleCellWidth = cellW,
-                                                    singleCellHeight = cellH,
-                                                    baseShapeSize = tileBaseShapeSize,
-                                                    isSquareAspect = allowCustomShape,
-                                                    noOutsideLabel = tileNoOutsideLabel,
-                                                    hasCustomTileHeight = hasCustomTileHeight
-                                                )
+                                                val snapHPx = with(density) {
+                                                    computeRowSpanHeightDp(pageRowHeightsDp, activeResizingOnPage.row, snappedH, vGap).toPx()
+                                                }
+                                                rowTopOffsetsPx.getOrElse(activeResizingOnPage.row) { 0f } + maxOf(rLiveHPx, snapHPx)
+                                            } else {
+                                                0f
+                                            }
+                                            val basePageHeightDp = computeVariablePageGridHeightDp(pageRowHeightsDp, vGap)
+                                            val basePageHeightPx = with(density) { basePageHeightDp.toPx() }
+                                            val rowHandleClearanceDp = if (isRowHeightResizeMode) 22.dp else 0.dp
+                                            val targetPageHeightDp = with(density) {
+                                                maxOf(basePageHeightPx, activeResizingExtraBottomPx).toDp()
+                                            } + rowHandleClearanceDp
+                                            val resolvedPageHeightDp by animateDpAsState(
+                                                targetValue = targetPageHeightDp,
+                                                animationSpec = if (activeResizingOnPage != null || activeRowResizingOnPage) {
+                                                    androidx.compose.animation.core.snap()
+                                                } else {
+                                                    spring(dampingRatio = 0.82f, stiffness = 360f)
+                                                },
+                                                label = "edit_page_height_$pageIndex"
+                                            )
 
-                                                val originXPx = (placed.col * stepWPx).roundToInt()
-                                                val originYPx = (placed.row * stepHPx).roundToInt()
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(resolvedPageHeightDp)
+                                            ) {
+                                                // Subtle background slot guides for all cells in the grid
+                                                for (r in 0 until maxRows) {
+                                                    val slotRowHeightDp = pageRowHeightsDp.getOrElse(r) { cellH }
+                                                    val slotTopPx = rowTopOffsetsPx.getOrElse(r) { 0f }
+                                                    for (c in 0 until columns) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .offset {
+                                                                    IntOffset(
+                                                                        x = (c * stepWPx).roundToInt(),
+                                                                        y = slotTopPx.roundToInt()
+                                                                    )
+                                                                }
+                                                                .size(width = cellW, height = slotRowHeightDp)
+                                                                .onGloballyPositioned { coords ->
+                                                                    gridCellBoundsMap[Triple(pageIndex, c, r)] = coords.boundsInRoot()
+                                                                }
+                                                                .clip(RoundedCornerShape(18.dp))
+                                                                .border(
+                                                                    width = 1.dp,
+                                                                    color = if (isEmptyBlankPage) {
+                                                                        legacyAccent.copy(alpha = 0.24f)
+                                                                    } else {
+                                                                        (if (isDark) Color.White else Color.Black).copy(alpha = 0.06f)
+                                                                    },
+                                                                    shape = RoundedCornerShape(18.dp)
+                                                                )
+                                                        )
+                                                    }
+                                                }
 
-                                                if (isResizing) {
-                                                    val snapW = (cellW * snappedPreviewSpan.colSpan) + (hGap * (snappedPreviewSpan.colSpan - 1))
-                                                    val snapH = (cellH * snappedPreviewSpan.rowSpan) + (vGap * (snappedPreviewSpan.rowSpan - 1))
+                                                // Free-placement live drop footprint preview (red when overlapping, accent when clear)
+                                                val freeDropTarget = hoveredFreeCell
+                                                if (isOverlapPlacementMode && draggedTileId != null && freeDropTarget != null && freeDropTarget.first == pageIndex) {
+                                                    val dragSpan = effectiveTileSpans[draggedTileId!!] ?: TileGridSpan(1, 1)
+                                                    val dropCSpan = dragSpan.colSpan.coerceIn(1, columns)
+                                                    val dropRSpan = dragSpan.rowSpan.coerceIn(1, maxRows)
+                                                    val dropCol = freeDropTarget.second.coerceIn(0, (columns - dropCSpan).coerceAtLeast(0))
+                                                    val dropRow = freeDropTarget.third.coerceIn(0, (maxRows - dropRSpan).coerceAtLeast(0))
+                                                    val dropW = (cellW * dropCSpan) + (hGap * (dropCSpan - 1))
+                                                    val dropH = computeRowSpanHeightDp(pageRowHeightsDp, dropRow, dropRSpan, vGap)
+                                                    val dropOriginX = (dropCol * stepWPx).roundToInt()
+                                                    val dropOriginY = rowTopOffsetsPx.getOrElse(dropRow) { 0f }.roundToInt()
+                                                    val dropWillOverlap = draggedTileId!! in liveOverlappingTileIds
+                                                    val previewColor = if (dropWillOverlap) Color(0xFFEF4444) else legacyAccent
                                                     Box(
                                                         modifier = Modifier
-                                                            .offset { IntOffset(originXPx, originYPx) }
-                                                            .size(width = snapW, height = snapH)
-                                                            .zIndex(40f)
+                                                            .offset { IntOffset(dropOriginX, dropOriginY) }
+                                                            .size(width = dropW, height = dropH)
+                                                            .zIndex(45f)
                                                             .drawBehind {
-                                                                val strokePx = 2.dp.toPx()
-                                                                val radiusPx = 22.dp.toPx()
+                                                                val strokePx = 2.2.dp.toPx()
+                                                                val radiusPx = 20.dp.toPx()
                                                                 drawRoundRect(
-                                                                    color = legacyAccent.copy(alpha = 0.14f),
+                                                                    color = previewColor.copy(alpha = if (dropWillOverlap) 0.22f else 0.14f),
                                                                     cornerRadius = CornerRadius(radiusPx, radiusPx)
                                                                 )
                                                                 drawRoundRect(
-                                                                    color = legacyAccent,
+                                                                    color = previewColor,
                                                                     cornerRadius = CornerRadius(radiusPx, radiusPx),
                                                                     style = Stroke(
                                                                         width = strokePx,
@@ -7670,39 +8098,188 @@ fun EditModeTileStudio(
                                                                     )
                                                                 )
                                                             }
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .align(Alignment.TopStart)
-                                                                .padding(4.dp)
-                                                                .clip(RoundedCornerShape(percent = 50))
-                                                                .background(legacyAccent)
-                                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = "${snappedPreviewSpan.colSpan}×${snappedPreviewSpan.rowSpan}",
-                                                                fontSize = 9.5.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = Color.White
-                                                            )
-                                                        }
-                                                    }
+                                                    )
                                                 }
 
-                                                key("adv_tile_${tile.id}") {
-                                                    val currentPlacedState by rememberUpdatedState(placed)
-                                                    val currentCellWPxState by rememberUpdatedState(cellWPx)
-                                                    val currentCellHPxState by rememberUpdatedState(cellHPx)
-                                                    val currentHGapPxState by rememberUpdatedState(hGapPx)
-                                                    val currentVGapPxState by rememberUpdatedState(vGapPx)
-                                                    val currentMaxColSpanState by rememberUpdatedState(maxColSpan)
-                                                    val currentMaxRowSpanState by rememberUpdatedState(maxRowSpan)
+                                                pagePlacedTiles.forEach { placed ->
+                                                    val tile = placed.tile
+                                                    val slotIndex = localActive.indexOfFirst { it.id == tile.id }
+                                                    val isDragging = draggedTileId == tile.id && dragSourceKind == "active"
+                                                    val isResizing = resizingTileId == tile.id
+                                                    val isOverlapping = isOverlapPlacementMode && tile.id in liveOverlappingTileIds
+                                                    val isHoverTarget = !isOverlapPlacementMode && draggedTileId != null && hoveredTargetIndex == slotIndex && !isResizing
+
+                                                    val maxColSpan = (columns - placed.col).coerceAtLeast(1)
+                                                    val maxRowSpan = (maxRows - placed.row).coerceAtLeast(1)
+
+                                                    val tileRowCellH = pageRowHeightsDp.getOrElse(placed.row) { cellH }
+                                                    val tileRowCellHPx = pageRowHeightsPx.getOrElse(placed.row) { cellHPx }
+                                                    val baseWPx = (cellWPx * placed.colSpan) + (hGapPx * (placed.colSpan - 1))
+                                                    val baseHPx = with(density) {
+                                                        computeRowSpanHeightDp(pageRowHeightsDp, placed.row, placed.rowSpan, vGap).toPx()
+                                                    }
+                                                    val maxWPx = (cellWPx * maxColSpan) + (hGapPx * (maxColSpan - 1))
+                                                    val maxHPx = with(density) {
+                                                        computeRowSpanHeightDp(pageRowHeightsDp, placed.row, maxRowSpan, vGap).toPx()
+                                                    }
+                                                    val minWPx = cellWPx * 0.65f
+                                                    val minHPx = tileRowCellHPx * 0.65f
+
+                                                    val liveWPx = if (isResizing) {
+                                                        (baseWPx + resizeDragOffset.x).coerceIn(minWPx, maxWPx.coerceAtLeast(minWPx))
+                                                    } else {
+                                                        baseWPx
+                                                    }
+                                                    val liveHPx = if (isResizing) {
+                                                        (baseHPx + resizeDragOffset.y).coerceIn(minHPx, maxHPx.coerceAtLeast(minHPx))
+                                                    } else {
+                                                        baseHPx
+                                                    }
+
+                                                    val liveWDp = with(density) { liveWPx.toDp() }
+                                                    val liveHDp = with(density) { liveHPx.toDp() }
+
+                                                    val snappedPreviewSpan = if (isResizing) {
+                                                        val snappedCols = computeSnappedGridSpan(
+                                                            rawWidthPx = liveWPx,
+                                                            rawHeightPx = liveHPx,
+                                                            cellWidthPx = cellWPx,
+                                                            cellHeightPx = tileRowCellHPx,
+                                                            hGapPx = hGapPx,
+                                                            vGapPx = vGapPx,
+                                                            maxColSpan = maxColSpan,
+                                                            maxRowSpan = maxRowSpan
+                                                        ).colSpan
+                                                        val snappedRows = computeSnappedRowSpanForVariableRows(
+                                                            rawHeightPx = liveHPx,
+                                                            startRow = placed.row,
+                                                            rowHeightsPx = pageRowHeightsPx,
+                                                            vGapPx = vGapPx,
+                                                            maxRowSpan = maxRowSpan
+                                                        )
+                                                        TileGridSpan(colSpan = snappedCols, rowSpan = snappedRows)
+                                                    } else {
+                                                        TileGridSpan(placed.colSpan, placed.rowSpan)
+                                                    }
+
+                                                    val isSpanActivelyRowResizing = (placed.row until (placed.row + snappedPreviewSpan.rowSpan)).any { r ->
+                                                        resizingRowKey == "${pageIndex}_${r}"
+                                                    }
+                                                    val tileHasCustomHeight = hasCustomTileHeight || isSpanActivelyRowResizing || hasCustomRowHeightForSpan(
+                                                        pageIndex = pageIndex,
+                                                        startRow = placed.row,
+                                                        rowSpan = snappedPreviewSpan.rowSpan,
+                                                        separateRowHeightEnabled = advancedSeparateRowHeight,
+                                                        pageRowHeights = advancedPageRowHeights
+                                                    )
+
+                                                    val allowCustomShape = if (tileHasCustomHeight) {
+                                                        false
+                                                    } else if (isResizing) {
+                                                        isTileShapeCustomAllowedDuringDrag(
+                                                            snappedColSpan = snappedPreviewSpan.colSpan,
+                                                            snappedRowSpan = snappedPreviewSpan.rowSpan,
+                                                            liveWidthPx = liveWPx,
+                                                            liveHeightPx = liveHPx,
+                                                            cellWidthPx = cellWPx,
+                                                            cellHeightPx = tileRowCellHPx
+                                                        )
+                                                    } else {
+                                                        isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
+                                                    }
+
+                                                    val tileNoOutsideLabel = isTileOutsideLabelHidden(
+                                                        tileId = tile.id,
+                                                        advancedModeEnabled = true,
+                                                        globalDisableLabels = disableLabelsInExpanded,
+                                                        globalLabelsInside = tileLabelsInside,
+                                                        perTileInsideStyles = tileInsideStyles
+                                                    )
+                                                    val tileBaseShapeSize = computeAdvancedBaseShapeSize(
+                                                        columns = columns,
+                                                        cellWidth = cellW,
+                                                        hideLabels = tileNoOutsideLabel
+                                                    )
+                                                    val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
+                                                        tileWidth = liveWDp,
+                                                        tileHeight = liveHDp,
+                                                        singleCellWidth = cellW,
+                                                        singleCellHeight = tileRowCellH,
+                                                        baseShapeSize = tileBaseShapeSize,
+                                                        isSquareAspect = allowCustomShape,
+                                                        noOutsideLabel = tileNoOutsideLabel,
+                                                        hasCustomTileHeight = tileHasCustomHeight
+                                                    )
+
+                                                    val originXPx = (placed.col * stepWPx).roundToInt()
+                                                    val originYPx = rowTopOffsetsPx.getOrElse(placed.row) { 0f }.roundToInt()
+
+                                                    if (isResizing) {
+                                                        val snapW = (cellW * snappedPreviewSpan.colSpan) + (hGap * (snappedPreviewSpan.colSpan - 1))
+                                                        val snapH = computeRowSpanHeightDp(pageRowHeightsDp, placed.row, snappedPreviewSpan.rowSpan, vGap)
+                                                        val resizeAccent = if (isOverlapping) Color(0xFFEF4444) else legacyAccent
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .offset { IntOffset(originXPx, originYPx) }
+                                                                .size(width = snapW, height = snapH)
+                                                                .zIndex(40f)
+                                                                .drawBehind {
+                                                                    val strokePx = 2.dp.toPx()
+                                                                    val radiusPx = 22.dp.toPx()
+                                                                    drawRoundRect(
+                                                                        color = resizeAccent.copy(alpha = if (isOverlapping) 0.22f else 0.14f),
+                                                                        cornerRadius = CornerRadius(radiusPx, radiusPx)
+                                                                    )
+                                                                    drawRoundRect(
+                                                                        color = resizeAccent,
+                                                                        cornerRadius = CornerRadius(radiusPx, radiusPx),
+                                                                        style = Stroke(
+                                                                            width = strokePx,
+                                                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                                                                        )
+                                                                    )
+                                                                }
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.TopStart)
+                                                                    .padding(4.dp)
+                                                                    .clip(RoundedCornerShape(percent = 50))
+                                                                    .background(resizeAccent)
+                                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = if (isOverlapping) {
+                                                                        "${snappedPreviewSpan.colSpan}×${snappedPreviewSpan.rowSpan} !"
+                                                                    } else {
+                                                                        "${snappedPreviewSpan.colSpan}×${snappedPreviewSpan.rowSpan}"
+                                                                    },
+                                                                    fontSize = 9.5.sp,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = Color.White
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+
+                                                    key("adv_tile_${tile.id}") {
+                                                        val currentPlacedState by rememberUpdatedState(placed)
+                                                        val currentCellWPxState by rememberUpdatedState(cellWPx)
+                                                        val currentCellHPxState by rememberUpdatedState(tileRowCellHPx)
+                                                        val currentPageRowHeightsPxState by rememberUpdatedState(pageRowHeightsPx)
+                                                        val currentHGapPxState by rememberUpdatedState(hGapPx)
+                                                        val currentVGapPxState by rememberUpdatedState(vGapPx)
+                                                        val currentMaxColSpanState by rememberUpdatedState(maxColSpan)
+                                                        val currentMaxRowSpanState by rememberUpdatedState(maxRowSpan)
+
+                                                    val isOutOfBoundsAppWidget = isAppWidgetTileId(tile.id) &&
+                                                        ((largeTileStyles[tile.id]?.contentPaddingDp ?: appWidgetContentPaddingDp) < 0f)
 
                                                     Box(
                                                         modifier = Modifier
                                                             .offset { IntOffset(originXPx, originYPx) }
                                                             .size(width = liveWDp, height = liveHDp)
-                                                            .zIndex(if (isResizing) 50f else 1f)
+                                                            .zIndex(if (isResizing) 50f else if (isOverlapping) 12f else if (isOutOfBoundsAppWidget) 6f else 1f)
                                                             .onGloballyPositioned { coords ->
                                                                 if (slotIndex >= 0) slotBoundsMap[slotIndex] = coords.boundsInRoot()
                                                                 tileBoundsMap[tile.id] = coords.boundsInRoot()
@@ -7710,7 +8287,7 @@ fun EditModeTileStudio(
                                                             .pointerInput(tile.id) {
                                                                 detectDragGesturesAfterLongPress(
                                                                     onDragStart = { offset ->
-                                                                        if (resizingTileId != null) return@detectDragGesturesAfterLongPress
+                                                                        if (isRowHeightResizeMode || resizingTileId != null) return@detectDragGesturesAfterLongPress
                                                                         val idx = localActive.indexOfFirst { it.id == tile.id }
                                                                         if (idx < 0) return@detectDragGesturesAfterLongPress
                                                                         draggedTileId = tile.id
@@ -7718,6 +8295,7 @@ fun EditModeTileStudio(
                                                                         dragSourceIndex = idx
                                                                         hoveredTargetIndex = -1
                                                                         hoveredCompSlotIndex = -1
+                                                                        hoveredFreeCell = null
                                                                         onDragStateChange(true)
                                                                         val myBounds = slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
                                                                         currentDragCenter = myBounds.topLeft + offset
@@ -7742,6 +8320,7 @@ fun EditModeTileStudio(
 
                                                                             if (overCompRow) {
                                                                                 hoveredTargetIndex = -1
+                                                                                hoveredFreeCell = null
                                                                                 var targetCompIdx = -1
                                                                                 for (i in 0 until qqs2x1EditTiles.size) {
                                                                                     val b = compSlotBoundsMap[i] ?: continue
@@ -7757,8 +8336,20 @@ fun EditModeTileStudio(
                                                                             } else if (isStrictlyAvailable) {
                                                                                 hoveredTargetIndex = -1
                                                                                 hoveredCompSlotIndex = -1
+                                                                                hoveredFreeCell = null
+                                                                            } else if (currentIsOverlapMode) {
+                                                                                hoveredCompSlotIndex = -1
+                                                                                hoveredTargetIndex = -1
+                                                                                val hitCell = findFreeGridCell(currentDragCenter)
+                                                                                if (hitCell != hoveredFreeCell) {
+                                                                                    hoveredFreeCell = hitCell
+                                                                                    if (hitCell != null) {
+                                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                                    }
+                                                                                }
                                                                             } else {
                                                                                 hoveredCompSlotIndex = -1
+                                                                                hoveredFreeCell = null
                                                                                 var targetIndex = -1
                                                                                 val totalCount = localActive.size
                                                                                 for (i in 0 until totalCount) {
@@ -7790,6 +8381,7 @@ fun EditModeTileStudio(
                                                                         val sourceIdx = dragSourceIndex
                                                                         val targetIdx = hoveredTargetIndex
                                                                         val targetCompIdx = hoveredCompSlotIndex
+                                                                        val targetFreeCell = hoveredFreeCell
                                                                         val isCompTile = tile.isComplicationTile || tile.complicationSpec != null
 
                                                                         val isDropToCompRow = activeId != null && show2x1ComplicationEditor && isCompTile &&
@@ -7815,6 +8407,7 @@ fun EditModeTileStudio(
                                                                                 }
                                                                                 localActive = updatedActive
                                                                                 localInactive = updatedInactive
+                                                                                localTilePositions = localTilePositions - moved.id
                                                                             }
                                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                         } else if (isDropToAvailable) {
@@ -7828,9 +8421,34 @@ fun EditModeTileStudio(
                                                                                 }
                                                                                 localActive = updatedActive
                                                                                 localInactive = updatedInactive
+                                                                                localTilePositions = localTilePositions - moved.id
+                                                                                localTileSpans = localTileSpans - moved.id
+                                                                                if (customizeTileId == moved.id) customizeTileId = null
+                                                                                PanelPreferences.resetTileStylingOptions(context, moved.id)
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                             }
-                                                                        } else if (sourceIdx != -1 && targetIdx != -1 && sourceIdx != targetIdx &&
+                                                                        } else if (currentIsOverlapMode && activeId != null && targetFreeCell != null) {
+                                                                            val cols = currentAdvancedColumns
+                                                                            val maxR = currentAdvancedMaxRows
+                                                                            val dragSpan = currentEffectiveTileSpans[activeId] ?: TileGridSpan(1, 1)
+                                                                            val cSpan = dragSpan.colSpan.coerceIn(1, cols)
+                                                                            val rSpan = dragSpan.rowSpan.coerceIn(1, maxR)
+                                                                            val clampedCol = targetFreeCell.second.coerceIn(0, (cols - cSpan).coerceAtLeast(0))
+                                                                            val clampedRow = targetFreeCell.third.coerceIn(0, (maxR - rSpan).coerceAtLeast(0))
+                                                                            localTilePositions = localTilePositions + (
+                                                                                activeId to TileGridPosition(
+                                                                                    pageIndex = targetFreeCell.first.coerceAtLeast(0),
+                                                                                    col = clampedCol,
+                                                                                    row = clampedRow
+                                                                                )
+                                                                            )
+                                                                            if (targetFreeCell.first >= advancedPlacedPages.size && extraBlankPages > 0) {
+                                                                                val currentTotal = advancedPlacedPages.size + extraBlankPages
+                                                                                val newOccupied = maxOf(advancedPlacedPages.size, targetFreeCell.first + 1)
+                                                                                extraBlankPages = (currentTotal - newOccupied).coerceAtLeast(0)
+                                                                            }
+                                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                        } else if (!currentIsOverlapMode && sourceIdx != -1 && targetIdx != -1 && sourceIdx != targetIdx &&
                                                                             sourceIdx in 0 until localActive.size && targetIdx in 0 until localActive.size
                                                                         ) {
                                                                             val updated = localActive.toMutableList()
@@ -7843,7 +8461,10 @@ fun EditModeTileStudio(
                                                                         dragSourceIndex = -1
                                                                         hoveredTargetIndex = -1
                                                                         hoveredCompSlotIndex = -1
-                                                                        onTilesUpdated(localActive, localInactive)
+                                                                        hoveredFreeCell = null
+                                                                        if (!currentIsOverlapMode) {
+                                                                            onTilesUpdated(localActive, localInactive)
+                                                                        }
                                                                     },
                                                                     onDragCancel = {
                                                                         autoScrollDirection = 0
@@ -7853,7 +8474,10 @@ fun EditModeTileStudio(
                                                                         dragSourceIndex = -1
                                                                         hoveredTargetIndex = -1
                                                                         hoveredCompSlotIndex = -1
-                                                                        onTilesUpdated(localActive, localInactive)
+                                                                        hoveredFreeCell = null
+                                                                        if (!currentIsOverlapMode) {
+                                                                            onTilesUpdated(localActive, localInactive)
+                                                                        }
                                                                     }
                                                                 )
                                                             }
@@ -7861,7 +8485,7 @@ fun EditModeTileStudio(
                                                         if (isDragging) {
                                                             Spacer(modifier = Modifier.fillMaxSize())
                                                         } else {
-                                                        val isSquareAspect = isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
+                                                        val isSquareAspect = isTileXmlShapeAllowed(placed.colSpan, placed.rowSpan, tileHasCustomHeight)
                                                         val isPlacedBrightnessSlider = isBrightnessSliderTile(tile.id, placed.colSpan, placed.rowSpan)
                                                         val isLiveBrightnessSlider = isBrightnessSliderTile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
                                                         val isPlacedBrightness2x2 = isBrightness2x2Tile(tile.id, placed.colSpan, placed.rowSpan)
@@ -7884,7 +8508,8 @@ fun EditModeTileStudio(
                                                             colSpan = placed.colSpan,
                                                             rowSpan = placed.rowSpan,
                                                             storedStyle = largeTileStyles[tile.id],
-                                                            globalStyle = globalTileStyle
+                                                            globalStyle = globalTileStyle,
+                                                            allow1x1TileStyle = isLiveAppWidget || liveRichCompKind != null
                                                         )
                                                         val perTileShapeId = if (allowCustomShape) tileCustomShapes[tile.id] else null
 
@@ -7894,7 +8519,7 @@ fun EditModeTileStudio(
                                                                 .pointerInput(tile.id) {
                                                                     detectTapGestures(
                                                                         onTap = {
-                                                                            if (resizingTileId == null && draggedTileId == null) {
+                                                                            if (!isRowHeightResizeMode && resizingTileId == null && draggedTileId == null) {
                                                                                 customizeTileId = tile.id
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                             }
@@ -8157,8 +8782,42 @@ fun EditModeTileStudio(
                                                                 )
                                                             }
 
-                                                            // Top-left Customize icon for every tile
-                                                            if (draggedTileId == null && !isResizing) {
+                                                            // Distinct red collision highlight overlay for overlapping tiles in Free Placement mode
+                                                            if (isOverlapping) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .matchParentSize()
+                                                                        .clip(RoundedCornerShape(20.dp))
+                                                                        .background(Color(0xFFEF4444).copy(alpha = 0.22f))
+                                                                        .border(
+                                                                            width = 2.5.dp,
+                                                                            color = Color(0xFFEF4444),
+                                                                            shape = RoundedCornerShape(20.dp)
+                                                                        )
+                                                                        .testTag("tile_overlap_highlight_${tile.id}")
+                                                                ) {
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .align(Alignment.BottomStart)
+                                                                            .padding(start = 3.dp, bottom = 3.dp)
+                                                                            .size(18.dp)
+                                                                            .clip(CircleShape)
+                                                                            .background(Color(0xFFEF4444))
+                                                                            .border(1.dp, Color.White, CircleShape),
+                                                                        contentAlignment = Alignment.Center
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.Warning,
+                                                                            contentDescription = "Overlapping tile",
+                                                                            tint = Color.White,
+                                                                            modifier = Modifier.size(11.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            // Top-left Customize icon for every tile (hidden during Row Height resize mode)
+                                                            if (!isRowHeightResizeMode && draggedTileId == null && !isResizing) {
                                                                 val placedRichCompKind = resolveRichComplicationWidgetKind(tile.id, placed.colSpan, placed.rowSpan)
                                                                 val isPlacedAppWidget = isAppWidgetTileId(tile.id)
                                                                 val hasCustomShape = isSquareAspect && !isPlacedBrightness2x2 && !isPlacedVolume2x2 && !isPlacedMedia2x2 && placedRichCompKind == null && !isPlacedAppWidget && !tileCustomShapes[tile.id].isNullOrEmpty()
@@ -8224,7 +8883,7 @@ fun EditModeTileStudio(
                                                                 }
                                                             }
 
-                                                                if (draggedTileId == null && !isResizing) {
+                                                                if (!isRowHeightResizeMode && draggedTileId == null && !isResizing) {
                                                                     Box(
                                                                         modifier = Modifier
                                                                             .align(Alignment.TopEnd)
@@ -8246,8 +8905,14 @@ fun EditModeTileStudio(
                                                                                     }
                                                                                     localActive = updatedActive
                                                                                     localInactive = updatedInactive
+                                                                                    localTilePositions = localTilePositions - moved.id
+                                                                                    localTileSpans = localTileSpans - moved.id
+                                                                                    if (customizeTileId == moved.id) customizeTileId = null
+                                                                                    PanelPreferences.resetTileStylingOptions(context, moved.id)
                                                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                                    onTilesUpdated(localActive, localInactive)
+                                                                                    if (!currentIsOverlapMode) {
+                                                                                        onTilesUpdated(localActive, localInactive)
+                                                                                    }
                                                                                 }
                                                                             },
                                                                         contentAlignment = Alignment.Center
@@ -8261,8 +8926,8 @@ fun EditModeTileStudio(
                                                                     }
                                                                 }
 
-                                                                // Single resize handle in the bottom-right corner
-                                                                if (draggedTileId == null && (resizingTileId == null || isResizing)) {
+                                                                // Single resize handle in the bottom-right corner (disabled during Row Height resize mode)
+                                                                if (!isRowHeightResizeMode && draggedTileId == null && (resizingTileId == null || isResizing)) {
                                                                     Box(
                                                                         modifier = Modifier
                                                                             .align(Alignment.BottomEnd)
@@ -8276,29 +8941,40 @@ fun EditModeTileStudio(
                                                                                     onDragStart = {
                                                                                         resizingTileId = currentPlacedState.tile.id
                                                                                         resizeDragOffset = Offset.Zero
+                                                                                        liveResizePreviewSpan = TileGridSpan(
+                                                                                            colSpan = currentPlacedState.colSpan,
+                                                                                            rowSpan = currentPlacedState.rowSpan
+                                                                                        )
                                                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                                     },
                                                                                     onDrag = { change, dragAmount ->
                                                                                         change.consume()
                                                                                         resizeDragOffset += dragAmount
-                                                                                    },
-                                                                                    onDragEnd = {
                                                                                         val curP = currentPlacedState
                                                                                         val cw = currentCellWPxState
                                                                                         val ch = currentCellHPxState
+                                                                                        val rowHList = currentPageRowHeightsPxState
                                                                                         val hg = currentHGapPxState
                                                                                         val vg = currentVGapPxState
                                                                                         val mcs = currentMaxColSpanState
                                                                                         val mrs = currentMaxRowSpanState
                                                                                         val bW = (cw * curP.colSpan) + (hg * (curP.colSpan - 1))
-                                                                                        val bH = (ch * curP.rowSpan) + (vg * (curP.rowSpan - 1))
+                                                                                        var bH = 0f
+                                                                                        for (i in 0 until curP.rowSpan) {
+                                                                                            bH += rowHList.getOrElse(curP.row + i) { ch }
+                                                                                            if (i > 0) bH += vg
+                                                                                        }
                                                                                         val maxW = (cw * mcs) + (hg * (mcs - 1))
-                                                                                        val maxH = (ch * mrs) + (vg * (mrs - 1))
+                                                                                        var maxH = 0f
+                                                                                        for (i in 0 until mrs) {
+                                                                                            maxH += rowHList.getOrElse(curP.row + i) { ch }
+                                                                                            if (i > 0) maxH += vg
+                                                                                        }
                                                                                         val minW = cw * 0.65f
                                                                                         val minH = ch * 0.65f
                                                                                         val fW = (bW + resizeDragOffset.x).coerceIn(minW, maxW.coerceAtLeast(minW))
                                                                                         val fH = (bH + resizeDragOffset.y).coerceIn(minH, maxH.coerceAtLeast(minH))
-                                                                                        val snapped = computeSnappedGridSpan(
+                                                                                        val snappedCols = computeSnappedGridSpan(
                                                                                             rawWidthPx = fW,
                                                                                             rawHeightPx = fH,
                                                                                             cellWidthPx = cw,
@@ -8307,20 +8983,83 @@ fun EditModeTileStudio(
                                                                                             vGapPx = vg,
                                                                                             maxColSpan = mcs,
                                                                                             maxRowSpan = mrs
+                                                                                        ).colSpan
+                                                                                        val snappedRows = computeSnappedRowSpanForVariableRows(
+                                                                                            rawHeightPx = fH,
+                                                                                            startRow = curP.row,
+                                                                                            rowHeightsPx = rowHList,
+                                                                                            vGapPx = vg,
+                                                                                            maxRowSpan = mrs
                                                                                         )
-                                                                                        PanelPreferences.setTileCellSpan(
-                                                                                            context = context,
-                                                                                            tileId = curP.tile.id,
-                                                                                            colSpan = snapped.colSpan,
-                                                                                            rowSpan = snapped.rowSpan
+                                                                                        liveResizePreviewSpan = TileGridSpan(snappedCols, snappedRows)
+                                                                                    },
+                                                                                    onDragEnd = {
+                                                                                        val curP = currentPlacedState
+                                                                                        val cw = currentCellWPxState
+                                                                                        val ch = currentCellHPxState
+                                                                                        val rowHList = currentPageRowHeightsPxState
+                                                                                        val hg = currentHGapPxState
+                                                                                        val vg = currentVGapPxState
+                                                                                        val mcs = currentMaxColSpanState
+                                                                                        val mrs = currentMaxRowSpanState
+                                                                                        val bW = (cw * curP.colSpan) + (hg * (curP.colSpan - 1))
+                                                                                        var bH = 0f
+                                                                                        for (i in 0 until curP.rowSpan) {
+                                                                                            bH += rowHList.getOrElse(curP.row + i) { ch }
+                                                                                            if (i > 0) bH += vg
+                                                                                        }
+                                                                                        val maxW = (cw * mcs) + (hg * (mcs - 1))
+                                                                                        var maxH = 0f
+                                                                                        for (i in 0 until mrs) {
+                                                                                            maxH += rowHList.getOrElse(curP.row + i) { ch }
+                                                                                            if (i > 0) maxH += vg
+                                                                                        }
+                                                                                        val minW = cw * 0.65f
+                                                                                        val minH = ch * 0.65f
+                                                                                        val fW = (bW + resizeDragOffset.x).coerceIn(minW, maxW.coerceAtLeast(minW))
+                                                                                        val fH = (bH + resizeDragOffset.y).coerceIn(minH, maxH.coerceAtLeast(minH))
+                                                                                        val snappedCols = computeSnappedGridSpan(
+                                                                                            rawWidthPx = fW,
+                                                                                            rawHeightPx = fH,
+                                                                                            cellWidthPx = cw,
+                                                                                            cellHeightPx = ch,
+                                                                                            hGapPx = hg,
+                                                                                            vGapPx = vg,
+                                                                                            maxColSpan = mcs,
+                                                                                            maxRowSpan = mrs
+                                                                                        ).colSpan
+                                                                                        val snappedRows = computeSnappedRowSpanForVariableRows(
+                                                                                            rawHeightPx = fH,
+                                                                                            startRow = curP.row,
+                                                                                            rowHeightsPx = rowHList,
+                                                                                            vGapPx = vg,
+                                                                                            maxRowSpan = mrs
                                                                                         )
+                                                                                        if (currentIsOverlapMode) {
+                                                                                            val updatedSpans = localTileSpans.toMutableMap()
+                                                                                            if (snappedCols == 1 && snappedRows == 1) {
+                                                                                                updatedSpans.remove(curP.tile.id)
+                                                                                            } else {
+                                                                                                updatedSpans[curP.tile.id] = TileGridSpan(snappedCols, snappedRows)
+                                                                                            }
+                                                                                            localTileSpans = updatedSpans.toMap()
+                                                                                        } else {
+                                                                                            PanelPreferences.setTileCellSpan(
+                                                                                                context = context,
+                                                                                                tileId = curP.tile.id,
+                                                                                                colSpan = snappedCols,
+                                                                                                rowSpan = snappedRows
+                                                                                            )
+                                                                                        }
                                                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                                         resizingTileId = null
                                                                                         resizeDragOffset = Offset.Zero
+                                                                                        liveResizePreviewSpan = null
                                                                                     },
                                                                                     onDragCancel = {
                                                                                         resizingTileId = null
                                                                                         resizeDragOffset = Offset.Zero
+                                                                                        liveResizePreviewSpan = null
                                                                                     }
                                                                                 )
                                                                             },
@@ -8367,13 +9106,247 @@ fun EditModeTileStudio(
                                                         }
                                                     }
                                                 }
+                                                }
+
+                                                // Interactive Row Height Drag Handles Overlay (active when Row Height mode is ON)
+                                                if (isRowHeightResizeMode) {
+                                                    val handleZoneHeightDp = 36.dp
+                                                    val handleHalfHeightPx = with(density) { (handleZoneHeightDp / 2f).toPx() }
+                                                    for (r in 0 until maxRows) {
+                                                        key("row_resize_overlay_${pageIndex}_${r}") {
+                                                            val rowKey = "${pageIndex}_${r}"
+                                                            val isThisRowDragging = resizingRowKey == rowKey
+                                                            val rowTopPx = rowTopOffsetsPx.getOrElse(r) { 0f }
+                                                            val rowHeightDp = pageRowHeightsDp.getOrElse(r) { cellH }
+                                                            val rowHeightPx = pageRowHeightsPx.getOrElse(r) { cellHPx }
+                                                            val isRowCustomized = isThisRowDragging ||
+                                                                (advancedSeparateRowHeight && (advancedPageRowHeights[rowKey] ?: 0f) > 0.5f)
+                                                            val currentRowHeightDpState by rememberUpdatedState(rowHeightDp)
+                                                            var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                                            var dragStartRootY by remember { mutableFloatStateOf(0f) }
+                                                            var dragStartHeightDp by remember { mutableFloatStateOf(rowHeightDp.value) }
+
+                                                            // Dashed row highlight border
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .offset { IntOffset(0, rowTopPx.roundToInt()) }
+                                                                    .fillMaxWidth()
+                                                                    .height(rowHeightDp)
+                                                                    .zIndex(if (isThisRowDragging) 65f else 60f)
+                                                                    .drawBehind {
+                                                                        val strokePx = (if (isThisRowDragging) 2.dp else 1.25.dp).toPx()
+                                                                        val radiusPx = 16.dp.toPx()
+                                                                        if (isThisRowDragging) {
+                                                                            drawRoundRect(
+                                                                                color = legacyAccent.copy(alpha = 0.08f),
+                                                                                cornerRadius = CornerRadius(radiusPx, radiusPx)
+                                                                            )
+                                                                        }
+                                                                        drawRoundRect(
+                                                                            color = legacyAccent.copy(
+                                                                                alpha = if (isThisRowDragging) 0.92f else if (isRowCustomized) 0.55f else 0.30f
+                                                                            ),
+                                                                            cornerRadius = CornerRadius(radiusPx, radiusPx),
+                                                                            style = Stroke(
+                                                                                width = strokePx,
+                                                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f)
+                                                                            )
+                                                                        )
+                                                                    }
+                                                            )
+
+                                                            // Bottom-edge vertical drag handle bar for this row
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .offset {
+                                                                        IntOffset(
+                                                                            x = 0,
+                                                                            y = (rowTopPx + rowHeightPx - handleHalfHeightPx).roundToInt()
+                                                                        )
+                                                                    }
+                                                                    .fillMaxWidth()
+                                                                    .height(handleZoneHeightDp)
+                                                                    .zIndex(if (isThisRowDragging) 95f else 85f)
+                                                                    .onGloballyPositioned { coords ->
+                                                                        handleCoords = coords
+                                                                    }
+                                                                    .semantics {
+                                                                        contentDescription = "Drag to resize row ${r + 1} height"
+                                                                    }
+                                                                    .testTag("edit_row_height_handle_${pageIndex}_${r}")
+                                                                    .pointerInput(rowKey) {
+                                                                        detectVerticalDragGestures(
+                                                                            onDragStart = { startOffset ->
+                                                                                val rootStartY = handleCoords?.localToRoot(startOffset)?.y ?: startOffset.y
+                                                                                dragStartRootY = rootStartY
+                                                                                dragStartHeightDp = currentRowHeightDpState.value
+                                                                                resizingRowKey = rowKey
+                                                                                resizingRowLiveHeightDp = dragStartHeightDp
+                                                                                onDragStateChange(true)
+                                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                            },
+                                                                            onVerticalDrag = { change, _ ->
+                                                                                change.consume()
+                                                                                val currentRootY = handleCoords?.localToRoot(change.position)?.y
+                                                                                if (currentRootY != null) {
+                                                                                    val totalDeltaDp = with(density) { (currentRootY - dragStartRootY).toDp().value }
+                                                                                    resizingRowLiveHeightDp = (dragStartHeightDp + totalDeltaDp).coerceIn(
+                                                                                        PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
+                                                                                        PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
+                                                                                    )
+                                                                                }
+                                                                            },
+                                                                            onDragEnd = {
+                                                                                val snappedDp = resizingRowLiveHeightDp.roundToInt().toFloat().coerceIn(
+                                                                                    PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
+                                                                                    PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
+                                                                                )
+                                                                                PanelPreferences.setAdvancedSeparateRowHeight(context, true)
+                                                                                PanelPreferences.setAdvancedRowHeightDp(context, pageIndex, r, snappedDp)
+                                                                                resizingRowKey = null
+                                                                                onDragStateChange(false)
+                                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                            },
+                                                                            onDragCancel = {
+                                                                                resizingRowKey = null
+                                                                                onDragStateChange(false)
+                                                                            }
+                                                                        )
+                                                                    },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                val pillBg = when {
+                                                                    isThisRowDragging -> legacyAccent
+                                                                    isRowCustomized -> legacyAccent.copy(alpha = 0.92f)
+                                                                    else -> com.example.ui.theme.ExpressiveTheme.colors.cardSurface
+                                                                }
+                                                                val pillFg = if (isThisRowDragging || isRowCustomized) {
+                                                                    androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                                                                } else {
+                                                                    legacyAccent
+                                                                }
+                                                                Row(
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                                    modifier = Modifier
+                                                                        .clip(RoundedCornerShape(percent = 50))
+                                                                        .background(pillBg)
+                                                                        .border(
+                                                                            width = 1.dp,
+                                                                            color = if (isThisRowDragging || isRowCustomized) {
+                                                                                Color.White.copy(alpha = 0.35f)
+                                                                            } else {
+                                                                                legacyAccent.copy(alpha = 0.55f)
+                                                                            },
+                                                                            shape = RoundedCornerShape(percent = 50)
+                                                                        )
+                                                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Default.UnfoldMore,
+                                                                        contentDescription = null,
+                                                                        tint = pillFg,
+                                                                        modifier = Modifier.size(13.dp)
+                                                                    )
+                                                                    Text(
+                                                                        text = "R${r + 1} • ${if (isRowCustomized) "${rowHeightDp.value.roundToInt()}dp" else "Auto"}",
+                                                                        fontSize = 10.5.sp,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = pillFg,
+                                                                        maxLines = 1
+                                                                    )
+                                                                    if (isRowCustomized && !isThisRowDragging) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(16.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(pillFg.copy(alpha = 0.22f))
+                                                                                .testTag("edit_row_height_reset_${pageIndex}_${r}")
+                                                                                .clickable(
+                                                                                    interactionSource = remember { MutableInteractionSource() },
+                                                                                    indication = null
+                                                                                ) {
+                                                                                    PanelPreferences.setAdvancedRowHeightDp(
+                                                                                        context,
+                                                                                        pageIndex,
+                                                                                        r,
+                                                                                        PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP
+                                                                                    )
+                                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                                },
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.Close,
+                                                                                contentDescription = "Reset row ${r + 1} height to Auto",
+                                                                                tint = pillFg,
+                                                                                modifier = Modifier.size(10.dp)
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (isOverlapPlacementMode) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = 2.dp),
+                                                horizontalArrangement = Arrangement.End
+                                            ) {
+                                                Surface(
+                                                    onClick = {
+                                                        val (nextPositions, nextExtra) = insertBlankPageAfter(
+                                                            positions = localTilePositions,
+                                                            afterPageIndex = pageIndex,
+                                                            currentOccupiedPageCount = advancedPlacedPages.size,
+                                                            currentExtraBlankPages = extraBlankPages
+                                                        )
+                                                        localTilePositions = nextPositions
+                                                        extraBlankPages = nextExtra
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    },
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    color = legacyAccent.copy(alpha = 0.14f),
+                                                    contentColor = legacyAccent,
+                                                    modifier = Modifier.testTag(
+                                                        if (pageIndex == placedPages.lastIndex) {
+                                                            "edit_studio_add_overlap_page_button"
+                                                        } else {
+                                                            "edit_studio_add_overlap_page_button_$pageIndex"
+                                                        }
+                                                    )
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Add,
+                                                            contentDescription = "Add blank page under page ${pageIndex + 1}",
+                                                            tint = legacyAccent,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                        Text(
+                                                            text = "Add Blank Page",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = legacyAccent
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
-                    } else {
+                        } else {
                         val activeRows = groupTiles.chunked(gridLayout.columns)
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -8515,6 +9488,10 @@ fun EditModeTileStudio(
                                                                         }
                                                                         localActive = updatedActive
                                                                         localInactive = updatedInactive
+                                                                        localTilePositions = localTilePositions - moved.id
+                                                                        localTileSpans = localTileSpans - moved.id
+                                                                        if (customizeTileId == moved.id) customizeTileId = null
+                                                                        PanelPreferences.resetTileStylingOptions(context, moved.id)
                                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                     }
                                                                 } else if (sourceIdx != -1 && targetIdx != -1 && sourceIdx != targetIdx &&
@@ -8631,6 +9608,10 @@ fun EditModeTileStudio(
                                                                             }
                                                                             localActive = updatedActive
                                                                             localInactive = updatedInactive
+                                                                            localTilePositions = localTilePositions - moved.id
+                                                                            localTileSpans = localTileSpans - moved.id
+                                                                            if (customizeTileId == moved.id) customizeTileId = null
+                                                                            PanelPreferences.resetTileStylingOptions(context, moved.id)
                                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                             onTilesUpdated(localActive, localInactive)
                                                                         }
@@ -8658,14 +9639,6 @@ fun EditModeTileStudio(
                         }
                     }
                 }
-                }
-
-                val visibleLocalActive = remember(localActive, isAdvancedEditEnabled) {
-                    if (isAdvancedEditEnabled) {
-                        localActive
-                    } else {
-                        localActive.filterNot { it.category == TileCategory.WIDGET || isAppWidgetTileId(it.id) }
-                    }
                 }
 
                 renderActiveGroup(
@@ -8728,7 +9701,7 @@ fun EditModeTileStudio(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val handleAddTileToActive: (QsTileModel, Int?) -> Unit = { targetTile, slotIndex ->
+                val handleAddTileToActive: (QsTileModel, Int?, Triple<Int, Int, Int>?) -> Unit = { targetTile, slotIndex, freeCell ->
                     val updatedInactive = localInactive.toMutableList()
                     val moved = updatedInactive.firstOrNull { it.id == targetTile.id }
                     if (moved != null) {
@@ -8753,10 +9726,26 @@ fun EditModeTileStudio(
                                 add(activated)
                             }
                         }
+                        if (currentIsOverlapMode && freeCell != null) {
+                            val cols = currentAdvancedColumns
+                            val maxR = currentAdvancedMaxRows
+                            val span = currentEffectiveTileSpans[activated.id] ?: TileGridSpan(1, 1)
+                            val cSpan = span.colSpan.coerceIn(1, cols)
+                            val rSpan = span.rowSpan.coerceIn(1, maxR)
+                            localTilePositions = localTilePositions + (
+                                activated.id to TileGridPosition(
+                                    pageIndex = freeCell.first.coerceAtLeast(0),
+                                    col = freeCell.second.coerceIn(0, (cols - cSpan).coerceAtLeast(0)),
+                                    row = freeCell.third.coerceIn(0, (maxR - rSpan).coerceAtLeast(0))
+                                )
+                            )
+                        }
                         localActive = updatedActive
                         localInactive = updatedInactive
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTilesUpdated(localActive, localInactive)
+                        if (!currentIsOverlapMode) {
+                            onTilesUpdated(localActive, localInactive)
+                        }
                     }
                 }
 
@@ -8785,6 +9774,7 @@ fun EditModeTileStudio(
                                                 dragSourceKind = "inactive"
                                                 hoveredCompSlotIndex = -1
                                                 hoveredTargetIndex = -1
+                                                hoveredFreeCell = null
                                                 onDragStateChange(true)
                                                 val myBounds = tileBoundsMap[tile.id] ?: Rect.Zero
                                                 currentDragCenter = myBounds.topLeft + offset
@@ -8798,6 +9788,7 @@ fun EditModeTileStudio(
                                                 if (show2x1ComplicationEditor && isCompTile && compBounds != null &&
                                                     Rect(compBounds.left - 12f, compBounds.top - 12f, compBounds.right + 12f, compBounds.bottom + 12f).contains(currentDragCenter)
                                                 ) {
+                                                    hoveredFreeCell = null
                                                     var foundCompIdx = -1
                                                     for (i in 0 until qqs2x1EditTiles.size) {
                                                         val b = compSlotBoundsMap[i] ?: continue
@@ -8807,8 +9798,18 @@ fun EditModeTileStudio(
                                                         }
                                                     }
                                                     hoveredCompSlotIndex = foundCompIdx
+                                                } else if (currentIsOverlapMode) {
+                                                    hoveredCompSlotIndex = -1
+                                                    val hitCell = findFreeGridCell(currentDragCenter)
+                                                    if (hitCell != hoveredFreeCell) {
+                                                        hoveredFreeCell = hitCell
+                                                        if (hitCell != null) {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
+                                                    }
                                                 } else {
                                                     hoveredCompSlotIndex = -1
+                                                    hoveredFreeCell = null
                                                 }
                                             },
                                             onDragEnd = {
@@ -8817,6 +9818,7 @@ fun EditModeTileStudio(
                                                 val compBounds = compRowContainerBounds
                                                 val dropBounds = inactiveDropZoneBounds
                                                 val activeContainer = activeGridContainerBounds
+                                                val targetFreeCell = hoveredFreeCell
                                                 val isCompTile = tile.isComplicationTile || tile.complicationSpec != null
 
                                                 val isDraggedToCompRow = show2x1ComplicationEditor && isCompTile &&
@@ -8836,19 +9838,22 @@ fun EditModeTileStudio(
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 } else if (isDraggedToActive) {
                                                     var targetSlot: Int? = null
-                                                    for (i in 0 until localActive.size) {
-                                                        val b = slotBoundsMap[i] ?: continue
-                                                        if (b.contains(currentDragCenter)) {
-                                                            targetSlot = i
-                                                            break
+                                                    if (!currentIsOverlapMode) {
+                                                        for (i in 0 until localActive.size) {
+                                                            val b = slotBoundsMap[i] ?: continue
+                                                            if (b.contains(currentDragCenter)) {
+                                                                targetSlot = i
+                                                                break
+                                                            }
                                                         }
                                                     }
-                                                    handleAddTileToActive(tile, targetSlot)
+                                                    handleAddTileToActive(tile, targetSlot, targetFreeCell)
                                                 }
                                                 draggedTileId = null
                                                 dragSourceKind = null
                                                 hoveredCompSlotIndex = -1
                                                 hoveredTargetIndex = -1
+                                                hoveredFreeCell = null
                                             },
                                             onDragCancel = {
                                                 autoScrollDirection = 0
@@ -8857,9 +9862,10 @@ fun EditModeTileStudio(
                                                 dragSourceKind = null
                                                 hoveredCompSlotIndex = -1
                                                 hoveredTargetIndex = -1
+                                                hoveredFreeCell = null
                                             },
                                             onClick = {
-                                                handleAddTileToActive(tile, null)
+                                                handleAddTileToActive(tile, null, null)
                                             }
                                         )
                                         if (show2x1ComplicationEditor && tile.isComplicationTile && draggedTileId != tile.id) {
@@ -9271,13 +10277,39 @@ fun EditModeTileStudio(
                     }
                 } else if (isAdvancedEditEnabled && dragSourceKind == "active") {
                     val cols = gridLayout.columns.coerceAtLeast(1)
-                    val rows = gridLayout.rows.coerceAtLeast(1)
-                    val rawSpan = tileCellSpans[draggedTile.id] ?: TileGridSpan(1, 1)
+                    val rows = resolveEffectiveAdvancedRows(
+                        baseRows = gridLayout.rows,
+                        additionalRows = advancedAdditionalRows,
+                        advancedModeEnabled = true
+                    )
+                    val spacingGap = advancedTileSpacingDp.coerceIn(
+                        PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                        PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+                    ).dp
+                    val rawSpan = effectiveTileSpans[draggedTile.id] ?: TileGridSpan(1, 1)
                     val cSpan = rawSpan.colSpan.coerceIn(1, cols)
                     val rSpan = rawSpan.rowSpan.coerceIn(1, rows)
-                    val dragW = (advancedCellWidthDp * cSpan) + (8.dp * (cSpan - 1))
-                    val dragH = (advancedCellHeightDp * rSpan) + (10.dp * (rSpan - 1))
-                    val dragCustomAllowed = isTileShapeCustomAllowed(cSpan, rSpan)
+                    val dragPlaced = advancedPlacedPages.asSequence().flatten().firstOrNull { it.tile.id == draggedTile.id }
+                    val dragPageIdx = dragPlaced?.pageIndex ?: 0
+                    val dragStartRow = dragPlaced?.row ?: 0
+                    val dragRowHeights = resolvePageRowHeightsDp(
+                        pageIndex = dragPageIdx,
+                        rowCount = rows,
+                        defaultRowHeight = advancedCellHeightDp,
+                        separateRowHeightEnabled = advancedSeparateRowHeight,
+                        pageRowHeights = advancedPageRowHeights
+                    )
+                    val dragHasCustomHeight = advancedTileHeightDp > 0.5f || hasCustomRowHeightForSpan(
+                        pageIndex = dragPageIdx,
+                        startRow = dragStartRow,
+                        rowSpan = rSpan,
+                        separateRowHeightEnabled = advancedSeparateRowHeight,
+                        pageRowHeights = advancedPageRowHeights
+                    )
+                    val dragW = (advancedCellWidthDp * cSpan) + (spacingGap * (cSpan - 1))
+                    val dragH = computeRowSpanHeightDp(dragRowHeights, dragStartRow, rSpan, spacingGap)
+                    val dragSingleRowH = dragRowHeights.getOrElse(dragStartRow) { advancedCellHeightDp }
+                    val dragCustomAllowed = isTileXmlShapeAllowed(cSpan, rSpan, dragHasCustomHeight)
                     val dragNoOutsideLabel = isTileOutsideLabelHidden(
                         tileId = draggedTile.id,
                         advancedModeEnabled = true,
@@ -9294,10 +10326,11 @@ fun EditModeTileStudio(
                         tileWidth = dragW,
                         tileHeight = dragH,
                         singleCellWidth = advancedCellWidthDp,
-                        singleCellHeight = advancedCellHeightDp,
+                        singleCellHeight = dragSingleRowH,
                         baseShapeSize = dragBaseShape,
                         isSquareAspect = dragCustomAllowed,
-                        noOutsideLabel = dragNoOutsideLabel
+                        noOutsideLabel = dragNoOutsideLabel,
+                        hasCustomTileHeight = dragHasCustomHeight
                     )
                     val tileHalfW = with(density) { (dragW / 2f).toPx() }
                     val tileHalfH = with(density) { (dragH / 2f).toPx() }
@@ -9325,7 +10358,9 @@ fun EditModeTileStudio(
                             colSpan = cSpan,
                             rowSpan = rSpan,
                             storedStyle = largeTileStyles[draggedTile.id],
-                            globalStyle = globalTileStyle
+                            globalStyle = globalTileStyle,
+                            allow1x1TileStyle = isAppWidgetTileId(draggedTile.id) ||
+                                resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null
                         )
                         val dragPerTileShapeId = if (dragCustomAllowed) tileCustomShapes[draggedTile.id] else null
 
@@ -9613,16 +10648,21 @@ fun EditModeTileStudio(
         val activeCustomizeTarget = remember(
             customizeTileId,
             localActive,
-            tileCellSpans,
+            effectiveTileSpans,
             gridLayout,
-            isAdvancedEditEnabled
+            isAdvancedEditEnabled,
+            advancedAdditionalRows
         ) {
             if (!isAdvancedEditEnabled) null
             else customizeTileId?.let { id ->
                 val tileObj = localActive.firstOrNull { it.id == id } ?: return@let null
                 val cols = gridLayout.columns.coerceAtLeast(1)
-                val rows = gridLayout.rows.coerceAtLeast(1)
-                val raw = tileCellSpans[id] ?: TileGridSpan(1, 1)
+                val rows = resolveEffectiveAdvancedRows(
+                    baseRows = gridLayout.rows,
+                    additionalRows = advancedAdditionalRows,
+                    advancedModeEnabled = true
+                )
+                val raw = effectiveTileSpans[id] ?: TileGridSpan(1, 1)
                 val cSpan = raw.colSpan.coerceIn(1, cols)
                 val rSpan = raw.rowSpan.coerceIn(1, rows)
                 Triple(tileObj, cSpan, rSpan)
@@ -9638,6 +10678,18 @@ fun EditModeTileStudio(
             }
             val isTargetVolumeSlider = isVolumeSliderTile(targetTile.id, cSpan, rSpan)
             val isTargetVolume2x2 = isVolume2x2Tile(targetTile.id, cSpan, rSpan)
+            val targetPlaced = remember(advancedPlacedPages, targetTile.id) {
+                advancedPlacedPages.asSequence().flatten().firstOrNull { it.tile.id == targetTile.id }
+            }
+            val targetHasCustomRowHeight = advancedTileHeightDp > 0.5f || (
+                targetPlaced != null && hasCustomRowHeightForSpan(
+                    pageIndex = targetPlaced.pageIndex,
+                    startRow = targetPlaced.row,
+                    rowSpan = targetPlaced.rowSpan,
+                    separateRowHeightEnabled = advancedSeparateRowHeight,
+                    pageRowHeights = advancedPageRowHeights
+                )
+            )
             UnifiedTileCustomizePopup(
                 tile = targetTile,
                 colSpan = cSpan,
@@ -9653,6 +10705,7 @@ fun EditModeTileStudio(
                 globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
                 globalActiveCornerDp = globalTileActiveCornerDp,
                 globalInactiveCornerDp = globalTileInactiveCornerDp,
+                hasCustomRowHeight = targetHasCustomRowHeight,
                 onSelectShape = { selectedId ->
                     PanelPreferences.setTileCustomShapeId(context, targetTile.id, selectedId)
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -9690,7 +10743,11 @@ fun EditModeTileStudio(
         }
 
         if (isAdvancedEditEnabled && showGlobalInsideStylePopup) {
+            val activeEditPageCount = remember(advancedPlacedPages) {
+                advancedPlacedPages.size.coerceAtLeast(2)
+            }
             GlobalTileInsideStylePopup(
+                activePageCount = activeEditPageCount,
                 onDismiss = { showGlobalInsideStylePopup = false }
             )
         }
@@ -9859,13 +10916,40 @@ fun UnifiedQsPanel(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val tileCellSpans by PanelPreferences.tileCellSpans.collectAsState()
-    val effectiveRows = if (isLandscape) 1 else gridLayout.rows.coerceAtLeast(1)
+    val advancedAdditionalRows by PanelPreferences.advancedAdditionalRows.collectAsState()
+    val advancedSeparateRowHeight by PanelPreferences.advancedSeparateRowHeight.collectAsState()
+    val advancedPageRowHeights by PanelPreferences.advancedPageRowHeights.collectAsState()
+    val advancedAllowOverlapEditing by PanelPreferences.advancedAllowOverlapEditing.collectAsState()
+    val advancedTilePositions by PanelPreferences.advancedTilePositions.collectAsState()
+    val effectiveRows = resolveEffectiveAdvancedRows(
+        baseRows = gridLayout.rows,
+        additionalRows = advancedAdditionalRows,
+        advancedModeEnabled = experimentalAdvancedEditMode,
+        isLandscape = isLandscape
+    )
     val effectiveColumns = gridLayout.columns.coerceAtLeast(1)
+    val useSeparateRowHeights = experimentalAdvancedEditMode && advancedSeparateRowHeight && !isLandscape
     val tilesPerPage = remember(liveActiveTiles, effectiveRows, effectiveColumns) { (effectiveColumns * effectiveRows).coerceAtLeast(1) }
     val tilePages = remember(liveActiveTiles, tilesPerPage) { liveActiveTiles.chunked(tilesPerPage) }
-    val placedTilePages = remember(liveActiveTiles, tileCellSpans, effectiveColumns, effectiveRows, experimentalAdvancedEditMode) {
+    val placedTilePages = remember(
+        liveActiveTiles,
+        tileCellSpans,
+        advancedTilePositions,
+        advancedAllowOverlapEditing,
+        effectiveColumns,
+        effectiveRows,
+        experimentalAdvancedEditMode,
+        isLandscape
+    ) {
         if (experimentalAdvancedEditMode) {
-            computeAdvancedTilePlacements(liveActiveTiles, tileCellSpans, effectiveColumns, effectiveRows)
+            computeEffectiveAdvancedTilePlacements(
+                tiles = liveActiveTiles,
+                spans = tileCellSpans,
+                explicitPositions = advancedTilePositions,
+                allowOverlapMode = advancedAllowOverlapEditing && !isLandscape,
+                columns = effectiveColumns,
+                maxRows = effectiveRows
+            )
         } else {
             emptyList()
         }
@@ -9875,9 +10959,27 @@ fun UnifiedQsPanel(
     } else {
         tilePages.size.coerceAtLeast(1)
     }
-    var viewPagerCurrentPage by remember { mutableIntStateOf(0) }
-    var viewPagerScrollPosition by remember { mutableFloatStateOf(0f) }
-    var viewPagerRef by remember { mutableStateOf<ViewPager2?>(null) }
+    val pagerCoroutineScope = rememberCoroutineScope()
+    val qsPagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { effectivePageCount }
+    )
+    val viewPagerScrollPosition by remember(effectivePageCount) {
+        derivedStateOf {
+            val maxIdx = (effectivePageCount - 1).coerceAtLeast(0).toFloat()
+            (qsPagerState.currentPage + qsPagerState.currentPageOffsetFraction).coerceIn(0f, maxIdx)
+        }
+    }
+    val isViewPagerDragging by remember {
+        derivedStateOf { qsPagerState.isScrollInProgress }
+    }
+
+    LaunchedEffect(effectivePageCount) {
+        val maxIdx = (effectivePageCount - 1).coerceAtLeast(0)
+        if (qsPagerState.currentPage > maxIdx) {
+            qsPagerState.scrollToPage(maxIdx)
+        }
+    }
 
     val density = LocalDensity.current
 
@@ -9932,6 +11034,10 @@ fun UnifiedQsPanel(
     val forceShowMediaPreview by PanelPreferences.forceShowMediaPreview.collectAsState()
     val shouldShowPlayerInNotification = showMediaInNotifContainer &&
             (liveMediaState != null || forceShowMediaPreview)
+    val isShowingStandaloneMedia = !isEditingTiles &&
+            (liveMediaState != null || forceShowMediaPreview) &&
+            !shouldShowPlayerInNotification &&
+            !isAndroidMarshmallowStyle
 
     val mediaCardContent: @Composable () -> Unit = {
         val media = liveMediaState ?: if (forceShowMediaPreview) MediaState.Preview else null
@@ -11079,7 +12185,6 @@ fun UnifiedQsPanel(
 
                         val maxRows = effectiveRows
                         val columns = effectiveColumns
-                        val compositionContext = rememberCompositionContext()
                         val oreoDisableLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
                         val oreoLabelsInsidePref by PanelPreferences.tileLabelsInside.collectAsState()
                         val oreoAdvancedSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
@@ -11100,74 +12205,74 @@ fun UnifiedQsPanel(
                         } else {
                             10.dp
                         }
-                        val viewPagerHeightDp = (tileRowHeight * maxRows) + (effectiveOreoRowGap * (maxRows - 1).coerceAtLeast(0))
-
-                        AndroidView(
-                            factory = { ctx ->
-                                ViewPager2(ctx).apply {
-                                    layoutParams = ViewGroup.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.WRAP_CONTENT
-                                    )
-                                    clipChildren = false
-                                    clipToPadding = false
-                                    (getChildAt(0) as? RecyclerView)?.apply {
-                                        clipChildren = false
-                                        clipToPadding = false
-                                    }
-                                    isSaveEnabled = false
-                                    registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                                        override fun onPageScrolled(pos: Int, offset: Float, px: Int) {
-                                            viewPagerScrollPosition = pos + offset
-                                        }
-                                        override fun onPageSelected(pos: Int) {
-                                            viewPagerCurrentPage = pos
-                                        }
-                                    })
-                                    adapter = TilePagerAdapter(
-                                        compositionContext = compositionContext,
-                                        tilePages = tilePages,
-                                        placedTilePages = placedTilePages,
-                                        useAdvancedGrid = experimentalAdvancedEditMode,
-                                        advancedRowHeight = tileRowHeight,
-                                        columns = columns,
-                                        maxRows = maxRows,
-                                        placeholderTile = placeholderTile,
-                                        brightness = brightness,
-                                        onBrightnessChange = onBrightnessChange,
-                                        onTileClick = onTileClick,
-                                        onTileLongClick = onTileLongClick
-                                    )
-                                    viewPagerRef = this
-                                }
-                            },
-                            update = { vp ->
-                                viewPagerRef = vp
-                                (vp.parent as? ViewGroup)?.apply {
-                                    clipChildren = false
-                                    clipToPadding = false
-                                }
-                                val adapter = vp.adapter as? TilePagerAdapter
-                                adapter?.update(
-                                    newTilePages = tilePages,
-                                    newPlacedTilePages = placedTilePages,
-                                    newUseAdvancedGrid = experimentalAdvancedEditMode,
-                                    newAdvancedRowHeight = tileRowHeight,
-                                    newColumns = columns,
-                                    newMaxRows = maxRows,
-                                    newPlaceholderTile = placeholderTile,
-                                    newBrightness = brightness,
-                                    newOnBrightnessChange = onBrightnessChange,
-                                    newOnTileClick = onTileClick,
-                                    newOnTileLongClick = onTileLongClick
+                        val oreoPageRowHeightsList = remember(
+                            effectivePageCount,
+                            maxRows,
+                            tileRowHeight,
+                            useSeparateRowHeights,
+                            advancedPageRowHeights,
+                            isLandscape
+                        ) {
+                            List(effectivePageCount) { idx ->
+                                resolvePageRowHeightsDp(
+                                    pageIndex = idx,
+                                    rowCount = maxRows,
+                                    defaultRowHeight = tileRowHeight,
+                                    separateRowHeightEnabled = useSeparateRowHeights,
+                                    pageRowHeights = advancedPageRowHeights,
+                                    isLandscape = isLandscape
                                 )
-                                if (vp.currentItem >= effectivePageCount) {
-                                    vp.setCurrentItem(effectivePageCount - 1, false)
-                                }
+                            }
+                        }
+                        val baseMaxOreoPagerHeightDp = computeMaxQsPagerViewportHeightDp(
+                            screenHeightDp = configuration.screenHeightDp,
+                            isLandscape = isLandscape
+                        )
+                        val maxOreoPagerHeightDp = if (!isLandscape && isShowingStandaloneMedia) {
+                            (baseMaxOreoPagerHeightDp - 120.dp).coerceAtLeast(220.dp)
+                        } else {
+                            baseMaxOreoPagerHeightDp
+                        }
+                        val targetOreoPagerHeightDp = computeInterpolatedQsPagerHeightDp(
+                            scrollPosition = viewPagerScrollPosition,
+                            pageCount = effectivePageCount,
+                            pageHeightProvider = { idx ->
+                                val rowHeights = oreoPageRowHeightsList.getOrElse(idx) { List(maxRows) { tileRowHeight } }
+                                computeVariablePageGridHeightDp(rowHeights, effectiveOreoRowGap)
+                                    .coerceAtMost(maxOreoPagerHeightDp)
+                            }
+                        )
+                        val animatedOreoPagerHeightDp by animateDpAsState(
+                            targetValue = targetOreoPagerHeightDp,
+                            animationSpec = if (isViewPagerDragging || disablePanelAnimations) {
+                                androidx.compose.animation.core.snap()
+                            } else {
+                                spring(dampingRatio = 0.82f, stiffness = 340f)
                             },
+                            label = "oreo_qs_pager_height"
+                        )
+
+                        QsTileHorizontalPager(
+                            pagerState = qsPagerState,
+                            tilePages = tilePages,
+                            placedTilePages = placedTilePages,
+                            useAdvancedGrid = experimentalAdvancedEditMode,
+                            advancedRowHeight = tileRowHeight,
+                            columns = columns,
+                            maxRows = maxRows,
+                            pageRowHeightsList = oreoPageRowHeightsList,
+                            rowGap = effectiveOreoRowGap,
+                            maxViewportHeightDp = maxOreoPagerHeightDp,
+                            separateRowHeightEnabled = useSeparateRowHeights,
+                            pageRowHeightsMap = advancedPageRowHeights,
+                            placeholderTile = placeholderTile,
+                            brightness = brightness,
+                            onBrightnessChange = onBrightnessChange,
+                            onTileClick = onTileClick,
+                            onTileLongClick = onTileLongClick,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(viewPagerHeightDp)
+                                .height(animatedOreoPagerHeightDp)
                         )
 
                         if (brightnessAtBottom) {
@@ -11246,7 +12351,11 @@ fun UnifiedQsPanel(
                                     style = pageIndicatorStyle,
                                     activeColor = com.example.ui.theme.getMiscElementColor(isDark),
                                     inactiveColor = footerTint.copy(alpha = 0.35f),
-                                    onPageClick = { pageIdx -> viewPagerRef?.setCurrentItem(pageIdx, true) },
+                                    onPageClick = { pageIdx ->
+                                        pagerCoroutineScope.launch {
+                                            qsPagerState.animateScrollToPage(pageIdx.coerceIn(0, (effectivePageCount - 1).coerceAtLeast(0)))
+                                        }
+                                    },
                                     modifier = Modifier.align(Alignment.Center),
                                     activeLineThickness = piActiveLineThickness,
                                     inactiveLineThickness = piInactiveLineThickness,
@@ -11447,10 +12556,14 @@ fun UnifiedQsPanel(
                         .fillMaxWidth()
                         .wrapContentHeight()
                         .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = 0.80f,
-                                stiffness = 380f
-                            )
+                            animationSpec = if (isViewPagerDragging || disablePanelAnimations || (useSeparateRowHeights && isFullQs && morphProgress >= 0.99f)) {
+                                androidx.compose.animation.core.snap()
+                            } else {
+                                spring(
+                                    dampingRatio = 0.80f,
+                                    stiffness = 380f
+                                )
+                            }
                         )
                         .then(
                             if (overflowCropDp > 0.dp) {
@@ -11704,12 +12817,6 @@ fun UnifiedQsPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (isSplitCarrier) Modifier.offset(y = (-3).dp) else Modifier)
-                                .animateContentSize(
-                                    animationSpec = spring(
-                                        dampingRatio = 0.80f,
-                                        stiffness = 380f
-                                    )
-                                )
                         ) {
                             if (morphProgress < 0.5f && !isLandscape) {
                                 // Pure QQS Single Row
@@ -11829,7 +12936,6 @@ fun UnifiedQsPanel(
                                     }
                                     val maxRows = effectiveRows
                                     val columns = effectiveColumns
-                                    val compositionContext = rememberCompositionContext()
                                     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
                                     val tileLabelsInsidePref by PanelPreferences.tileLabelsInside.collectAsState()
                                     val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
@@ -11850,79 +12956,74 @@ fun UnifiedQsPanel(
                                     } else {
                                         10.dp
                                     }
-                                    val viewPagerHeightDp = (tileRowHeight * maxRows) + (effectiveRowGap * (maxRows - 1).coerceAtLeast(0))
-
-                                    AndroidView(
-                                        factory = { ctx ->
-                                            ViewPager2(ctx).apply {
-                                                layoutParams = ViewGroup.LayoutParams(
-                                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                                    ViewGroup.LayoutParams.WRAP_CONTENT
-                                                )
-                                                clipChildren = false
-                                                clipToPadding = false
-                                                (getChildAt(0) as? RecyclerView)?.apply {
-                                                    clipChildren = false
-                                                    clipToPadding = false
-                                                }
-                                                isSaveEnabled = false
-                                                registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                                                    override fun onPageScrolled(
-                                                        position: Int,
-                                                        positionOffset: Float,
-                                                        positionOffsetPixels: Int
-                                                    ) {
-                                                        viewPagerScrollPosition = position + positionOffset
-                                                    }
-
-                                                    override fun onPageSelected(position: Int) {
-                                                        viewPagerCurrentPage = position
-                                                    }
-                                                })
-                                                adapter = TilePagerAdapter(
-                                                    compositionContext = compositionContext,
-                                                    tilePages = tilePages,
-                                                    placedTilePages = placedTilePages,
-                                                    useAdvancedGrid = experimentalAdvancedEditMode,
-                                                    advancedRowHeight = tileRowHeight,
-                                                    columns = columns,
-                                                    maxRows = maxRows,
-                                                    placeholderTile = placeholderTile,
-                                                    brightness = brightness,
-                                                    onBrightnessChange = onBrightnessChange,
-                                                    onTileClick = onTileClick,
-                                                    onTileLongClick = onTileLongClick
-                                                )
-                                                viewPagerRef = this
-                                            }
-                                        },
-                                        update = { vp ->
-                                            viewPagerRef = vp
-                                            (vp.parent as? ViewGroup)?.apply {
-                                                clipChildren = false
-                                                clipToPadding = false
-                                            }
-                                            val adapter = vp.adapter as? TilePagerAdapter
-                                            adapter?.update(
-                                                newTilePages = tilePages,
-                                                newPlacedTilePages = placedTilePages,
-                                                newUseAdvancedGrid = experimentalAdvancedEditMode,
-                                                newAdvancedRowHeight = tileRowHeight,
-                                                newColumns = columns,
-                                                newMaxRows = maxRows,
-                                                newPlaceholderTile = placeholderTile,
-                                                newBrightness = brightness,
-                                                newOnBrightnessChange = onBrightnessChange,
-                                                newOnTileClick = onTileClick,
-                                                newOnTileLongClick = onTileLongClick
+                                    val modernPageRowHeightsList = remember(
+                                        effectivePageCount,
+                                        maxRows,
+                                        tileRowHeight,
+                                        useSeparateRowHeights,
+                                        advancedPageRowHeights,
+                                        isLandscape
+                                    ) {
+                                        List(effectivePageCount) { idx ->
+                                            resolvePageRowHeightsDp(
+                                                pageIndex = idx,
+                                                rowCount = maxRows,
+                                                defaultRowHeight = tileRowHeight,
+                                                separateRowHeightEnabled = useSeparateRowHeights,
+                                                pageRowHeights = advancedPageRowHeights,
+                                                isLandscape = isLandscape
                                             )
-                                            if (vp.currentItem >= effectivePageCount) {
-                                                vp.setCurrentItem(effectivePageCount - 1, false)
-                                            }
+                                        }
+                                    }
+                                    val baseMaxModernPagerHeightDp = computeMaxQsPagerViewportHeightDp(
+                                        screenHeightDp = configuration.screenHeightDp,
+                                        isLandscape = isLandscape
+                                    )
+                                    val maxModernPagerHeightDp = if (!isLandscape && isShowingStandaloneMedia) {
+                                        (baseMaxModernPagerHeightDp - 120.dp).coerceAtLeast(220.dp)
+                                    } else {
+                                        baseMaxModernPagerHeightDp
+                                    }
+                                    val targetViewPagerHeightDp = computeInterpolatedQsPagerHeightDp(
+                                        scrollPosition = viewPagerScrollPosition,
+                                        pageCount = effectivePageCount,
+                                        pageHeightProvider = { idx ->
+                                            val rowHeights = modernPageRowHeightsList.getOrElse(idx) { List(maxRows) { tileRowHeight } }
+                                            computeVariablePageGridHeightDp(rowHeights, effectiveRowGap)
+                                                .coerceAtMost(maxModernPagerHeightDp)
+                                        }
+                                    )
+                                    val animatedViewPagerHeightDp by animateDpAsState(
+                                        targetValue = targetViewPagerHeightDp,
+                                        animationSpec = if (isViewPagerDragging || disablePanelAnimations) {
+                                            androidx.compose.animation.core.snap()
+                                        } else {
+                                            spring(dampingRatio = 0.82f, stiffness = 340f)
                                         },
+                                        label = "modern_qs_pager_height"
+                                    )
+
+                                    QsTileHorizontalPager(
+                                        pagerState = qsPagerState,
+                                        tilePages = tilePages,
+                                        placedTilePages = placedTilePages,
+                                        useAdvancedGrid = experimentalAdvancedEditMode,
+                                        advancedRowHeight = tileRowHeight,
+                                        columns = columns,
+                                        maxRows = maxRows,
+                                        pageRowHeightsList = modernPageRowHeightsList,
+                                        rowGap = effectiveRowGap,
+                                        maxViewportHeightDp = maxModernPagerHeightDp,
+                                        separateRowHeightEnabled = useSeparateRowHeights,
+                                        pageRowHeightsMap = advancedPageRowHeights,
+                                        placeholderTile = placeholderTile,
+                                        brightness = brightness,
+                                        onBrightnessChange = onBrightnessChange,
+                                        onTileClick = onTileClick,
+                                        onTileLongClick = onTileLongClick,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(viewPagerHeightDp)
+                                            .height(animatedViewPagerHeightDp)
                                     )
                                 }
                             }
@@ -12253,7 +13354,11 @@ fun UnifiedQsPanel(
                                         style = pageIndicatorStyle,
                                         activeColor = com.example.ui.theme.getMiscElementColor(isDark),
                                         inactiveColor = footerTint.copy(alpha = 0.35f),
-                                        onPageClick = { pageIdx -> viewPagerRef?.setCurrentItem(pageIdx, true) },
+                                        onPageClick = { pageIdx ->
+                                            pagerCoroutineScope.launch {
+                                                qsPagerState.animateScrollToPage(pageIdx.coerceIn(0, (effectivePageCount - 1).coerceAtLeast(0)))
+                                            }
+                                        },
                                         modifier = Modifier.align(Alignment.Center),
                                         activeLineThickness = piActiveLineThickness,
                                         inactiveLineThickness = piInactiveLineThickness,
@@ -12670,120 +13775,191 @@ fun UnifiedQsPanel(
     }
 }
 
-private class TilePageViewHolder(val composeView: ComposeView) : RecyclerView.ViewHolder(composeView) {
-    var pageIndexState by mutableIntStateOf(0)
-}
-
-private class TilePagerAdapter(
-    private val compositionContext: androidx.compose.runtime.CompositionContext,
+@Composable
+private fun QsTileHorizontalPager(
+    pagerState: PagerState,
     tilePages: List<List<QsTileModel>>,
     placedTilePages: List<List<PlacedQsTile>>,
     useAdvancedGrid: Boolean,
     advancedRowHeight: Dp,
     columns: Int,
     maxRows: Int,
+    pageRowHeightsList: List<List<Dp>>,
+    rowGap: Dp,
+    maxViewportHeightDp: Dp,
+    separateRowHeightEnabled: Boolean,
+    pageRowHeightsMap: Map<String, Float>,
+    placeholderTile: QsTileModel,
+    brightness: Int,
+    onBrightnessChange: (Int) -> Unit,
+    onTileClick: (QsTileModel) -> Unit,
+    onTileLongClick: (QsTileModel) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (pagerState.pageCount <= 1) {
+        Box(modifier = modifier) {
+            QsTilePagerPageContent(
+                pageIndex = 0,
+                tilePages = tilePages,
+                placedTilePages = placedTilePages,
+                useAdvancedGrid = useAdvancedGrid,
+                advancedRowHeight = advancedRowHeight,
+                columns = columns,
+                maxRows = maxRows,
+                pageRowHeightsList = pageRowHeightsList,
+                rowGap = rowGap,
+                maxViewportHeightDp = maxViewportHeightDp,
+                separateRowHeightEnabled = separateRowHeightEnabled,
+                pageRowHeightsMap = pageRowHeightsMap,
+                placeholderTile = placeholderTile,
+                brightness = brightness,
+                onBrightnessChange = onBrightnessChange,
+                onTileClick = onTileClick,
+                onTileLongClick = onTileLongClick
+            )
+        }
+    } else {
+        HorizontalPager(
+            state = pagerState,
+            key = { it },
+            beyondViewportPageCount = 1,
+            userScrollEnabled = true,
+            verticalAlignment = Alignment.Top,
+            flingBehavior = PagerDefaults.flingBehavior(state = pagerState),
+            modifier = modifier
+        ) { pageIndex ->
+            QsTilePagerPageContent(
+                pageIndex = pageIndex,
+                tilePages = tilePages,
+                placedTilePages = placedTilePages,
+                useAdvancedGrid = useAdvancedGrid,
+                advancedRowHeight = advancedRowHeight,
+                columns = columns,
+                maxRows = maxRows,
+                pageRowHeightsList = pageRowHeightsList,
+                rowGap = rowGap,
+                maxViewportHeightDp = maxViewportHeightDp,
+                separateRowHeightEnabled = separateRowHeightEnabled,
+                pageRowHeightsMap = pageRowHeightsMap,
+                placeholderTile = placeholderTile,
+                brightness = brightness,
+                onBrightnessChange = onBrightnessChange,
+                onTileClick = onTileClick,
+                onTileLongClick = onTileLongClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun QsTilePagerPageContent(
+    pageIndex: Int,
+    tilePages: List<List<QsTileModel>>,
+    placedTilePages: List<List<PlacedQsTile>>,
+    useAdvancedGrid: Boolean,
+    advancedRowHeight: Dp,
+    columns: Int,
+    maxRows: Int,
+    pageRowHeightsList: List<List<Dp>>,
+    rowGap: Dp,
+    maxViewportHeightDp: Dp,
+    separateRowHeightEnabled: Boolean,
+    pageRowHeightsMap: Map<String, Float>,
     placeholderTile: QsTileModel,
     brightness: Int,
     onBrightnessChange: (Int) -> Unit,
     onTileClick: (QsTileModel) -> Unit,
     onTileLongClick: (QsTileModel) -> Unit
-) : RecyclerView.Adapter<TilePageViewHolder>() {
-
-    private var tilePagesState by mutableStateOf(tilePages)
-    private var placedTilePagesState by mutableStateOf(placedTilePages)
-    private var useAdvancedGridState by mutableStateOf(useAdvancedGrid)
-    private var advancedRowHeightState by mutableStateOf(advancedRowHeight)
-    private var columnsState by mutableIntStateOf(columns)
-    private var maxRowsState by mutableIntStateOf(maxRows)
-    private var placeholderState by mutableStateOf(placeholderTile)
-    private var brightnessState by mutableIntStateOf(brightness)
-    private var onBrightnessChangeState by mutableStateOf(onBrightnessChange)
-    private var onClickState by mutableStateOf(onTileClick)
-    private var onLongClickState by mutableStateOf(onTileLongClick)
-
-    fun update(
-        newTilePages: List<List<QsTileModel>>,
-        newPlacedTilePages: List<List<PlacedQsTile>>,
-        newUseAdvancedGrid: Boolean,
-        newAdvancedRowHeight: Dp,
-        newColumns: Int,
-        newMaxRows: Int,
-        newPlaceholderTile: QsTileModel,
-        newBrightness: Int,
-        newOnBrightnessChange: (Int) -> Unit,
-        newOnTileClick: (QsTileModel) -> Unit,
-        newOnTileLongClick: (QsTileModel) -> Unit
-    ) {
-        val oldCount = if (useAdvancedGridState) placedTilePagesState.size.coerceAtLeast(1) else tilePagesState.size.coerceAtLeast(1)
-        val newCount = if (newUseAdvancedGrid) newPlacedTilePages.size.coerceAtLeast(1) else newTilePages.size.coerceAtLeast(1)
-        tilePagesState = newTilePages
-        placedTilePagesState = newPlacedTilePages
-        useAdvancedGridState = newUseAdvancedGrid
-        advancedRowHeightState = newAdvancedRowHeight
-        columnsState = newColumns
-        maxRowsState = newMaxRows
-        placeholderState = newPlaceholderTile
-        brightnessState = newBrightness
-        onBrightnessChangeState = newOnBrightnessChange
-        onClickState = newOnTileClick
-        onLongClickState = newOnTileLongClick
-        if (oldCount != newCount) {
-            notifyDataSetChanged()
+) {
+        val pageTiles = tilePages.getOrElse(pageIndex) { emptyList() }
+        val placedPageTiles = placedTilePages.getOrElse(pageIndex) { emptyList() }
+        val pageRowHeights = pageRowHeightsList.getOrElse(pageIndex) {
+            List(maxRows.coerceAtLeast(1)) { advancedRowHeight }
         }
-    }
-
-    override fun getItemCount(): Int = if (useAdvancedGridState) {
-        placedTilePagesState.size.coerceAtLeast(1)
-    } else {
-        tilePagesState.size.coerceAtLeast(1)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TilePageViewHolder {
-        lateinit var holder: TilePageViewHolder
-        val composeView = ComposeView(parent.context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            clipChildren = false
-            clipToPadding = false
-            setParentCompositionContext(compositionContext)
-            setViewCompositionStrategy(
-                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-            )
+        val pageScrollState = rememberScrollState()
+        val expectedContentHeightDp = computeVariablePageGridHeightDp(pageRowHeights, rowGap)
+        val isContentOverflowing = expectedContentHeightDp > maxViewportHeightDp + 1.dp
+        val isScrollable by remember(isContentOverflowing) {
+            derivedStateOf {
+                isContentOverflowing || (pageScrollState.maxValue in 1 until Int.MAX_VALUE)
+            }
         }
-        holder = TilePageViewHolder(composeView)
-        composeView.setContent {
-            val pageTiles = tilePagesState.getOrElse(holder.pageIndexState) { emptyList() }
-            val placedPageTiles = placedTilePagesState.getOrElse(holder.pageIndexState) { emptyList() }
-            TilePageGrid(
-                pageTiles = pageTiles,
-                placedPageTiles = placedPageTiles,
-                useAdvancedGrid = useAdvancedGridState,
-                advancedRowHeight = advancedRowHeightState,
-                columns = columnsState,
-                maxRows = maxRowsState,
-                placeholderTile = placeholderState,
-                brightness = brightnessState,
-                onBrightnessChange = onBrightnessChangeState,
-                onTileClick = onClickState,
-                onTileLongClick = onLongClickState
-            )
-        }
-        return holder
-    }
 
-    override fun onBindViewHolder(holder: TilePageViewHolder, position: Int) {
-        holder.pageIndexState = position
-    }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (isScrollable) Modifier.clipToBounds() else Modifier),
+            contentAlignment = Alignment.TopStart
+        ) {
+            val viewportHeightDp = maxHeight
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = pageScrollState, enabled = isScrollable)
+                    .then(if (isScrollable) Modifier.padding(bottom = 6.dp) else Modifier)
+                    .testTag("qs_tile_page_scroll_$pageIndex"),
+                contentAlignment = Alignment.TopStart
+            ) {
+                TilePageGrid(
+                    pageIndex = pageIndex,
+                    pageTiles = pageTiles,
+                    placedPageTiles = placedPageTiles,
+                    useAdvancedGrid = useAdvancedGrid,
+                    advancedRowHeight = advancedRowHeight,
+                    rowHeights = pageRowHeights,
+                    separateRowHeightEnabled = separateRowHeightEnabled,
+                    pageRowHeightsMap = pageRowHeightsMap,
+                    columns = columns,
+                    maxRows = maxRows,
+                    placeholderTile = placeholderTile,
+                    brightness = brightness,
+                    onBrightnessChange = onBrightnessChange,
+                    onTileClick = onTileClick,
+                    onTileLongClick = onTileLongClick
+                )
+            }
+
+            // Subtle vertical scroll indicator on the right edge when tile rows overflow
+            val hasScrollRange = pageScrollState.maxValue in 1 until Int.MAX_VALUE
+            if (isScrollable && hasScrollRange && viewportHeightDp > 48.dp) {
+                val isDark = LocalIsDarkTheme.current
+                val indicatorAlpha by animateFloatAsState(
+                    targetValue = if (pageScrollState.isScrollInProgress) 0.55f else 0.24f,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "qs_page_scroll_indicator_alpha"
+                )
+                val maxScrollPx = pageScrollState.maxValue.coerceAtLeast(1)
+                val scrollFraction = (pageScrollState.value.toFloat() / maxScrollPx.toFloat()).coerceIn(0f, 1f)
+                val thumbHeightDp = (viewportHeightDp * 0.26f).coerceIn(28.dp, 84.dp)
+                val trackTravelDp = (viewportHeightDp - thumbHeightDp - 8.dp).coerceAtLeast(0.dp)
+                val thumbOffsetYDp = 4.dp + (trackTravelDp * scrollFraction)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 1.dp)
+                        .offset(y = thumbOffsetYDp)
+                        .width(3.dp)
+                        .height(thumbHeightDp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(
+                            (if (isDark) Color.White else Color.Black).copy(alpha = indicatorAlpha)
+                        )
+                        .zIndex(20f)
+                )
+            }
+        }
 }
 
 @Composable
 private fun TilePageGrid(
+    pageIndex: Int,
     pageTiles: List<QsTileModel>,
     placedPageTiles: List<PlacedQsTile>,
     useAdvancedGrid: Boolean,
     advancedRowHeight: Dp,
+    rowHeights: List<Dp>,
+    separateRowHeightEnabled: Boolean,
+    pageRowHeightsMap: Map<String, Float>,
     columns: Int,
     maxRows: Int,
     placeholderTile: QsTileModel,
@@ -12803,6 +13979,7 @@ private fun TilePageGrid(
         val isDark = LocalIsDarkTheme.current
         val largeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
         val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+        val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
         val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
         val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
         val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
@@ -12866,22 +14043,40 @@ private fun TilePageGrid(
             PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
         ).dp
         val vGap = hGap
+        val effectiveRowHeights = if (rowHeights.size >= maxRows.coerceAtLeast(1)) {
+            rowHeights
+        } else {
+            List(maxRows.coerceAtLeast(1)) { idx -> rowHeights.getOrElse(idx) { advancedRowHeight } }
+        }
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxWidth()
-                .height((advancedRowHeight * maxRows) + (vGap * (maxRows - 1).coerceAtLeast(0)))
+                .height(computeVariablePageGridHeightDp(effectiveRowHeights, vGap))
         ) {
             val cols = columns.coerceAtLeast(1)
-            val cellW = ((maxWidth - hGap * (cols - 1)) / cols).coerceAtLeast(48.dp)
-            val cellH = advancedRowHeight
+            val cellW = ((maxWidth - hGap * (cols - 1)) / cols).coerceAtLeast(24.dp)
             val stepWPx = with(density) { (cellW + hGap).toPx() }
-            val stepHPx = with(density) { (cellH + vGap).toPx() }
 
             placedPageTiles.forEach { placed ->
                 key(placed.tile.id) {
                     val spanW = (cellW * placed.colSpan) + (hGap * (placed.colSpan - 1))
-                    val spanH = (cellH * placed.rowSpan) + (vGap * (placed.rowSpan - 1))
-                    val allowCustom = isTileShapeCustomAllowed(placed.colSpan, placed.rowSpan)
+                    val spanH = computeRowSpanHeightDp(effectiveRowHeights, placed.row, placed.rowSpan, vGap)
+                    val tileRowCellH = effectiveRowHeights.getOrElse(placed.row) { advancedRowHeight }
+                    val tileTopYPx = with(density) {
+                        computeRowTopOffsetDp(effectiveRowHeights, placed.row, vGap).toPx()
+                    }.roundToInt()
+                    val tileHasCustomHeight = hasCustomTileHeight || hasCustomRowHeightForSpan(
+                        pageIndex = pageIndex,
+                        startRow = placed.row,
+                        rowSpan = placed.rowSpan,
+                        separateRowHeightEnabled = separateRowHeightEnabled,
+                        pageRowHeights = pageRowHeightsMap
+                    )
+                    val allowCustom = isTileXmlShapeAllowed(
+                        colSpan = placed.colSpan,
+                        rowSpan = placed.rowSpan,
+                        hasCustomRowHeight = tileHasCustomHeight
+                    )
                     val tileNoOutsideLabel = isTileOutsideLabelHidden(
                         tileId = placed.tile.id,
                         advancedModeEnabled = true,
@@ -12898,30 +14093,36 @@ private fun TilePageGrid(
                         tileWidth = spanW,
                         tileHeight = spanH,
                         singleCellWidth = cellW,
-                        singleCellHeight = cellH,
+                        singleCellHeight = tileRowCellH,
                         baseShapeSize = tileBaseShapeSize,
                         isSquareAspect = allowCustom,
                         noOutsideLabel = tileNoOutsideLabel,
-                        hasCustomTileHeight = hasCustomTileHeight
+                        hasCustomTileHeight = tileHasCustomHeight
                     )
                     val effectiveLargeStyle = resolveEffectiveLargeTileStyle(
                         advancedModeEnabled = true,
                         colSpan = placed.colSpan,
                         rowSpan = placed.rowSpan,
                         storedStyle = largeTileStyles[placed.tile.id],
-                        globalStyle = globalTileStyle
+                        globalStyle = globalTileStyle,
+                        allow1x1TileStyle = isAppWidgetTileId(placed.tile.id) ||
+                            resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan) != null
                     )
                     val perTileShapeId = if (allowCustom) tileCustomShapes[placed.tile.id] else null
+
+                    val isOutOfBoundsAppWidget = isAppWidgetTileId(placed.tile.id) &&
+                        ((effectiveLargeStyle?.contentPaddingDp ?: appWidgetContentPaddingDp) < 0f)
 
                     Box(
                         modifier = Modifier
                             .offset {
                                 IntOffset(
                                     x = (placed.col * stepWPx).roundToInt(),
-                                    y = (placed.row * stepHPx).roundToInt()
+                                    y = tileTopYPx
                                 )
                             }
-                            .size(width = spanW, height = spanH),
+                            .size(width = spanW, height = spanH)
+                            .then(if (isOutOfBoundsAppWidget) Modifier.zIndex(2f) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isBrightness2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
@@ -15417,7 +16618,9 @@ fun CircularQsTile(
                         iconBgStyle = effectiveTileIconBgStyle,
                         baseFgColor = iconColor,
                         gradientStart = primaryThemeColor,
-                        gradientEnd = tertiaryThemeColor
+                        gradientEnd = tertiaryThemeColor,
+                        isDark = isDark,
+                        isActive = isActive
                     )
 
                     TileInsideIconAndLabelLayout(
@@ -15439,7 +16642,9 @@ fun CircularQsTile(
                                 style = effectiveTileIconBgStyle,
                                 fgColor = iconColor,
                                 gradientStart = primaryThemeColor,
-                                gradientEnd = tertiaryThemeColor
+                                gradientEnd = tertiaryThemeColor,
+                                isDark = isDark,
+                                isActive = isActive
                             ),
                             contentAlignment = Alignment.Center
                         ) {

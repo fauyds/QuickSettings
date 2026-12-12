@@ -1,6 +1,7 @@
 package com.example.ui.overlay
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,9 +31,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.VolumeDown
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -51,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -106,6 +111,7 @@ fun BrightnessComplicationSliderTile(
     largeTileStyle: LargeTileCustomStyle? = null,
     label: String = "",
     showLabelInside: Boolean = false,
+    hasOutsideLabel: Boolean = false,
     sliderKind: ComplicationSliderKind = ComplicationSliderKind.BRIGHTNESS,
     onBrightnessChange: (Int) -> Unit,
     onDoubleTap: (() -> Unit)? = null,
@@ -211,10 +217,10 @@ fun BrightnessComplicationSliderTile(
         else -> containerBg
     }
 
-    val effectiveCorner = if (style == BrightnessTileSliderStyle.PILL || style == BrightnessTileSliderStyle.GRADIENT_PILL) {
-        cornerDp.coerceIn(14f, 36f)
-    } else {
-        cornerDp.coerceIn(0f, 36f)
+    val effectiveCorner = when (style) {
+        BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL -> cornerDp.coerceIn(14f, 36f)
+        BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(18f, 36f)
+        else -> cornerDp.coerceIn(0f, 36f)
     }
     val outerShape = RoundedCornerShape(effectiveCorner.dp)
 
@@ -275,12 +281,15 @@ fun BrightnessComplicationSliderTile(
     }
 
     val dragModifier = if (isInteractive) {
-        Modifier.pointerInput(isVertical, style, currentMin, currentMax) {
+        Modifier.pointerInput(isVertical, style, hasOutsideLabel, currentMin, currentMax) {
             var lastQuickTapUpMs = 0L
             var lastQuickTapPos = Offset.Zero
             val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(12f)
             val pillPadPx = 4.dp.toPx()
             val isPillSlider = style == BrightnessTileSliderStyle.PILL || style == BrightnessTileSliderStyle.GRADIENT_PILL
+            val isSplitCapsule = style == BrightnessTileSliderStyle.SPLIT_CAPSULE
+            val splitHandleThicknessPx = (if (hasOutsideLabel) 4.5.dp else 4.dp).toPx()
+            val splitEdgePadPx = splitHandleThicknessPx * 0.5f + 2.dp.toPx()
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val downTimeMs = android.os.SystemClock.uptimeMillis()
@@ -296,26 +305,42 @@ fun BrightnessComplicationSliderTile(
 
                 fun computeFrac(pos: Offset): Float {
                     return if (isVertical) {
-                        if (isPillSlider) {
-                            val bottomEdge = h - pillPadPx - oneToOnePx * 0.5f
-                            val topEdge = pillPadPx
-                            val usable = (bottomEdge - topEdge).coerceAtLeast(1f)
-                            (1f - ((pos.y - topEdge) / usable)).coerceIn(0f, 1f)
-                        } else {
-                            val pad = (h * 0.06f).coerceIn(6f, 20f)
-                            val usable = (h - pad * 2f).coerceAtLeast(1f)
-                            (1f - ((pos.y - pad) / usable)).coerceIn(0f, 1f)
+                        when {
+                            isPillSlider -> {
+                                val bottomEdge = h - pillPadPx - oneToOnePx * 0.5f
+                                val topEdge = pillPadPx
+                                val usable = (bottomEdge - topEdge).coerceAtLeast(1f)
+                                (1f - ((pos.y - topEdge) / usable)).coerceIn(0f, 1f)
+                            }
+                            isSplitCapsule -> {
+                                val topEdge = splitEdgePadPx
+                                val bottomEdge = (h - splitEdgePadPx).coerceAtLeast(topEdge + 1f)
+                                (1f - ((pos.y - topEdge) / (bottomEdge - topEdge))).coerceIn(0f, 1f)
+                            }
+                            else -> {
+                                val pad = (h * 0.06f).coerceIn(6f, 20f)
+                                val usable = (h - pad * 2f).coerceAtLeast(1f)
+                                (1f - ((pos.y - pad) / usable)).coerceIn(0f, 1f)
+                            }
                         }
                     } else {
-                        if (isPillSlider) {
-                            val startEdge = pillPadPx + oneToOnePx * 0.5f
-                            val endEdge = w - pillPadPx
-                            val usable = (endEdge - startEdge).coerceAtLeast(1f)
-                            ((pos.x - startEdge) / usable).coerceIn(0f, 1f)
-                        } else {
-                            val pad = (w * 0.05f).coerceIn(6f, 20f)
-                            val usable = (w - pad * 2f).coerceAtLeast(1f)
-                            ((pos.x - pad) / usable).coerceIn(0f, 1f)
+                        when {
+                            isPillSlider -> {
+                                val startEdge = pillPadPx + oneToOnePx * 0.5f
+                                val endEdge = w - pillPadPx
+                                val usable = (endEdge - startEdge).coerceAtLeast(1f)
+                                ((pos.x - startEdge) / usable).coerceIn(0f, 1f)
+                            }
+                            isSplitCapsule -> {
+                                val startEdge = splitEdgePadPx
+                                val endEdge = (w - splitEdgePadPx).coerceAtLeast(startEdge + 1f)
+                                ((pos.x - startEdge) / (endEdge - startEdge)).coerceIn(0f, 1f)
+                            }
+                            else -> {
+                                val pad = (w * 0.05f).coerceIn(6f, 20f)
+                                val usable = (w - pad * 2f).coerceAtLeast(1f)
+                                ((pos.x - pad) / usable).coerceIn(0f, 1f)
+                            }
                         }
                     }
                 }
@@ -369,22 +394,28 @@ fun BrightnessComplicationSliderTile(
         Modifier
     }
 
-    val baseModifier = modifier
-        .panelTopRim(enabled = effectiveTopRim, shape = outerShape, baseColor = rimBaseColor)
-        .let { m ->
-            when {
-                outlineBrush != null -> m.insideShapeBorder(outlineWidth, outlineBrush, outerShape)
-                outlineColor != null -> m.insideShapeBorder(outlineWidth, outlineColor, outerShape)
-                else -> m
+    val baseModifier = if (style == BrightnessTileSliderStyle.SPLIT_CAPSULE) {
+        modifier
+            .then(dragModifier)
+            .testTag(sliderTestTag)
+    } else {
+        modifier
+            .panelTopRim(enabled = effectiveTopRim, shape = outerShape, baseColor = rimBaseColor)
+            .let { m ->
+                when {
+                    outlineBrush != null -> m.insideShapeBorder(outlineWidth, outlineBrush, outerShape)
+                    outlineColor != null -> m.insideShapeBorder(outlineWidth, outlineColor, outerShape)
+                    else -> m
+                }
             }
-        }
-        .clip(outerShape)
-        .let { m ->
-            if (containerBrush != null) m.background(containerBrush) else m.background(containerBg)
-        }
-        .panelTopRimBackground(enabled = effectiveTopRim, baseColor = rimBaseColor)
-        .then(dragModifier)
-        .testTag(sliderTestTag)
+            .clip(outerShape)
+            .let { m ->
+                if (containerBrush != null) m.background(containerBrush) else m.background(containerBg)
+            }
+            .panelTopRimBackground(enabled = effectiveTopRim, baseColor = rimBaseColor)
+            .then(dragModifier)
+            .testTag(sliderTestTag)
+    }
 
     BoxWithConstraints(
         modifier = baseModifier,
@@ -401,7 +432,6 @@ fun BrightnessComplicationSliderTile(
                 val innerHDp = (hDp - innerPadDp * 2).coerceAtLeast(1.dp)
                 val oneToOneDp = minOf(innerWDp, innerHDp)
                 val iconSizeDp = (oneToOneDp * 0.44f).coerceIn(16.dp, 22.dp)
-                val displayInsideLabel = showLabelInside && label.isNotBlank()
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val pad = 4.dp.toPx()
@@ -450,8 +480,6 @@ fun BrightnessComplicationSliderTile(
                     } else {
                         animatedFraction >= ((travelDp - 14.dp) / travelDp).coerceIn(0.65f, 0.92f)
                     }
-                    val labelOnFill = animatedFraction >= (12.dp / travelDp).coerceIn(0.08f, 0.45f)
-
                     Text(
                         text = "${pct}%",
                         fontSize = 11.sp,
@@ -461,24 +489,6 @@ fun BrightnessComplicationSliderTile(
                             .align(Alignment.TopCenter)
                             .padding(top = 10.dp, start = 4.dp, end = 4.dp)
                     )
-
-                    if (displayInsideLabel && innerHDp >= oneToOneDp + 34.dp) {
-                        Text(
-                            text = label,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (labelOnFill) onFillContentColor else onTrackContentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            ),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadDp + oneToOneDp + 6.dp, start = 6.dp, end = 6.dp)
-                        )
-                    }
 
                     // Icon centered inside the 1:1 bottom pill box
                     Box(
@@ -502,8 +512,6 @@ fun BrightnessComplicationSliderTile(
                     } else {
                         animatedFraction >= ((travelDp - 24.dp) / travelDp).coerceIn(0.70f, 0.92f)
                     }
-                    val labelOnFill = animatedFraction >= (18.dp / travelDp).coerceIn(0.14f, 0.48f)
-
                     // Icon centered inside the 1:1 start pill box
                     Box(
                         modifier = Modifier
@@ -525,24 +533,8 @@ fun BrightnessComplicationSliderTile(
                             .fillMaxSize()
                             .padding(start = innerPadDp + oneToOneDp + 8.dp, end = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = if (displayInsideLabel) Arrangement.SpaceBetween else Arrangement.End
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        if (displayInsideLabel) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (labelOnFill) onFillContentColor else onTrackContentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 6.dp),
-                                style = TextStyle(
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                )
-                            )
-                        }
                         Text(
                             text = "${pct}%",
                             fontSize = 12.sp,
@@ -559,13 +551,12 @@ fun BrightnessComplicationSliderTile(
                 } else {
                     resolvedAccent.copy(alpha = 0.22f)
                 }
-                val displayInsideLabel = showLabelInside && label.isNotBlank()
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val gapPx = 5.dp.toPx()
                     if (isVertical) {
                         val centerX = size.width / 2f
                         val startY = 14.dp.toPx()
-                        val bottomInset = if (displayInsideLabel) 46.dp.toPx() else 34.dp.toPx()
+                        val bottomInset = 34.dp.toPx()
                         val endY = (size.height - bottomInset).coerceAtLeast(startY + 24f)
                         val trackH = (endY - startY).coerceAtLeast(12f)
                         val trackW = (size.width * 0.24f).coerceIn(10.dp.toPx(), 16.dp.toPx())
@@ -604,8 +595,8 @@ fun BrightnessComplicationSliderTile(
                         val startX = 40.dp.toPx()
                         val endX = (size.width - 14.dp.toPx()).coerceAtLeast(startX + 24f)
                         val trackW = (endX - startX).coerceAtLeast(12f)
-                        val trackH = (size.height * (if (displayInsideLabel) 0.24f else 0.28f)).coerceIn(9.dp.toPx(), 15.dp.toPx())
-                        val centerY = if (displayInsideLabel) size.height * 0.65f else size.height / 2f
+                        val trackH = (size.height * 0.28f).coerceIn(9.dp.toPx(), 15.dp.toPx())
+                        val centerY = size.height / 2f
                         val thumbX = startX + trackW * animatedFraction
                         val thumbBarW = 4.dp.toPx()
                         val thumbBarH = (trackH * 1.45f).coerceAtLeast(15.dp.toPx())
@@ -645,79 +636,21 @@ fun BrightnessComplicationSliderTile(
                         )
                     }
                 }
-                if (displayInsideLabel && !isVertical) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, start = 40.dp, end = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onTrackContentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
-                        )
-                        Text(
-                            text = "${pct}%",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = sliderPrimaryFg,
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
-                        )
-                    }
-                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
                             horizontal = if (isVertical) 4.dp else 12.dp,
-                            vertical = if (displayInsideLabel && isVertical) 7.dp else 10.dp
+                            vertical = 10.dp
                         ),
                     contentAlignment = if (isVertical) Alignment.BottomCenter else Alignment.CenterStart
                 ) {
-                    if (isVertical && displayInsideLabel) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = brightnessIcon,
-                                contentDescription = "$sliderKindName $pct percent",
-                                tint = sliderPrimaryFg,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = label,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = onTrackContentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                style = TextStyle(
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                )
-                            )
-                        }
-                    } else {
-                        Icon(
-                            imageVector = brightnessIcon,
-                            contentDescription = "$sliderKindName $pct percent",
-                            tint = sliderPrimaryFg,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = brightnessIcon,
+                        contentDescription = "$sliderKindName $pct percent",
+                        tint = sliderPrimaryFg,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
             }
 
@@ -727,7 +660,6 @@ fun BrightnessComplicationSliderTile(
                 } else {
                     resolvedAccent.copy(alpha = 0.24f)
                 }
-                val displayInsideLabel = showLabelInside && label.isNotBlank()
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val strokePx = 4.dp.toPx()
                     val waveAmp = 3.5.dp.toPx()
@@ -739,7 +671,7 @@ fun BrightnessComplicationSliderTile(
                     if (isVertical) {
                         val centerX = size.width / 2f
                         val startY = 14.dp.toPx()
-                        val bottomInset = if (displayInsideLabel) 46.dp.toPx() else 34.dp.toPx()
+                        val bottomInset = 34.dp.toPx()
                         val endY = (size.height - bottomInset).coerceAtLeast(startY + 24f)
                         val trackH = (endY - startY).coerceAtLeast(12f)
                         val thumbY = endY - trackH * animatedFraction
@@ -776,7 +708,7 @@ fun BrightnessComplicationSliderTile(
                         val startX = 40.dp.toPx()
                         val endX = (size.width - 14.dp.toPx()).coerceAtLeast(startX + 24f)
                         val trackW = (endX - startX).coerceAtLeast(12f)
-                        val centerY = if (displayInsideLabel) size.height * 0.65f else size.height / 2f
+                        val centerY = size.height / 2f
                         val thumbX = startX + trackW * animatedFraction
 
                         drawLine(
@@ -809,91 +741,32 @@ fun BrightnessComplicationSliderTile(
                         )
                     }
                 }
-                if (displayInsideLabel && !isVertical) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, start = 40.dp, end = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onTrackContentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
-                        )
-                        Text(
-                            text = "${pct}%",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = sliderPrimaryFg,
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
-                        )
-                    }
-                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
                             horizontal = if (isVertical) 4.dp else 12.dp,
-                            vertical = if (displayInsideLabel && isVertical) 7.dp else 10.dp
+                            vertical = 10.dp
                         ),
                     contentAlignment = if (isVertical) Alignment.BottomCenter else Alignment.CenterStart
                 ) {
-                    if (isVertical && displayInsideLabel) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = brightnessIcon,
-                                contentDescription = "$sliderKindName $pct percent",
-                                tint = sliderPrimaryFg,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = label,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = onTrackContentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                style = TextStyle(
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                )
-                            )
-                        }
-                    } else {
-                        Icon(
-                            imageVector = brightnessIcon,
-                            contentDescription = "$sliderKindName $pct percent",
-                            tint = sliderPrimaryFg,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = brightnessIcon,
+                        contentDescription = "$sliderKindName $pct percent",
+                        tint = sliderPrimaryFg,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
             }
 
             BrightnessTileSliderStyle.MINIMAL -> {
                 val trackTint = onTrackContentColor.copy(alpha = if (isSolidGradient) 0.28f else 0.22f)
-                val displayInsideLabel = showLabelInside && label.isNotBlank()
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val strokePx = 3.dp.toPx()
                     if (isVertical) {
                         val centerX = size.width / 2f
                         val startY = 26.dp.toPx()
-                        val bottomInset = if (displayInsideLabel) 46.dp.toPx() else 34.dp.toPx()
+                        val bottomInset = 34.dp.toPx()
                         val endY = (size.height - bottomInset).coerceAtLeast(startY + 20f)
                         val trackH = (endY - startY).coerceAtLeast(10f)
                         val thumbY = endY - trackH * animatedFraction
@@ -926,7 +799,7 @@ fun BrightnessComplicationSliderTile(
                         val startX = 40.dp.toPx()
                         val endX = (size.width - 42.dp.toPx()).coerceAtLeast(startX + 20f)
                         val trackW = (endX - startX).coerceAtLeast(10f)
-                        val centerY = if (displayInsideLabel) size.height * 0.64f else size.height / 2f
+                        val centerY = size.height / 2f
                         val thumbX = startX + trackW * animatedFraction
 
                         drawLine(
@@ -969,49 +842,14 @@ fun BrightnessComplicationSliderTile(
                             fontWeight = FontWeight.SemiBold,
                             color = onTrackContentColor
                         )
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = brightnessIcon,
-                                contentDescription = "$sliderKindName $pct percent",
-                                tint = sliderPrimaryFg,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            if (displayInsideLabel) {
-                                Text(
-                                    text = label,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = onTrackContentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    style = TextStyle(
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                    )
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    if (displayInsideLabel) {
-                        Text(
-                            text = label,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onTrackContentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            ),
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 6.dp, start = 14.dp, end = 14.dp)
+                        Icon(
+                            imageVector = brightnessIcon,
+                            contentDescription = "$sliderKindName $pct percent",
+                            tint = sliderPrimaryFg,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
+                } else {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1030,6 +868,377 @@ fun BrightnessComplicationSliderTile(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = onTrackContentColor
+                        )
+                    }
+                }
+            }
+
+            BrightnessTileSliderStyle.SPLIT_CAPSULE -> {
+                val crossDp = minOf(wDp, hDp)
+                val handleThicknessDp = if (hasOutsideLabel) 4.5.dp else 4.dp
+                val splitGapDp = if (hasOutsideLabel) 4.5.dp else 4.dp
+                val edgePadDp = 2.dp
+                val handleOverhangDp = if (hasOutsideLabel) {
+                    (crossDp * 0.065f).coerceIn(2.5.dp, 4.5.dp)
+                } else {
+                    (crossDp * 0.06f).coerceIn(2.5.dp, 4.dp)
+                }
+                val handleEdgeInsetDp = when {
+                    hasOutsideLabel -> 0.dp
+                    suppressOuterContainerGradient -> (crossDp * 0.06f).coerceIn(2.dp, 5.dp)
+                    else -> (crossDp * 0.12f).coerceIn(5.dp, 10.dp)
+                }
+                val bodyCrossInsetDp = handleEdgeInsetDp + handleOverhangDp
+                val bodyCrossDp = (crossDp - bodyCrossInsetDp * 2).coerceAtLeast(24.dp)
+
+                val splitInactiveBg = remember(
+                    preset,
+                    isEffectiveOutline,
+                    isSolidGradient,
+                    suppressOuterContainerGradient,
+                    inactiveTrackColor,
+                    resolvedAccent,
+                    onGradientFg,
+                    isDark
+                ) {
+                    when {
+                        isEffectiveOutline -> Color.Transparent
+                        suppressOuterContainerGradient && isSolidGradient -> onGradientFg.copy(alpha = 0.22f)
+                        preset == LargeTileStylePreset.TONAL -> resolvedAccent.copy(alpha = if (isDark) 0.22f else 0.14f)
+                        preset == LargeTileStylePreset.GLASS -> resolvedAccent.copy(alpha = 0.18f)
+                        preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFF18181B) else Color(0xFFF4F4F5)
+                        else -> inactiveTrackColor
+                    }
+                }
+                val splitActiveSolidColor = if (suppressOuterContainerGradient && isSolidGradient) {
+                    onGradientFg
+                } else {
+                    resolvedAccent
+                }
+                val splitOnActiveColor = when {
+                    isEffectiveOutline -> resolvedAccent
+                    suppressOuterContainerGradient && isSolidGradient -> onGradientBtnContent
+                    isSolidGradient -> onGradientFg
+                    splitActiveSolidColor.luminance() > 0.52f -> Color(0xFF111827)
+                    else -> Color.White
+                }
+                val splitOnInactiveColor = when {
+                    isEffectiveOutline -> if (isDark) Color.White else Color(0xFF1F2937)
+                    suppressOuterContainerGradient && isSolidGradient -> onGradientFg
+                    splitInactiveBg.alpha >= 0.5f ->
+                        if (splitInactiveBg.luminance() > 0.52f) Color(0xFF181C24) else Color.White
+                    else -> if (isDark) Color.White else Color(0xFF1F2937)
+                }
+                val splitIcon = when (sliderKind) {
+                    ComplicationSliderKind.VOLUME -> if (pct == 0) Icons.Default.VolumeOff else Icons.Default.MusicNote
+                    ComplicationSliderKind.BRIGHTNESS -> Icons.Default.Brightness6
+                }
+                val splitIconSizeDp = if (hasOutsideLabel) {
+                    (crossDp * 0.34f).coerceIn(18.dp, 26.dp)
+                } else {
+                    (bodyCrossDp * 0.44f).coerceIn(17.dp, 23.dp)
+                }
+
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val handleInsetPx = handleEdgeInsetDp.toPx()
+                    val bodyInsetPx = bodyCrossInsetDp.toPx()
+                    val handlePx = handleThicknessDp.toPx()
+                    val gapPx = splitGapDp.toPx()
+                    val edgePadPx = edgePadDp.toPx()
+                    val innerCornerPx = (if (hasOutsideLabel) 4.5.dp else 4.dp).toPx()
+                    val strokePx = outlineWidth.toPx()
+                    val inactiveStrokeColor = outlineColor ?: onTrackContentColor.copy(alpha = 0.42f)
+
+                    if (isVertical) {
+                        val bodyLeft = bodyInsetPx
+                        val bodyRight = (size.width - bodyInsetPx).coerceAtLeast(bodyLeft + 1f)
+                        val bodyW = (bodyRight - bodyLeft).coerceAtLeast(1f)
+                        val handleLeft = handleInsetPx
+                        val handleW = (size.width - handleInsetPx * 2f).coerceAtLeast(bodyW)
+                        val targetOuterR = effectiveCorner.dp.toPx().coerceAtMost(bodyW * 0.48f)
+
+                        val minCenterY = handlePx * 0.5f + edgePadPx
+                        val maxCenterY = (size.height - handlePx * 0.5f - edgePadPx).coerceAtLeast(minCenterY)
+                        val handleCenterY = maxCenterY - (maxCenterY - minCenterY) * animatedFraction
+
+                        val inactiveBottom = (handleCenterY - handlePx * 0.5f - gapPx).coerceAtLeast(0f)
+                        val activeTop = (handleCenterY + handlePx * 0.5f + gapPx).coerceAtMost(size.height)
+                        val activeH = (size.height - activeTop).coerceAtLeast(0f)
+
+                        // Top inactive segment
+                        if (inactiveBottom >= 2.dp.toPx()) {
+                            val clampedInner = innerCornerPx.coerceAtMost(inactiveBottom * 0.35f)
+                            val clampedOuter = targetOuterR.coerceAtMost((inactiveBottom - clampedInner).coerceAtLeast(0f))
+                            val topPath = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        left = bodyLeft,
+                                        top = 0f,
+                                        right = bodyRight,
+                                        bottom = inactiveBottom,
+                                        topLeftCornerRadius = CornerRadius(clampedOuter, clampedOuter),
+                                        topRightCornerRadius = CornerRadius(clampedOuter, clampedOuter),
+                                        bottomRightCornerRadius = CornerRadius(clampedInner, clampedInner),
+                                        bottomLeftCornerRadius = CornerRadius(clampedInner, clampedInner)
+                                    )
+                                )
+                            }
+                            if (!isEffectiveOutline) {
+                                drawPath(path = topPath, color = splitInactiveBg)
+                                if (preset == LargeTileStylePreset.GLASS || preset == LargeTileStylePreset.TONAL) {
+                                    drawPath(path = topPath, color = inactiveStrokeColor, style = Stroke(width = 1.dp.toPx()))
+                                }
+                            } else if (outlineBrush != null) {
+                                drawPath(path = topPath, brush = outlineBrush, style = Stroke(width = strokePx))
+                            } else {
+                                drawPath(path = topPath, color = inactiveStrokeColor, style = Stroke(width = strokePx))
+                            }
+                        }
+
+                        // Bottom active segment
+                        if (activeH >= 2.dp.toPx()) {
+                            val clampedInner = innerCornerPx.coerceAtMost(activeH * 0.35f)
+                            val clampedOuter = targetOuterR.coerceAtMost((activeH - clampedInner).coerceAtLeast(0f))
+                            val bottomPath = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        left = bodyLeft,
+                                        top = activeTop,
+                                        right = bodyRight,
+                                        bottom = size.height,
+                                        topLeftCornerRadius = CornerRadius(clampedInner, clampedInner),
+                                        topRightCornerRadius = CornerRadius(clampedInner, clampedInner),
+                                        bottomRightCornerRadius = CornerRadius(clampedOuter, clampedOuter),
+                                        bottomLeftCornerRadius = CornerRadius(clampedOuter, clampedOuter)
+                                    )
+                                )
+                            }
+                            val activeGradBrush = if (!suppressOuterContainerGradient && useAnyGradient) {
+                                Brush.verticalGradient(listOf(secondaryAccent, resolvedAccent))
+                            } else null
+                            if (!isEffectiveOutline) {
+                                if (activeGradBrush != null) {
+                                    drawPath(path = bottomPath, brush = activeGradBrush)
+                                } else {
+                                    drawPath(path = bottomPath, color = splitActiveSolidColor)
+                                }
+                            } else if (outlineBrush != null) {
+                                drawPath(path = bottomPath, brush = outlineBrush, style = Stroke(width = strokePx))
+                            } else {
+                                drawPath(path = bottomPath, color = splitActiveSolidColor, style = Stroke(width = strokePx))
+                            }
+                        }
+
+                        // Protruding horizontal handle bar extending slightly past capsule edges
+                        val handleTop = (handleCenterY - handlePx * 0.5f).coerceIn(0f, (size.height - handlePx).coerceAtLeast(0f))
+                        val handleGradBrush = if (!suppressOuterContainerGradient && useAnyGradient) {
+                            Brush.horizontalGradient(listOf(resolvedAccent, secondaryAccent))
+                        } else null
+                        if (handleGradBrush != null) {
+                            drawRoundRect(
+                                brush = handleGradBrush,
+                                topLeft = Offset(handleLeft, handleTop),
+                                size = Size(handleW, handlePx),
+                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                            )
+                        } else {
+                            drawRoundRect(
+                                color = splitActiveSolidColor,
+                                topLeft = Offset(handleLeft, handleTop),
+                                size = Size(handleW, handlePx),
+                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                            )
+                        }
+                    } else {
+                        val bodyTop = bodyInsetPx
+                        val bodyBottom = (size.height - bodyInsetPx).coerceAtLeast(bodyTop + 1f)
+                        val bodyH = (bodyBottom - bodyTop).coerceAtLeast(1f)
+                        val handleTop = handleInsetPx
+                        val handleH = (size.height - handleInsetPx * 2f).coerceAtLeast(bodyH)
+                        val targetOuterR = effectiveCorner.dp.toPx().coerceAtMost(bodyH * 0.48f)
+
+                        val minCenterX = handlePx * 0.5f + edgePadPx
+                        val maxCenterX = (size.width - handlePx * 0.5f - edgePadPx).coerceAtLeast(minCenterX)
+                        val handleCenterX = minCenterX + (maxCenterX - minCenterX) * animatedFraction
+
+                        val activeRight = (handleCenterX - handlePx * 0.5f - gapPx).coerceAtLeast(0f)
+                        val inactiveLeft = (handleCenterX + handlePx * 0.5f + gapPx).coerceAtMost(size.width)
+                        val inactiveW = (size.width - inactiveLeft).coerceAtLeast(0f)
+
+                        // Left active segment
+                        if (activeRight >= 2.dp.toPx()) {
+                            val clampedInner = innerCornerPx.coerceAtMost(activeRight * 0.35f)
+                            val clampedOuter = targetOuterR.coerceAtMost((activeRight - clampedInner).coerceAtLeast(0f))
+                            val leftPath = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        left = 0f,
+                                        top = bodyTop,
+                                        right = activeRight,
+                                        bottom = bodyBottom,
+                                        topLeftCornerRadius = CornerRadius(clampedOuter, clampedOuter),
+                                        topRightCornerRadius = CornerRadius(clampedInner, clampedInner),
+                                        bottomRightCornerRadius = CornerRadius(clampedInner, clampedInner),
+                                        bottomLeftCornerRadius = CornerRadius(clampedOuter, clampedOuter)
+                                    )
+                                )
+                            }
+                            val activeGradBrush = if (!suppressOuterContainerGradient && useAnyGradient) {
+                                Brush.horizontalGradient(listOf(resolvedAccent, secondaryAccent))
+                            } else null
+                            if (!isEffectiveOutline) {
+                                if (activeGradBrush != null) {
+                                    drawPath(path = leftPath, brush = activeGradBrush)
+                                } else {
+                                    drawPath(path = leftPath, color = splitActiveSolidColor)
+                                }
+                            } else if (outlineBrush != null) {
+                                drawPath(path = leftPath, brush = outlineBrush, style = Stroke(width = strokePx))
+                            } else {
+                                drawPath(path = leftPath, color = splitActiveSolidColor, style = Stroke(width = strokePx))
+                            }
+                        }
+
+                        // Right inactive segment
+                        if (inactiveW >= 2.dp.toPx()) {
+                            val clampedInner = innerCornerPx.coerceAtMost(inactiveW * 0.35f)
+                            val clampedOuter = targetOuterR.coerceAtMost((inactiveW - clampedInner).coerceAtLeast(0f))
+                            val rightPath = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        left = inactiveLeft,
+                                        top = bodyTop,
+                                        right = size.width,
+                                        bottom = bodyBottom,
+                                        topLeftCornerRadius = CornerRadius(clampedInner, clampedInner),
+                                        topRightCornerRadius = CornerRadius(clampedOuter, clampedOuter),
+                                        bottomRightCornerRadius = CornerRadius(clampedOuter, clampedOuter),
+                                        bottomLeftCornerRadius = CornerRadius(clampedInner, clampedInner)
+                                    )
+                                )
+                            }
+                            if (!isEffectiveOutline) {
+                                drawPath(path = rightPath, color = splitInactiveBg)
+                                if (preset == LargeTileStylePreset.GLASS || preset == LargeTileStylePreset.TONAL) {
+                                    drawPath(path = rightPath, color = inactiveStrokeColor, style = Stroke(width = 1.dp.toPx()))
+                                }
+                            } else if (outlineBrush != null) {
+                                drawPath(path = rightPath, brush = outlineBrush, style = Stroke(width = strokePx))
+                            } else {
+                                drawPath(path = rightPath, color = inactiveStrokeColor, style = Stroke(width = strokePx))
+                            }
+                        }
+
+                        // Protruding vertical handle bar extending slightly past capsule edges
+                        val handleLeft = (handleCenterX - handlePx * 0.5f).coerceIn(0f, (size.width - handlePx).coerceAtLeast(0f))
+                        val handleGradBrush = if (!suppressOuterContainerGradient && useAnyGradient) {
+                            Brush.verticalGradient(listOf(secondaryAccent, resolvedAccent))
+                        } else null
+                        if (handleGradBrush != null) {
+                            drawRoundRect(
+                                brush = handleGradBrush,
+                                topLeft = Offset(handleLeft, handleTop),
+                                size = Size(handlePx, handleH),
+                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                            )
+                        } else {
+                            drawRoundRect(
+                                color = splitActiveSolidColor,
+                                topLeft = Offset(handleLeft, handleTop),
+                                size = Size(handlePx, handleH),
+                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                            )
+                        }
+                    }
+                }
+
+                // Position icon right alongside the drag handle inside the active segment,
+                // flipping across the handle to the inactive segment only when space gets tight.
+                val handleIconMarginDp = if (hasOutsideLabel) 10.dp else 9.dp
+                val minIconFitDp = splitIconSizeDp + handleIconMarginDp * 2
+
+                if (isVertical) {
+                    val minCenterYDp = handleThicknessDp * 0.5f + edgePadDp
+                    val maxCenterYDp = (hDp - handleThicknessDp * 0.5f - edgePadDp).coerceAtLeast(minCenterYDp)
+                    val handleCenterYDp = maxCenterYDp - (maxCenterYDp - minCenterYDp) * animatedFraction
+                    val inactiveHDp = (handleCenterYDp - handleThicknessDp * 0.5f - splitGapDp).coerceAtLeast(0.dp)
+                    val activeTopDp = (handleCenterYDp + handleThicknessDp * 0.5f + splitGapDp).coerceAtMost(hDp)
+                    val activeHDp = (hDp - activeTopDp).coerceAtLeast(0.dp)
+                    val iconInActive = when {
+                        activeHDp >= minIconFitDp -> true
+                        inactiveHDp >= minIconFitDp -> false
+                        else -> activeHDp >= inactiveHDp
+                    }
+                    val hostSegmentHDp = if (iconInActive) activeHDp else inactiveHDp
+                    val edgePadAlongHandleDp = handleIconMarginDp.coerceAtMost(
+                        ((hostSegmentHDp - splitIconSizeDp) * 0.5f).coerceAtLeast(2.dp)
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (iconInActive) splitOnActiveColor else splitOnInactiveColor,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "splitCapsuleIconTintV"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .align(if (iconInActive) Alignment.BottomCenter else Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(hostSegmentHDp)
+                            .padding(
+                                start = bodyCrossInsetDp + 2.dp,
+                                end = bodyCrossInsetDp + 2.dp,
+                                top = if (iconInActive) edgePadAlongHandleDp else 2.dp,
+                                bottom = if (iconInActive) 2.dp else edgePadAlongHandleDp
+                            ),
+                        contentAlignment = if (iconInActive) Alignment.TopCenter else Alignment.BottomCenter
+                    ) {
+                        Icon(
+                            imageVector = splitIcon,
+                            contentDescription = "$sliderKindName $pct percent",
+                            tint = iconTint,
+                            modifier = Modifier.size(splitIconSizeDp)
+                        )
+                    }
+                } else {
+                    val minCenterXDp = handleThicknessDp * 0.5f + edgePadDp
+                    val maxCenterXDp = (wDp - handleThicknessDp * 0.5f - edgePadDp).coerceAtLeast(minCenterXDp)
+                    val handleCenterXDp = minCenterXDp + (maxCenterXDp - minCenterXDp) * animatedFraction
+                    val activeWDp = (handleCenterXDp - handleThicknessDp * 0.5f - splitGapDp).coerceAtLeast(0.dp)
+                    val inactiveLeftDp = (handleCenterXDp + handleThicknessDp * 0.5f + splitGapDp).coerceAtMost(wDp)
+                    val inactiveWDp = (wDp - inactiveLeftDp).coerceAtLeast(0.dp)
+                    val iconInActive = when {
+                        activeWDp >= minIconFitDp -> true
+                        inactiveWDp >= minIconFitDp -> false
+                        else -> activeWDp >= inactiveWDp
+                    }
+                    val hostSegmentWDp = if (iconInActive) activeWDp else inactiveWDp
+                    val edgePadAlongHandleDp = handleIconMarginDp.coerceAtMost(
+                        ((hostSegmentWDp - splitIconSizeDp) * 0.5f).coerceAtLeast(2.dp)
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (iconInActive) splitOnActiveColor else splitOnInactiveColor,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "splitCapsuleIconTintH"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .align(if (iconInActive) Alignment.CenterStart else Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .width(hostSegmentWDp)
+                            .padding(
+                                top = bodyCrossInsetDp + 2.dp,
+                                bottom = bodyCrossInsetDp + 2.dp,
+                                start = if (iconInActive) 4.dp else edgePadAlongHandleDp,
+                                end = if (iconInActive) edgePadAlongHandleDp else 4.dp
+                            ),
+                        contentAlignment = if (iconInActive) Alignment.CenterEnd else Alignment.CenterStart
+                    ) {
+                        Icon(
+                            imageVector = splitIcon,
+                            contentDescription = "$sliderKindName $pct percent",
+                            tint = iconTint,
+                            modifier = Modifier.size(splitIconSizeDp)
                         )
                     }
                 }
@@ -1132,7 +1341,8 @@ fun BrightnessComplicationSliderCell(
             isInteractive = isInteractive,
             largeTileStyle = largeTileStyle,
             label = effectiveLabel,
-            showLabelInside = !showOutsideLabel,
+            showLabelInside = false,
+            hasOutsideLabel = showOutsideLabel,
             sliderKind = sliderKind,
             onBrightnessChange = onBrightnessChange,
             modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)

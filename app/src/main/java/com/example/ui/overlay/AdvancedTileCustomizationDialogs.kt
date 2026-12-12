@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -138,6 +137,7 @@ fun UnifiedTileCustomizePopup(
     globalReplaceXmlWithRounded: Boolean,
     globalActiveCornerDp: Float,
     globalInactiveCornerDp: Float,
+    hasCustomRowHeight: Boolean = false,
     onSelectShape: (String?) -> Unit,
     onLargeStyleChange: (LargeTileCustomStyle?) -> Unit,
     onCornerStyleChange: (TileCornerStyle?) -> Unit,
@@ -183,7 +183,7 @@ fun UnifiedTileCustomizePopup(
     val effectiveLabelOffsetPaddingDp = (currentInsideStyle?.labelOffsetPaddingDp ?: globalInsideLabelOffsetPaddingDp)
         .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
 
-    val isSquareAspect = isTileShapeCustomAllowed(colSpan, rowSpan)
+    val isSquareAspect = isTileXmlShapeAllowed(colSpan, rowSpan, hasCustomRowHeight)
     val isLargeTile = colSpan > 1 || rowSpan > 1
     val isBrightnessSlider = isBrightnessSliderTile(tile.id, colSpan, rowSpan)
     val isBrightness2x2 = isBrightness2x2Tile(tile.id, colSpan, rowSpan)
@@ -400,7 +400,7 @@ fun UnifiedTileCustomizePopup(
                                         isInteractive = true,
                                         largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                                         label = previewLabel,
-                                        showLabelInside = previewHideOutside,
+                                        showLabelInside = false,
                                         onBrightnessChange = { previewSliderValue = it },
                                         modifier = Modifier.size(156.dp)
                                     )
@@ -416,7 +416,7 @@ fun UnifiedTileCustomizePopup(
                                         isInteractive = true,
                                         largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                                         label = previewLabel,
-                                        showLabelInside = previewHideOutside,
+                                        showLabelInside = false,
                                         onVolumeChange = { nextFrac ->
                                             previewSliderValue = (nextFrac * 1000f).roundToInt().coerceIn(0, 1000)
                                         },
@@ -438,7 +438,8 @@ fun UnifiedTileCustomizePopup(
                                         isInteractive = true,
                                         largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                                         label = previewLabel,
-                                        showLabelInside = previewHideOutside,
+                                        showLabelInside = false,
+                                        hasOutsideLabel = !previewHideOutside,
                                         sliderKind = if (isVolumeSlider) ComplicationSliderKind.VOLUME else ComplicationSliderKind.BRIGHTNESS,
                                         onBrightnessChange = { previewSliderValue = it },
                                         modifier = Modifier.size(width = previewWidth, height = previewHeight)
@@ -712,14 +713,24 @@ fun UnifiedTileCustomizePopup(
                             }
                         }
                     } else if (isAppWidget) {
+                        val globalPreviewWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+                        val effectivePreviewWidgetPaddingDp = (
+                            resolvedLargeStyle.contentPaddingDp ?: globalPreviewWidgetPaddingDp
+                        ).coerceIn(
+                            PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                            PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                        )
+                        val previewExpandPadDp = (-effectivePreviewWidgetPaddingDp).coerceAtLeast(0f).dp
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(ExpressiveTheme.colors.nestedElementSurface)
+                                .background(
+                                    color = ExpressiveTheme.colors.nestedElementSurface,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
                                 .padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp + previewExpandPadDp)
                         ) {
                             val previewHideOutside = effectiveHideLabels || effectiveLabelsInside
                             val previewW = when (colSpan) {
@@ -733,18 +744,23 @@ fun UnifiedTileCustomizePopup(
                                 2 -> 148.dp
                                 else -> 184.dp
                             }
-                            AppWidgetTileCell(
-                                tile = tile,
-                                cornerDp = effectiveActiveCornerDp,
-                                accentColor = scheme.primary,
-                                inactiveTrackColor = if (isDark) Color(0xFF2C2F36) else Color(0xFFE5E7EB),
-                                isInteractive = false,
-                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                tileWidth = previewW,
-                                tileHeight = previewH + if (previewHideOutside) 0.dp else 36.dp,
-                                shapeWidth = previewW,
-                                shapeHeight = previewH
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(top = previewExpandPadDp)
+                            ) {
+                                AppWidgetTileCell(
+                                    tile = tile,
+                                    cornerDp = effectiveActiveCornerDp,
+                                    accentColor = scheme.primary,
+                                    inactiveTrackColor = if (isDark) Color(0xFF2C2F36) else Color(0xFFE5E7EB),
+                                    isInteractive = false,
+                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    tileWidth = previewW,
+                                    tileHeight = previewH + if (previewHideOutside) 0.dp else 36.dp,
+                                    shapeWidth = previewW,
+                                    shapeHeight = previewH
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1100,7 +1116,13 @@ fun UnifiedTileCustomizePopup(
                             }
                             if (isAppWidget) {
                                 val globalRemoveBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+                                val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
                                 val isRemoved = resolvedLargeStyle.removeBackground ?: globalRemoveBg
+                                val effectiveWidgetPaddingDp = (resolvedLargeStyle.contentPaddingDp ?: globalWidgetPaddingDp)
+                                    .coerceIn(
+                                        PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                                        PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                                    )
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = ExpressiveTheme.colors.nestedElementSurface,
@@ -1139,6 +1161,72 @@ fun UnifiedTileCustomizePopup(
                                             modifier = Modifier.testTag("app_widget_remove_background_switch")
                                         )
                                     }
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(ExpressiveTheme.colors.nestedElementSurface)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = "Around Padding",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Negative expands widget bigger; positive adds space around it",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            text = "${effectiveWidgetPaddingDp.roundToInt()} dp",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Slider(
+                                        value = effectiveWidgetPaddingDp,
+                                        onValueChange = { nextVal ->
+                                            val snapped = nextVal.roundToInt().toFloat().coerceIn(
+                                                PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                                                PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                                            )
+                                            val nextOverride = if (
+                                                snapped == PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP &&
+                                                kotlin.math.abs(globalWidgetPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) < 0.05f
+                                            ) {
+                                                null
+                                            } else {
+                                                snapped
+                                            }
+                                            val updated = resolvedLargeStyle.copy(contentPaddingDp = nextOverride)
+                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                        },
+                                        valueRange = PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP..PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("app_widget_content_padding_slider")
+                                    )
                                 }
                             }
                             LargeTileAppearanceSection(
@@ -1518,58 +1606,100 @@ fun TileAccentColorPickerDialog(
     onDismiss: () -> Unit
 ) {
     var currentColor by remember(initialColor) { mutableIntStateOf(initialColor) }
-    AlertDialog(
+    Popup(
+        alignment = Alignment.Center,
         onDismissRequest = onDismiss,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+        properties = PopupProperties(focusable = true)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.56f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
                 )
-                Text(
-                    text = "Tile Accent Tint",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = ExpressiveTheme.colors.cardSurface,
+                tonalElevation = 6.dp,
+                shadowElevation = 18.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 396.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
             ) {
-                TwoTabColorPicker(
-                    selectedColor = currentColor,
-                    onColorSelected = { currentColor = it },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onColorPicked(currentColor)
-                    onDismiss()
-                },
-                modifier = Modifier.testTag("tile_accent_picker_confirm_btn")
-            ) {
-                Text("Apply")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("tile_accent_picker_cancel_btn")
-            ) {
-                Text("Cancel")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Tile Accent Tint",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    TwoTabColorPicker(
+                        selectedColor = currentColor,
+                        onColorSelected = { currentColor = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("tile_accent_picker_cancel_btn")
+                        ) {
+                            Text("Cancel")
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                onColorPicked(currentColor)
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ExpressiveTheme.colors.buttonPrimary
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("tile_accent_picker_confirm_btn")
+                        ) {
+                            Text("Apply")
+                        }
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 @Composable
@@ -1583,18 +1713,6 @@ internal fun LargeTileAppearanceSection(
     val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
     fun isSecExp(key: String): Boolean = expandedSections.getOrDefault(key, true)
     fun toggleSec(key: String) { expandedSections[key] = !isSecExp(key) }
-
-    if (showCustomColorPicker) {
-        val currentAccent = resolved.customAccentArgb ?: MaterialTheme.colorScheme.primary.toArgb()
-        TileAccentColorPickerDialog(
-            initialColor = currentAccent,
-            onColorPicked = { pickedArgb ->
-                val updated = resolved.copy(customAccentArgb = pickedArgb)
-                onStyleChange(updated.takeIf { !it.isDefault })
-            },
-            onDismiss = { showCustomColorPicker = false }
-        )
-    }
 
     val swatchOptions = remember {
         listOf(
@@ -1849,7 +1967,7 @@ internal fun LargeTileAppearanceSection(
                                 else Color.Transparent
                             )
                             .clickable {
-                                showCustomColorPicker = true
+                                showCustomColorPicker = !showCustomColorPicker
                             }
                             .testTag("large_tile_accent_custom_color_picker"),
                         contentAlignment = Alignment.Center
@@ -1897,6 +2015,90 @@ internal fun LargeTileAppearanceSection(
                                     tint = Color.White,
                                     modifier = Modifier.size(12.dp)
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = showCustomColorPicker) {
+                val primaryArgb = MaterialTheme.colorScheme.primary.toArgb()
+                var pendingColor by remember(showCustomColorPicker, resolved.customAccentArgb) {
+                    mutableIntStateOf(resolved.customAccentArgb ?: primaryArgb)
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = ExpressiveTheme.colors.cardSurface,
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Custom Accent Tint",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            IconButton(
+                                onClick = { showCustomColorPicker = false },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("tile_accent_picker_close_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close color picker",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        TwoTabColorPicker(
+                            selectedColor = pendingColor,
+                            onColorSelected = { pendingColor = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = { showCustomColorPicker = false },
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("tile_accent_picker_cancel_btn")
+                            ) {
+                                Text("Cancel", fontSize = 12.5.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    val updated = resolved.copy(customAccentArgb = pendingColor)
+                                    onStyleChange(updated.takeIf { !it.isDefault })
+                                    showCustomColorPicker = false
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ExpressiveTheme.colors.buttonPrimary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("tile_accent_picker_confirm_btn")
+                            ) {
+                                Text("Apply", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

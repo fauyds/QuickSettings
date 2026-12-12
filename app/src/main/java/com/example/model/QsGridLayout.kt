@@ -42,6 +42,12 @@ data class TileGridSpan(
     val isLargeTile: Boolean get() = colSpan > 1 || rowSpan > 1
 }
 
+data class TileGridPosition(
+    val pageIndex: Int = 0,
+    val col: Int = 0,
+    val row: Int = 0
+)
+
 enum class LargeTileStylePreset(val id: String, val label: String) {
     DEFAULT("default", "Default"),
     TONAL("tonal", "Tonal"),
@@ -63,13 +69,15 @@ data class LargeTileCustomStyle(
     val preset: LargeTileStylePreset = LargeTileStylePreset.DEFAULT,
     val customAccentArgb: Int? = null,
     val topRimOverride: Boolean? = null,
-    val removeBackground: Boolean? = null
+    val removeBackground: Boolean? = null,
+    val contentPaddingDp: Float? = null
 ) {
     val isDefault: Boolean
         get() = preset == LargeTileStylePreset.DEFAULT &&
             customAccentArgb == null &&
             topRimOverride == null &&
-            removeBackground == null
+            removeBackground == null &&
+            contentPaddingDp == null
 }
 
 data class TileCornerStyle(
@@ -192,7 +200,8 @@ enum class BrightnessTileSliderStyle(
     PILL("pill", "Pill", "Full-bleed rounded pill fill with live percentage"),
     WAVY("wavy", "Wavy", "Playful animated sine-wave progress track"),
     MINIMAL("minimal", "Minimal Line", "Thin precision bar with subtle glowing dot"),
-    GRADIENT_PILL("gradient_pill", "Gradient Pill", "Luminous multi-tone gradient slider bar");
+    GRADIENT_PILL("gradient_pill", "Gradient Pill", "Luminous multi-tone gradient slider bar"),
+    SPLIT_CAPSULE("split_capsule", "Split Capsule", "Split rounded bar with protruding handle and adaptive icon");
 
     companion object {
         fun fromId(id: String?): BrightnessTileSliderStyle {

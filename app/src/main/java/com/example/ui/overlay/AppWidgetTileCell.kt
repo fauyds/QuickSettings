@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,11 @@ import kotlin.math.roundToInt
  */
 private class TouchInterceptingWidgetContainer(context: Context) : FrameLayout(context) {
     var interceptTouches: Boolean = false
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+    }
 
     override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
         return interceptTouches
@@ -112,22 +118,30 @@ fun AppWidgetTileCell(
         modifier = modifier
     ) { cardW, cardH, _ ->
         val globalRemoveBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+        val globalContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
         val isRemoveBg = largeTileStyle?.removeBackground ?: globalRemoveBg
+        val widgetPaddingDp = (largeTileStyle?.contentPaddingDp ?: globalContentPaddingDp)
+            .coerceIn(
+                PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+            )
+        val isOutOfBounds = widgetPaddingDp < 0f
         val shouldDrawRim = palette.topRimEnabled && !isRemoveBg
         val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, 36f).dp)
-        val widthDpInt = cardW.value.roundToInt().coerceAtLeast(36)
-        val heightDpInt = cardH.value.roundToInt().coerceAtLeast(36)
+        val widthDpInt = (cardW.value - widgetPaddingDp * 2f).roundToInt().coerceAtLeast(24)
+        val heightDpInt = (cardH.value - widgetPaddingDp * 2f).roundToInt().coerceAtLeast(24)
 
         Box(
             modifier = Modifier
                 .size(width = cardW, height = cardH)
                 .semantics { contentDescription = "${tile.label} app widget" }
                 .then(
-                    if (shouldDrawRim) Modifier.panelTopRim(enabled = true, shape = outerShape, baseColor = palette.rimBaseColor)
-                    else Modifier
+                    if (!isOutOfBounds && shouldDrawRim) {
+                        Modifier.panelTopRim(enabled = true, shape = outerShape, baseColor = palette.rimBaseColor)
+                    } else Modifier
                 )
                 .let { m ->
-                    if (!isRemoveBg) {
+                    if (!isOutOfBounds && !isRemoveBg) {
                         when {
                             palette.containerOutlineBrush != null ->
                                 m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, outerShape)
@@ -137,20 +151,6 @@ fun AppWidgetTileCell(
                         }
                     } else m
                 }
-                .clip(outerShape)
-                .let { m ->
-                    if (isRemoveBg) {
-                        m.background(Color.Transparent)
-                    } else if (palette.containerBrush != null) {
-                        m.background(palette.containerBrush)
-                    } else {
-                        m.background(palette.containerBg)
-                    }
-                }
-                .then(
-                    if (shouldDrawRim) Modifier.panelTopRimBackground(enabled = true, baseColor = palette.rimBaseColor)
-                    else Modifier
-                )
                 .then(
                     if (isInteractive) {
                         Modifier.combinedClickable(
@@ -164,58 +164,127 @@ fun AppWidgetTileCell(
                 .testTag("app_widget_cell_${tile.id}"),
             contentAlignment = Alignment.Center
         ) {
-            if (appWidgetId != null && providerInfo != null) {
-                AndroidView(
-                    factory = { ctx ->
-                        val container = TouchInterceptingWidgetContainer(ctx).apply {
-                            interceptTouches = !isInteractive
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
+            if (!isRemoveBg) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (isOutOfBounds && shouldDrawRim) {
+                                Modifier.panelTopRim(enabled = true, shape = outerShape, baseColor = palette.rimBaseColor)
+                            } else Modifier
+                        )
+                        .let { m ->
+                            if (isOutOfBounds) {
+                                when {
+                                    palette.containerOutlineBrush != null ->
+                                        m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, outerShape)
+                                    palette.containerOutlineColor != null ->
+                                        m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineColor, outerShape)
+                                    else -> m
+                                }
+                            } else m
                         }
-                        val hostView = QsAppWidgetHostManager.createWidgetView(ctx, appWidgetId, providerInfo)
-                        if (hostView != null) {
-                            hostView.layoutParams = FrameLayout.LayoutParams(
-                                FrameLayout.LayoutParams.MATCH_PARENT,
-                                FrameLayout.LayoutParams.MATCH_PARENT
-                            )
-                            hostView.setPadding(0, 0, 0, 0)
-                            applyWidgetBounds(hostView, widthDpInt, heightDpInt)
-                            container.addView(hostView)
+                        .clip(outerShape)
+                        .let { m ->
+                            if (palette.containerBrush != null) {
+                                m.background(palette.containerBrush)
+                            } else {
+                                m.background(palette.containerBg)
+                            }
                         }
-                        container
-                    },
-                    update = { container ->
-                        container.interceptTouches = !isInteractive
-                        val existing = container.getChildAt(0) as? AppWidgetHostView
-                        if (existing != null) {
-                            applyWidgetBounds(existing, widthDpInt, heightDpInt)
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
+                        .then(
+                            if (shouldDrawRim) {
+                                Modifier.panelTopRimBackground(enabled = true, baseColor = palette.rimBaseColor)
+                            } else Modifier
+                        )
                 )
+            }
+
+            val innerBoxModifier = if (!isOutOfBounds) {
+                Modifier
+                    .matchParentSize()
+                    .clip(outerShape)
+                    .padding(widgetPaddingDp.dp)
             } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Widgets,
-                        contentDescription = null,
-                        tint = palette.primaryFill,
-                        modifier = Modifier.size(22.dp)
+                val expandEachSide = (-widgetPaddingDp).dp
+                Modifier.requiredSize(
+                    width = cardW + expandEachSide * 2,
+                    height = cardH + expandEachSide * 2
+                )
+            }
+            Box(
+                modifier = innerBoxModifier,
+                contentAlignment = Alignment.Center
+            ) {
+                if (appWidgetId != null && providerInfo != null) {
+                    AndroidView(
+                        factory = { ctx ->
+                            val container = TouchInterceptingWidgetContainer(ctx).apply {
+                                interceptTouches = !isInteractive
+                                clipChildren = !isOutOfBounds
+                                clipToPadding = !isOutOfBounds
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            }
+                            val hostView = QsAppWidgetHostManager.createWidgetView(ctx, appWidgetId, providerInfo)
+                            if (hostView != null) {
+                                hostView.layoutParams = FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                    FrameLayout.LayoutParams.MATCH_PARENT
+                                )
+                                hostView.setPadding(0, 0, 0, 0)
+                                (hostView as? ViewGroup)?.let { vg ->
+                                    vg.clipChildren = !isOutOfBounds
+                                    vg.clipToPadding = !isOutOfBounds
+                                }
+                                applyWidgetBounds(hostView, widthDpInt, heightDpInt)
+                                container.addView(hostView)
+                            }
+                            container
+                        },
+                        update = { container ->
+                            container.interceptTouches = !isInteractive
+                            container.clipChildren = !isOutOfBounds
+                            container.clipToPadding = !isOutOfBounds
+                            (container.parent as? ViewGroup)?.let { parentVg ->
+                                parentVg.clipChildren = !isOutOfBounds
+                                parentVg.clipToPadding = !isOutOfBounds
+                            }
+                            val existing = container.getChildAt(0) as? AppWidgetHostView
+                            if (existing != null) {
+                                (existing as? ViewGroup)?.let { vg ->
+                                    vg.clipChildren = !isOutOfBounds
+                                    vg.clipToPadding = !isOutOfBounds
+                                }
+                                applyWidgetBounds(existing, widthDpInt, heightDpInt)
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Text(
-                        text = tile.label.ifBlank { "Widget unavailable" },
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.titleColor,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Widgets,
+                            contentDescription = null,
+                            tint = palette.primaryFill,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = tile.label.ifBlank { "Widget unavailable" },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.titleColor,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

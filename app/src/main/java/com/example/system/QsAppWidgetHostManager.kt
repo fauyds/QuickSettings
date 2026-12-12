@@ -330,10 +330,7 @@ object QsAppWidgetHostManager {
         _boundWidgets.value = updatedMap
         savePersistedMeta(appCtx, updatedMap)
 
-        PanelPreferences.setTileCellSpan(appCtx, tileId, 1, 1)
-        PanelPreferences.setLargeTileCustomStyle(appCtx, tileId, null)
-        PanelPreferences.setTileCornerStyle(appCtx, tileId, null)
-        PanelPreferences.setTileInsideStyle(appCtx, tileId, null)
+        PanelPreferences.resetTileStylingOptions(appCtx, tileId)
 
         val currentSaved = PanelPreferences.getSavedActiveTileIds(appCtx)
         if (currentSaved != null && tileId in currentSaved) {

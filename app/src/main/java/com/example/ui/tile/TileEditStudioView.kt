@@ -65,6 +65,9 @@ class TileEditStudioView @JvmOverloads constructor(
                     onTilesUpdated?.invoke(activeList, inactiveList)
                 }
                 persistTiles(activeList, inactiveList)
+            },
+            onTileRemoved = { removedTileId ->
+                PanelPreferences.resetTileStylingOptions(context.applicationContext, removedTileId)
             }
         )
         (rvTiles.layoutManager as? GridLayoutManager)?.spanSizeLookup = adapter?.getSpanSizeLookup(currentColumns)

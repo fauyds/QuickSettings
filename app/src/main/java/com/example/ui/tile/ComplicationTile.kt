@@ -1008,7 +1008,9 @@ fun ComplicationTileView(
                         iconBgStyle = iconBgStyle,
                         baseFgColor = iconTint,
                         gradientStart = animatedAccent,
-                        gradientEnd = colorScheme.tertiary
+                        gradientEnd = colorScheme.tertiary,
+                        isDark = isDark,
+                        isActive = model.isActive
                     )
 
                     TileInsideIconAndLabelLayout(
@@ -1030,7 +1032,9 @@ fun ComplicationTileView(
                                 style = iconBgStyle,
                                 fgColor = iconTint,
                                 gradientStart = animatedAccent,
-                                gradientEnd = colorScheme.tertiary
+                                gradientEnd = colorScheme.tertiary,
+                                isDark = isDark,
+                                isActive = model.isActive
                             ),
                             contentAlignment = Alignment.Center
                         ) {

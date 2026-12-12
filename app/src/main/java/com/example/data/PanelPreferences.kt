@@ -908,12 +908,25 @@ object PanelPreferences {
     private const val KEY_ADVANCED_TILE_SPACING_DP = "advanced_tile_spacing_dp"
     private const val KEY_ADVANCED_TILE_HEIGHT_DP = "advanced_tile_height_dp"
     private const val KEY_APP_WIDGET_REMOVE_BACKGROUND = "app_widget_remove_background"
+    private const val KEY_APP_WIDGET_CONTENT_PADDING_DP = "app_widget_content_padding_dp"
+    const val DEFAULT_APP_WIDGET_CONTENT_PADDING_DP = 0.0f
+    const val MIN_APP_WIDGET_CONTENT_PADDING_DP = -24.0f
+    const val MAX_APP_WIDGET_CONTENT_PADDING_DP = 24.0f
     const val DEFAULT_ADVANCED_TILE_SPACING_DP = 9.0f
     const val MIN_ADVANCED_TILE_SPACING_DP = 0.0f
     const val MAX_ADVANCED_TILE_SPACING_DP = 24.0f
     const val AUTO_ADVANCED_TILE_HEIGHT_DP = 0.0f
     const val MIN_ADVANCED_TILE_HEIGHT_DP = 56.0f
     const val MAX_ADVANCED_TILE_HEIGHT_DP = 148.0f
+    private const val KEY_ADVANCED_ADDITIONAL_ROWS = "advanced_additional_rows"
+    private const val KEY_ADVANCED_SEPARATE_ROW_HEIGHT = "advanced_separate_row_height"
+    private const val KEY_ADVANCED_PAGE_ROW_HEIGHTS = "advanced_page_row_heights"
+    private const val KEY_ADVANCED_ALLOW_OVERLAP_EDITING = "advanced_allow_overlap_editing"
+    private const val KEY_ADVANCED_TILE_POSITIONS = "advanced_tile_positions"
+    const val DEFAULT_ADVANCED_ADDITIONAL_ROWS = 0
+    const val MIN_ADVANCED_ADDITIONAL_ROWS = 0
+    const val MAX_ADVANCED_ADDITIONAL_ROWS = 4
+    fun advancedRowHeightKey(pageIndex: Int, rowIndex: Int): String = "${pageIndex}_${rowIndex}"
     private const val KEY_BRIGHTNESS_TILE_SLIDER_STYLE = "brightness_tile_slider_style"
     private const val KEY_VOLUME_TILE_SLIDER_STYLE = "volume_tile_slider_style"
     private const val KEY_VOLUME_2X2_VARIANT = "volume_2x2_variant"
@@ -2993,11 +3006,17 @@ object PanelPreferences {
             val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
             val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
             val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
+            val contentPad = if (entry.has("cp") && !entry.isNull("cp")) {
+                entry.optDouble("cp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
+                    .toFloat()
+                    .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+            } else null
             LargeTileCustomStyle(
                 preset = preset,
                 customAccentArgb = accent,
                 topRimOverride = rim,
-                removeBackground = noBg
+                removeBackground = noBg,
+                contentPaddingDp = contentPad
             )
         } catch (_: Exception) {
             LargeTileCustomStyle()
@@ -3011,6 +3030,14 @@ object PanelPreferences {
             if (style.customAccentArgb != null) put("a", style.customAccentArgb)
             if (style.topRimOverride != null) put("r", style.topRimOverride)
             if (style.removeBackground != null) put("nb", style.removeBackground)
+            if (style.contentPaddingDp != null) {
+                put(
+                    "cp",
+                    style.contentPaddingDp
+                        .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+                        .toDouble()
+                )
+            }
         }.toString()
     }
 
@@ -3027,11 +3054,17 @@ object PanelPreferences {
                 val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
                 val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
                 val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
+                val contentPad = if (entry.has("cp") && !entry.isNull("cp")) {
+                    entry.optDouble("cp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
+                        .toFloat()
+                        .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+                } else null
                 val style = LargeTileCustomStyle(
                     preset = preset,
                     customAccentArgb = accent,
                     topRimOverride = rim,
-                    removeBackground = noBg
+                    removeBackground = noBg,
+                    contentPaddingDp = contentPad
                 )
                 if (!style.isDefault) {
                     result[tileId] = style
@@ -3052,6 +3085,14 @@ object PanelPreferences {
                     if (style.customAccentArgb != null) put("a", style.customAccentArgb)
                     if (style.topRimOverride != null) put("r", style.topRimOverride)
                     if (style.removeBackground != null) put("nb", style.removeBackground)
+                    if (style.contentPaddingDp != null) {
+                        put(
+                            "cp",
+                            style.contentPaddingDp
+                                .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+                                .toDouble()
+                        )
+                    }
                 })
             }
         }
@@ -3145,6 +3186,100 @@ object PanelPreferences {
     private val _advancedTileHeightDp = MutableStateFlow(AUTO_ADVANCED_TILE_HEIGHT_DP)
     val advancedTileHeightDp: StateFlow<Float> = _advancedTileHeightDp.asStateFlow()
 
+    private val _advancedAdditionalRows = MutableStateFlow(DEFAULT_ADVANCED_ADDITIONAL_ROWS)
+    val advancedAdditionalRows: StateFlow<Int> = _advancedAdditionalRows.asStateFlow()
+
+    private val _advancedSeparateRowHeight = MutableStateFlow(false)
+    val advancedSeparateRowHeight: StateFlow<Boolean> = _advancedSeparateRowHeight.asStateFlow()
+
+    private val _advancedPageRowHeights = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val advancedPageRowHeights: StateFlow<Map<String, Float>> = _advancedPageRowHeights.asStateFlow()
+
+    private fun parseAdvancedPageRowHeightsJson(raw: String?): Map<String, Float> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, Float>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val parts = key.split("_")
+                val pageIdx = parts.getOrNull(0)?.toIntOrNull() ?: continue
+                val rowIdx = parts.getOrNull(1)?.toIntOrNull() ?: continue
+                if (pageIdx < 0 || rowIdx < 0) continue
+                val heightDp = obj.optDouble(key, 0.0).toFloat()
+                if (heightDp > 0.5f) {
+                    result[advancedRowHeightKey(pageIdx, rowIdx)] = heightDp.coerceIn(
+                        MIN_ADVANCED_TILE_HEIGHT_DP,
+                        MAX_ADVANCED_TILE_HEIGHT_DP
+                    )
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeAdvancedPageRowHeightsJson(map: Map<String, Float>): String {
+        val obj = org.json.JSONObject()
+        map.entries.sortedBy { it.key }.forEach { (key, heightDp) ->
+            if (heightDp > 0.5f) {
+                obj.put(
+                    key,
+                    heightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP).toDouble()
+                )
+            }
+        }
+        return obj.toString()
+    }
+
+    private val _advancedAllowOverlapEditing = MutableStateFlow(false)
+    val advancedAllowOverlapEditing: StateFlow<Boolean> = _advancedAllowOverlapEditing.asStateFlow()
+
+    private val _advancedTilePositions = MutableStateFlow<Map<String, com.example.model.TileGridPosition>>(emptyMap())
+    val advancedTilePositions: StateFlow<Map<String, com.example.model.TileGridPosition>> = _advancedTilePositions.asStateFlow()
+
+    private fun parseAdvancedTilePositionsJson(raw: String?): Map<String, com.example.model.TileGridPosition> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<String, com.example.model.TileGridPosition>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val tileId = keys.next()
+                val rawPos = obj.optString(tileId, "")
+                val parts = rawPos.split(",")
+                if (parts.size == 3) {
+                    val pageIdx = parts[0].toIntOrNull() ?: continue
+                    val col = parts[1].toIntOrNull() ?: continue
+                    val row = parts[2].toIntOrNull() ?: continue
+                    if (pageIdx >= 0 && col >= 0 && row >= 0) {
+                        result[tileId] = com.example.model.TileGridPosition(
+                            pageIndex = pageIdx,
+                            col = col,
+                            row = row
+                        )
+                    }
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeAdvancedTilePositionsJson(map: Map<String, com.example.model.TileGridPosition>): String {
+        val obj = org.json.JSONObject()
+        map.entries.sortedBy { it.key }.forEach { (tileId, pos) ->
+            val p = pos.pageIndex.coerceAtLeast(0)
+            val c = pos.col.coerceAtLeast(0)
+            val r = pos.row.coerceAtLeast(0)
+            obj.put(tileId, "$p,$c,$r")
+        }
+        return obj.toString()
+    }
+
     private val _brightnessTileSliderStyle = MutableStateFlow(BrightnessTileSliderStyle.MATERIAL_3)
     val brightnessTileSliderStyle: StateFlow<BrightnessTileSliderStyle> = _brightnessTileSliderStyle.asStateFlow()
 
@@ -3162,6 +3297,9 @@ object PanelPreferences {
 
     private val _appWidgetRemoveBackground = MutableStateFlow(false)
     val appWidgetRemoveBackground: StateFlow<Boolean> = _appWidgetRemoveBackground.asStateFlow()
+
+    private val _appWidgetContentPaddingDp = MutableStateFlow(DEFAULT_APP_WIDGET_CONTENT_PADDING_DP)
+    val appWidgetContentPaddingDp: StateFlow<Float> = _appWidgetContentPaddingDp.asStateFlow()
 
     private fun parseTileCornerStylesJson(raw: String?): Map<String, com.example.model.TileCornerStyle> {
         if (raw.isNullOrBlank()) return emptyMap()
@@ -3650,6 +3788,12 @@ object PanelPreferences {
             .coerceIn(MIN_ADVANCED_TILE_SPACING_DP, MAX_ADVANCED_TILE_SPACING_DP)
         val rawTileHeight = prefs.getFloat(KEY_ADVANCED_TILE_HEIGHT_DP, AUTO_ADVANCED_TILE_HEIGHT_DP)
         _advancedTileHeightDp.value = if (rawTileHeight <= 0.5f) AUTO_ADVANCED_TILE_HEIGHT_DP else rawTileHeight.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+        _advancedAdditionalRows.value = prefs.getInt(KEY_ADVANCED_ADDITIONAL_ROWS, DEFAULT_ADVANCED_ADDITIONAL_ROWS)
+            .coerceIn(MIN_ADVANCED_ADDITIONAL_ROWS, MAX_ADVANCED_ADDITIONAL_ROWS)
+        _advancedSeparateRowHeight.value = prefs.getBoolean(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, false)
+        _advancedPageRowHeights.value = parseAdvancedPageRowHeightsJson(getSafeString(prefs, KEY_ADVANCED_PAGE_ROW_HEIGHTS, null))
+        _advancedAllowOverlapEditing.value = prefs.getBoolean(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, false)
+        _advancedTilePositions.value = parseAdvancedTilePositionsJson(getSafeString(prefs, KEY_ADVANCED_TILE_POSITIONS, null))
         _brightnessTileSliderStyle.value = BrightnessTileSliderStyle.fromId(getSafeString(prefs, KEY_BRIGHTNESS_TILE_SLIDER_STYLE, null))
         _volumeTileSliderStyle.value = BrightnessTileSliderStyle.fromId(getSafeString(prefs, KEY_VOLUME_TILE_SLIDER_STYLE, null))
         _volume2x2Variant.value = Volume2x2Variant.fromId(getSafeString(prefs, KEY_VOLUME_2X2_VARIANT, null))
@@ -3664,6 +3808,10 @@ object PanelPreferences {
             DEFAULT_BATTERY_COMPLICATION_CORNER_DP
         ).coerceIn(0f, 20f)
         _appWidgetRemoveBackground.value = prefs.getBoolean(KEY_APP_WIDGET_REMOVE_BACKGROUND, false)
+        _appWidgetContentPaddingDp.value = prefs.getFloat(
+            KEY_APP_WIDGET_CONTENT_PADDING_DP,
+            DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
+        ).coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
         _enableQqsComplicationsRow.value = prefs.getBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false)
         val savedQqs2x1Ids = prefs.getString(KEY_QQS_2X1_COMPLICATION_IDS, null)
         _qqs2x1ComplicationIds.value = if (!savedQqs2x1Ids.isNullOrBlank()) {
@@ -3862,9 +4010,9 @@ object PanelPreferences {
         _enableNotificationBlur.value = prefs.getBoolean(KEY_ENABLE_NOTIFICATION_BLUR, true)
         _containerBlurRadiusDp.value = prefs.getFloat(KEY_CONTAINER_BLUR_SENSITIVITY_DP, 24f).coerceIn(0f, 60f)
         val defaultTransparency = if (resolvedGlassMode != GlassBackdropMode.OFF && isGlassBackdropSupported()) 0.40f else 0f
-        val legacyTransparency = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, defaultTransparency).coerceIn(0f, 0.95f)
-        val resolvedQsTransparency = prefs.getFloat(KEY_QS_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 0.95f)
-        val resolvedNotifTransparency = prefs.getFloat(KEY_NOTIFICATION_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 0.95f)
+        val legacyTransparency = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, defaultTransparency).coerceIn(0f, 1f)
+        val resolvedQsTransparency = prefs.getFloat(KEY_QS_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 1f)
+        val resolvedNotifTransparency = prefs.getFloat(KEY_NOTIFICATION_BLUR_TRANSPARENCY, legacyTransparency).coerceIn(0f, 1f)
         _qsTransparency.value = resolvedQsTransparency
         _notificationTransparency.value = resolvedNotifTransparency
         _containerBlurTransparency.value = resolvedQsTransparency
@@ -4501,6 +4649,11 @@ object PanelPreferences {
             putFloat(getStyleKey(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, style), _tileInsideLabelOffsetPaddingDp.value)
             putFloat(getStyleKey(KEY_ADVANCED_TILE_SPACING_DP, style), _advancedTileSpacingDp.value)
             putFloat(getStyleKey(KEY_ADVANCED_TILE_HEIGHT_DP, style), _advancedTileHeightDp.value)
+            putInt(getStyleKey(KEY_ADVANCED_ADDITIONAL_ROWS, style), _advancedAdditionalRows.value)
+            putBoolean(getStyleKey(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, style), _advancedSeparateRowHeight.value)
+            putString(getStyleKey(KEY_ADVANCED_PAGE_ROW_HEIGHTS, style), serializeAdvancedPageRowHeightsJson(_advancedPageRowHeights.value))
+            putBoolean(getStyleKey(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, style), _advancedAllowOverlapEditing.value)
+            putString(getStyleKey(KEY_ADVANCED_TILE_POSITIONS, style), serializeAdvancedTilePositionsJson(_advancedTilePositions.value))
             putString(getStyleKey(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, style), _brightnessTileSliderStyle.value.id)
             putString(getStyleKey(KEY_VOLUME_TILE_SLIDER_STYLE, style), _volumeTileSliderStyle.value.id)
             putString(getStyleKey(KEY_VOLUME_2X2_VARIANT, style), _volume2x2Variant.value.id)
@@ -4509,6 +4662,8 @@ object PanelPreferences {
             putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, style), _media4x1Config.value.showPlayPauseButton)
             putBoolean(getStyleKey(KEY_MEDIA_4X1_SHOW_NEXT, style), _media4x1Config.value.showNextButton)
             putFloat(getStyleKey(KEY_BATTERY_COMPLICATION_CORNER_DP, style), _batteryComplicationCornerDp.value)
+            putBoolean(getStyleKey(KEY_APP_WIDGET_REMOVE_BACKGROUND, style), _appWidgetRemoveBackground.value)
+            putFloat(getStyleKey(KEY_APP_WIDGET_CONTENT_PADDING_DP, style), _appWidgetContentPaddingDp.value)
             putBoolean(getStyleKey(KEY_ENABLE_QQS_COMPLICATIONS_ROW, style), _enableQqsComplicationsRow.value)
             putString(getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style), _qqs2x1ComplicationIds.value.joinToString(","))
             putBoolean(getStyleKey(KEY_QQS_2X1_HORIZONTAL_LINE, style), _qqs2x1HorizontalLine.value)
@@ -4779,6 +4934,34 @@ object PanelPreferences {
         } else {
             rawTargetTileHeightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
         }
+        val targetAdvancedAdditionalRows = if (isInitialized) {
+            readStyleInt(KEY_ADVANCED_ADDITIONAL_ROWS, DEFAULT_ADVANCED_ADDITIONAL_ROWS)
+                .coerceIn(MIN_ADVANCED_ADDITIONAL_ROWS, MAX_ADVANCED_ADDITIONAL_ROWS)
+        } else DEFAULT_ADVANCED_ADDITIONAL_ROWS
+        val targetAdvancedSeparateRowHeight = if (isInitialized) {
+            readStyleBool(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, false)
+        } else false
+        val targetAdvancedPageRowHeights = if (isInitialized) {
+            val styleRowHeightsKey = getStyleKey(KEY_ADVANCED_PAGE_ROW_HEIGHTS, style)
+            val rawRowHeights = if (prefs.contains(styleRowHeightsKey)) {
+                getSafeString(prefs, styleRowHeightsKey, null)
+            } else {
+                getSafeString(prefs, KEY_ADVANCED_PAGE_ROW_HEIGHTS, null)
+            }
+            parseAdvancedPageRowHeightsJson(rawRowHeights)
+        } else emptyMap()
+        val targetAdvancedAllowOverlapEditing = if (isInitialized) {
+            readStyleBool(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, false)
+        } else false
+        val targetAdvancedTilePositions = if (isInitialized) {
+            val stylePositionsKey = getStyleKey(KEY_ADVANCED_TILE_POSITIONS, style)
+            val rawPositions = if (prefs.contains(stylePositionsKey)) {
+                getSafeString(prefs, stylePositionsKey, null)
+            } else {
+                getSafeString(prefs, KEY_ADVANCED_TILE_POSITIONS, null)
+            }
+            parseAdvancedTilePositionsJson(rawPositions)
+        } else emptyMap()
         val targetBrightnessTileSliderStyle = BrightnessTileSliderStyle.fromId(
             if (isInitialized) readStyleString(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, BrightnessTileSliderStyle.MATERIAL_3.id)
             else BrightnessTileSliderStyle.MATERIAL_3.id
@@ -4801,6 +4984,11 @@ object PanelPreferences {
             if (isInitialized) readStyleFloat(KEY_BATTERY_COMPLICATION_CORNER_DP, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
             else DEFAULT_BATTERY_COMPLICATION_CORNER_DP
         ).coerceIn(0f, 20f)
+        val targetAppWidgetRemoveBackground = if (isInitialized) readStyleBool(KEY_APP_WIDGET_REMOVE_BACKGROUND, false) else false
+        val targetAppWidgetContentPaddingDp = (
+            if (isInitialized) readStyleFloat(KEY_APP_WIDGET_CONTENT_PADDING_DP, DEFAULT_APP_WIDGET_CONTENT_PADDING_DP)
+            else DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
+        ).coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
         val targetEnableQqsComplicationsRow = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false) else false
         val styleQqs2x1Raw = if (isInitialized) {
             val style2x1Key = getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style)
@@ -4978,11 +5166,18 @@ object PanelPreferences {
         _tileInsideLabelOffsetPaddingDp.value = targetTileInsideLabelOffsetPaddingDp
         _advancedTileSpacingDp.value = targetAdvancedTileSpacingDp
         _advancedTileHeightDp.value = targetAdvancedTileHeightDp
+        _advancedAdditionalRows.value = targetAdvancedAdditionalRows
+        _advancedSeparateRowHeight.value = targetAdvancedSeparateRowHeight
+        _advancedPageRowHeights.value = targetAdvancedPageRowHeights
+        _advancedAllowOverlapEditing.value = targetAdvancedAllowOverlapEditing
+        _advancedTilePositions.value = targetAdvancedTilePositions
         _brightnessTileSliderStyle.value = targetBrightnessTileSliderStyle
         _volumeTileSliderStyle.value = targetVolumeTileSliderStyle
         _volume2x2Variant.value = targetVolume2x2Variant
         _media4x1Config.value = targetMedia4x1Config
         _batteryComplicationCornerDp.value = targetBatteryComplicationCornerDp
+        _appWidgetRemoveBackground.value = targetAppWidgetRemoveBackground
+        _appWidgetContentPaddingDp.value = targetAppWidgetContentPaddingDp
         _enableQqsComplicationsRow.value = targetEnableQqsComplicationsRow
         _qqs2x1ComplicationIds.value = targetQqs2x1ComplicationIds
         _qqs2x1HorizontalLine.value = targetQqs2x1HorizontalLine
@@ -5093,6 +5288,11 @@ object PanelPreferences {
             putFloat(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, targetTileInsideLabelOffsetPaddingDp)
             putFloat(KEY_ADVANCED_TILE_SPACING_DP, targetAdvancedTileSpacingDp)
             putFloat(KEY_ADVANCED_TILE_HEIGHT_DP, targetAdvancedTileHeightDp)
+            putInt(KEY_ADVANCED_ADDITIONAL_ROWS, targetAdvancedAdditionalRows)
+            putBoolean(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, targetAdvancedSeparateRowHeight)
+            putString(KEY_ADVANCED_PAGE_ROW_HEIGHTS, serializeAdvancedPageRowHeightsJson(targetAdvancedPageRowHeights))
+            putBoolean(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, targetAdvancedAllowOverlapEditing)
+            putString(KEY_ADVANCED_TILE_POSITIONS, serializeAdvancedTilePositionsJson(targetAdvancedTilePositions))
             putString(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, targetBrightnessTileSliderStyle.id)
             putString(KEY_VOLUME_TILE_SLIDER_STYLE, targetVolumeTileSliderStyle.id)
             putString(KEY_VOLUME_2X2_VARIANT, targetVolume2x2Variant.id)
@@ -5101,6 +5301,8 @@ object PanelPreferences {
             putBoolean(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, targetMedia4x1Config.showPlayPauseButton)
             putBoolean(KEY_MEDIA_4X1_SHOW_NEXT, targetMedia4x1Config.showNextButton)
             putFloat(KEY_BATTERY_COMPLICATION_CORNER_DP, targetBatteryComplicationCornerDp)
+            putBoolean(KEY_APP_WIDGET_REMOVE_BACKGROUND, targetAppWidgetRemoveBackground)
+            putFloat(KEY_APP_WIDGET_CONTENT_PADDING_DP, targetAppWidgetContentPaddingDp)
             putBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, targetEnableQqsComplicationsRow)
             putString(KEY_QQS_2X1_COMPLICATION_IDS, targetQqs2x1ComplicationIds.joinToString(","))
             putBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, targetQqs2x1HorizontalLine)
@@ -5491,6 +5693,22 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setTileCellSpansBatch(context: Context, spans: Map<String, TileGridSpan>) {
+        val cleaned = spans.mapNotNull { (tileId, span) ->
+            val c = span.colSpan.coerceAtLeast(1)
+            val r = span.rowSpan.coerceAtLeast(1)
+            if (c == 1 && r == 1) null else tileId to TileGridSpan(c, r)
+        }.toMap()
+        _tileCellSpans.value = cleaned
+        val serialized = serializeTileCellSpansJson(cleaned)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CELL_SPANS, serialized)
+            .putString(getStyleKey(KEY_TILE_CELL_SPANS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
     fun resetAllTileCellSpans(context: Context) {
         _tileCellSpans.value = emptyMap()
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -5537,6 +5755,18 @@ object PanelPreferences {
         prefs.edit()
             .putBoolean(KEY_APP_WIDGET_REMOVE_BACKGROUND, value)
             .putBoolean(getStyleKey(KEY_APP_WIDGET_REMOVE_BACKGROUND), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAppWidgetContentPaddingDp(context: Context, paddingDp: Float) {
+        val clamped = paddingDp.coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+        _appWidgetContentPaddingDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_APP_WIDGET_CONTENT_PADDING_DP, clamped)
+            .putFloat(getStyleKey(KEY_APP_WIDGET_CONTENT_PADDING_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
 
@@ -5687,6 +5917,41 @@ object PanelPreferences {
             .putString(getStyleKey(KEY_TILE_INSIDE_STYLES), "{}")
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
+    }
+
+    /**
+     * Resets all per-tile styling, shape, corner, inside-layout, span, position, and
+     * tile-specific appearance options for [tileId] back to their defaults.
+     */
+    fun resetTileStylingOptions(context: Context, tileId: String) {
+        val trimmedId = tileId.trim()
+        if (trimmedId.isEmpty()) return
+
+        setTileCustomShapeId(context, trimmedId, null)
+        setLargeTileCustomStyle(context, trimmedId, null)
+        setTileCornerStyle(context, trimmedId, null)
+        setTileInsideStyle(context, trimmedId, null)
+        setTileCellSpan(context, trimmedId, 1, 1)
+
+        if (_advancedTilePositions.value.containsKey(trimmedId)) {
+            setAdvancedTilePositions(context, _advancedTilePositions.value - trimmedId)
+        }
+
+        when (trimmedId) {
+            "comp_brightness", "complication_brightness" -> {
+                setBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.MATERIAL_3)
+            }
+            "comp_volume", "complication_volume" -> {
+                setVolumeTileSliderStyle(context, BrightnessTileSliderStyle.MATERIAL_3)
+                setVolume2x2Variant(context, Volume2x2Variant.SLIDER_STEPPER)
+            }
+            "comp_media_progress", "complication_media_progress", "comp_media" -> {
+                setMedia4x1Config(context, Media4x1Config())
+            }
+            "comp_battery", "complication_battery" -> {
+                setBatteryComplicationCornerDp(context, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
+            }
+        }
     }
 
     fun setTileInsideIconPosition(context: Context, position: TileInsideIconPosition) {
@@ -5849,6 +6114,97 @@ object PanelPreferences {
         prefs.edit()
             .putFloat(KEY_ADVANCED_TILE_HEIGHT_DP, resolved)
             .putFloat(getStyleKey(KEY_ADVANCED_TILE_HEIGHT_DP), resolved)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedAdditionalRows(context: Context, additionalRows: Int) {
+        val clamped = additionalRows.coerceIn(MIN_ADVANCED_ADDITIONAL_ROWS, MAX_ADVANCED_ADDITIONAL_ROWS)
+        _advancedAdditionalRows.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_ADVANCED_ADDITIONAL_ROWS, clamped)
+            .putInt(getStyleKey(KEY_ADVANCED_ADDITIONAL_ROWS), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedSeparateRowHeight(context: Context, enabled: Boolean) {
+        _advancedSeparateRowHeight.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, enabled)
+            .putBoolean(getStyleKey(KEY_ADVANCED_SEPARATE_ROW_HEIGHT), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedRowHeightDp(context: Context, pageIndex: Int, rowIndex: Int, heightDp: Float) {
+        if (pageIndex < 0 || rowIndex < 0) return
+        val key = advancedRowHeightKey(pageIndex, rowIndex)
+        val updated = _advancedPageRowHeights.value.toMutableMap().apply {
+            if (heightDp <= 0.5f) {
+                remove(key)
+            } else {
+                this[key] = heightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+            }
+        }
+        _advancedPageRowHeights.value = updated
+        val serialized = serializeAdvancedPageRowHeightsJson(updated)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ADVANCED_PAGE_ROW_HEIGHTS, serialized)
+            .putString(getStyleKey(KEY_ADVANCED_PAGE_ROW_HEIGHTS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAdvancedPageRowHeights(context: Context) {
+        _advancedPageRowHeights.value = emptyMap()
+        val serialized = serializeAdvancedPageRowHeightsJson(emptyMap())
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ADVANCED_PAGE_ROW_HEIGHTS, serialized)
+            .putString(getStyleKey(KEY_ADVANCED_PAGE_ROW_HEIGHTS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedAllowOverlapEditing(context: Context, enabled: Boolean) {
+        _advancedAllowOverlapEditing.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, enabled)
+            .putBoolean(getStyleKey(KEY_ADVANCED_ALLOW_OVERLAP_EDITING), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAdvancedTilePositions(context: Context, positions: Map<String, com.example.model.TileGridPosition>) {
+        val cleaned = positions.mapValues { (_, pos) ->
+            com.example.model.TileGridPosition(
+                pageIndex = pos.pageIndex.coerceAtLeast(0),
+                col = pos.col.coerceAtLeast(0),
+                row = pos.row.coerceAtLeast(0)
+            )
+        }
+        _advancedTilePositions.value = cleaned
+        val serialized = serializeAdvancedTilePositionsJson(cleaned)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ADVANCED_TILE_POSITIONS, serialized)
+            .putString(getStyleKey(KEY_ADVANCED_TILE_POSITIONS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAdvancedTilePositions(context: Context) {
+        _advancedTilePositions.value = emptyMap()
+        val serialized = serializeAdvancedTilePositionsJson(emptyMap())
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ADVANCED_TILE_POSITIONS, serialized)
+            .putString(getStyleKey(KEY_ADVANCED_TILE_POSITIONS), serialized)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -6703,7 +7059,7 @@ object PanelPreferences {
     }
 
     fun setContainerBlurTransparency(context: Context, transparency: Float) {
-        val clamped = transparency.coerceIn(0f, 0.95f)
+        val clamped = transparency.coerceIn(0f, 1f)
         _containerBlurTransparency.value = clamped
         _qsTransparency.value = clamped
         _notificationTransparency.value = clamped
@@ -6716,7 +7072,7 @@ object PanelPreferences {
     }
 
     fun setQsTransparency(context: Context, transparency: Float) {
-        val clamped = transparency.coerceIn(0f, 0.95f)
+        val clamped = transparency.coerceIn(0f, 1f)
         _qsTransparency.value = clamped
         _containerBlurTransparency.value = clamped
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -6727,7 +7083,7 @@ object PanelPreferences {
     }
 
     fun setNotificationTransparency(context: Context, transparency: Float) {
-        val clamped = transparency.coerceIn(0f, 0.95f)
+        val clamped = transparency.coerceIn(0f, 1f)
         _notificationTransparency.value = clamped
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
@@ -8552,6 +8908,7 @@ object PanelPreferences {
         KEY_CLEAR_ALL_FAB_SIZE,
         KEY_CLEAR_ALL_ICON_SIZE,
         KEY_QQS_2X1_TILE_HEIGHT_DP,
+        KEY_ADVANCED_ADDITIONAL_ROWS,
         KEY_WAVY_SPEED,
         KEY_MIN_BRIGHTNESS,
         KEY_MAX_BRIGHTNESS,
@@ -8623,6 +8980,11 @@ object PanelPreferences {
         KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP,
         KEY_ADVANCED_TILE_SPACING_DP,
         KEY_ADVANCED_TILE_HEIGHT_DP,
+        KEY_ADVANCED_ADDITIONAL_ROWS,
+        KEY_ADVANCED_SEPARATE_ROW_HEIGHT,
+        KEY_ADVANCED_PAGE_ROW_HEIGHTS,
+        KEY_ADVANCED_ALLOW_OVERLAP_EDITING,
+        KEY_ADVANCED_TILE_POSITIONS,
         KEY_BRIGHTNESS_TILE_SLIDER_STYLE,
         KEY_VOLUME_TILE_SLIDER_STYLE,
         KEY_VOLUME_2X2_VARIANT,
@@ -8631,6 +8993,8 @@ object PanelPreferences {
         KEY_MEDIA_4X1_SHOW_PLAY_PAUSE,
         KEY_MEDIA_4X1_SHOW_NEXT,
         KEY_BATTERY_COMPLICATION_CORNER_DP,
+        KEY_APP_WIDGET_REMOVE_BACKGROUND,
+        KEY_APP_WIDGET_CONTENT_PADDING_DP,
         KEY_QS_TILE_LABEL_FONT_SIZE,
         KEY_QS_TILE_SUBTITLE_FONT_SIZE,
         KEY_HIDE_DATE_IN_EXPANDED,
@@ -8970,6 +9334,11 @@ object PanelPreferences {
         settingsJson.put(KEY_TILE_INSIDE_LABEL_OFFSET_PADDING_DP, _tileInsideLabelOffsetPaddingDp.value.toDouble())
         settingsJson.put(KEY_ADVANCED_TILE_SPACING_DP, _advancedTileSpacingDp.value.toDouble())
         settingsJson.put(KEY_ADVANCED_TILE_HEIGHT_DP, _advancedTileHeightDp.value.toDouble())
+        settingsJson.put(KEY_ADVANCED_ADDITIONAL_ROWS, _advancedAdditionalRows.value)
+        settingsJson.put(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, _advancedSeparateRowHeight.value)
+        settingsJson.put(KEY_ADVANCED_PAGE_ROW_HEIGHTS, serializeAdvancedPageRowHeightsJson(_advancedPageRowHeights.value))
+        settingsJson.put(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, _advancedAllowOverlapEditing.value)
+        settingsJson.put(KEY_ADVANCED_TILE_POSITIONS, serializeAdvancedTilePositionsJson(_advancedTilePositions.value))
         settingsJson.put(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, _brightnessTileSliderStyle.value.id)
         settingsJson.put(KEY_VOLUME_TILE_SLIDER_STYLE, _volumeTileSliderStyle.value.id)
         settingsJson.put(KEY_VOLUME_2X2_VARIANT, _volume2x2Variant.value.id)
@@ -8978,6 +9347,8 @@ object PanelPreferences {
         settingsJson.put(KEY_MEDIA_4X1_SHOW_PLAY_PAUSE, _media4x1Config.value.showPlayPauseButton)
         settingsJson.put(KEY_MEDIA_4X1_SHOW_NEXT, _media4x1Config.value.showNextButton)
         settingsJson.put(KEY_BATTERY_COMPLICATION_CORNER_DP, _batteryComplicationCornerDp.value.toDouble())
+        settingsJson.put(KEY_APP_WIDGET_REMOVE_BACKGROUND, _appWidgetRemoveBackground.value)
+        settingsJson.put(KEY_APP_WIDGET_CONTENT_PADDING_DP, _appWidgetContentPaddingDp.value.toDouble())
         settingsJson.put(KEY_QS_TILE_LABEL_FONT_SIZE, _qsTileLabelFontSize.value.toDouble())
         settingsJson.put(KEY_QS_TILE_SUBTITLE_FONT_SIZE, _qsTileSubtitleFontSize.value.toDouble())
         settingsJson.put(KEY_HIDE_DATE_IN_EXPANDED, _hideDateInExpanded.value)

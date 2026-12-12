@@ -5543,8 +5543,8 @@ fun QsDesignSection(
                     val refractionDispersion by PanelPreferences.glassRefractionDispersion.collectAsState()
                     val refractionCustomParam by PanelPreferences.glassRefractionCustomParam.collectAsState()
                     val diamondCrossedCut by PanelPreferences.diamondCrossedCut.collectAsState()
-                    val qsTransparencyPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
-                    val notificationTransparencyPercent = kotlin.math.round(notificationTransparency * 100f).toInt().coerceIn(0, 95)
+                    val qsTransparencyPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 100)
+                    val notificationTransparencyPercent = kotlin.math.round(notificationTransparency * 100f).toInt().coerceIn(0, 100)
                     val blurPercent = kotlin.math.round((containerBlurRadiusDp / 60f) * 100f).toInt().coerceIn(0, 100)
                     val refractionPercent = kotlin.math.round(refractionSensitivity * 100f).toInt().coerceIn(10, 100)
                     val bevelPercent = kotlin.math.round(bevelSensitivity * 100f).toInt().coerceIn(0, 100)
@@ -6175,7 +6175,7 @@ fun QsDesignSection(
                                     ) {
                                         SettingsTitleDescription(
                                             title = "Transparency",
-                                            description = "QS $qsTransparencyPercent% • Notifications $notificationTransparencyPercent% (0% – 95%)",
+                                            description = "QS $qsTransparencyPercent% • Notifications $notificationTransparencyPercent% (0% – 100%)",
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .padding(end = 8.dp),
@@ -6226,7 +6226,7 @@ fun QsDesignSection(
                                                 ) {
                                                     SettingsTitleDescription(
                                                         title = "QS Transparency",
-                                                        description = "Quick Settings panel, header, and control container glass see-through (0% – 95%)",
+                                                        description = "Quick Settings panel, header, and control container glass see-through (0% – 100%)",
                                                         modifier = Modifier.weight(1f),
                                                         titleFontSize = 13.sp,
                                                         descriptionFontSize = 11.sp
@@ -6244,10 +6244,10 @@ fun QsDesignSection(
                                                     onValueChange = {
                                                         PanelPreferences.setQsTransparency(
                                                             context,
-                                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                                            kotlin.math.round(it).coerceIn(0f, 100f) / 100f
                                                         )
                                                     },
-                                                    valueRange = 0f..95f,
+                                                    valueRange = 0f..100f,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .testTag("qs_transparency_slider"),
@@ -6269,7 +6269,7 @@ fun QsDesignSection(
                                                 ) {
                                                     SettingsTitleDescription(
                                                         title = "Notification Transparency",
-                                                        description = "Notification cards and shade media glass see-through (0% – 95%)",
+                                                        description = "Notification cards and shade media glass see-through (0% – 100%)",
                                                         modifier = Modifier.weight(1f),
                                                         titleFontSize = 13.sp,
                                                         descriptionFontSize = 11.sp
@@ -6287,10 +6287,10 @@ fun QsDesignSection(
                                                     onValueChange = {
                                                         PanelPreferences.setNotificationTransparency(
                                                             context,
-                                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                                            kotlin.math.round(it).coerceIn(0f, 100f) / 100f
                                                         )
                                                     },
-                                                    valueRange = 0f..95f,
+                                                    valueRange = 0f..100f,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .testTag("notification_transparency_slider"),
@@ -6438,8 +6438,8 @@ fun QsDesignSection(
                 ) {
                     val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
                     val notificationTransparency by PanelPreferences.notificationTransparency.collectAsState()
-                    val qsTransparencyPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
-                    val notificationTransparencyPercent = kotlin.math.round(notificationTransparency * 100f).toInt().coerceIn(0, 95)
+                    val qsTransparencyPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 100)
+                    val notificationTransparencyPercent = kotlin.math.round(notificationTransparency * 100f).toInt().coerceIn(0, 100)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -6477,7 +6477,7 @@ fun QsDesignSection(
 
                                 SettingsTitleDescription(
                                     title = "QS & Notification Transparency",
-                                    description = "Adjust transparency for QS containers and notification cards independently (0% – 95%).",
+                                    description = "Adjust transparency for QS containers and notification cards independently (0% – 100%).",
                                     modifier = Modifier.weight(1f),
                                     descriptionFontSize = 12.sp
                                 )
@@ -6524,7 +6524,7 @@ fun QsDesignSection(
                                 ) {
                                     SettingsTitleDescription(
                                         title = "QS Transparency",
-                                        description = "Quick Settings panel, header, and control container see-through (0% – 95%)",
+                                        description = "Quick Settings panel, header, and control container see-through (0% – 100%)",
                                         modifier = Modifier.weight(1f),
                                         titleFontSize = 13.sp,
                                         descriptionFontSize = 11.sp
@@ -6542,10 +6542,10 @@ fun QsDesignSection(
                                     onValueChange = {
                                         PanelPreferences.setQsTransparency(
                                             context,
-                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                            kotlin.math.round(it).coerceIn(0f, 100f) / 100f
                                         )
                                     },
-                                    valueRange = 0f..95f,
+                                    valueRange = 0f..100f,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("qs_transparency_slider"),
@@ -6567,7 +6567,7 @@ fun QsDesignSection(
                                 ) {
                                     SettingsTitleDescription(
                                         title = "Notification Transparency",
-                                        description = "Notification cards and shade media see-through (0% – 95%)",
+                                        description = "Notification cards and shade media see-through (0% – 100%)",
                                         modifier = Modifier.weight(1f),
                                         titleFontSize = 13.sp,
                                         descriptionFontSize = 11.sp
@@ -6585,10 +6585,10 @@ fun QsDesignSection(
                                     onValueChange = {
                                         PanelPreferences.setNotificationTransparency(
                                             context,
-                                            kotlin.math.round(it).coerceIn(0f, 95f) / 100f
+                                            kotlin.math.round(it).coerceIn(0f, 100f) / 100f
                                         )
                                     },
-                                    valueRange = 0f..95f,
+                                    valueRange = 0f..100f,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("notification_transparency_slider"),

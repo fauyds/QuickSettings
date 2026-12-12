@@ -1258,7 +1258,7 @@ fun createAndroid16FrostedBackdropColorFilter(
 ): RuntimeColorFilter? {
     return try {
         val radiusNormalized = (blurRadiusDp.coerceIn(0f, 60f) / 60f)
-        val glassOpacity = (1f - transparency.coerceIn(0f, 0.95f)).coerceIn(0.05f, 1f)
+        val glassOpacity = (1f - transparency.coerceIn(0f, 1f)).coerceIn(0f, 1f)
         RuntimeColorFilter(FROSTED_BACKDROP_AGSL).apply {
             setFloatUniform("saturationBoost", 1.18f + 0.10f * radiusNormalized)
             setFloatUniform("frostLift", if (isDark) 0.025f * glassOpacity else 0.055f * glassOpacity)
@@ -1279,7 +1279,7 @@ fun createAndroid16FrostedSurfaceColorFilter(
     transparency: Float = 0.40f
 ): RuntimeColorFilter? {
     return try {
-        val glassDensity = (1f - transparency.coerceIn(0f, 0.95f)).coerceIn(0.05f, 1f)
+        val glassDensity = (1f - transparency.coerceIn(0f, 1f)).coerceIn(0f, 1f)
         RuntimeColorFilter(FROSTED_BACKDROP_AGSL).apply {
             setFloatUniform("saturationBoost", 1.08f)
             setFloatUniform("frostLift", if (isDark) 0.018f * glassDensity else 0.032f * glassDensity)
@@ -1300,7 +1300,7 @@ fun createAndroid16FrostedSurfaceXfermode(
     transparency: Float = 0.40f
 ): RuntimeXfermode? {
     return try {
-        val glassDensity = (1f - transparency.coerceIn(0f, 0.95f)).coerceIn(0.05f, 1f)
+        val glassDensity = (1f - transparency.coerceIn(0f, 1f)).coerceIn(0f, 1f)
         RuntimeXfermode(FROSTED_SURFACE_XFERMODE_AGSL).apply {
             setFloatUniform("dispersion", (if (isDark) 0.28f else 0.36f) * glassDensity)
         }
@@ -1559,7 +1559,7 @@ fun frostedContainerColor(
     transparency: Float? = null
 ): Color {
     val frostedAlpha = if (transparency != null) {
-        (1f - transparency.coerceIn(0f, 0.95f))
+        (1f - transparency.coerceIn(0f, 1f))
     } else if (enableBlur) {
         if (isDark) 0.56f else 0.68f
     } else {
@@ -2072,7 +2072,7 @@ fun LiveScreenRefractionBackdrop(
                         nc.drawBitmap(screenBitmap, null, dstRect, drawPaint)
                     }
                 } else {
-                    val glassAlpha = ((1f - transparency.coerceIn(0f, 0.95f)) * (if (isDark) 0.35f else 0.25f)).coerceIn(0.04f, 0.40f)
+                    val glassAlpha = ((1f - transparency.coerceIn(0f, 1f)) * (if (isDark) 0.35f else 0.25f)).coerceIn(0f, 0.40f)
                     val tintR = if (isDark) 28 else 235
                     val tintG = if (isDark) 30 else 238
                     val tintB = if (isDark) 36 else 244

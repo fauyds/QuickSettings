@@ -774,7 +774,7 @@ class NotificationListView @JvmOverloads constructor(
         val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
         val enableContainerBlur = rawContainerBlur
         val notificationTransparency = PanelPreferences.notificationTransparency.value
-        val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
+        val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 1f)
         val rawCardBg = panelCardBackgroundColor ?: MonetThemeHelper.getCardBackground(context, isDark)
         val cardBg = if (enableContainerBlur || notificationTransparency > 0f) {
             ColorUtils.setAlphaComponent(rawCardBg, (frostedAlpha * 255).toInt())

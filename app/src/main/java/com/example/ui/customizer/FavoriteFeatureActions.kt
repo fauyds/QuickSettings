@@ -1676,8 +1676,8 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             val bevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
             val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
             val notifTransparency by PanelPreferences.notificationTransparency.collectAsState()
-            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
-            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 95)
+            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 100)
+            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 100)
             val blurPercent = kotlin.math.round((containerBlurRadiusDp / 60f) * 100f).toInt().coerceIn(0, 100)
             val bevelPercent = kotlin.math.round(bevelSensitivity * 100f).toInt().coerceIn(0, 100)
 
@@ -1721,9 +1721,9 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     valueText = "$qsPercent%",
                     value = qsPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
                     },
-                    valueRange = 0f..95f,
+                    valueRange = 0f..100f,
                     sliderTestTag = "feature_qs_transparency_slider"
                 )
                 FeatureSliderBlock(
@@ -1731,9 +1731,9 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     valueText = "$notifPercent%",
                     value = notifPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
                     },
-                    valueRange = 0f..95f,
+                    valueRange = 0f..100f,
                     sliderTestTag = "feature_notif_transparency_slider"
                 )
             }
@@ -1742,17 +1742,17 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
         FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY -> {
             val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
             val notifTransparency by PanelPreferences.notificationTransparency.collectAsState()
-            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
-            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 95)
+            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 100)
+            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 100)
             Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeatureSliderBlock(
                     label = "QS Transparency",
                     valueText = "$qsPercent%",
                     value = qsPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
                     },
-                    valueRange = 0f..95f,
+                    valueRange = 0f..100f,
                     sliderTestTag = "feature_qs_transparency_slider"
                 )
                 FeatureSliderBlock(
@@ -1760,9 +1760,9 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     valueText = "$notifPercent%",
                     value = notifPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
+                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
                     },
-                    valueRange = 0f..95f,
+                    valueRange = 0f..100f,
                     sliderTestTag = "feature_notif_transparency_slider"
                 )
             }

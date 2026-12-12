@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.QsTileModel
+import com.example.model.TileGridPosition
 import com.example.model.TileGridSpan
 import kotlin.math.roundToInt
 
@@ -31,31 +32,246 @@ val AdvancedNonSquareTileShape: Shape = RoundedCornerShape(22.dp)
 val AdvancedNonSquareCornerDp: Dp = 22.dp
 
 /**
- * Packs active tiles with arbitrary (colSpan x rowSpan) sizes into pages of [columns] x [maxRows]
- * using first-fit 2D occupancy scanning. Spans are clamped only to the available grid bounds.
+ * Resolves the effective number of tile rows when Advanced Edit Mode is active,
+ * adding [additionalRows] (0..4) on top of [baseRows]. Landscape always uses 1 row.
+ */
+fun resolveEffectiveAdvancedRows(
+    baseRows: Int,
+    additionalRows: Int,
+    advancedModeEnabled: Boolean,
+    isLandscape: Boolean = false
+): Int {
+    if (isLandscape) return 1
+    val safeBase = baseRows.coerceAtLeast(1)
+    if (!advancedModeEnabled) return safeBase
+    return (safeBase + additionalRows.coerceIn(0, 4)).coerceIn(1, 10)
+}
+
+/**
+ * Resolves the height in dp of a specific tile row [rowIndex] on [pageIndex].
+ * When [separateRowHeightEnabled] is true and a custom height is configured for
+ * `"${pageIndex}_${rowIndex}"`, returns that clamped height (56..148 dp); otherwise
+ * falls back to [defaultRowHeight].
+ */
+fun resolveRowHeightDp(
+    pageIndex: Int,
+    rowIndex: Int,
+    defaultRowHeight: Dp,
+    separateRowHeightEnabled: Boolean,
+    pageRowHeights: Map<String, Float>,
+    isLandscape: Boolean = false
+): Dp {
+    if (isLandscape || !separateRowHeightEnabled) return defaultRowHeight
+    val custom = pageRowHeights["${pageIndex}_${rowIndex}"]
+    return if (custom != null && custom > 0.5f) {
+        custom.coerceIn(56f, 148f).dp
+    } else {
+        defaultRowHeight
+    }
+}
+
+/**
+ * Returns true if any row covered by `[startRow, startRow + rowSpan)` on [pageIndex]
+ * has a separate per-row custom height override enabled.
+ */
+fun hasCustomRowHeightForSpan(
+    pageIndex: Int,
+    startRow: Int,
+    rowSpan: Int,
+    separateRowHeightEnabled: Boolean,
+    pageRowHeights: Map<String, Float>
+): Boolean {
+    if (!separateRowHeightEnabled) return false
+    val safeSpan = rowSpan.coerceAtLeast(1)
+    for (r in startRow until (startRow + safeSpan)) {
+        val custom = pageRowHeights["${pageIndex}_${r}"]
+        if (custom != null && custom > 0.5f) return true
+    }
+    return false
+}
+
+/**
+ * Resolves the ordered list of row heights (dp) for every row on [pageIndex].
+ */
+fun resolvePageRowHeightsDp(
+    pageIndex: Int,
+    rowCount: Int,
+    defaultRowHeight: Dp,
+    separateRowHeightEnabled: Boolean,
+    pageRowHeights: Map<String, Float>,
+    isLandscape: Boolean = false
+): List<Dp> {
+    val safeRows = rowCount.coerceAtLeast(1)
+    return List(safeRows) { rowIdx ->
+        resolveRowHeightDp(
+            pageIndex = pageIndex,
+            rowIndex = rowIdx,
+            defaultRowHeight = defaultRowHeight,
+            separateRowHeightEnabled = separateRowHeightEnabled,
+            pageRowHeights = pageRowHeights,
+            isLandscape = isLandscape
+        )
+    }
+}
+
+/**
+ * Computes the total vertical height in dp required to display a page whose rows have
+ * individual heights [rowHeights] separated by [rowGap].
+ */
+fun computeVariablePageGridHeightDp(
+    rowHeights: List<Dp>,
+    rowGap: Dp
+): Dp {
+    if (rowHeights.isEmpty()) return 0.dp
+    var total = 0.dp
+    for (i in rowHeights.indices) {
+        total += rowHeights[i]
+        if (i > 0) total += rowGap
+    }
+    return total
+}
+
+/**
+ * Computes the top Y offset in dp for [rowIndex] within a grid of variable [rowHeights].
+ */
+fun computeRowTopOffsetDp(
+    rowHeights: List<Dp>,
+    rowIndex: Int,
+    rowGap: Dp
+): Dp {
+    val limit = rowIndex.coerceIn(0, rowHeights.size)
+    var y = 0.dp
+    for (i in 0 until limit) {
+        y += rowHeights[i] + rowGap
+    }
+    return y
+}
+
+/**
+ * Computes the spanned height in dp for a tile starting at [startRow] and covering [rowSpan] rows
+ * within a grid of variable [rowHeights].
+ */
+fun computeRowSpanHeightDp(
+    rowHeights: List<Dp>,
+    startRow: Int,
+    rowSpan: Int,
+    rowGap: Dp
+): Dp {
+    val safeSpan = rowSpan.coerceAtLeast(1)
+    val fallback = rowHeights.lastOrNull() ?: 96.dp
+    var total = 0.dp
+    for (i in 0 until safeSpan) {
+        total += rowHeights.getOrElse(startRow + i) { fallback }
+        if (i > 0) total += rowGap
+    }
+    return total
+}
+
+/**
+ * Snaps a free-form vertical pixel drag height to the nearest integer row span when rows on the
+ * page can have different individual heights.
+ */
+fun computeSnappedRowSpanForVariableRows(
+    rawHeightPx: Float,
+    startRow: Int,
+    rowHeightsPx: List<Float>,
+    vGapPx: Float,
+    maxRowSpan: Int
+): Int {
+    val safeMax = maxRowSpan.coerceAtLeast(1)
+    val fallback = rowHeightsPx.lastOrNull() ?: 100f
+    var bestSpan = 1
+    var bestDiff = Float.MAX_VALUE
+    var cumulative = 0f
+    for (span in 1..safeMax) {
+        cumulative += rowHeightsPx.getOrElse(startRow + span - 1) { fallback }
+        if (span > 1) cumulative += vGapPx
+        val diff = kotlin.math.abs(rawHeightPx - cumulative)
+        if (diff < bestDiff) {
+            bestDiff = diff
+            bestSpan = span
+        }
+    }
+    return bestSpan
+}
+
+/**
+ * Smoothly interpolates the QS ViewPager container height across adjacent pages as [scrollPosition]
+ * moves between pages that may have different total row heights.
+ */
+fun computeInterpolatedQsPagerHeightDp(
+    scrollPosition: Float,
+    pageCount: Int,
+    pageHeightProvider: (pageIndex: Int) -> Dp
+): Dp {
+    val safePageCount = pageCount.coerceAtLeast(1)
+    val clampedPos = scrollPosition.coerceIn(0f, (safePageCount - 1).toFloat())
+    val leftPage = kotlin.math.floor(clampedPos.toDouble()).toInt().coerceIn(0, safePageCount - 1)
+    val rightPage = (leftPage + 1).coerceAtMost(safePageCount - 1)
+    val fraction = (clampedPos - leftPage).coerceIn(0f, 1f)
+    val leftHeight = pageHeightProvider(leftPage)
+    if (leftPage == rightPage || fraction <= 0.0001f) return leftHeight
+    val rightHeight = pageHeightProvider(rightPage)
+    return leftHeight + (rightHeight - leftHeight) * fraction
+}
+
+/**
+ * Computes the maximum viewport height for the QS tile pager before the container caps
+ * its height and enables vertical scrolling inside each page.
+ * Ensures the QS header, brightness slider, footer, and page indicators remain on screen
+ * even when many rows or tall custom row heights are configured.
+ */
+fun computeMaxQsPagerViewportHeightDp(
+    screenHeightDp: Int,
+    isLandscape: Boolean
+): Dp {
+    val safeScreenH = screenHeightDp.coerceAtLeast(320)
+    return if (isLandscape) {
+        (safeScreenH - 190).coerceIn(130, 320).dp
+    } else {
+        minOf(
+            (safeScreenH * 0.58f).roundToInt(),
+            safeScreenH - 290
+        ).coerceIn(220, 580).dp
+    }
+}
+
+/**
+ * Packs active tiles with arbitrary (colSpan x rowSpan) sizes into pages of [columns] x pageRows
+ * using first-fit 2D occupancy scanning. When [pageMaxRowsProvider] is provided, each page can
+ * have its own independent row count (column height). Spans are clamped safely so tiles never
+ * fail to place.
  */
 fun computeAdvancedTilePlacements(
     tiles: List<QsTileModel>,
     spans: Map<String, TileGridSpan>,
     columns: Int,
-    maxRows: Int
+    maxRows: Int,
+    pageMaxRowsProvider: ((pageIndex: Int) -> Int)? = null
 ): List<List<PlacedQsTile>> {
     if (tiles.isEmpty()) return emptyList()
     val cols = columns.coerceAtLeast(1)
-    val rows = maxRows.coerceAtLeast(1)
+    val defaultRows = maxRows.coerceAtLeast(1)
+
+    fun rowsForPage(pageIdx: Int): Int {
+        return (pageMaxRowsProvider?.invoke(pageIdx) ?: defaultRows).coerceAtLeast(1)
+    }
 
     val pages = mutableListOf<MutableList<PlacedQsTile>>()
     val occupancy = mutableListOf<Array<BooleanArray>>()
 
     fun ensurePage(pageIdx: Int) {
         while (pages.size <= pageIdx) {
+            val nextPageIdx = pages.size
+            val pageRows = rowsForPage(nextPageIdx)
             pages.add(mutableListOf())
-            occupancy.add(Array(rows) { BooleanArray(cols) })
+            occupancy.add(Array(pageRows) { BooleanArray(cols) })
         }
     }
 
     fun canFit(grid: Array<BooleanArray>, startRow: Int, startCol: Int, rSpan: Int, cSpan: Int): Boolean {
-        if (startRow + rSpan > rows || startCol + cSpan > cols) return false
+        val pageRows = grid.size
+        if (startRow + rSpan > pageRows || startCol + cSpan > cols) return false
         for (r in startRow until startRow + rSpan) {
             for (c in startCol until startCol + cSpan) {
                 if (grid[r][c]) return false
@@ -72,17 +288,35 @@ fun computeAdvancedTilePlacements(
         }
     }
 
+    fun canLaterPageFitRowSpan(fromPageIdx: Int, desiredRowSpan: Int): Boolean {
+        if (pageMaxRowsProvider == null) return false
+        val lookaheadEnd = fromPageIdx + 8
+        for (futureIdx in (fromPageIdx + 1)..lookaheadEnd) {
+            if (rowsForPage(futureIdx) >= desiredRowSpan) return true
+        }
+        return false
+    }
+
     for (tile in tiles) {
         val rawSpan = spans[tile.id] ?: TileGridSpan(1, 1)
         val cSpan = rawSpan.colSpan.coerceIn(1, cols)
-        val rSpan = rawSpan.rowSpan.coerceIn(1, rows)
+        val desiredRSpan = rawSpan.rowSpan.coerceAtLeast(1)
 
         var placed = false
         var pageIdx = 0
         while (!placed) {
             ensurePage(pageIdx)
             val grid = occupancy[pageIdx]
-            outer@ for (r in 0..(rows - rSpan)) {
+            val pageRows = grid.size
+            val rSpan = if (desiredRSpan > pageRows && canLaterPageFitRowSpan(pageIdx, desiredRSpan)) {
+                // Skip this shorter page so the tall tile flows onto the taller page ahead.
+                pageIdx++
+                continue
+            } else {
+                desiredRSpan.coerceIn(1, pageRows)
+            }
+
+            outer@ for (r in 0..(pageRows - rSpan)) {
                 for (c in 0..(cols - cSpan)) {
                     if (canFit(grid, r, c, rSpan, cSpan)) {
                         occupy(grid, r, c, rSpan, cSpan)
@@ -108,6 +342,372 @@ fun computeAdvancedTilePlacements(
     }
 
     return pages
+}
+
+/**
+ * Places tiles strictly at their locked [explicitPositions] without auto-pushing or reflowing
+ * neighboring tiles. Tiles may overlap the same (col, row) cells during editing; any tile
+ * lacking an explicit coordinate is seeded into the first free cell without moving locked tiles.
+ */
+fun computeFreePlacementTileLayout(
+    tiles: List<QsTileModel>,
+    spans: Map<String, TileGridSpan>,
+    explicitPositions: Map<String, TileGridPosition>,
+    columns: Int,
+    maxRows: Int,
+    pageMaxRowsProvider: ((pageIndex: Int) -> Int)? = null
+): List<List<PlacedQsTile>> {
+    if (tiles.isEmpty()) return emptyList()
+    val cols = columns.coerceAtLeast(1)
+    val defaultRows = maxRows.coerceAtLeast(1)
+
+    fun rowsForPage(pageIdx: Int): Int {
+        return (pageMaxRowsProvider?.invoke(pageIdx) ?: defaultRows).coerceAtLeast(1)
+    }
+
+    val pages = mutableListOf<MutableList<PlacedQsTile>>()
+    val occupancy = mutableListOf<Array<BooleanArray>>()
+
+    fun ensurePage(pageIdx: Int) {
+        while (pages.size <= pageIdx) {
+            val nextPageIdx = pages.size
+            val pageRows = rowsForPage(nextPageIdx)
+            pages.add(mutableListOf())
+            occupancy.add(Array(pageRows) { BooleanArray(cols) })
+        }
+    }
+
+    fun canFit(grid: Array<BooleanArray>, startRow: Int, startCol: Int, rSpan: Int, cSpan: Int): Boolean {
+        val pageRows = grid.size
+        if (startRow + rSpan > pageRows || startCol + cSpan > cols) return false
+        for (r in startRow until startRow + rSpan) {
+            for (c in startCol until startCol + cSpan) {
+                if (grid[r][c]) return false
+            }
+        }
+        return true
+    }
+
+    fun occupy(grid: Array<BooleanArray>, startRow: Int, startCol: Int, rSpan: Int, cSpan: Int) {
+        val pageRows = grid.size
+        for (r in startRow until (startRow + rSpan).coerceAtMost(pageRows)) {
+            for (c in startCol until (startCol + cSpan).coerceAtMost(cols)) {
+                grid[r][c] = true
+            }
+        }
+    }
+
+    val unpositioned = mutableListOf<QsTileModel>()
+
+    // Pass 1: Lock every tile with an explicit coordinate strictly in place (allowing overlaps).
+    for (tile in tiles) {
+        val explicit = explicitPositions[tile.id]
+        if (explicit == null) {
+            unpositioned.add(tile)
+            continue
+        }
+        val pageIdx = explicit.pageIndex.coerceAtLeast(0)
+        ensurePage(pageIdx)
+        val pageRows = occupancy[pageIdx].size
+        val rawSpan = spans[tile.id] ?: TileGridSpan(1, 1)
+        val cSpan = rawSpan.colSpan.coerceIn(1, cols)
+        val rSpan = rawSpan.rowSpan.coerceIn(1, pageRows)
+        val clampedCol = explicit.col.coerceIn(0, (cols - cSpan).coerceAtLeast(0))
+        val clampedRow = explicit.row.coerceIn(0, (pageRows - rSpan).coerceAtLeast(0))
+        occupy(occupancy[pageIdx], clampedRow, clampedCol, rSpan, cSpan)
+        pages[pageIdx].add(
+            PlacedQsTile(
+                tile = tile,
+                pageIndex = pageIdx,
+                col = clampedCol,
+                row = clampedRow,
+                colSpan = cSpan,
+                rowSpan = rSpan
+            )
+        )
+    }
+
+    // Pass 2: Seed any tile without an explicit coordinate into the first free cell.
+    for (tile in unpositioned) {
+        val rawSpan = spans[tile.id] ?: TileGridSpan(1, 1)
+        val cSpan = rawSpan.colSpan.coerceIn(1, cols)
+        val desiredRSpan = rawSpan.rowSpan.coerceAtLeast(1)
+        var placed = false
+        var pageIdx = 0
+        while (!placed) {
+            ensurePage(pageIdx)
+            val grid = occupancy[pageIdx]
+            val pageRows = grid.size
+            val rSpan = desiredRSpan.coerceIn(1, pageRows)
+            outer@ for (r in 0..(pageRows - rSpan)) {
+                for (c in 0..(cols - cSpan)) {
+                    if (canFit(grid, r, c, rSpan, cSpan)) {
+                        occupy(grid, r, c, rSpan, cSpan)
+                        pages[pageIdx].add(
+                            PlacedQsTile(
+                                tile = tile,
+                                pageIndex = pageIdx,
+                                col = c,
+                                row = r,
+                                colSpan = cSpan,
+                                rowSpan = rSpan
+                            )
+                        )
+                        placed = true
+                        break@outer
+                    }
+                }
+            }
+            if (!placed) {
+                pageIdx++
+            }
+        }
+    }
+
+    // Keep ordering deterministic per page according to input tile list so z-order stays predictable.
+    val tileOrder = tiles.withIndex().associate { it.value.id to it.index }
+    pages.forEach { page ->
+        page.sortBy { tileOrder[it.tile.id] ?: Int.MAX_VALUE }
+    }
+
+    // Trim trailing completely empty pages while retaining any earlier sparse page.
+    while (pages.size > 1 && pages.last().isEmpty()) {
+        pages.removeAt(pages.lastIndex)
+    }
+
+    return pages
+}
+
+/**
+ * Unified placement dispatcher for Advanced Edit Mode:
+ * - When [allowOverlapMode] is true, honors locked [explicitPositions] without auto-pushing neighbors.
+ * - When [allowOverlapMode] is false, uses the standard first-fit auto-reflow packer.
+ */
+fun computeEffectiveAdvancedTilePlacements(
+    tiles: List<QsTileModel>,
+    spans: Map<String, TileGridSpan>,
+    explicitPositions: Map<String, TileGridPosition>,
+    allowOverlapMode: Boolean,
+    columns: Int,
+    maxRows: Int,
+    pageMaxRowsProvider: ((pageIndex: Int) -> Int)? = null
+): List<List<PlacedQsTile>> {
+    return if (allowOverlapMode) {
+        computeFreePlacementTileLayout(
+            tiles = tiles,
+            spans = spans,
+            explicitPositions = explicitPositions,
+            columns = columns,
+            maxRows = maxRows,
+            pageMaxRowsProvider = pageMaxRowsProvider
+        )
+    } else {
+        computeAdvancedTilePlacements(
+            tiles = tiles,
+            spans = spans,
+            columns = columns,
+            maxRows = maxRows,
+            pageMaxRowsProvider = pageMaxRowsProvider
+        )
+    }
+}
+
+/**
+ * Extracts a map of locked [TileGridPosition] coordinates from an existing list of placed pages.
+ */
+fun extractPositionsFromPlacements(
+    pages: List<List<PlacedQsTile>>
+): Map<String, TileGridPosition> {
+    val result = linkedMapOf<String, TileGridPosition>()
+    pages.forEachIndexed { pageIdx, page ->
+        page.forEach { placed ->
+            result[placed.tile.id] = TileGridPosition(
+                pageIndex = pageIdx,
+                col = placed.col,
+                row = placed.row
+            )
+        }
+    }
+    return result
+}
+
+/**
+ * Inserts a blank page immediately underneath [afterPageIndex] (at `afterPageIndex + 1`).
+ * - If occupied pages exist below [afterPageIndex], shifts their tiles down by +1 page index
+ *   so `afterPageIndex + 1` becomes an empty blank page right below the edited page.
+ * - Otherwise appends a trailing blank page via [currentExtraBlankPages] + 1.
+ */
+fun insertBlankPageAfter(
+    positions: Map<String, TileGridPosition>,
+    afterPageIndex: Int,
+    currentOccupiedPageCount: Int,
+    currentExtraBlankPages: Int
+): Pair<Map<String, TileGridPosition>, Int> {
+    val safeAfter = afterPageIndex.coerceAtLeast(0)
+    val lastOccupiedIndex = (currentOccupiedPageCount - 1).coerceAtLeast(-1)
+    return if (safeAfter < lastOccupiedIndex) {
+        val shifted = positions.mapValues { (_, pos) ->
+            if (pos.pageIndex > safeAfter) {
+                pos.copy(pageIndex = pos.pageIndex + 1)
+            } else {
+                pos
+            }
+        }
+        shifted to currentExtraBlankPages.coerceAtLeast(0)
+    } else {
+        positions to (currentExtraBlankPages.coerceAtLeast(0) + 1)
+    }
+}
+
+/**
+ * Removes an empty blank page at [removePageIndex], pulling any subsequent pages up by -1
+ * or decrementing trailing [currentExtraBlankPages].
+ */
+fun removeEmptyPageAt(
+    positions: Map<String, TileGridPosition>,
+    removePageIndex: Int,
+    currentOccupiedPageCount: Int,
+    currentExtraBlankPages: Int
+): Pair<Map<String, TileGridPosition>, Int> {
+    val safeRemove = removePageIndex.coerceAtLeast(0)
+    return if (safeRemove >= currentOccupiedPageCount) {
+        positions to (currentExtraBlankPages - 1).coerceAtLeast(0)
+    } else {
+        val shifted = positions.mapValues { (_, pos) ->
+            if (pos.pageIndex > safeRemove) {
+                pos.copy(pageIndex = (pos.pageIndex - 1).coerceAtLeast(0))
+            } else {
+                pos
+            }
+        }
+        shifted to currentExtraBlankPages.coerceAtLeast(0)
+    }
+}
+
+/**
+ * Returns the set of all tile IDs that collide/overlap with at least one other tile
+ * (occupying one or more shared `(col, row)` cells on the same page).
+ */
+fun detectOverlappingTileIds(
+    pages: List<List<PlacedQsTile>>
+): Set<String> {
+    val collidingIds = linkedSetOf<String>()
+    pages.forEach { page ->
+        if (page.size < 2) return@forEach
+        val cellOccupants = HashMap<Long, MutableList<String>>()
+        for (placed in page) {
+            val endRow = placed.row + placed.rowSpan.coerceAtLeast(1)
+            val endCol = placed.col + placed.colSpan.coerceAtLeast(1)
+            for (r in placed.row until endRow) {
+                for (c in placed.col until endCol) {
+                    val cellKey = (r.toLong() shl 32) or (c.toLong() and 0xFFFFFFFFL)
+                    val list = cellOccupants.getOrPut(cellKey) { mutableListOf() }
+                    list.add(placed.tile.id)
+                    if (list.size >= 2) {
+                        collidingIds.addAll(list)
+                    }
+                }
+            }
+        }
+    }
+    return collidingIds
+}
+
+/**
+ * Detects overlapping tile IDs while substituting a live in-progress drag or resize candidate
+ * for [overrideTileId] (or inserting a candidate when dragging a new inactive tile over the grid).
+ */
+fun detectOverlappingTileIdsWithOverride(
+    pages: List<List<PlacedQsTile>>,
+    columns: Int,
+    maxRows: Int,
+    overrideTileId: String? = null,
+    overridePageIndex: Int? = null,
+    overrideCol: Int? = null,
+    overrideRow: Int? = null,
+    overrideColSpan: Int? = null,
+    overrideRowSpan: Int? = null,
+    pageMaxRowsProvider: ((pageIndex: Int) -> Int)? = null
+): Set<String> {
+    if (overrideTileId == null) return detectOverlappingTileIds(pages)
+    val cols = columns.coerceAtLeast(1)
+    val defaultRows = maxRows.coerceAtLeast(1)
+    fun rowsForPage(pageIdx: Int): Int {
+        return (pageMaxRowsProvider?.invoke(pageIdx) ?: defaultRows).coerceAtLeast(1)
+    }
+
+    data class RectEntry(
+        val id: String,
+        val pageIndex: Int,
+        val col: Int,
+        val row: Int,
+        val colSpan: Int,
+        val rowSpan: Int
+    )
+
+    val entriesByPage = linkedMapOf<Int, MutableList<RectEntry>>()
+    var foundExisting = false
+
+    pages.forEachIndexed { pageIdx, page ->
+        page.forEach { placed ->
+            if (placed.tile.id == overrideTileId) {
+                foundExisting = true
+                val targetPage = (overridePageIndex ?: pageIdx).coerceAtLeast(0)
+                val pageRows = rowsForPage(targetPage)
+                val cSpan = (overrideColSpan ?: placed.colSpan).coerceIn(1, cols)
+                val rSpan = (overrideRowSpan ?: placed.rowSpan).coerceIn(1, pageRows)
+                val col = (overrideCol ?: placed.col).coerceIn(0, (cols - cSpan).coerceAtLeast(0))
+                val row = (overrideRow ?: placed.row).coerceIn(0, (pageRows - rSpan).coerceAtLeast(0))
+                entriesByPage.getOrPut(targetPage) { mutableListOf() }.add(
+                    RectEntry(placed.tile.id, targetPage, col, row, cSpan, rSpan)
+                )
+            } else {
+                entriesByPage.getOrPut(pageIdx) { mutableListOf() }.add(
+                    RectEntry(
+                        id = placed.tile.id,
+                        pageIndex = pageIdx,
+                        col = placed.col,
+                        row = placed.row,
+                        colSpan = placed.colSpan,
+                        rowSpan = placed.rowSpan
+                    )
+                )
+            }
+        }
+    }
+
+    if (!foundExisting && overridePageIndex != null && overrideCol != null && overrideRow != null) {
+        val targetPage = overridePageIndex.coerceAtLeast(0)
+        val pageRows = rowsForPage(targetPage)
+        val cSpan = (overrideColSpan ?: 1).coerceIn(1, cols)
+        val rSpan = (overrideRowSpan ?: 1).coerceIn(1, pageRows)
+        val col = overrideCol.coerceIn(0, (cols - cSpan).coerceAtLeast(0))
+        val row = overrideRow.coerceIn(0, (pageRows - rSpan).coerceAtLeast(0))
+        entriesByPage.getOrPut(targetPage) { mutableListOf() }.add(
+            RectEntry(overrideTileId, targetPage, col, row, cSpan, rSpan)
+        )
+    }
+
+    val collidingIds = linkedSetOf<String>()
+    entriesByPage.values.forEach { pageEntries ->
+        if (pageEntries.size < 2) return@forEach
+        val cellOccupants = HashMap<Long, MutableList<String>>()
+        for (entry in pageEntries) {
+            val endRow = entry.row + entry.rowSpan.coerceAtLeast(1)
+            val endCol = entry.col + entry.colSpan.coerceAtLeast(1)
+            for (r in entry.row until endRow) {
+                for (c in entry.col until endCol) {
+                    val cellKey = (r.toLong() shl 32) or (c.toLong() and 0xFFFFFFFFL)
+                    val list = cellOccupants.getOrPut(cellKey) { mutableListOf() }
+                    list.add(entry.id)
+                    if (list.size >= 2) {
+                        collidingIds.addAll(list)
+                    }
+                }
+            }
+        }
+    }
+    return collidingIds
 }
 
 /**
@@ -240,7 +840,8 @@ fun computeAdvancedShapeBoxSize(
     if (hasCustomTileHeight) {
         val labelReserve = 30.dp
         val availH = (tileHeight - labelReserve).coerceAtLeast(36.dp)
-        val availW = (tileWidth - 4.dp).coerceAtLeast(baseShapeSize.coerceAtMost(tileWidth))
+        val insetX = (singleCellWidth - baseShapeSize).coerceAtLeast(4.dp)
+        val availW = (tileWidth - insetX).coerceAtLeast(baseShapeSize.coerceAtMost(tileWidth))
         return if (isSquareAspect && availH <= availW) {
             availH to availH
         } else {
@@ -271,7 +872,7 @@ fun computeAdvancedBaseShapeSize(
     return if (hideLabels) {
         cellWidth
     } else {
-        56.dp
+        minOf(56.dp, cellWidth)
     }
 }
 
@@ -284,45 +885,63 @@ fun resolveEffectiveLargeTileStyle(
     colSpan: Int,
     rowSpan: Int,
     storedStyle: com.example.model.LargeTileCustomStyle?,
-    globalStyle: com.example.model.LargeTileCustomStyle? = null
+    globalStyle: com.example.model.LargeTileCustomStyle? = null,
+    allow1x1TileStyle: Boolean = false
 ): com.example.model.LargeTileCustomStyle? {
     val effectiveGlobal = globalStyle?.takeIf { !it.isDefault }
     if (!advancedModeEnabled) return effectiveGlobal
     val isLarge = colSpan.coerceAtLeast(1) > 1 || rowSpan.coerceAtLeast(1) > 1
-    val perTile = if (isLarge) storedStyle?.takeIf { !it.isDefault } else null
+    val perTile = if (isLarge || allow1x1TileStyle) storedStyle?.takeIf { !it.isDefault } else null
     return perTile ?: effectiveGlobal
+}
+
+/**
+ * Returns true when a tile is allowed to render a custom 1:1 XML vector shape.
+ * Non-1:1 spans and rows with a custom height configured always switch to rounded shapes
+ * so tiles scale cleanly without distorting 1:1 XML paths.
+ */
+fun isTileXmlShapeAllowed(
+    colSpan: Int,
+    rowSpan: Int,
+    hasCustomRowHeight: Boolean
+): Boolean {
+    if (hasCustomRowHeight) return false
+    return isTileShapeCustomAllowed(colSpan, rowSpan)
 }
 
 /**
  * Resolves the effective custom XML shape ID for a tile:
  * - When Advanced Edit Mode is OFF: always uses [globalShapeId].
- * - When ON and aspect ratio is non-1:1: returns null (callers render [AdvancedNonSquareTileShape]).
- * - When ON and aspect ratio is 1:1: returns [perTileShapeId] if configured, else [globalShapeId].
+ * - When ON and aspect ratio is non-1:1 or the tile's row uses a custom height: returns null
+ *   (callers render a rounded shape instead of an XML vector shape).
+ * - When ON and aspect ratio is 1:1 on an auto-height row: returns [perTileShapeId] if configured, else [globalShapeId].
  */
 fun resolveEffectiveCustomShapeId(
     advancedModeEnabled: Boolean,
     colSpan: Int,
     rowSpan: Int,
     perTileShapeId: String?,
-    globalShapeId: String
+    globalShapeId: String,
+    hasCustomRowHeight: Boolean = false
 ): String? {
     if (!advancedModeEnabled) return globalShapeId
-    if (!isTileShapeCustomAllowed(colSpan, rowSpan)) return null
+    if (!isTileXmlShapeAllowed(colSpan, rowSpan, hasCustomRowHeight)) return null
     return perTileShapeId?.takeIf { it.isNotBlank() } ?: globalShapeId
 }
 
 /**
  * Determines whether a tile should render using a RoundedCornerShape instead of a custom XML path:
  * - Global [globalReplaceXmlWithRounded] replaces custom XML shapes across tiles when ON.
- * - In Advanced Edit Mode, non-1:1 spans always fall back to a rounded rectangle.
- * - For 1:1 tiles, a per-tile [perTileReplaceXmlWithRounded] override can also force rounded shape.
+ * - In Advanced Edit Mode, non-1:1 spans and tiles on custom-height rows always use a rounded shape.
+ * - For 1:1 tiles on auto-height rows, a per-tile [perTileReplaceXmlWithRounded] override can also force rounded shape.
  */
 fun resolveTileUsesRoundedShape(
     allowCustomShapeByAspect: Boolean,
     globalReplaceXmlWithRounded: Boolean,
-    perTileReplaceXmlWithRounded: Boolean?
+    perTileReplaceXmlWithRounded: Boolean?,
+    hasCustomRowHeight: Boolean = false
 ): Boolean {
-    if (!allowCustomShapeByAspect) return true
+    if (!allowCustomShapeByAspect || hasCustomRowHeight) return true
     return perTileReplaceXmlWithRounded ?: globalReplaceXmlWithRounded
 }
 

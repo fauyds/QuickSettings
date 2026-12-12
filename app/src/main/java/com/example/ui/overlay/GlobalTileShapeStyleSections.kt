@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BorderOuter
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -39,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,7 +248,9 @@ internal fun GlobalTileLivePreviewBanner(
                     iconSizeDp = iconSizeDp,
                     labelSizeSp = labelSizeSp,
                     iconOffsetPaddingDp = iconOffsetPaddingDp,
-                    labelOffsetPaddingDp = labelOffsetPaddingDp
+                    labelOffsetPaddingDp = labelOffsetPaddingDp,
+                    isDark = isDark,
+                    isActive = true
                 )
                 GlobalPreviewTileCell(
                     label = "BT",
@@ -273,7 +278,9 @@ internal fun GlobalTileLivePreviewBanner(
                     iconSizeDp = iconSizeDp,
                     labelSizeSp = labelSizeSp,
                     iconOffsetPaddingDp = iconOffsetPaddingDp,
-                    labelOffsetPaddingDp = labelOffsetPaddingDp
+                    labelOffsetPaddingDp = labelOffsetPaddingDp,
+                    isDark = isDark,
+                    isActive = false
                 )
             }
 
@@ -324,7 +331,9 @@ private fun GlobalPreviewTileCell(
     iconSizeDp: Float,
     labelSizeSp: Float,
     iconOffsetPaddingDp: Float,
-    labelOffsetPaddingDp: Float
+    labelOffsetPaddingDp: Float,
+    isDark: Boolean = false,
+    isActive: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
     val showInside = !hideLabels && labelsInside
@@ -338,7 +347,9 @@ private fun GlobalPreviewTileCell(
         iconBgStyle = iconBgStyle,
         baseFgColor = fgColor,
         gradientStart = iconBgGradientStart,
-        gradientEnd = iconBgGradientEnd
+        gradientEnd = iconBgGradientEnd,
+        isDark = isDark,
+        isActive = isActive
     )
 
     Column(
@@ -380,7 +391,9 @@ private fun GlobalPreviewTileCell(
                         style = iconBgStyle,
                         fgColor = fgColor,
                         gradientStart = iconBgGradientStart,
-                        gradientEnd = iconBgGradientEnd
+                        gradientEnd = iconBgGradientEnd,
+                        isDark = isDark,
+                        isActive = isActive
                     ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -409,11 +422,14 @@ private fun GlobalPreviewTileCell(
 @Composable
 internal fun GlobalTileShapeTabSection(
     allShapes: List<QsShapeItem>,
+    baseRows: Int,
     replaceXmlWithRounded: Boolean,
     globalActiveCornerDp: Float,
     globalInactiveCornerDp: Float,
     advancedTileSpacingDp: Float,
     advancedTileHeightDp: Float,
+    advancedAdditionalRows: Int,
+    advancedAllowOverlapEditing: Boolean,
     enabledTileShapeId: String,
     disabledTileShapeId: String,
     perTileShapeOverrideCount: Int,
@@ -422,6 +438,8 @@ internal fun GlobalTileShapeTabSection(
     onInactiveCornerChange: (Float) -> Unit,
     onTileSpacingChange: (Float) -> Unit,
     onTileHeightChange: (Float) -> Unit,
+    onAdditionalRowsChange: (Int) -> Unit,
+    onAllowOverlapEditingChange: (Boolean) -> Unit,
     onSelectShape: (target: GlobalShapeTarget, shapeId: String) -> Unit,
     onClearPerTileOverrides: () -> Unit
 ) {
@@ -605,6 +623,110 @@ internal fun GlobalTileShapeTabSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("global_shape_tile_height_slider")
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    )
+
+                    // Additional Rows slider
+                    val safeAdditionalRows = advancedAdditionalRows.coerceIn(
+                        PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS,
+                        PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS
+                    )
+                    val totalRows = resolveEffectiveAdvancedRows(
+                        baseRows = baseRows,
+                        additionalRows = safeAdditionalRows,
+                        advancedModeEnabled = true
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Additional Rows",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Expand beyond $baseRows base rows",
+                                    fontSize = 10.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "+$safeAdditionalRows ($totalRows rows)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = safeAdditionalRows.toFloat(),
+                            onValueChange = { nextVal ->
+                                val snapped = nextVal.roundToInt().coerceIn(
+                                    PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS,
+                                    PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS
+                                )
+                                if (snapped != safeAdditionalRows) {
+                                    onAdditionalRowsChange(snapped)
+                                }
+                            },
+                            valueRange = PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS.toFloat()..PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS.toFloat(),
+                            steps = (PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS - PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS - 1).coerceAtLeast(0),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("global_shape_additional_rows_slider")
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    )
+
+                    // Allow Overlapping While Editing toggle (Free Placement / No Auto-Push)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Allow Overlapping While Editing",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Tiles stay in place when dragging or resizing; disable Done button if tiles overlap.",
+                                fontSize = 11.sp,
+                                lineHeight = 14.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = advancedAllowOverlapEditing,
+                            onCheckedChange = onAllowOverlapEditingChange,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.testTag("global_shape_allow_overlap_editing_toggle")
                         )
                     }
                 }
@@ -1180,7 +1302,7 @@ internal fun GlobalTileStyleTabSection(
                 }
             }
 
-            // 4. Remove App Widget Backgrounds Section
+            // 4. App Widgets Section (Background & Around Padding)
             val isWidgetBgExp = isSecExp("global_widget_bg")
             Column(
                 modifier = Modifier
@@ -1211,7 +1333,7 @@ internal fun GlobalTileStyleTabSection(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "REMOVE APP WIDGET BACKGROUNDS",
+                            text = "APP WIDGETS",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,
@@ -1228,14 +1350,76 @@ internal fun GlobalTileStyleTabSection(
 
                 AnimatedVisibility(visible = isWidgetBgExp) {
                     val context = androidx.compose.ui.platform.LocalContext.current
-                    val globalRemoveWidgetBg by com.example.data.PanelPreferences.appWidgetRemoveBackground.collectAsState()
-                    GlobalStyleToggleRow(
-                        title = "Remove App Widget Backgrounds",
-                        subtitle = "Render all app widgets transparently without tile container backgrounds",
-                        checked = globalRemoveWidgetBg,
-                        testTag = "global_style_app_widget_remove_bg_toggle",
-                        onCheckedChange = { com.example.data.PanelPreferences.setAppWidgetRemoveBackground(context, it) }
-                    )
+                    val globalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+                    val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GlobalStyleToggleRow(
+                            title = "Remove App Widget Backgrounds",
+                            subtitle = "Render all app widgets transparently without tile container backgrounds",
+                            checked = globalRemoveWidgetBg,
+                            testTag = "global_style_app_widget_remove_bg_toggle",
+                            onCheckedChange = { PanelPreferences.setAppWidgetRemoveBackground(context, it) }
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "Widget Around Padding",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Negative expands widgets bigger; positive adds space around them",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${globalWidgetPaddingDp.roundToInt()} dp",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = globalWidgetPaddingDp.coerceIn(
+                                    PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                                    PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                                ),
+                                onValueChange = { nextVal ->
+                                    PanelPreferences.setAppWidgetContentPaddingDp(
+                                        context,
+                                        nextVal.roundToInt().toFloat()
+                                    )
+                                },
+                                valueRange = PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP..PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("global_style_app_widget_padding_slider")
+                            )
+                        }
+                    }
                 }
             }
         }

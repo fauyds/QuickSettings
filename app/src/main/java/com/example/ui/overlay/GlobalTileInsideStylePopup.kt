@@ -77,6 +77,7 @@ private enum class GlobalTileCustomizeTab(val id: String, val label: String) {
  */
 @Composable
 fun GlobalTileInsideStylePopup(
+    activePageCount: Int = 2,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -87,6 +88,7 @@ fun GlobalTileInsideStylePopup(
     var selectedTab by remember { mutableStateOf(GlobalTileCustomizeTab.SHAPE) }
 
     // Shape state
+    val gridLayout by PanelPreferences.gridLayout.collectAsState()
     val enabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
     val disabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
     val replaceXmlWithRounded by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
@@ -94,6 +96,10 @@ fun GlobalTileInsideStylePopup(
     val globalInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
     val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
     val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+    val advancedAdditionalRows by PanelPreferences.advancedAdditionalRows.collectAsState()
+    val separateRowHeight by PanelPreferences.advancedSeparateRowHeight.collectAsState()
+    val pageRowHeights by PanelPreferences.advancedPageRowHeights.collectAsState()
+    val advancedAllowOverlapEditing by PanelPreferences.advancedAllowOverlapEditing.collectAsState()
     val perTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
     val perTileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
 
@@ -104,6 +110,8 @@ fun GlobalTileInsideStylePopup(
     val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
     val perTileLargeStyles by PanelPreferences.largeTileStyles.collectAsState()
+    val appWidgetRemoveBackground by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+    val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
 
     // Inside state
     val iconPosition by PanelPreferences.tileInsideIconPosition.collectAsState()
@@ -121,15 +129,17 @@ fun GlobalTileInsideStylePopup(
     val labelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
     val perTileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
 
-    val previewActiveShape = remember(enabledTileShapeId, replaceXmlWithRounded, globalActiveCornerDp) {
-        if (replaceXmlWithRounded) {
+    val hasCustomRowHeightConfigured = advancedTileHeightDp > 0.5f || (separateRowHeight && pageRowHeights.isNotEmpty())
+    val previewUsesRounded = replaceXmlWithRounded || hasCustomRowHeightConfigured
+    val previewActiveShape = remember(enabledTileShapeId, previewUsesRounded, globalActiveCornerDp) {
+        if (previewUsesRounded) {
             RoundedCornerShape(globalActiveCornerDp.dp)
         } else {
             QsShapeManager.getComposeShape(enabledTileShapeId)
         }
     }
-    val previewInactiveShape = remember(disabledTileShapeId, replaceXmlWithRounded, globalInactiveCornerDp) {
-        if (replaceXmlWithRounded) {
+    val previewInactiveShape = remember(disabledTileShapeId, previewUsesRounded, globalInactiveCornerDp) {
+        if (previewUsesRounded) {
             RoundedCornerShape(globalInactiveCornerDp.dp)
         } else {
             QsShapeManager.getComposeShape(disabledTileShapeId)
@@ -184,6 +194,10 @@ fun GlobalTileInsideStylePopup(
         kotlin.math.abs(globalInactiveCornerDp - 22f) > 0.05f ||
         kotlin.math.abs(advancedTileSpacingDp - PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP) > 0.05f ||
         advancedTileHeightDp > 0.5f ||
+        advancedAdditionalRows > 0 ||
+        separateRowHeight ||
+        pageRowHeights.isNotEmpty() ||
+        advancedAllowOverlapEditing ||
         enabledTileShapeId != "circle" ||
         disabledTileShapeId != "circle" ||
         perTileShapeOverrideCount > 0
@@ -193,6 +207,8 @@ fun GlobalTileInsideStylePopup(
         kotlin.math.abs(tileOutlineThicknessDp - 2.0f) > 0.05f ||
         showQsTileGradient ||
         enableTileTopRim ||
+        appWidgetRemoveBackground ||
+        kotlin.math.abs(appWidgetContentPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) > 0.05f ||
         perTileLargeStyles.isNotEmpty()
 
     val isInsideCustomized = iconPosition != TileInsideIconPosition.CENTER ||
@@ -223,8 +239,17 @@ fun GlobalTileInsideStylePopup(
             } else {
                 QsShapeManager.getShapeItem(enabledTileShapeId).label
             }
+            val totalRows = resolveEffectiveAdvancedRows(gridLayout.rows, advancedAdditionalRows, true)
             val heightText = if (advancedTileHeightDp > 0.5f) "${advancedTileHeightDp.roundToInt()}dp" else "Auto"
-            "Global Shape" to "$activeName • Gap ${advancedTileSpacingDp.roundToInt()}dp • H $heightText"
+            val extraInfo = buildList {
+                add(activeName)
+                if (advancedAdditionalRows > 0) add("$totalRows rows")
+                if (separateRowHeight) add("Per-row H")
+                if (advancedAllowOverlapEditing) add("Free Placement")
+                add("Gap ${advancedTileSpacingDp.roundToInt()}dp")
+                if (advancedTileHeightDp > 0.5f) add("H $heightText")
+            }
+            "Global Shape" to extraInfo.joinToString(" • ")
         }
         GlobalTileCustomizeTab.STYLE -> {
             val parts = buildList {
@@ -232,6 +257,7 @@ fun GlobalTileInsideStylePopup(
                 if (tileOutlineEnabled) add("Outline ${(tileOutlineThicknessDp * 10f).roundToInt() / 10f}dp")
                 if (showQsTileGradient) add("Gradient")
                 if (enableTileTopRim) add("Top Rim")
+                if (kotlin.math.abs(appWidgetContentPaddingDp) > 0.05f) add("Widget Pad ${appWidgetContentPaddingDp.roundToInt()}dp")
             }
             "Global Style" to parts.joinToString(" • ")
         }
@@ -422,11 +448,14 @@ fun GlobalTileInsideStylePopup(
                         GlobalTileCustomizeTab.SHAPE -> {
                             GlobalTileShapeTabSection(
                                 allShapes = allShapes,
+                                baseRows = gridLayout.rows.coerceAtLeast(1),
                                 replaceXmlWithRounded = replaceXmlWithRounded,
                                 globalActiveCornerDp = globalActiveCornerDp,
                                 globalInactiveCornerDp = globalInactiveCornerDp,
                                 advancedTileSpacingDp = advancedTileSpacingDp,
                                 advancedTileHeightDp = advancedTileHeightDp,
+                                advancedAdditionalRows = advancedAdditionalRows,
+                                advancedAllowOverlapEditing = advancedAllowOverlapEditing,
                                 enabledTileShapeId = enabledTileShapeId,
                                 disabledTileShapeId = disabledTileShapeId,
                                 perTileShapeOverrideCount = perTileShapeOverrideCount,
@@ -445,6 +474,14 @@ fun GlobalTileInsideStylePopup(
                                 },
                                 onTileHeightChange = { nextHeight ->
                                     PanelPreferences.setAdvancedTileHeightDp(context, nextHeight)
+                                },
+                                onAdditionalRowsChange = { nextExtraRows ->
+                                    PanelPreferences.setAdvancedAdditionalRows(context, nextExtraRows)
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                onAllowOverlapEditingChange = { allowOverlap ->
+                                    PanelPreferences.setAdvancedAllowOverlapEditing(context, allowOverlap)
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 },
                                 onSelectShape = { target, shapeId ->
                                     when (target) {
@@ -621,6 +658,11 @@ fun GlobalTileInsideStylePopup(
                                             PanelPreferences.setGlobalTileInactiveCornerDp(context, 22.0f)
                                             PanelPreferences.setAdvancedTileSpacingDp(context, PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP)
                                             PanelPreferences.setAdvancedTileHeightDp(context, PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP)
+                                            PanelPreferences.setAdvancedAdditionalRows(context, PanelPreferences.DEFAULT_ADVANCED_ADDITIONAL_ROWS)
+                                            PanelPreferences.setAdvancedSeparateRowHeight(context, false)
+                                            PanelPreferences.resetAdvancedPageRowHeights(context)
+                                            PanelPreferences.setAdvancedAllowOverlapEditing(context, false)
+                                            PanelPreferences.resetAdvancedTilePositions(context)
                                             PanelPreferences.setEnabledTileShapeId(context, "circle")
                                             PanelPreferences.setDisabledTileShapeId(context, "circle")
                                             PanelPreferences.resetAllTileCustomShapes(context)
@@ -632,6 +674,11 @@ fun GlobalTileInsideStylePopup(
                                             PanelPreferences.setTileOutlineThicknessDp(context, 2.0f)
                                             PanelPreferences.setShowQsTileGradient(context, false)
                                             PanelPreferences.setEnableTileTopRim(context, false)
+                                            PanelPreferences.setAppWidgetRemoveBackground(context, false)
+                                            PanelPreferences.setAppWidgetContentPaddingDp(
+                                                context,
+                                                PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
+                                            )
                                             PanelPreferences.resetAllLargeTileStyles(context)
                                         }
                                         GlobalTileCustomizeTab.INSIDE -> {

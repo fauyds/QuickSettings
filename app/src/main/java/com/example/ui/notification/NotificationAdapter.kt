@@ -517,7 +517,7 @@ class NotificationAdapter(
             val enableContainerBlur = PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
             val notificationTransparency = PanelPreferences.notificationTransparency.value
-            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 1f)
 
             val rawCardBg = if (isOreoStyle) {
                 if (isDark) Color.parseColor("#282828") else Color.parseColor("#F5F5F5")
@@ -915,7 +915,7 @@ class NotificationAdapter(
             val enableContainerBlur = PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
             val notificationTransparency = PanelPreferences.notificationTransparency.value
-            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 1f)
 
             val rawCardBgColorInt: Int
             val accentColorInt: Int
@@ -1389,7 +1389,7 @@ class NotificationAdapter(
             val enableContainerBlur = PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = PanelPreferences.enableNotificationBlur.value
             val notificationTransparency = PanelPreferences.notificationTransparency.value
-            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 1f)
 
             val rawCardBg = if (isOreoStyle) {
                 if (isDarkTheme) Color.parseColor("#212121") else Color.WHITE
@@ -1598,7 +1598,7 @@ class NotificationAdapter(
             val enableContainerBlur = com.example.data.PanelPreferences.enableContainerBlur.value && com.example.ui.overlay.isAndroid16FrostedGlassSupported()
             val enableNotificationBlur = com.example.data.PanelPreferences.enableNotificationBlur.value
             val notificationTransparency = com.example.data.PanelPreferences.notificationTransparency.value
-            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 0.95f)
+            val frostedAlpha = 1f - notificationTransparency.coerceIn(0f, 1f)
 
             val rawCardBg = if (isOreoStyle) {
                 if (isDark) Color.parseColor("#212121") else Color.WHITE

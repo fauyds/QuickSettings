@@ -228,7 +228,7 @@ fun Brightness2x2ComplicationTile(
                 isInteractive = isInteractive,
                 largeTileStyle = largeTileStyle,
                 label = label,
-                showLabelInside = showLabelInside,
+                showLabelInside = false,
                 sliderKind = ComplicationSliderKind.BRIGHTNESS,
                 onBrightnessChange = onBrightnessChange,
                 suppressOuterContainerGradient = true,
@@ -395,7 +395,7 @@ fun Brightness2x2ComplicationCell(
             isInteractive = isInteractive,
             largeTileStyle = largeTileStyle,
             label = effectiveLabel,
-            showLabelInside = !showOutsideLabel,
+            showLabelInside = false,
             onBrightnessChange = onBrightnessChange,
             modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)
         )

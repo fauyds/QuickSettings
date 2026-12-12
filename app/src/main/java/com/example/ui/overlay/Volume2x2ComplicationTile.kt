@@ -247,7 +247,7 @@ fun Volume2x2ComplicationTile(
                         isInteractive = isInteractive,
                         largeTileStyle = largeTileStyle,
                         label = label,
-                        showLabelInside = showLabelInside,
+                        showLabelInside = false,
                         sliderKind = ComplicationSliderKind.VOLUME,
                         onBrightnessChange = { next ->
                             onVolumeChange((next / 1000f).coerceIn(0f, 1f))
@@ -623,7 +623,7 @@ fun Volume2x2ComplicationCell(
             isInteractive = isInteractive,
             largeTileStyle = largeTileStyle,
             label = effectiveLabel,
-            showLabelInside = !showOutsideLabel,
+            showLabelInside = false,
             onVolumeChange = onVolumeChange,
             onRingerModeChange = onRingerModeChange,
             modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)

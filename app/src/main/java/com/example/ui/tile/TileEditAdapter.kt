@@ -25,7 +25,8 @@ enum class TileEditorFilter {
 
 class TileEditAdapter(
     private val onDoneClick: () -> Unit,
-    private val onTilesUpdated: (List<QsTileModel>, List<QsTileModel>) -> Unit
+    private val onTilesUpdated: (List<QsTileModel>, List<QsTileModel>) -> Unit,
+    private val onTileRemoved: (String) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     companion object {
@@ -293,6 +294,7 @@ class TileEditAdapter(
             val removed = activeTiles.removeAt(index)
             inactiveTiles.removeAll { it.id == removed.id }
             inactiveTiles.add(0, removed.copy(isVisible = false))
+            onTileRemoved(removed.id)
             refreshDataSet()
             onTilesUpdated(activeTiles.toList(), inactiveTiles.toList())
         }
@@ -386,6 +388,7 @@ class TileEditAdapter(
                         inactiveTiles.indexOfFirst { it.id == toEntry.tile.id }.coerceAtLeast(0)
                     } else 0
                     inactiveTiles.add(targetGlobalIdx.coerceIn(0, inactiveTiles.size), tile.copy(isVisible = false))
+                    onTileRemoved(tile.id)
                     refreshDataSet()
                     return true
                 }

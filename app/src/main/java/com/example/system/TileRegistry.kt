@@ -1510,6 +1510,9 @@ class TileRegistry(
     }
 
     fun setTileVisibility(tileId: String, isVisible: Boolean) {
+        if (!isVisible) {
+            PanelPreferences.resetTileStylingOptions(context, tileId)
+        }
         scope.launch(Dispatchers.IO) {
             val currentTile = allTiles.value.find { it.id == tileId }
             val isExt = currentTile?.isExternal == true || currentTile?.category == TileCategory.THIRD_PARTY || tileId.contains("/")
