@@ -621,7 +621,7 @@ class KitKatShadeHostView @JvmOverloads constructor(
 
     private fun updateViewVisibility() {
         val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val showQqsBrightness = PanelPreferences.brightnessInQqs.value
+        val showQqsBrightness = PanelPreferences.brightnessInQqs.value && !PanelPreferences.hideBrightnessSlider.value
         val isBrightnessAtBottom = PanelPreferences.brightnessAtBottom.value
         val showCarrier = PanelPreferences.showCarrier.value
 
@@ -1090,6 +1090,7 @@ class KitKatShadeHostView @JvmOverloads constructor(
                         val showMediaInNotifContainer by PanelPreferences.showMediaInNotificationContainer.collectAsState()
                         val forceShowMediaPreview by PanelPreferences.forceShowMediaPreview.collectAsState()
                         val panelOuterCorner by PanelPreferences.panelOuterCorner.collectAsState()
+                        val hideBrightnessSlider by PanelPreferences.hideBrightnessSlider.collectAsState()
 
                         val mediaToDisplay = liveMediaState ?: if (forceShowMediaPreview) com.example.model.MediaState.Preview else null
                         val shouldShowOnQs = mediaToDisplay != null && !showMediaInNotifContainer
@@ -1099,7 +1100,7 @@ class KitKatShadeHostView @JvmOverloads constructor(
                             Column(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                if (!isBrightnessAtBottom) {
+                                if (!hideBrightnessSlider && !isBrightnessAtBottom) {
                                     KitKatBrightnessSliderBox(
                                         brightness = currentBrightness,
                                         onBrightnessChange = { newB ->
@@ -1144,7 +1145,7 @@ class KitKatShadeHostView @JvmOverloads constructor(
                                     )
                                 }
 
-                                if (isBrightnessAtBottom) {
+                                if (!hideBrightnessSlider && isBrightnessAtBottom) {
                                     KitKatBrightnessSliderBox(
                                         brightness = currentBrightness,
                                         onBrightnessChange = { newB ->

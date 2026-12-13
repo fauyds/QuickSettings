@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -85,6 +86,7 @@ import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import com.example.ui.theme.LocalIsDarkTheme
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -280,6 +282,8 @@ fun BrightnessComplicationSliderTile(
         currentCallback(nextVal)
     }
 
+    val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
+
     val dragModifier = if (isInteractive) {
         Modifier.pointerInput(isVertical, style, hasOutsideLabel, currentMin, currentMax) {
             var lastQuickTapUpMs = 0L
@@ -295,98 +299,107 @@ fun BrightnessComplicationSliderTile(
                 val downTimeMs = android.os.SystemClock.uptimeMillis()
                 val downPos = down.position
                 var didDrag = false
-                view.parent?.requestDisallowInterceptTouchEvent(true)
-                isDragging = true
-                val w = size.width.toFloat().coerceAtLeast(1f)
-                val h = size.height.toFloat().coerceAtLeast(1f)
-                val innerW = (w - pillPadPx * 2f).coerceAtLeast(1f)
-                val innerH = (h - pillPadPx * 2f).coerceAtLeast(1f)
-                val oneToOnePx = minOf(innerW, innerH)
+                var interactionNotified = false
+                try {
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                    isDragging = true
+                    currentSliderInteractionChanged(true)
+                    interactionNotified = true
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    val h = size.height.toFloat().coerceAtLeast(1f)
+                    val innerW = (w - pillPadPx * 2f).coerceAtLeast(1f)
+                    val innerH = (h - pillPadPx * 2f).coerceAtLeast(1f)
+                    val oneToOnePx = minOf(innerW, innerH)
 
-                fun computeFrac(pos: Offset): Float {
-                    return if (isVertical) {
-                        when {
-                            isPillSlider -> {
-                                val bottomEdge = h - pillPadPx - oneToOnePx * 0.5f
-                                val topEdge = pillPadPx
-                                val usable = (bottomEdge - topEdge).coerceAtLeast(1f)
-                                (1f - ((pos.y - topEdge) / usable)).coerceIn(0f, 1f)
+                    fun computeFrac(pos: Offset): Float {
+                        return if (isVertical) {
+                            when {
+                                isPillSlider -> {
+                                    val bottomEdge = h - pillPadPx - oneToOnePx * 0.5f
+                                    val topEdge = pillPadPx
+                                    val usable = (bottomEdge - topEdge).coerceAtLeast(1f)
+                                    (1f - ((pos.y - topEdge) / usable)).coerceIn(0f, 1f)
+                                }
+                                isSplitCapsule -> {
+                                    val topEdge = splitEdgePadPx
+                                    val bottomEdge = (h - splitEdgePadPx).coerceAtLeast(topEdge + 1f)
+                                    (1f - ((pos.y - topEdge) / (bottomEdge - topEdge))).coerceIn(0f, 1f)
+                                }
+                                else -> {
+                                    val pad = (h * 0.06f).coerceIn(6f, 20f)
+                                    val usable = (h - pad * 2f).coerceAtLeast(1f)
+                                    (1f - ((pos.y - pad) / usable)).coerceIn(0f, 1f)
+                                }
                             }
-                            isSplitCapsule -> {
-                                val topEdge = splitEdgePadPx
-                                val bottomEdge = (h - splitEdgePadPx).coerceAtLeast(topEdge + 1f)
-                                (1f - ((pos.y - topEdge) / (bottomEdge - topEdge))).coerceIn(0f, 1f)
-                            }
-                            else -> {
-                                val pad = (h * 0.06f).coerceIn(6f, 20f)
-                                val usable = (h - pad * 2f).coerceAtLeast(1f)
-                                (1f - ((pos.y - pad) / usable)).coerceIn(0f, 1f)
-                            }
-                        }
-                    } else {
-                        when {
-                            isPillSlider -> {
-                                val startEdge = pillPadPx + oneToOnePx * 0.5f
-                                val endEdge = w - pillPadPx
-                                val usable = (endEdge - startEdge).coerceAtLeast(1f)
-                                ((pos.x - startEdge) / usable).coerceIn(0f, 1f)
-                            }
-                            isSplitCapsule -> {
-                                val startEdge = splitEdgePadPx
-                                val endEdge = (w - splitEdgePadPx).coerceAtLeast(startEdge + 1f)
-                                ((pos.x - startEdge) / (endEdge - startEdge)).coerceIn(0f, 1f)
-                            }
-                            else -> {
-                                val pad = (w * 0.05f).coerceIn(6f, 20f)
-                                val usable = (w - pad * 2f).coerceAtLeast(1f)
-                                ((pos.x - pad) / usable).coerceIn(0f, 1f)
+                        } else {
+                            when {
+                                isPillSlider -> {
+                                    val startEdge = pillPadPx + oneToOnePx * 0.5f
+                                    val endEdge = w - pillPadPx
+                                    val usable = (endEdge - startEdge).coerceAtLeast(1f)
+                                    ((pos.x - startEdge) / usable).coerceIn(0f, 1f)
+                                }
+                                isSplitCapsule -> {
+                                    val startEdge = splitEdgePadPx
+                                    val endEdge = (w - splitEdgePadPx).coerceAtLeast(startEdge + 1f)
+                                    ((pos.x - startEdge) / (endEdge - startEdge)).coerceIn(0f, 1f)
+                                }
+                                else -> {
+                                    val pad = (w * 0.05f).coerceIn(6f, 20f)
+                                    val usable = (w - pad * 2f).coerceAtLeast(1f)
+                                    ((pos.x - pad) / usable).coerceIn(0f, 1f)
+                                }
                             }
                         }
                     }
-                }
 
-                val isPotentialDoubleTap = currentDoubleTap != null &&
-                    (downTimeMs - lastQuickTapUpMs) in 1L..340L &&
-                    (downPos - lastQuickTapPos).getDistance() <= touchSlopPx * 3f
+                    val isPotentialDoubleTap = currentDoubleTap != null &&
+                        (downTimeMs - lastQuickTapUpMs) in 1L..340L &&
+                        (downPos - lastQuickTapPos).getDistance() <= touchSlopPx * 3f
 
-                down.consume()
-                if (!isPotentialDoubleTap) {
-                    dispatchFraction(computeFrac(down.position), haptic = true)
-                }
+                    down.consume()
+                    if (!isPotentialDoubleTap) {
+                        dispatchFraction(computeFrac(down.position), haptic = true)
+                    }
 
-                var pointerId = down.id
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == pointerId } ?: event.changes.firstOrNull() ?: break
-                    pointerId = change.id
-                    if (!change.pressed) {
+                    var pointerId = down.id
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: event.changes.firstOrNull() ?: break
+                        pointerId = change.id
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        if (!didDrag && (change.position - downPos).getDistance() > touchSlopPx) {
+                            didDrag = true
+                        }
                         change.consume()
-                        break
+                        if (didDrag || !isPotentialDoubleTap) {
+                            dispatchFraction(computeFrac(change.position), haptic = false)
+                        }
                     }
-                    if (!didDrag && (change.position - downPos).getDistance() > touchSlopPx) {
-                        didDrag = true
-                    }
-                    change.consume()
-                    if (didDrag || !isPotentialDoubleTap) {
-                        dispatchFraction(computeFrac(change.position), haptic = false)
-                    }
-                }
-                isDragging = false
-                view.parent?.requestDisallowInterceptTouchEvent(false)
 
-                val upTimeMs = android.os.SystemClock.uptimeMillis()
-                val isQuickTap = !didDrag && (upTimeMs - downTimeMs) <= 240L
-                if (isQuickTap && currentDoubleTap != null) {
-                    if (isPotentialDoubleTap) {
-                        lastQuickTapUpMs = 0L
-                        runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
-                        currentDoubleTap?.invoke()
+                    val upTimeMs = android.os.SystemClock.uptimeMillis()
+                    val isQuickTap = !didDrag && (upTimeMs - downTimeMs) <= 240L
+                    if (isQuickTap && currentDoubleTap != null) {
+                        if (isPotentialDoubleTap) {
+                            lastQuickTapUpMs = 0L
+                            runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+                            currentDoubleTap?.invoke()
+                        } else {
+                            lastQuickTapUpMs = upTimeMs
+                            lastQuickTapPos = downPos
+                        }
                     } else {
-                        lastQuickTapUpMs = upTimeMs
-                        lastQuickTapPos = downPos
+                        lastQuickTapUpMs = 0L
                     }
-                } else {
-                    lastQuickTapUpMs = 0L
+                } finally {
+                    isDragging = false
+                    if (interactionNotified) {
+                        currentSliderInteractionChanged(false)
+                    }
+                    view.parent?.requestDisallowInterceptTouchEvent(false)
                 }
             }
         }
@@ -1321,6 +1334,52 @@ fun BrightnessComplicationSliderCell(
         labelReserveDp = 34.dp
     )
 
+    val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
+    val verticalSliderCellGuardModifier = if (isVertical && isInteractive) {
+        Modifier.pointerInput(isVertical, isInteractive) {
+            val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(8f)
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (down.isConsumed) return@awaitEachGesture
+                var totalDx = 0f
+                var totalDy = 0f
+                var lockedVertical = false
+                var pointerId = down.id
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                            ?: event.changes.firstOrNull()
+                            ?: break
+                        pointerId = change.id
+                        if (!change.pressed) break
+                        val delta = change.positionChange()
+                        totalDx += abs(delta.x)
+                        totalDy += abs(delta.y)
+                        if (!lockedVertical) {
+                            if (totalDx > touchSlopPx && totalDx > totalDy) {
+                                break
+                            }
+                            if (totalDy > touchSlopPx && totalDy >= totalDx) {
+                                lockedVertical = true
+                                currentSliderInteractionChanged(true)
+                                change.consume()
+                            }
+                        } else {
+                            change.consume()
+                        }
+                    }
+                } finally {
+                    if (lockedVertical) {
+                        currentSliderInteractionChanged(false)
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -1328,6 +1387,7 @@ fun BrightnessComplicationSliderCell(
             .width(tileWidth)
             .height(tileHeight)
             .wrapContentHeight(Alignment.CenterVertically)
+            .then(verticalSliderCellGuardModifier)
     ) {
         BrightnessComplicationSliderTile(
             brightness = brightness,

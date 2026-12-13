@@ -101,9 +101,9 @@ enum class QsDesignSubPage(
     OVERALL(
         id = "design_sub_overall",
         title = "Overall",
-        subtitle = "Element accents, glass backdrop, sliders, brightness, panel corners & top rims",
+        subtitle = "Element accents, glass backdrop, slider styles, panel corners & top rims",
         icon = Icons.Default.Palette,
-        itemCount = 9,
+        itemCount = 8,
         highlights = listOf("Accent Colors", "Glass Effect", "Panel Corners", "Top Rims")
     )
 }
@@ -137,7 +137,7 @@ enum class QsTweaksSubPage(
         title = "Overall",
         subtitle = "Tile typography, header icon positions, panel shadows & brightness controls",
         icon = Icons.Default.Tune,
-        itemCount = 9,
+        itemCount = 12,
         highlights = listOf("Typography", "Locations", "Shadows", "Brightness")
     )
 }

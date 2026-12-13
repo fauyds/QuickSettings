@@ -155,7 +155,6 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.BatteryFull
@@ -212,7 +211,6 @@ fun QsDesignSection(
     val complicationOutlineEnabled by PanelPreferences.complicationOutlineEnabled.collectAsState()
     val allShapes by QsShapeManager.allShapes.collectAsState()
     val pageIndicatorStyle by PanelPreferences.qsPageIndicatorStyle.collectAsState()
-    val brightnessAtBottom by PanelPreferences.brightnessAtBottom.collectAsState()
     val brightnessInQqs by PanelPreferences.brightnessInQqs.collectAsState()
     val showBrightnessGradient by PanelPreferences.showBrightnessGradient.collectAsState()
     val showBrightnessControlsBackground by PanelPreferences.showBrightnessControlsBackground.collectAsState()
@@ -2700,64 +2698,6 @@ fun QsDesignSection(
     }
 
     // --- 4. BRIGHTNESS & SLIDERS CARDS ---
-
-    // Move Brightness to Bottom Card
-    val moveBrightnessBottomCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
-        PinnableCardWrapper("move_brightness_bottom_card", CustomizeCategory.QS_DESIGN, "Move Brightness to Bottom") {
-            SettingsCard(
-                shape = shape
-            ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 16.dp)
-                    .offset(y = (-16).dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.VerticalAlignBottom,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    SettingsTitleDescription(
-                        title = "Move Brightness to Bottom",
-                        description = "Move the brightness slider bar to the bottom of the QS panel (just above the footer).",
-                        modifier = Modifier.weight(1f),
-                        descriptionFontSize = 12.sp
-                    )
-                }
-
-                Switch(
-                    checked = brightnessAtBottom,
-                    onCheckedChange = { PanelPreferences.setBrightnessAtBottom(context, it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier.testTag("brightness_at_bottom_toggle")
-                )
-            }
-        }
-    }
-    }
 
     // Show Brightness Slider in QQS Card
     val brightnessInQqsCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
@@ -8236,7 +8176,6 @@ fun QsDesignSection(
         "frosted_glass_panel_card" to frostedGlassCard,
         "container_transparency_card" to containerTransparencyCard,
         "header_complication_tiles_card" to headerComplicationTilesCard,
-        "move_brightness_bottom_card" to moveBrightnessBottomCard,
         "brightness_in_qqs_card" to brightnessInQqsCard,
         "brightness_gradient_card" to brightnessGradientCard,
         "show_brightness_controls_background_card" to showBrightnessControlsBackgroundCard,
@@ -8352,7 +8291,6 @@ fun QsDesignSection(
             "frosted_glass_panel_card",
             "container_transparency_card",
             "progress_bar_slider_style_card",
-            "move_brightness_bottom_card",
             "brightness_gradient_card",
             "show_brightness_controls_background_card",
             "panel_corner_styling_card",
@@ -8415,7 +8353,6 @@ fun QsDesignSection(
         if (isVisibleUnpinned("frosted_glass_panel_card", null)) add(frostedGlassCard)
         if (isVisibleUnpinned("container_transparency_card", null)) add(containerTransparencyCard)
         if (isVisibleUnpinned("progress_bar_slider_style_card", null)) add(progressBarSliderStyleCard)
-        if (isVisibleUnpinned("move_brightness_bottom_card", null)) add(moveBrightnessBottomCard)
         if (isVisibleUnpinned("brightness_gradient_card", null)) add(brightnessGradientCard)
         if (isVisibleUnpinned("show_brightness_controls_background_card", null)) add(showBrightnessControlsBackgroundCard)
         if (!isAndroidOreoStyle && isVisibleUnpinned("panel_corner_styling_card", null)) add(panelCornerStylingCard)

@@ -331,6 +331,14 @@ enum class FavoriteFeature(
         icon = Icons.Default.VisibilityOff,
         keywords = "empty notifications placeholder hide qqs"
     ),
+    TWEAKS_HIDE_BRIGHTNESS_SLIDER(
+        id = "tweaks_hide_brightness_slider",
+        title = "Hide Brightness Slider",
+        category = CustomizeCategory.QS_TWEAKS,
+        description = "Hide the brightness slider bar from Quick Settings and Quick-Quick Settings",
+        icon = Icons.Default.VisibilityOff,
+        keywords = "brightness slider bar hide disable remove qqs"
+    ),
     TWEAKS_HIDE_BRIGHTNESS_PERCENT(
         id = "tweaks_hide_brightness_percent",
         title = "Hide Brightness Percentage",
@@ -682,7 +690,7 @@ enum class FavoriteFeature(
     DESIGN_BRIGHTNESS_BOTTOM(
         id = "design_brightness_bottom",
         title = "Move Brightness to Bottom",
-        category = CustomizeCategory.QS_DESIGN,
+        category = CustomizeCategory.QS_TWEAKS,
         description = "Position brightness slider bar at bottom of Quick Settings panel",
         icon = Icons.Default.Tune,
         keywords = "brightness bar bottom position"

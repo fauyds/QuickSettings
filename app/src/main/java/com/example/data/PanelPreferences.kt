@@ -990,6 +990,7 @@ object PanelPreferences {
     private const val KEY_HIDE_CARRIER_IN_EXPANDED = "hide_carrier_in_expanded"
     private const val KEY_BRIGHTNESS_AT_BOTTOM = "brightness_at_bottom"
     private const val KEY_BRIGHTNESS_IN_QQS = "brightness_in_qqs"
+    private const val KEY_HIDE_BRIGHTNESS_SLIDER = "hide_brightness_slider"
     private const val KEY_HIDE_BRIGHTNESS_PERCENTAGE = "hide_brightness_percentage"
     private const val KEY_HIDE_BRIGHTNESS_ICON = "hide_brightness_icon"
     private const val KEY_SHOW_BRIGHTNESS_PLUS_MINUS = "show_brightness_plus_minus"
@@ -3596,6 +3597,9 @@ object PanelPreferences {
     private val _brightnessInQqs = MutableStateFlow(false)
     val brightnessInQqs: StateFlow<Boolean> = _brightnessInQqs.asStateFlow()
 
+    private val _hideBrightnessSlider = MutableStateFlow(false)
+    val hideBrightnessSlider: StateFlow<Boolean> = _hideBrightnessSlider.asStateFlow()
+
     private val _hideBrightnessPercentage = MutableStateFlow(false)
     val hideBrightnessPercentage: StateFlow<Boolean> = _hideBrightnessPercentage.asStateFlow()
 
@@ -3972,6 +3976,7 @@ object PanelPreferences {
         _hideCarrierInExpanded.value = prefs.getBoolean(KEY_HIDE_CARRIER_IN_EXPANDED, false)
         _brightnessAtBottom.value = prefs.getBoolean(KEY_BRIGHTNESS_AT_BOTTOM, false)
         _brightnessInQqs.value = prefs.getBoolean(KEY_BRIGHTNESS_IN_QQS, false)
+        _hideBrightnessSlider.value = prefs.getBoolean(KEY_HIDE_BRIGHTNESS_SLIDER, false)
         _hideBrightnessPercentage.value = prefs.getBoolean(KEY_HIDE_BRIGHTNESS_PERCENTAGE, false)
         _hideBrightnessIcon.value = prefs.getBoolean(KEY_HIDE_BRIGHTNESS_ICON, false)
         _showBrightnessPlusMinus.value = prefs.getBoolean(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, false)
@@ -4695,6 +4700,7 @@ object PanelPreferences {
             putFloat(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_OPACITY, style), _customHeaderImageOpacity.value)
             putBoolean(getStyleKey(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, style), _showCustomHeaderMonetGradient.value)
             putFloat(getStyleKey(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, style), _customHeaderMonetGradientHeight.value)
+            putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_SLIDER, style), _hideBrightnessSlider.value)
             putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_PERCENTAGE, style), _hideBrightnessPercentage.value)
             putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_ICON, style), _hideBrightnessIcon.value)
             putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, style), _showBrightnessPlusMinus.value)
@@ -5038,6 +5044,7 @@ object PanelPreferences {
         val targetCustomHeaderImageOpacity = readStyleFloat(KEY_CUSTOM_HEADER_IMAGE_OPACITY, 1.0f)
         val targetShowCustomHeaderMonetGradient = readStyleBool(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, false)
         val targetCustomHeaderMonetGradientHeight = readStyleFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, 85f)
+        val targetHideBrightnessSlider = if (isInitialized) readStyleBool(KEY_HIDE_BRIGHTNESS_SLIDER, false) else false
         val targetHideBrightnessPercentage = if (isInitialized) readStyleBool(KEY_HIDE_BRIGHTNESS_PERCENTAGE, false) else false
         val targetHideBrightnessIcon = if (isInitialized) readStyleBool(KEY_HIDE_BRIGHTNESS_ICON, false) else false
         val targetShowBrightnessPlusMinus = if (isInitialized) readStyleBool(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, false) else false
@@ -5210,6 +5217,7 @@ object PanelPreferences {
         _customHeaderImageOpacity.value = targetCustomHeaderImageOpacity
         _showCustomHeaderMonetGradient.value = targetShowCustomHeaderMonetGradient
         _customHeaderMonetGradientHeight.value = targetCustomHeaderMonetGradientHeight
+        _hideBrightnessSlider.value = targetHideBrightnessSlider
         _hideBrightnessPercentage.value = targetHideBrightnessPercentage
         _hideBrightnessIcon.value = targetHideBrightnessIcon
         _showBrightnessPlusMinus.value = targetShowBrightnessPlusMinus
@@ -5335,6 +5343,7 @@ object PanelPreferences {
             putFloat(KEY_CUSTOM_HEADER_IMAGE_OPACITY, targetCustomHeaderImageOpacity)
             putBoolean(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, targetShowCustomHeaderMonetGradient)
             putFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, targetCustomHeaderMonetGradientHeight)
+            putBoolean(KEY_HIDE_BRIGHTNESS_SLIDER, targetHideBrightnessSlider)
             putBoolean(KEY_HIDE_BRIGHTNESS_PERCENTAGE, targetHideBrightnessPercentage)
             putBoolean(KEY_HIDE_BRIGHTNESS_ICON, targetHideBrightnessIcon)
             putBoolean(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, targetShowBrightnessPlusMinus)
@@ -6861,6 +6870,16 @@ object PanelPreferences {
         prefs.edit()
             .putBoolean(KEY_BRIGHTNESS_IN_QQS, effectiveValue)
             .putBoolean(getStyleKey(KEY_BRIGHTNESS_IN_QQS), effectiveValue)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideBrightnessSlider(context: Context, value: Boolean) {
+        _hideBrightnessSlider.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_HIDE_BRIGHTNESS_SLIDER, value)
+            .putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_SLIDER), value)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -9044,6 +9063,7 @@ object PanelPreferences {
         // Brightness & Sliders
         KEY_BRIGHTNESS_AT_BOTTOM,
         KEY_BRIGHTNESS_IN_QQS,
+        KEY_HIDE_BRIGHTNESS_SLIDER,
         KEY_HIDE_BRIGHTNESS_PERCENTAGE,
         KEY_HIDE_BRIGHTNESS_ICON,
         KEY_SHOW_BRIGHTNESS_PLUS_MINUS,
@@ -9402,6 +9422,7 @@ object PanelPreferences {
         // Brightness & Sliders
         settingsJson.put(KEY_BRIGHTNESS_AT_BOTTOM, _brightnessAtBottom.value)
         settingsJson.put(KEY_BRIGHTNESS_IN_QQS, _brightnessInQqs.value)
+        settingsJson.put(KEY_HIDE_BRIGHTNESS_SLIDER, _hideBrightnessSlider.value)
         settingsJson.put(KEY_HIDE_BRIGHTNESS_PERCENTAGE, _hideBrightnessPercentage.value)
         settingsJson.put(KEY_HIDE_BRIGHTNESS_ICON, _hideBrightnessIcon.value)
         settingsJson.put(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, _showBrightnessPlusMinus.value)

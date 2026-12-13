@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -134,6 +135,8 @@ fun QsTweaksSection(
     val hideDateInExpanded by PanelPreferences.hideDateInExpanded.collectAsState()
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val collapseExpandOptions by PanelPreferences.collapseExpandOptions.collectAsState()
+    val hideBrightnessSlider by PanelPreferences.hideBrightnessSlider.collectAsState()
+    val brightnessAtBottom by PanelPreferences.brightnessAtBottom.collectAsState()
     val hideBrightnessPercentage by PanelPreferences.hideBrightnessPercentage.collectAsState()
     val hideBrightnessIcon by PanelPreferences.hideBrightnessIcon.collectAsState()
     val showBrightnessPlusMinus by PanelPreferences.showBrightnessPlusMinus.collectAsState()
@@ -1503,6 +1506,118 @@ fun QsTweaksSection(
     }
 }
 
+    val hideBrightnessSliderCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("hide_brightness_slider_card", CustomizeCategory.QS_TWEAKS, "Hide Brightness Slider") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("hide_brightness_slider_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VisibilityOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Hide Brightness Slider",
+                            description = "Hide the brightness slider bar from Quick Settings and Quick-Quick Settings.",
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    Switch(
+                        checked = hideBrightnessSlider,
+                        onCheckedChange = { PanelPreferences.setHideBrightnessSlider(context, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.testTag("hide_brightness_slider_toggle")
+                    )
+                }
+            }
+        }
+    }
+
+    val moveBrightnessBottomCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("move_brightness_bottom_card", CustomizeCategory.QS_TWEAKS, "Move Brightness to Bottom") {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("move_brightness_bottom_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VerticalAlignBottom,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Move Brightness to Bottom",
+                            description = "Move the brightness slider bar to the bottom of the QS panel (just above the footer).",
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    Switch(
+                        checked = brightnessAtBottom,
+                        onCheckedChange = { PanelPreferences.setBrightnessAtBottom(context, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.testTag("brightness_at_bottom_toggle")
+                    )
+                }
+            }
+        }
+    }
+
     val disableClearAllBgCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         val disableClearAllLabel by PanelPreferences.disableClearAllLabel.collectAsState()
         val clearAllIconSize by PanelPreferences.clearAllIconSize.collectAsState()
@@ -2596,6 +2711,8 @@ fun QsTweaksSection(
         "settings_icon_location_card" to settingsIconLocationCard,
         "edit_pencil_location_card" to editPencilLocationCard,
         "enable_panel_shadows_card" to enablePanelShadowsCard,
+        "hide_brightness_slider_card" to hideBrightnessSliderCard,
+        "move_brightness_bottom_card" to moveBrightnessBottomCard,
         "hide_brightness_percentage_card" to hideBrightnessPercentageCard,
         "hide_brightness_icon_card" to hideBrightnessIconCard,
         "show_brightness_plus_minus_card" to showBrightnessPlusMinusCard
@@ -2653,6 +2770,8 @@ fun QsTweaksSection(
             "settings_icon_location_card",
             "edit_pencil_location_card",
             "enable_panel_shadows_card",
+            "hide_brightness_slider_card",
+            "move_brightness_bottom_card",
             "hide_brightness_percentage_card",
             "hide_brightness_icon_card",
             "show_brightness_plus_minus_card" -> QsTweaksSubPage.OVERALL
@@ -2691,6 +2810,8 @@ fun QsTweaksSection(
         if (isVisibleUnpinned("settings_icon_location_card")) add(settingsIconLocationCard)
         if (isVisibleUnpinned("edit_pencil_location_card")) add(editPencilLocationCard)
         if (isVisibleUnpinned("enable_panel_shadows_card")) add(enablePanelShadowsCard)
+        if (isVisibleUnpinned("hide_brightness_slider_card")) add(hideBrightnessSliderCard)
+        if (isVisibleUnpinned("move_brightness_bottom_card")) add(moveBrightnessBottomCard)
         if (isVisibleUnpinned("hide_brightness_percentage_card")) add(hideBrightnessPercentageCard)
         if (isVisibleUnpinned("hide_brightness_icon_card")) add(hideBrightnessIconCard)
         if (isVisibleUnpinned("show_brightness_plus_minus_card")) add(showBrightnessPlusMinusCard)

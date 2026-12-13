@@ -959,6 +959,9 @@ private fun getThemeQsTweaks(theme: SavedTheme): List<String> {
     if (brightnessAtBottom) {
         tweaks.add("Slider on Bottom")
     }
+    if (json.optBoolean("hide_brightness_slider", false)) {
+        tweaks.add("Brightness Slider Hidden")
+    }
 
     // 3. Brightness in QQS (Real Default: false)
     val brightnessInQqs = json.optBoolean("brightness_in_qqs", false)

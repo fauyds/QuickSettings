@@ -252,6 +252,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import com.example.ui.components.WavySlider
 import com.example.ui.components.QsProgressSlider
 import androidx.compose.runtime.getValue
@@ -343,6 +345,9 @@ enum class QsExpansionStage {
 
 // 95% solid black background tint in light and dark modes
 val TranslucentBlackBg = Color.Black.copy(alpha = 0.95f)
+
+internal val LocalOnSliderInteractionChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
+internal val LocalIsSliderInteracting = compositionLocalOf { false }
 
 @Composable
 fun QuickSettingsPanel(
@@ -507,19 +512,43 @@ fun QuickSettingsPanel(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    val activeSliderInteractionCountState = remember { mutableIntStateOf(0) }
+    val onSliderInteractionChanged: (Boolean) -> Unit = remember {
+        { active ->
+            activeSliderInteractionCountState.intValue = if (active) {
+                activeSliderInteractionCountState.intValue + 1
+            } else {
+                (activeSliderInteractionCountState.intValue - 1).coerceAtLeast(0)
+            }
+        }
+    }
+
     val shadeDragModifier = Modifier.pointerInput(maxDragDistancePx, expansionStage, isEditingTiles, isLandscape) {
         if (isEditingTiles || isLandscape) return@pointerInput // Disable vertical swipe collapse while editing tiles or in landscape mode
         var dragAccumulatedY = 0f
+        var blockedBySlider = false
         detectVerticalDragGestures(
             onDragStart = {
+                blockedBySlider = activeSliderInteractionCountState.intValue > 0
                 dragAccumulatedY = 0f
                 dragTranslationYState.floatValue = 0f
-                manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
-                isDraggingMorph = false
-                com.example.system.NativeTileManager.instance?.isDraggingShade = true
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+                if (!blockedBySlider) {
+                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
+                    isDraggingMorph = false
+                    com.example.system.NativeTileManager.instance?.isDraggingShade = true
+                    com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+                }
             },
             onDragCancel = {
+                com.example.system.NativeTileManager.instance?.isDraggingShade = false
+                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
+                if (blockedBySlider) {
+                    blockedBySlider = false
+                    dragTranslationYState.floatValue = 0f
+                    isDraggingMorph = false
+                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
+                    return@detectVerticalDragGestures
+                }
                 val draggedDownPx = dragAccumulatedY.coerceAtLeast(0f)
                 val dismissThresholdPx = with(density) { 36.dp.toPx() }
                 if (expansionStage == QsExpansionStage.QQS && (draggedDownPx >= dismissThresholdPx || manualDragMorphFraction > 0.25f)) {
@@ -532,12 +561,17 @@ fun QuickSettingsPanel(
                     isDraggingMorph = false
                     manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
                 }
-                com.example.system.NativeTileManager.instance?.isDraggingShade = false
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
             },
             onDragEnd = {
                 com.example.system.NativeTileManager.instance?.isDraggingShade = false
                 com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
+                if (blockedBySlider) {
+                    blockedBySlider = false
+                    dragTranslationYState.floatValue = 0f
+                    isDraggingMorph = false
+                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
+                    return@detectVerticalDragGestures
+                }
                 val dismissThresholdPx = with(density) { 36.dp.toPx() } // Require dragging up by at least 36dp
                 val draggedUpPx = (-dragAccumulatedY).coerceAtLeast(0f)
                 val translationUpPx = (-dragTranslationYState.floatValue).coerceAtLeast(0f)
@@ -617,6 +651,13 @@ fun QuickSettingsPanel(
                 }
             },
             onVerticalDrag = { change, dragAmount ->
+                if (blockedBySlider || activeSliderInteractionCountState.intValue > 0) {
+                    blockedBySlider = true
+                    dragTranslationYState.floatValue = 0f
+                    isDraggingMorph = false
+                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
+                    return@detectVerticalDragGestures
+                }
                 change.consume()
                 dragAccumulatedY += dragAmount
 
@@ -651,14 +692,19 @@ fun QuickSettingsPanel(
     val shadeDragToCloseModifier = Modifier.pointerInput(maxDragDistancePx, expansionStage, isEditingTiles, isLandscape) {
         if (isEditingTiles || isLandscape) return@pointerInput
         var dragAccumulatedY = 0f
+        var blockedBySlider = false
         detectVerticalDragGestures(
             onDragStart = {
+                blockedBySlider = activeSliderInteractionCountState.intValue > 0
                 dragAccumulatedY = 0f
                 dragTranslationYState.floatValue = 0f
-                com.example.system.NativeTileManager.instance?.isDraggingShade = true
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+                if (!blockedBySlider) {
+                    com.example.system.NativeTileManager.instance?.isDraggingShade = true
+                    com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+                }
             },
             onDragCancel = {
+                blockedBySlider = false
                 dragTranslationYState.floatValue = 0f
                 com.example.system.NativeTileManager.instance?.isDraggingShade = false
                 com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
@@ -666,6 +712,11 @@ fun QuickSettingsPanel(
             onDragEnd = {
                 com.example.system.NativeTileManager.instance?.isDraggingShade = false
                 com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
+                if (blockedBySlider) {
+                    blockedBySlider = false
+                    dragTranslationYState.floatValue = 0f
+                    return@detectVerticalDragGestures
+                }
                 val dismissThresholdPx = with(density) { 36.dp.toPx() } // Require dragging up by at least 36dp
                 val draggedUpPx = (-dragAccumulatedY).coerceAtLeast(0f)
                 val translationUpPx = (-dragTranslationYState.floatValue).coerceAtLeast(0f)
@@ -723,6 +774,11 @@ fun QuickSettingsPanel(
                 }
             },
             onVerticalDrag = { change, dragAmount ->
+                if (blockedBySlider || activeSliderInteractionCountState.intValue > 0) {
+                    blockedBySlider = true
+                    dragTranslationYState.floatValue = 0f
+                    return@detectVerticalDragGestures
+                }
                 change.consume()
                 dragAccumulatedY += dragAmount
                 val panelHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
@@ -731,6 +787,10 @@ fun QuickSettingsPanel(
         )
     }
 
+    CompositionLocalProvider(
+        LocalOnSliderInteractionChanged provides onSliderInteractionChanged,
+        LocalIsSliderInteracting provides (activeSliderInteractionCountState.intValue > 0)
+    ) {
         Box(
             modifier = modifier
                     .fillMaxSize()
@@ -1161,6 +1221,7 @@ fun QuickSettingsPanel(
                     }
             )
         }
+    }
 }
 
 fun launchClockApp(context: Context) {
@@ -10805,6 +10866,7 @@ fun UnifiedQsPanel(
     val moveCollapseToQqsFooter by PanelPreferences.moveCollapseToQqsFooter.collectAsState()
     val brightnessAtBottom by PanelPreferences.brightnessAtBottom.collectAsState()
     val brightnessInQqs by PanelPreferences.brightnessInQqs.collectAsState()
+    val hideBrightnessSlider by PanelPreferences.hideBrightnessSlider.collectAsState()
     val datePosition by PanelPreferences.datePosition.collectAsState()
     val dateBgEnabled by PanelPreferences.dateBackgroundEnabled.collectAsState()
     val dateBgCorner by PanelPreferences.dateBackgroundCorner.collectAsState()
@@ -11218,8 +11280,8 @@ fun UnifiedQsPanel(
             val resolvedBrightnessStyle = if (sliderSyncAll) globalProgressStyle else brightnessSliderStylePref
 
             val qqsBottomSliderOffset = when {
-                brightnessInQqs && (resolvedBrightnessStyle == ProgressBarStyle.ANDROID_12 || resolvedBrightnessStyle == ProgressBarStyle.DEFAULT) -> (-6).dp
-                !brightnessInQqs -> 12.dp
+                !hideBrightnessSlider && brightnessInQqs && (resolvedBrightnessStyle == ProgressBarStyle.ANDROID_12 || resolvedBrightnessStyle == ProgressBarStyle.DEFAULT) -> (-6).dp
+                hideBrightnessSlider || !brightnessInQqs -> 12.dp
                 else -> 0.dp
             }
 
@@ -11308,7 +11370,7 @@ fun UnifiedQsPanel(
 
                             if (morphProgress < 0.5f && !isLandscape) {
                                 // --- COLLAPSED STATUS HEADER ---
-                                if (brightnessInQqs && !brightnessAtBottom) {
+                                if (!hideBrightnessSlider && brightnessInQqs && !brightnessAtBottom) {
                                     Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                                         BrightnessSliderRow(
                                             brightness = brightness,
@@ -11485,7 +11547,7 @@ fun UnifiedQsPanel(
                                     }
                                 }
 
-                                if (brightnessInQqs && brightnessAtBottom) {
+                                if (!hideBrightnessSlider && brightnessInQqs && brightnessAtBottom) {
                                     Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                                         BrightnessSliderRow(
                                             brightness = brightness,
@@ -11737,6 +11799,7 @@ fun UnifiedQsPanel(
                                 }
                                 .then(
                                     if (!isLandscape && morphProgress >= 0.99f) {
+                                        val currentIsSliderInteracting by rememberUpdatedState(LocalIsSliderInteracting.current)
                                         Modifier
                                             .pointerInput(onCollapseToQqs) {
                                                 val thresholdPx = 24.dp.toPx()
@@ -11758,7 +11821,7 @@ fun UnifiedQsPanel(
                                                             // Pointer released (KitKat ACTION_UP style)
                                                             val deltaY = pointer.position.y - downY
                                                             val deltaX = pointer.position.x - downX
-                                                            if (!hasTriggered && startedAtBottom && (qsScrollState.maxValue == 0 || qsScrollState.value >= qsScrollState.maxValue - 8)) {
+                                                            if (!hasTriggered && !currentIsSliderInteracting && !pointer.isConsumed && startedAtBottom && (qsScrollState.maxValue == 0 || qsScrollState.value >= qsScrollState.maxValue - 8)) {
                                                                 if (deltaY < -flingThresholdPx && kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX)) {
                                                                     hasTriggered = true
                                                                     pointer.consume()
@@ -11766,6 +11829,10 @@ fun UnifiedQsPanel(
                                                                 }
                                                             }
                                                             break
+                                                        }
+
+                                                        if (currentIsSliderInteracting || pointer.isConsumed) {
+                                                            continue
                                                         }
 
                                                         // Pointer moving (KitKat ACTION_MOVE style)
@@ -11794,7 +11861,7 @@ fun UnifiedQsPanel(
                                     .fillMaxWidth()
                                     .graphicsLayer(alpha = contentAlpha)
                             ) {
-                                if (!brightnessAtBottom) {
+                                if (!hideBrightnessSlider && !brightnessAtBottom) {
                                     BrightnessSliderRow(
                                         brightness = brightness,
                                         onBrightnessChange = onBrightnessChange,
@@ -11814,7 +11881,7 @@ fun UnifiedQsPanel(
                                     onTileLongClick = onTileLongClick
                                 )
 
-                                if (brightnessAtBottom) {
+                                if (!hideBrightnessSlider && brightnessAtBottom) {
                                     Spacer(modifier = Modifier.height(14.dp))
 
                                     BrightnessSliderRow(
@@ -11942,7 +12009,7 @@ fun UnifiedQsPanel(
                         )
                     } else if (morphProgress < 0.5f && !isLandscape) {
                         // Collapsed QQS View (Oreo Style)
-                        if (brightnessInQqs && !brightnessAtBottom) {
+                        if (!hideBrightnessSlider && brightnessInQqs && !brightnessAtBottom) {
                             BrightnessSliderRow(
                                 brightness = brightness,
                                 onBrightnessChange = onBrightnessChange,
@@ -12029,7 +12096,7 @@ fun UnifiedQsPanel(
                             )
                         }
 
-                        if (brightnessInQqs && brightnessAtBottom) {
+                        if (!hideBrightnessSlider && brightnessInQqs && brightnessAtBottom) {
                             Spacer(modifier = Modifier.height(4.dp))
                             BrightnessSliderRow(
                                 brightness = brightness,
@@ -12171,7 +12238,7 @@ fun UnifiedQsPanel(
                         }
                     } else {
                         // Expanded FULL QS View (Oreo Style)
-                        if (!brightnessAtBottom) {
+                        if (!hideBrightnessSlider && !brightnessAtBottom) {
                             BrightnessSliderRow(
                                 brightness = brightness,
                                 onBrightnessChange = onBrightnessChange,
@@ -12224,15 +12291,18 @@ fun UnifiedQsPanel(
                                 )
                             }
                         }
-                        val baseMaxOreoPagerHeightDp = computeMaxQsPagerViewportHeightDp(
+                        val oreoHeaderImageReserveDp = if (showCustomHeaderImage) customHeaderImageHeight.roundToInt().coerceAtLeast(0) else 0
+                        val oreoSliderReserveDp = if (!hideBrightnessSlider) 46 else 0
+                        val oreoMediaReserveDp = if (!isLandscape && isShowingStandaloneMedia) 130 else 0
+                        val oreoReservedChromeDp = (if (isLandscape) 128 else 148) +
+                            oreoHeaderImageReserveDp +
+                            oreoSliderReserveDp +
+                            oreoMediaReserveDp
+                        val maxOreoPagerHeightDp = computeAvailableQsPagerViewportHeightDp(
                             screenHeightDp = configuration.screenHeightDp,
-                            isLandscape = isLandscape
+                            isLandscape = isLandscape,
+                            reservedChromeHeightDp = oreoReservedChromeDp
                         )
-                        val maxOreoPagerHeightDp = if (!isLandscape && isShowingStandaloneMedia) {
-                            (baseMaxOreoPagerHeightDp - 120.dp).coerceAtLeast(220.dp)
-                        } else {
-                            baseMaxOreoPagerHeightDp
-                        }
                         val targetOreoPagerHeightDp = computeInterpolatedQsPagerHeightDp(
                             scrollPosition = viewPagerScrollPosition,
                             pageCount = effectivePageCount,
@@ -12275,7 +12345,7 @@ fun UnifiedQsPanel(
                                 .height(animatedOreoPagerHeightDp)
                         )
 
-                        if (brightnessAtBottom) {
+                        if (!hideBrightnessSlider && brightnessAtBottom) {
                             Spacer(modifier = Modifier.height(8.dp))
                             BrightnessSliderRow(
                                 brightness = brightness,
@@ -12525,10 +12595,9 @@ fun UnifiedQsPanel(
                         topCornerRadiusDp = effectiveOuterCorner.value,
                         bottomCornerRadiusDp = if (isSplitCarrier) effectiveInnerCorner.value else effectiveOuterCorner.value
                     )
-                    .then(shadeDragModifier)
             ) {
                 val isQqsMode = morphProgress < 0.5f && !isLandscape
-                val isBottomSliderInQqs = brightnessInQqs && brightnessAtBottom
+                val isBottomSliderInQqs = !hideBrightnessSlider && brightnessInQqs && brightnessAtBottom
                 val shouldReduceQqsContainer = isQqsMode && hideQqsDragHandle && !moveCollapseToQqsFooter && !isInlineLineCarrier && (
                     !isSplitCarrier || isBottomSliderInQqs
                 )
@@ -12791,7 +12860,7 @@ fun UnifiedQsPanel(
                         }
 
                         // 1. Brightness Slider (if not moved to bottom)
-                        val showTopSlider = !brightnessAtBottom && (brightnessInQqs || isFullQs)
+                        val showTopSlider = !hideBrightnessSlider && !brightnessAtBottom && (brightnessInQqs || isFullQs)
                         AnimatedVisibility(
                             visible = showTopSlider,
                             enter = expandVertically(spring(dampingRatio = 0.80f, stiffness = 380f)) + fadeIn(tween(200)),
@@ -12975,15 +13044,27 @@ fun UnifiedQsPanel(
                                             )
                                         }
                                     }
-                                    val baseMaxModernPagerHeightDp = computeMaxQsPagerViewportHeightDp(
-                                        screenHeightDp = configuration.screenHeightDp,
-                                        isLandscape = isLandscape
-                                    )
-                                    val maxModernPagerHeightDp = if (!isLandscape && isShowingStandaloneMedia) {
-                                        (baseMaxModernPagerHeightDp - 120.dp).coerceAtLeast(220.dp)
+                                    val modernShowCustomHeaderImage by PanelPreferences.showCustomHeaderImage.collectAsState()
+                                    val modernCustomHeaderImageUri by PanelPreferences.customHeaderImageUri.collectAsState()
+                                    val modernCustomHeaderImageHeight by PanelPreferences.customHeaderImageHeight.collectAsState()
+                                    val modernHeaderBarReserveDp = if (modernShowCustomHeaderImage && modernCustomHeaderImageUri.isNotBlank()) {
+                                        modernCustomHeaderImageHeight.roundToInt().coerceAtLeast(52)
                                     } else {
-                                        baseMaxModernPagerHeightDp
+                                        52
                                     }
+                                    val modernSliderReserveDp = if (!hideBrightnessSlider) 50 else 0
+                                    val modernDateCarrierReserveDp = if (isCarrierVisible || datePosition == com.example.data.DatePosition.QQS_PANEL) 24 else 0
+                                    val modernMediaReserveDp = if (!isLandscape && isShowingStandaloneMedia) 130 else 0
+                                    val modernReservedChromeDp = (if (isLandscape) 128 else 150) +
+                                        modernHeaderBarReserveDp +
+                                        modernSliderReserveDp +
+                                        modernDateCarrierReserveDp +
+                                        modernMediaReserveDp
+                                    val maxModernPagerHeightDp = computeAvailableQsPagerViewportHeightDp(
+                                        screenHeightDp = configuration.screenHeightDp,
+                                        isLandscape = isLandscape,
+                                        reservedChromeHeightDp = modernReservedChromeDp
+                                    )
                                     val targetViewPagerHeightDp = computeInterpolatedQsPagerHeightDp(
                                         scrollPosition = viewPagerScrollPosition,
                                         pageCount = effectivePageCount,
@@ -13030,7 +13111,7 @@ fun UnifiedQsPanel(
                         }
 
                         // Bottom Brightness Slider (if moved to bottom)
-                        val showBottomSlider = brightnessAtBottom && (brightnessInQqs || isFullQs)
+                        val showBottomSlider = !hideBrightnessSlider && brightnessAtBottom && (brightnessInQqs || isFullQs)
                         AnimatedVisibility(
                             visible = showBottomSlider,
                             enter = expandVertically(spring(dampingRatio = 0.80f, stiffness = 380f)) + fadeIn(tween(200)),
@@ -13520,7 +13601,6 @@ fun UnifiedQsPanel(
                         isVisible = carrierCardAlpha > 0.05f
                     )
                     .graphicsLayer { alpha = carrierCardAlpha }
-                    .then(shadeDragModifier)
                     .testTag("qqs_carrier_footer_card")
             ) {
                 val carrierFooterScale = if (moveCollapseToQqsFooter) maxOf(qqsCarrierSizeScale, qqsExpandButtonSizeScale) else qqsCarrierSizeScale
@@ -13879,9 +13959,19 @@ private fun QsTilePagerPageContent(
         val pageScrollState = rememberScrollState()
         val expectedContentHeightDp = computeVariablePageGridHeightDp(pageRowHeights, rowGap)
         val isContentOverflowing = expectedContentHeightDp > maxViewportHeightDp + 1.dp
-        val isScrollable by remember(isContentOverflowing) {
+        val isScrollable by remember(useAdvancedGrid, isContentOverflowing) {
             derivedStateOf {
-                isContentOverflowing || (pageScrollState.maxValue in 1 until Int.MAX_VALUE)
+                if (useAdvancedGrid) {
+                    isContentOverflowing
+                } else {
+                    isContentOverflowing || (pageScrollState.maxValue in 1 until Int.MAX_VALUE)
+                }
+            }
+        }
+
+        LaunchedEffect(isScrollable) {
+            if (!isScrollable && pageScrollState.value != 0) {
+                pageScrollState.scrollTo(0)
             }
         }
 
@@ -13896,7 +13986,6 @@ private fun QsTilePagerPageContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(state = pageScrollState, enabled = isScrollable)
-                    .then(if (isScrollable) Modifier.padding(bottom = 6.dp) else Modifier)
                     .testTag("qs_tile_page_scroll_$pageIndex"),
                 contentAlignment = Alignment.TopStart
             ) {
@@ -16861,19 +16950,42 @@ fun BrightnessSliderRow(
                     )
                 }
 
-                QsProgressSlider(
-                    value = clampedBrightness.toFloat(),
-                    onValueChange = { onBrightnessChange(it.toInt()) },
-                    valueRange = minBrightness.toFloat()..maxBrightness.toFloat(),
-                    sliderTarget = com.example.data.QsSliderTarget.BRIGHTNESS,
-                    activeColor = sliderAccentColor,
-                    activeBrush = if (showBrightnessGradient) brightnessGradientBrush else null,
-                    inactiveColor = inactiveTrackColor,
-                    thumbColor = sliderAccentColor,
+                val currentBrightnessInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("brightness_slider")
-                )
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (down.isConsumed) return@awaitEachGesture
+                                currentBrightnessInteractionChanged(true)
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.changes.none { it.pressed }) {
+                                            break
+                                        }
+                                    }
+                                } finally {
+                                    currentBrightnessInteractionChanged(false)
+                                }
+                            }
+                        }
+                ) {
+                    QsProgressSlider(
+                        value = clampedBrightness.toFloat(),
+                        onValueChange = { onBrightnessChange(it.toInt()) },
+                        valueRange = minBrightness.toFloat()..maxBrightness.toFloat(),
+                        sliderTarget = com.example.data.QsSliderTarget.BRIGHTNESS,
+                        activeColor = sliderAccentColor,
+                        activeBrush = if (showBrightnessGradient) brightnessGradientBrush else null,
+                        inactiveColor = inactiveTrackColor,
+                        thumbColor = sliderAccentColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("brightness_slider")
+                    )
+                }
 
                 if (showBrightnessPlusMinus) {
                     BrightnessStepButton(

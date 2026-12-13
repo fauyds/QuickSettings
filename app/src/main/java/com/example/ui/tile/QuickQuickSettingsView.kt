@@ -143,7 +143,7 @@ class QuickQuickSettingsView @JvmOverloads constructor(
         val cardOutline = MonetThemeHelper.getCardOutline(context, isDark)
 
         // 2. Classic Brightness Slider Setup
-        if (showBrightnessInQqs) {
+        if (showBrightnessInQqs && !com.example.data.PanelPreferences.hideBrightnessSlider.value) {
             llBrightnessRow.visibility = View.VISIBLE
             val desiredIndex = if (brightnessAtBottom) {
                 val tilesIndex = llContainer.indexOfChild(llTilesRow)

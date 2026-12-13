@@ -1794,16 +1794,6 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             }
         }
 
-        FavoriteFeature.DESIGN_BRIGHTNESS_BOTTOM -> {
-            val moveBottom by PanelPreferences.brightnessAtBottom.collectAsState()
-            FeatureSwitchRow(
-                label = "Brightness Bar at Bottom",
-                checked = moveBottom,
-                onCheckedChange = { PanelPreferences.setBrightnessAtBottom(context, it) },
-                modifier = modifier
-            )
-        }
-
         FavoriteFeature.DESIGN_BRIGHTNESS_QQS -> {
             val showQqsBrightness by PanelPreferences.brightnessInQqs.collectAsState()
             FeatureSwitchRow(
@@ -2068,6 +2058,27 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
                 label = "Hide Empty Notification Hint",
                 checked = hideEmpty,
                 onCheckedChange = { PanelPreferences.setHideQqsEmptyNotifLabels(context, it) },
+                modifier = modifier
+            )
+        }
+
+        FavoriteFeature.TWEAKS_HIDE_BRIGHTNESS_SLIDER -> {
+            val hideSlider by PanelPreferences.hideBrightnessSlider.collectAsState()
+            FeatureSwitchRow(
+                label = "Hide Brightness Slider",
+                checked = hideSlider,
+                onCheckedChange = { PanelPreferences.setHideBrightnessSlider(context, it) },
+                modifier = modifier,
+                switchTestTag = "feature_hide_brightness_slider_switch"
+            )
+        }
+
+        FavoriteFeature.DESIGN_BRIGHTNESS_BOTTOM -> {
+            val moveBottom by PanelPreferences.brightnessAtBottom.collectAsState()
+            FeatureSwitchRow(
+                label = "Brightness Bar at Bottom",
+                checked = moveBottom,
+                onCheckedChange = { PanelPreferences.setBrightnessAtBottom(context, it) },
                 modifier = modifier
             )
         }

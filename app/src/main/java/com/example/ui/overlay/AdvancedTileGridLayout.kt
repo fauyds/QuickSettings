@@ -237,6 +237,23 @@ fun computeMaxQsPagerViewportHeightDp(
 }
 
 /**
+ * Computes the available viewport height for the QS tile pager dynamically from [screenHeightDp]
+ * minus the actually visible [reservedChromeHeightDp] (header, brightness bar, footer, media),
+ * avoiding premature scrolling when additional or resized rows still fit comfortably on screen.
+ */
+fun computeAvailableQsPagerViewportHeightDp(
+    screenHeightDp: Int,
+    isLandscape: Boolean,
+    reservedChromeHeightDp: Int
+): Dp {
+    val safeScreenH = screenHeightDp.coerceAtLeast(320)
+    val minViewportDp = if (isLandscape) 130 else 220
+    return (safeScreenH - reservedChromeHeightDp.coerceAtLeast(0))
+        .coerceAtLeast(minViewportDp)
+        .dp
+}
+
+/**
  * Packs active tiles with arbitrary (colSpan x rowSpan) sizes into pages of [columns] x pageRows
  * using first-fit 2D occupancy scanning. When [pageMaxRowsProvider] is provided, each page can
  * have its own independent row count (column height). Spans are clamped safely so tiles never

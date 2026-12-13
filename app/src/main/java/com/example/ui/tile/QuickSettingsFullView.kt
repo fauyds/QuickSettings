@@ -221,52 +221,57 @@ class QuickSettingsFullView @JvmOverloads constructor(
         )
 
         // 2. Brightness Sliders Setup
-        val clampedBrightness = brightness.coerceIn(5, 255)
-        val pct = ((clampedBrightness / 255f) * 100).toInt()
-        val iconRes = if (clampedBrightness > 128) R.drawable.ic_qs_brightness_high else R.drawable.ic_qs_brightness_low
-
-        if (brightnessAtBottom) {
+        if (com.example.data.PanelPreferences.hideBrightnessSlider.value) {
             llTopBrightnessRow.visibility = View.GONE
-            llBottomBrightnessRow.visibility = View.VISIBLE
-            if (sbBottomBrightness.progress != clampedBrightness) {
-                sbBottomBrightness.progress = clampedBrightness
-            }
-            tvBottomBrightnessPercentage.text = "$pct%"
-            val bKey = "bottom|$primaryAccent|$textPrimary|$cardOutline"
-            if (bKey != lastBrightnessStyleSignature) {
-                lastBrightnessStyleSignature = bKey
-                tvBottomBrightnessPercentage.setTextColor(textPrimary)
-                flBottomBrightnessIconPill.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(pillColor)
-                }
-                ivBottomBrightnessIcon.setColorFilter(primaryAccent)
-                sbBottomBrightness.thumbTintList = ColorStateList.valueOf(primaryAccent)
-                sbBottomBrightness.progressTintList = ColorStateList.valueOf(primaryAccent)
-                sbBottomBrightness.progressBackgroundTintList = ColorStateList.valueOf(cardOutline)
-            }
-            ivBottomBrightnessIcon.setImageResource(iconRes)
-        } else {
-            llTopBrightnessRow.visibility = View.VISIBLE
             llBottomBrightnessRow.visibility = View.GONE
-            if (sbTopBrightness.progress != clampedBrightness) {
-                sbTopBrightness.progress = clampedBrightness
-            }
-            tvTopBrightnessPercentage.text = "$pct%"
-            val bKey = "top|$primaryAccent|$textPrimary|$cardOutline"
-            if (bKey != lastBrightnessStyleSignature) {
-                lastBrightnessStyleSignature = bKey
-                tvTopBrightnessPercentage.setTextColor(textPrimary)
-                flTopBrightnessIconPill.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(pillColor)
+        } else {
+            val clampedBrightness = brightness.coerceIn(5, 255)
+            val pct = ((clampedBrightness / 255f) * 100).toInt()
+            val iconRes = if (clampedBrightness > 128) R.drawable.ic_qs_brightness_high else R.drawable.ic_qs_brightness_low
+
+            if (brightnessAtBottom) {
+                llTopBrightnessRow.visibility = View.GONE
+                llBottomBrightnessRow.visibility = View.VISIBLE
+                if (sbBottomBrightness.progress != clampedBrightness) {
+                    sbBottomBrightness.progress = clampedBrightness
                 }
-                ivTopBrightnessIcon.setColorFilter(primaryAccent)
-                sbTopBrightness.thumbTintList = ColorStateList.valueOf(primaryAccent)
-                sbTopBrightness.progressTintList = ColorStateList.valueOf(primaryAccent)
-                sbTopBrightness.progressBackgroundTintList = ColorStateList.valueOf(cardOutline)
+                tvBottomBrightnessPercentage.text = "$pct%"
+                val bKey = "bottom|$primaryAccent|$textPrimary|$cardOutline"
+                if (bKey != lastBrightnessStyleSignature) {
+                    lastBrightnessStyleSignature = bKey
+                    tvBottomBrightnessPercentage.setTextColor(textPrimary)
+                    flBottomBrightnessIconPill.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(pillColor)
+                    }
+                    ivBottomBrightnessIcon.setColorFilter(primaryAccent)
+                    sbBottomBrightness.thumbTintList = ColorStateList.valueOf(primaryAccent)
+                    sbBottomBrightness.progressTintList = ColorStateList.valueOf(primaryAccent)
+                    sbBottomBrightness.progressBackgroundTintList = ColorStateList.valueOf(cardOutline)
+                }
+                ivBottomBrightnessIcon.setImageResource(iconRes)
+            } else {
+                llTopBrightnessRow.visibility = View.VISIBLE
+                llBottomBrightnessRow.visibility = View.GONE
+                if (sbTopBrightness.progress != clampedBrightness) {
+                    sbTopBrightness.progress = clampedBrightness
+                }
+                tvTopBrightnessPercentage.text = "$pct%"
+                val bKey = "top|$primaryAccent|$textPrimary|$cardOutline"
+                if (bKey != lastBrightnessStyleSignature) {
+                    lastBrightnessStyleSignature = bKey
+                    tvTopBrightnessPercentage.setTextColor(textPrimary)
+                    flTopBrightnessIconPill.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(pillColor)
+                    }
+                    ivTopBrightnessIcon.setColorFilter(primaryAccent)
+                    sbTopBrightness.thumbTintList = ColorStateList.valueOf(primaryAccent)
+                    sbTopBrightness.progressTintList = ColorStateList.valueOf(primaryAccent)
+                    sbTopBrightness.progressBackgroundTintList = ColorStateList.valueOf(cardOutline)
+                }
+                ivTopBrightnessIcon.setImageResource(iconRes)
             }
-            ivTopBrightnessIcon.setImageResource(iconRes)
         }
 
         // 3. Tile Pages Chunking

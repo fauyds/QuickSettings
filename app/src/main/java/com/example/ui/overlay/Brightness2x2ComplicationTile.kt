@@ -3,6 +3,8 @@ package com.example.ui.overlay
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +30,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -53,6 +58,7 @@ import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import com.example.ui.theme.LocalIsDarkTheme
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -192,8 +198,55 @@ fun Brightness2x2ComplicationTile(
     val canStepUp = clampedBrightness < safeMax
     val canStepDown = clampedBrightness > safeMin
 
+    val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
+    val verticalSliderTileGuardModifier = if (isInteractive) {
+        Modifier.pointerInput(isInteractive) {
+            val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(8f)
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (down.isConsumed) return@awaitEachGesture
+                var totalDx = 0f
+                var totalDy = 0f
+                var lockedVertical = false
+                var pointerId = down.id
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                            ?: event.changes.firstOrNull()
+                            ?: break
+                        pointerId = change.id
+                        if (!change.pressed) break
+                        val delta = change.positionChange()
+                        totalDx += abs(delta.x)
+                        totalDy += abs(delta.y)
+                        if (!lockedVertical) {
+                            if (totalDx > touchSlopPx && totalDx > totalDy) {
+                                break
+                            }
+                            if (totalDy > touchSlopPx && totalDy >= totalDx) {
+                                lockedVertical = true
+                                currentSliderInteractionChanged(true)
+                                change.consume()
+                            }
+                        } else {
+                            change.consume()
+                        }
+                    }
+                } finally {
+                    if (lockedVertical) {
+                        currentSliderInteractionChanged(false)
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
+            .then(verticalSliderTileGuardModifier)
             .panelTopRim(enabled = effectiveTopRim, shape = outerShape, baseColor = rimBaseColor)
             .let { m ->
                 when {
