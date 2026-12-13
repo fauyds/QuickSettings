@@ -1259,11 +1259,21 @@ internal fun GlobalTileStyleTabSection(
                 AnimatedVisibility(visible = isWidgetBgExp) {
                     val context = androidx.compose.ui.platform.LocalContext.current
                     val globalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+                    val globalHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
                     val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+                    val globalWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        GlobalStyleToggleRow(
+                            title = "Hide Widget Subtitles",
+                            subtitle = "Hide subtitle labels beneath app widgets across the grid",
+                            checked = globalHideWidgetSubtitles,
+                            testTag = "global_style_app_widget_hide_subtitles_toggle",
+                            onCheckedChange = { PanelPreferences.setHideWidgetSubtitles(context, it) }
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         GlobalStyleToggleRow(
                             title = "Remove App Widget Backgrounds",
                             subtitle = "Render all app widgets transparently without tile container backgrounds",
@@ -1271,6 +1281,60 @@ internal fun GlobalTileStyleTabSection(
                             testTag = "global_style_app_widget_remove_bg_toggle",
                             onCheckedChange = { PanelPreferences.setAppWidgetRemoveBackground(context, it) }
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "Widget Width",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Adjust horizontal width of app widgets inside their cells",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${(globalWidgetWidthScale * 100f).roundToInt()}%",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = globalWidgetWidthScale.coerceIn(
+                                    PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                                    PanelPreferences.MAX_TILE_WIDTH_SCALE
+                                ),
+                                onValueChange = { nextVal ->
+                                    val snapped = (nextVal * 20f).roundToInt() / 20f
+                                    PanelPreferences.setAppWidgetWidthScale(context, snapped)
+                                },
+                                valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("global_style_app_widget_width_slider")
+                            )
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -1327,6 +1391,111 @@ internal fun GlobalTileStyleTabSection(
                                     .testTag("global_style_app_widget_padding_slider")
                             )
                         }
+                    }
+                }
+            }
+
+            // 5. Complications Width Section
+            val isCompStyleExp = isSecExp("global_complication_width")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ExpressiveTheme.colors.nestedElementSurface.copy(alpha = 0.5f))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { toggleSec("global_complication_width") }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "COMPLICATIONS",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isCompStyleExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (isCompStyleExp) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = isCompStyleExp) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val globalCompWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 10.dp)
+                            ) {
+                                Text(
+                                    text = "Complication Width",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Adjust horizontal width of complication tiles and widgets",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "${(globalCompWidthScale * 100f).roundToInt()}%",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = globalCompWidthScale.coerceIn(
+                                PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                                PanelPreferences.MAX_TILE_WIDTH_SCALE
+                            ),
+                            onValueChange = { nextVal ->
+                                val snapped = (nextVal * 20f).roundToInt() / 20f
+                                PanelPreferences.setComplicationWidthScale(context, snapped)
+                            },
+                            valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("global_style_complication_width_slider")
+                        )
                     }
                 }
             }

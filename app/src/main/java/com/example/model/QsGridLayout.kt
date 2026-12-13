@@ -70,14 +70,16 @@ data class LargeTileCustomStyle(
     val customAccentArgb: Int? = null,
     val topRimOverride: Boolean? = null,
     val removeBackground: Boolean? = null,
-    val contentPaddingDp: Float? = null
+    val contentPaddingDp: Float? = null,
+    val widthScale: Float? = null
 ) {
     val isDefault: Boolean
         get() = preset == LargeTileStylePreset.DEFAULT &&
             customAccentArgb == null &&
             topRimOverride == null &&
             removeBackground == null &&
-            contentPaddingDp == null
+            contentPaddingDp == null &&
+            widthScale == null
 }
 
 data class TileCornerStyle(
@@ -249,6 +251,79 @@ data class Media4x1Config(
     val isDefault: Boolean
         get() = !hideArtwork && !showPrevButton && showPlayPauseButton && !showNextButton
 }
+
+data class PresetTileStyleSection(
+    val customActiveShapes: Map<String, String> = emptyMap(),
+    val customInactiveShapes: Map<String, String> = emptyMap(),
+    val cornerStyles: Map<String, TileCornerStyle> = emptyMap(),
+    val largeStyles: Map<String, LargeTileCustomStyle> = emptyMap(),
+    val insideStyles: Map<String, TileInsideStyle> = emptyMap()
+)
+
+data class PresetComplicationSection(
+    val activeShapeId: String = "circle",
+    val inactiveShapeId: String = "circle",
+    val arcThicknessDp: Float = 4.0f,
+    val outlineEnabled: Boolean = false,
+    val sublinePlacementId: String = "inside_ring",
+    val brightnessTileSliderStyleId: String = BrightnessTileSliderStyle.MATERIAL_3.id,
+    val volumeTileSliderStyleId: String = BrightnessTileSliderStyle.MATERIAL_3.id,
+    val volume2x2VariantId: String = Volume2x2Variant.SLIDER_STEPPER.id,
+    val media4x1Config: Media4x1Config = Media4x1Config(),
+    val batteryCornerDp: Float = 8.0f,
+    val widthScale: Float = 1.0f,
+    val enableQqsComplicationsRow: Boolean = false,
+    val qqs2x1ComplicationIds: List<String> = emptyList(),
+    val qqs2x1HorizontalLine: Boolean = false,
+    val qqs2x1PerimeterProgress: Boolean = false,
+    val qqs2x1ActiveCornerDp: Float = 28.0f,
+    val qqs2x1InactiveCornerDp: Float = 12.0f,
+    val qqs2x1TileHeightDp: Int = 56,
+    val perTileStyling: PresetTileStyleSection = PresetTileStyleSection()
+)
+
+data class PresetWidgetPositionsSection(
+    val positions: Map<String, TileGridPosition> = emptyMap(),
+    val activeOrderIndices: Map<String, Int> = emptyMap()
+)
+
+data class PresetWidgetSizesSection(
+    val spans: Map<String, TileGridSpan> = emptyMap(),
+    val removeBackground: Boolean = false,
+    val contentPaddingDp: Float = 0.0f,
+    val widthScale: Float = 1.0f,
+    val hideSubtitles: Boolean = true,
+    val perWidgetStyling: PresetTileStyleSection = PresetTileStyleSection()
+)
+
+data class SavedLayoutPreset(
+    val id: String,
+    val name: String,
+    val createdAtMs: Long,
+    val updatedAtMs: Long,
+    // 0. Global settings
+    val globalSettingsJson: String = "{}",
+    // 1. Tile positions and sizes
+    val tilePositions: Map<String, TileGridPosition> = emptyMap(),
+    val tileSpans: Map<String, TileGridSpan> = emptyMap(),
+    val activeTileIds: List<String> = emptyList(),
+    // 2. Tile styling settings
+    val tileStyling: PresetTileStyleSection = PresetTileStyleSection(),
+    // 3. Complication styling settings
+    val complicationStyling: PresetComplicationSection = PresetComplicationSection(),
+    // 4. Widget positions
+    val widgetPositions: PresetWidgetPositionsSection = PresetWidgetPositionsSection(),
+    // 5. Widget sizes
+    val widgetSizes: PresetWidgetSizesSection = PresetWidgetSizesSection()
+)
+
+data class AppliedLayoutPresetResult(
+    val activeTiles: List<QsTileModel>,
+    val inactiveTiles: List<QsTileModel>,
+    val tileSpans: Map<String, TileGridSpan>,
+    val tilePositions: Map<String, TileGridPosition>
+)
+
 
 
 

@@ -114,7 +114,10 @@ fun GlobalTileInsideStylePopup(
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
     val perTileLargeStyles by PanelPreferences.largeTileStyles.collectAsState()
     val appWidgetRemoveBackground by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+    val hideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
     val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+    val appWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
+    val complicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
 
     // Inside state
     val iconPosition by PanelPreferences.tileInsideIconPosition.collectAsState()
@@ -217,7 +220,10 @@ fun GlobalTileInsideStylePopup(
         showQsTileGradient ||
         enableTileTopRim ||
         appWidgetRemoveBackground ||
+        !hideWidgetSubtitles ||
         kotlin.math.abs(appWidgetContentPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) > 0.05f ||
+        kotlin.math.abs(appWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f ||
+        kotlin.math.abs(complicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f ||
         perTileLargeStyles.isNotEmpty()
 
     val isInsideCustomized = iconPosition != TileInsideIconPosition.CENTER ||
@@ -703,9 +709,18 @@ fun GlobalTileInsideStylePopup(
                                             PanelPreferences.setShowQsTileGradient(context, false)
                                             PanelPreferences.setEnableTileTopRim(context, false)
                                             PanelPreferences.setAppWidgetRemoveBackground(context, false)
+                                            PanelPreferences.setHideWidgetSubtitles(context, true)
                                             PanelPreferences.setAppWidgetContentPaddingDp(
                                                 context,
                                                 PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
+                                            )
+                                            PanelPreferences.setAppWidgetWidthScale(
+                                                context,
+                                                PanelPreferences.DEFAULT_TILE_WIDTH_SCALE
+                                            )
+                                            PanelPreferences.setComplicationWidthScale(
+                                                context,
+                                                PanelPreferences.DEFAULT_TILE_WIDTH_SCALE
                                             )
                                             PanelPreferences.resetAllLargeTileStyles(context)
                                         }

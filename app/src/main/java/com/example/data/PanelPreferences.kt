@@ -3,10 +3,18 @@ package com.example.data
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import com.example.model.AppliedLayoutPresetResult
 import com.example.model.BrightnessTileSliderStyle
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
+import com.example.model.PresetComplicationSection
+import com.example.model.PresetTileStyleSection
+import com.example.model.PresetWidgetPositionsSection
+import com.example.model.PresetWidgetSizesSection
 import com.example.model.QsGridLayout
+import com.example.model.QsTileModel
+import com.example.model.SavedLayoutPreset
+import com.example.model.TileGridPosition
 import com.example.model.TileGridSpan
 import com.example.model.Media4x1Config
 import com.example.model.TileIconBgStyle
@@ -912,6 +920,13 @@ object PanelPreferences {
     private const val KEY_ADVANCED_TILE_HEIGHT_DP = "advanced_tile_height_dp"
     private const val KEY_APP_WIDGET_REMOVE_BACKGROUND = "app_widget_remove_background"
     private const val KEY_APP_WIDGET_CONTENT_PADDING_DP = "app_widget_content_padding_dp"
+    private const val KEY_APP_WIDGET_WIDTH_SCALE = "app_widget_width_scale"
+    private const val KEY_APP_WIDGET_HIDE_SUBTITLES = "app_widget_hide_subtitles"
+    private const val KEY_COMPLICATION_WIDTH_SCALE = "complication_width_scale"
+    private const val KEY_CUSTOM_LAYOUT_PRESETS = "custom_layout_presets_json"
+    const val DEFAULT_TILE_WIDTH_SCALE = 1.0f
+    const val MIN_TILE_WIDTH_SCALE = 0.50f
+    const val MAX_TILE_WIDTH_SCALE = 1.00f
     const val DEFAULT_APP_WIDGET_CONTENT_PADDING_DP = 0.0f
     const val MIN_APP_WIDGET_CONTENT_PADDING_DP = -24.0f
     const val MAX_APP_WIDGET_CONTENT_PADDING_DP = 24.0f
@@ -3018,12 +3033,18 @@ object PanelPreferences {
                     .toFloat()
                     .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
             } else null
+            val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
+                entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                    .toFloat()
+                    .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+            } else null
             LargeTileCustomStyle(
                 preset = preset,
                 customAccentArgb = accent,
                 topRimOverride = rim,
                 removeBackground = noBg,
-                contentPaddingDp = contentPad
+                contentPaddingDp = contentPad,
+                widthScale = widthScale
             )
         } catch (_: Exception) {
             LargeTileCustomStyle()
@@ -3042,6 +3063,14 @@ object PanelPreferences {
                     "cp",
                     style.contentPaddingDp
                         .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+                        .toDouble()
+                )
+            }
+            if (style.widthScale != null) {
+                put(
+                    "ws",
+                    style.widthScale
+                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
                         .toDouble()
                 )
             }
@@ -3066,12 +3095,18 @@ object PanelPreferences {
                         .toFloat()
                         .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
                 } else null
+                val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
+                    entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                        .toFloat()
+                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+                } else null
                 val style = LargeTileCustomStyle(
                     preset = preset,
                     customAccentArgb = accent,
                     topRimOverride = rim,
                     removeBackground = noBg,
-                    contentPaddingDp = contentPad
+                    contentPaddingDp = contentPad,
+                    widthScale = widthScale
                 )
                 if (!style.isDefault) {
                     result[tileId] = style
@@ -3097,6 +3132,14 @@ object PanelPreferences {
                             "cp",
                             style.contentPaddingDp
                                 .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+                                .toDouble()
+                        )
+                    }
+                    if (style.widthScale != null) {
+                        put(
+                            "ws",
+                            style.widthScale
+                                .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
                                 .toDouble()
                         )
                     }
@@ -3313,6 +3356,18 @@ object PanelPreferences {
 
     private val _appWidgetContentPaddingDp = MutableStateFlow(DEFAULT_APP_WIDGET_CONTENT_PADDING_DP)
     val appWidgetContentPaddingDp: StateFlow<Float> = _appWidgetContentPaddingDp.asStateFlow()
+
+    private val _appWidgetWidthScale = MutableStateFlow(DEFAULT_TILE_WIDTH_SCALE)
+    val appWidgetWidthScale: StateFlow<Float> = _appWidgetWidthScale.asStateFlow()
+
+    private val _hideWidgetSubtitles = MutableStateFlow(true)
+    val hideWidgetSubtitles: StateFlow<Boolean> = _hideWidgetSubtitles.asStateFlow()
+
+    private val _complicationWidthScale = MutableStateFlow(DEFAULT_TILE_WIDTH_SCALE)
+    val complicationWidthScale: StateFlow<Float> = _complicationWidthScale.asStateFlow()
+
+    private val _savedLayoutPresets = MutableStateFlow<List<SavedLayoutPreset>>(emptyList())
+    val savedLayoutPresets: StateFlow<List<SavedLayoutPreset>> = _savedLayoutPresets.asStateFlow()
 
     private fun parseTileCornerStylesJson(raw: String?): Map<String, com.example.model.TileCornerStyle> {
         if (raw.isNullOrBlank()) return emptyMap()
@@ -3837,6 +3892,15 @@ object PanelPreferences {
             KEY_APP_WIDGET_CONTENT_PADDING_DP,
             DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
         ).coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+        _appWidgetWidthScale.value = prefs.getFloat(
+            KEY_APP_WIDGET_WIDTH_SCALE,
+            DEFAULT_TILE_WIDTH_SCALE
+        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        _hideWidgetSubtitles.value = prefs.getBoolean(KEY_APP_WIDGET_HIDE_SUBTITLES, true)
+        _complicationWidthScale.value = prefs.getFloat(
+            KEY_COMPLICATION_WIDTH_SCALE,
+            DEFAULT_TILE_WIDTH_SCALE
+        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
         _enableQqsComplicationsRow.value = prefs.getBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false)
         val savedQqs2x1Ids = prefs.getString(KEY_QQS_2X1_COMPLICATION_IDS, null)
         _qqs2x1ComplicationIds.value = if (!savedQqs2x1Ids.isNullOrBlank()) {
@@ -4542,6 +4606,9 @@ object PanelPreferences {
             loadStylePreferences(appContext, resolvedPanelStyle)
         }
         ThemeManager.init(appContext, forceRefresh = forceRefresh)
+        _savedLayoutPresets.value = parseSavedLayoutPresetsJson(
+            getSafeString(prefs, KEY_CUSTOM_LAYOUT_PRESETS, null)
+        )
         isPrefsInitialized = true
         }
     }
@@ -4693,6 +4760,9 @@ object PanelPreferences {
             putFloat(getStyleKey(KEY_BATTERY_COMPLICATION_CORNER_DP, style), _batteryComplicationCornerDp.value)
             putBoolean(getStyleKey(KEY_APP_WIDGET_REMOVE_BACKGROUND, style), _appWidgetRemoveBackground.value)
             putFloat(getStyleKey(KEY_APP_WIDGET_CONTENT_PADDING_DP, style), _appWidgetContentPaddingDp.value)
+            putFloat(getStyleKey(KEY_APP_WIDGET_WIDTH_SCALE, style), _appWidgetWidthScale.value)
+            putBoolean(getStyleKey(KEY_APP_WIDGET_HIDE_SUBTITLES, style), _hideWidgetSubtitles.value)
+            putFloat(getStyleKey(KEY_COMPLICATION_WIDTH_SCALE, style), _complicationWidthScale.value)
             putBoolean(getStyleKey(KEY_ENABLE_QQS_COMPLICATIONS_ROW, style), _enableQqsComplicationsRow.value)
             putString(getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style), _qqs2x1ComplicationIds.value.joinToString(","))
             putBoolean(getStyleKey(KEY_QQS_2X1_HORIZONTAL_LINE, style), _qqs2x1HorizontalLine.value)
@@ -5022,6 +5092,15 @@ object PanelPreferences {
             if (isInitialized) readStyleFloat(KEY_APP_WIDGET_CONTENT_PADDING_DP, DEFAULT_APP_WIDGET_CONTENT_PADDING_DP)
             else DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
         ).coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+        val targetAppWidgetWidthScale = (
+            if (isInitialized) readStyleFloat(KEY_APP_WIDGET_WIDTH_SCALE, DEFAULT_TILE_WIDTH_SCALE)
+            else DEFAULT_TILE_WIDTH_SCALE
+        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        val targetHideWidgetSubtitles = if (isInitialized) readStyleBool(KEY_APP_WIDGET_HIDE_SUBTITLES, true) else true
+        val targetComplicationWidthScale = (
+            if (isInitialized) readStyleFloat(KEY_COMPLICATION_WIDTH_SCALE, DEFAULT_TILE_WIDTH_SCALE)
+            else DEFAULT_TILE_WIDTH_SCALE
+        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
         val targetEnableQqsComplicationsRow = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false) else false
         val styleQqs2x1Raw = if (isInitialized) {
             val style2x1Key = getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style)
@@ -5215,6 +5294,9 @@ object PanelPreferences {
         _batteryComplicationCornerDp.value = targetBatteryComplicationCornerDp
         _appWidgetRemoveBackground.value = targetAppWidgetRemoveBackground
         _appWidgetContentPaddingDp.value = targetAppWidgetContentPaddingDp
+        _appWidgetWidthScale.value = targetAppWidgetWidthScale
+        _hideWidgetSubtitles.value = targetHideWidgetSubtitles
+        _complicationWidthScale.value = targetComplicationWidthScale
         _enableQqsComplicationsRow.value = targetEnableQqsComplicationsRow
         _qqs2x1ComplicationIds.value = targetQqs2x1ComplicationIds
         _qqs2x1HorizontalLine.value = targetQqs2x1HorizontalLine
@@ -5344,6 +5426,9 @@ object PanelPreferences {
             putFloat(KEY_BATTERY_COMPLICATION_CORNER_DP, targetBatteryComplicationCornerDp)
             putBoolean(KEY_APP_WIDGET_REMOVE_BACKGROUND, targetAppWidgetRemoveBackground)
             putFloat(KEY_APP_WIDGET_CONTENT_PADDING_DP, targetAppWidgetContentPaddingDp)
+            putFloat(KEY_APP_WIDGET_WIDTH_SCALE, targetAppWidgetWidthScale)
+            putBoolean(KEY_APP_WIDGET_HIDE_SUBTITLES, targetHideWidgetSubtitles)
+            putFloat(KEY_COMPLICATION_WIDTH_SCALE, targetComplicationWidthScale)
             putBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, targetEnableQqsComplicationsRow)
             putString(KEY_QQS_2X1_COMPLICATION_IDS, targetQqs2x1ComplicationIds.joinToString(","))
             putBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, targetQqs2x1HorizontalLine)
@@ -5808,6 +5893,38 @@ object PanelPreferences {
         prefs.edit()
             .putFloat(KEY_APP_WIDGET_CONTENT_PADDING_DP, clamped)
             .putFloat(getStyleKey(KEY_APP_WIDGET_CONTENT_PADDING_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setAppWidgetWidthScale(context: Context, scale: Float) {
+        val clamped = scale.coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        _appWidgetWidthScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_APP_WIDGET_WIDTH_SCALE, clamped)
+            .putFloat(getStyleKey(KEY_APP_WIDGET_WIDTH_SCALE), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideWidgetSubtitles(context: Context, hide: Boolean) {
+        _hideWidgetSubtitles.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_APP_WIDGET_HIDE_SUBTITLES, hide)
+            .putBoolean(getStyleKey(KEY_APP_WIDGET_HIDE_SUBTITLES), hide)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setComplicationWidthScale(context: Context, scale: Float) {
+        val clamped = scale.coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        _complicationWidthScale.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_COMPLICATION_WIDTH_SCALE, clamped)
+            .putFloat(getStyleKey(KEY_COMPLICATION_WIDTH_SCALE), clamped)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -9127,6 +9244,9 @@ object PanelPreferences {
         KEY_BATTERY_COMPLICATION_CORNER_DP,
         KEY_APP_WIDGET_REMOVE_BACKGROUND,
         KEY_APP_WIDGET_CONTENT_PADDING_DP,
+        KEY_APP_WIDGET_WIDTH_SCALE,
+        KEY_APP_WIDGET_HIDE_SUBTITLES,
+        KEY_COMPLICATION_WIDTH_SCALE,
         KEY_QS_TILE_LABEL_FONT_SIZE,
         KEY_QS_TILE_SUBTITLE_FONT_SIZE,
         KEY_HIDE_DATE_IN_EXPANDED,
@@ -9485,6 +9605,9 @@ object PanelPreferences {
         settingsJson.put(KEY_BATTERY_COMPLICATION_CORNER_DP, _batteryComplicationCornerDp.value.toDouble())
         settingsJson.put(KEY_APP_WIDGET_REMOVE_BACKGROUND, _appWidgetRemoveBackground.value)
         settingsJson.put(KEY_APP_WIDGET_CONTENT_PADDING_DP, _appWidgetContentPaddingDp.value.toDouble())
+        settingsJson.put(KEY_APP_WIDGET_WIDTH_SCALE, _appWidgetWidthScale.value.toDouble())
+        settingsJson.put(KEY_APP_WIDGET_HIDE_SUBTITLES, _hideWidgetSubtitles.value)
+        settingsJson.put(KEY_COMPLICATION_WIDTH_SCALE, _complicationWidthScale.value.toDouble())
         settingsJson.put(KEY_QS_TILE_LABEL_FONT_SIZE, _qsTileLabelFontSize.value.toDouble())
         settingsJson.put(KEY_QS_TILE_SUBTITLE_FONT_SIZE, _qsTileSubtitleFontSize.value.toDouble())
         settingsJson.put(KEY_HIDE_DATE_IN_EXPANDED, _hideDateInExpanded.value)
@@ -10039,5 +10162,649 @@ object PanelPreferences {
             .putFloat(getStyleKey(KEY_QS_BACKGROUND_CORNER), corner)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
+    }
+
+    // -------------------------------------------------------------------------
+    // Custom Layout Presets (0..5: Global, Tile Positions/Sizes, Tile Styling,
+    // Complication Styling, Widget Positions, Widget Sizes)
+    // -------------------------------------------------------------------------
+
+    private fun isPresetWidgetTileId(tileId: String): Boolean =
+        tileId.startsWith("app_widget_") && tileId.removePrefix("app_widget_").toIntOrNull() != null
+
+    private fun isPresetComplicationTileId(tileId: String): Boolean =
+        tileId.startsWith("comp_") || tileId.startsWith("complication_") || tileId == "battery"
+
+    private val PRESET_BUCKET_EXCLUDED_GLOBAL_BASE_KEYS = setOf(
+        // Handled by buckets 1, 2, 4, 5
+        KEY_TILE_CELL_SPANS,
+        KEY_ADVANCED_TILE_POSITIONS,
+        KEY_TILE_CUSTOM_SHAPES,
+        KEY_TILE_CUSTOM_INACTIVE_SHAPES,
+        KEY_TILE_CORNER_STYLES,
+        KEY_LARGE_TILE_STYLES,
+        KEY_TILE_INSIDE_STYLES,
+        // Handled by bucket 3 (Complication Styling)
+        KEY_COMPLICATION_TILE_SHAPE,
+        KEY_INACTIVE_COMPLICATION_TILE_SHAPE,
+        KEY_COMPLICATION_ARC_THICKNESS,
+        KEY_COMPLICATION_OUTLINE_ENABLED,
+        KEY_COMPLICATION_SUBLINE_PLACEMENT,
+        KEY_BRIGHTNESS_TILE_SLIDER_STYLE,
+        KEY_VOLUME_TILE_SLIDER_STYLE,
+        KEY_VOLUME_2X2_VARIANT,
+        KEY_MEDIA_4X1_HIDE_ARTWORK,
+        KEY_MEDIA_4X1_SHOW_PREV,
+        KEY_MEDIA_4X1_SHOW_PLAY_PAUSE,
+        KEY_MEDIA_4X1_SHOW_NEXT,
+        KEY_BATTERY_COMPLICATION_CORNER_DP,
+        KEY_COMPLICATION_WIDTH_SCALE,
+        KEY_ENABLE_QQS_COMPLICATIONS_ROW,
+        KEY_QQS_2X1_COMPLICATION_IDS,
+        KEY_QQS_2X1_HORIZONTAL_LINE,
+        KEY_QQS_2X1_PERIMETER_PROGRESS,
+        KEY_QQS_2X1_ACTIVE_CORNER_DP,
+        KEY_QQS_2X1_INACTIVE_CORNER_DP,
+        KEY_QQS_2X1_TILE_HEIGHT_DP,
+        // Handled by bucket 5 (Widget Sizes & Defaults)
+        KEY_APP_WIDGET_REMOVE_BACKGROUND,
+        KEY_APP_WIDGET_CONTENT_PADDING_DP,
+        KEY_APP_WIDGET_WIDTH_SCALE,
+        KEY_APP_WIDGET_HIDE_SUBTITLES
+    )
+
+    private fun isExcludedFromPresetGlobalJson(key: String): Boolean {
+        val base = stripStylePrefix(key)
+        return base in PRESET_BUCKET_EXCLUDED_GLOBAL_BASE_KEYS
+    }
+
+    private fun buildPresetStyleSection(
+        activeShapes: Map<String, String>,
+        inactiveShapes: Map<String, String>,
+        cornerStyles: Map<String, com.example.model.TileCornerStyle>,
+        largeStyles: Map<String, LargeTileCustomStyle>,
+        insideStyles: Map<String, com.example.model.TileInsideStyle>,
+        predicate: (String) -> Boolean
+    ): PresetTileStyleSection {
+        return PresetTileStyleSection(
+            customActiveShapes = activeShapes.filterKeys(predicate),
+            customInactiveShapes = inactiveShapes.filterKeys(predicate),
+            cornerStyles = cornerStyles.filterKeys(predicate),
+            largeStyles = largeStyles.filterKeys(predicate),
+            insideStyles = insideStyles.filterKeys(predicate)
+        )
+    }
+
+    private fun serializePresetStyleSectionJson(section: PresetTileStyleSection): org.json.JSONObject {
+        return org.json.JSONObject().apply {
+            put("activeShapes", org.json.JSONObject(serializeTileCustomShapesJson(section.customActiveShapes)))
+            put("inactiveShapes", org.json.JSONObject(serializeTileCustomShapesJson(section.customInactiveShapes)))
+            put("cornerStyles", org.json.JSONObject(serializeTileCornerStylesJson(section.cornerStyles)))
+            put("largeStyles", org.json.JSONObject(serializeLargeTileStylesJson(section.largeStyles)))
+            put("insideStyles", org.json.JSONObject(serializeTileInsideStylesJson(section.insideStyles)))
+        }
+    }
+
+    private fun parsePresetStyleSectionJson(obj: org.json.JSONObject?): PresetTileStyleSection {
+        if (obj == null) return PresetTileStyleSection()
+        return PresetTileStyleSection(
+            customActiveShapes = parseTileCustomShapesJson(obj.optJSONObject("activeShapes")?.toString()),
+            customInactiveShapes = parseTileCustomShapesJson(obj.optJSONObject("inactiveShapes")?.toString()),
+            cornerStyles = parseTileCornerStylesJson(obj.optJSONObject("cornerStyles")?.toString()),
+            largeStyles = parseLargeTileStylesJson(obj.optJSONObject("largeStyles")?.toString()),
+            insideStyles = parseTileInsideStylesJson(obj.optJSONObject("insideStyles")?.toString())
+        )
+    }
+
+    private fun serializeSavedLayoutPresetsJson(presets: List<SavedLayoutPreset>): String {
+        val arr = org.json.JSONArray()
+        presets.forEach { preset ->
+            arr.put(org.json.JSONObject().apply {
+                put("id", preset.id)
+                put("name", preset.name)
+                put("createdAtMs", preset.createdAtMs)
+                put("updatedAtMs", preset.updatedAtMs)
+                // 0. Global settings
+                put("globalSettings", runCatching { org.json.JSONObject(preset.globalSettingsJson) }.getOrElse { org.json.JSONObject() })
+                // 1. Tile positions and sizes
+                put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(preset.tilePositions)))
+                put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(preset.tileSpans)))
+                put("activeTileIds", org.json.JSONArray(preset.activeTileIds))
+                // 2. Tile styling settings
+                put("tileStyling", serializePresetStyleSectionJson(preset.tileStyling))
+                // 3. Complication styling settings
+                val comp = preset.complicationStyling
+                put("complicationStyling", org.json.JSONObject().apply {
+                    put("activeShapeId", comp.activeShapeId)
+                    put("inactiveShapeId", comp.inactiveShapeId)
+                    put("arcThicknessDp", comp.arcThicknessDp.toDouble())
+                    put("outlineEnabled", comp.outlineEnabled)
+                    put("sublinePlacementId", comp.sublinePlacementId)
+                    put("brightnessTileSliderStyleId", comp.brightnessTileSliderStyleId)
+                    put("volumeTileSliderStyleId", comp.volumeTileSliderStyleId)
+                    put("volume2x2VariantId", comp.volume2x2VariantId)
+                    put("media4x1HideArtwork", comp.media4x1Config.hideArtwork)
+                    put("media4x1ShowPrev", comp.media4x1Config.showPrevButton)
+                    put("media4x1ShowPlayPause", comp.media4x1Config.showPlayPauseButton)
+                    put("media4x1ShowNext", comp.media4x1Config.showNextButton)
+                    put("batteryCornerDp", comp.batteryCornerDp.toDouble())
+                    put("widthScale", comp.widthScale.toDouble())
+                    put("enableQqsRow", comp.enableQqsComplicationsRow)
+                    put("qqs2x1Ids", org.json.JSONArray(comp.qqs2x1ComplicationIds))
+                    put("qqs2x1HorizontalLine", comp.qqs2x1HorizontalLine)
+                    put("qqs2x1PerimeterProgress", comp.qqs2x1PerimeterProgress)
+                    put("qqs2x1ActiveCornerDp", comp.qqs2x1ActiveCornerDp.toDouble())
+                    put("qqs2x1InactiveCornerDp", comp.qqs2x1InactiveCornerDp.toDouble())
+                    put("qqs2x1TileHeightDp", comp.qqs2x1TileHeightDp)
+                    put("perTileStyling", serializePresetStyleSectionJson(comp.perTileStyling))
+                })
+                // 4. Widget positions
+                val wPos = preset.widgetPositions
+                put("widgetPositions", org.json.JSONObject().apply {
+                    put("positions", org.json.JSONObject(serializeAdvancedTilePositionsJson(wPos.positions)))
+                    put("activeOrderIndices", org.json.JSONObject().apply {
+                        wPos.activeOrderIndices.forEach { (id, idx) -> put(id, idx) }
+                    })
+                })
+                // 5. Widget sizes
+                val wSizes = preset.widgetSizes
+                put("widgetSizes", org.json.JSONObject().apply {
+                    put("spans", org.json.JSONObject(serializeTileCellSpansJson(wSizes.spans)))
+                    put("removeBackground", wSizes.removeBackground)
+                    put("contentPaddingDp", wSizes.contentPaddingDp.toDouble())
+                    put("widthScale", wSizes.widthScale.toDouble())
+                    put("hideSubtitles", wSizes.hideSubtitles)
+                    put("perWidgetStyling", serializePresetStyleSectionJson(wSizes.perWidgetStyling))
+                })
+            })
+        }
+        return arr.toString()
+    }
+
+    private fun parseSavedLayoutPresetsJson(raw: String?): List<SavedLayoutPreset> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = org.json.JSONArray(raw)
+            val result = mutableListOf<SavedLayoutPreset>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) continue
+                val createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis())
+                val updatedAtMs = obj.optLong("updatedAtMs", createdAtMs)
+                val globalSettingsJson = obj.optJSONObject("globalSettings")?.toString() ?: "{}"
+                val tilePositions = parseAdvancedTilePositionsJson(obj.optJSONObject("tilePositions")?.toString())
+                val tileSpans = parseTileCellSpansJson(obj.optJSONObject("tileSpans")?.toString())
+                val activeIdsArr = obj.optJSONArray("activeTileIds")
+                val activeTileIds = buildList {
+                    if (activeIdsArr != null) {
+                        for (j in 0 until activeIdsArr.length()) {
+                            val tid = activeIdsArr.optString(j, "").trim()
+                            if (tid.isNotEmpty()) add(tid)
+                        }
+                    }
+                }
+                val tileStyling = parsePresetStyleSectionJson(obj.optJSONObject("tileStyling"))
+                val compObj = obj.optJSONObject("complicationStyling")
+                val compQqsArr = compObj?.optJSONArray("qqs2x1Ids")
+                val compQqsIds = buildList {
+                    if (compQqsArr != null) {
+                        for (j in 0 until compQqsArr.length()) {
+                            val cid = compQqsArr.optString(j, "").trim()
+                            if (cid.isNotEmpty()) add(cid)
+                        }
+                    }
+                }.ifEmpty { DEFAULT_QQS_2X1_COMPLICATION_IDS }
+                val complicationStyling = if (compObj != null) {
+                    PresetComplicationSection(
+                        activeShapeId = compObj.optString("activeShapeId", "circle").ifBlank { "circle" },
+                        inactiveShapeId = compObj.optString("inactiveShapeId", "circle").ifBlank { "circle" },
+                        arcThicknessDp = compObj.optDouble("arcThicknessDp", 4.0).toFloat().coerceIn(1.0f, 8.0f),
+                        outlineEnabled = compObj.optBoolean("outlineEnabled", false),
+                        sublinePlacementId = compObj.optString("sublinePlacementId", com.example.model.ComplicationSublinePlacement.INSIDE_RING.id),
+                        brightnessTileSliderStyleId = compObj.optString("brightnessTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id),
+                        volumeTileSliderStyleId = compObj.optString("volumeTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id),
+                        volume2x2VariantId = compObj.optString("volume2x2VariantId", Volume2x2Variant.SLIDER_STEPPER.id),
+                        media4x1Config = Media4x1Config(
+                            hideArtwork = compObj.optBoolean("media4x1HideArtwork", false),
+                            showPrevButton = compObj.optBoolean("media4x1ShowPrev", false),
+                            showPlayPauseButton = compObj.optBoolean("media4x1ShowPlayPause", true),
+                            showNextButton = compObj.optBoolean("media4x1ShowNext", false)
+                        ),
+                        batteryCornerDp = compObj.optDouble("batteryCornerDp", DEFAULT_BATTERY_COMPLICATION_CORNER_DP.toDouble())
+                            .toFloat()
+                            .coerceIn(0f, 20f),
+                        widthScale = compObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                            .toFloat()
+                            .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE),
+                        enableQqsComplicationsRow = compObj.optBoolean("enableQqsRow", false),
+                        qqs2x1ComplicationIds = compQqsIds,
+                        qqs2x1HorizontalLine = compObj.optBoolean("qqs2x1HorizontalLine", false),
+                        qqs2x1PerimeterProgress = compObj.optBoolean("qqs2x1PerimeterProgress", false),
+                        qqs2x1ActiveCornerDp = compObj.optDouble("qqs2x1ActiveCornerDp", 28.0).toFloat().coerceIn(0f, 40f),
+                        qqs2x1InactiveCornerDp = compObj.optDouble("qqs2x1InactiveCornerDp", 12.0).toFloat().coerceIn(0f, 40f),
+                        qqs2x1TileHeightDp = compObj.optInt("qqs2x1TileHeightDp", 56).coerceIn(40, 84),
+                        perTileStyling = parsePresetStyleSectionJson(compObj.optJSONObject("perTileStyling"))
+                    )
+                } else {
+                    PresetComplicationSection()
+                }
+                val wPosObj = obj.optJSONObject("widgetPositions")
+                val wPosMap = parseAdvancedTilePositionsJson(wPosObj?.optJSONObject("positions")?.toString())
+                val wOrderObj = wPosObj?.optJSONObject("activeOrderIndices")
+                val wOrderMap = mutableMapOf<String, Int>()
+                if (wOrderObj != null) {
+                    val keys = wOrderObj.keys()
+                    while (keys.hasNext()) {
+                        val wid = keys.next()
+                        wOrderMap[wid] = wOrderObj.optInt(wid, 0).coerceAtLeast(0)
+                    }
+                }
+                val widgetPositions = PresetWidgetPositionsSection(
+                    positions = wPosMap.filterKeys { isPresetWidgetTileId(it) },
+                    activeOrderIndices = wOrderMap.filterKeys { isPresetWidgetTileId(it) }
+                )
+                val wSizesObj = obj.optJSONObject("widgetSizes")
+                val widgetSizes = if (wSizesObj != null) {
+                    PresetWidgetSizesSection(
+                        spans = parseTileCellSpansJson(wSizesObj.optJSONObject("spans")?.toString())
+                            .filterKeys { isPresetWidgetTileId(it) },
+                        removeBackground = wSizesObj.optBoolean("removeBackground", false),
+                        contentPaddingDp = wSizesObj.optDouble("contentPaddingDp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
+                            .toFloat()
+                            .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP),
+                        widthScale = wSizesObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                            .toFloat()
+                            .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE),
+                        hideSubtitles = wSizesObj.optBoolean("hideSubtitles", true),
+                        perWidgetStyling = parsePresetStyleSectionJson(wSizesObj.optJSONObject("perWidgetStyling"))
+                    )
+                } else {
+                    PresetWidgetSizesSection()
+                }
+                result.add(
+                    SavedLayoutPreset(
+                        id = id,
+                        name = name,
+                        createdAtMs = createdAtMs,
+                        updatedAtMs = updatedAtMs,
+                        globalSettingsJson = globalSettingsJson,
+                        tilePositions = tilePositions.filterKeys { !isPresetWidgetTileId(it) },
+                        tileSpans = tileSpans.filterKeys { !isPresetWidgetTileId(it) },
+                        activeTileIds = activeTileIds,
+                        tileStyling = tileStyling,
+                        complicationStyling = complicationStyling,
+                        widgetPositions = widgetPositions,
+                        widgetSizes = widgetSizes
+                    )
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun persistSavedLayoutPresets(context: Context, presets: List<SavedLayoutPreset>) {
+        _savedLayoutPresets.value = presets
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_CUSTOM_LAYOUT_PRESETS, serializeSavedLayoutPresetsJson(presets)).apply()
+    }
+
+    fun captureCustomLayoutPreset(
+        context: Context,
+        name: String,
+        id: String = "preset_${java.util.UUID.randomUUID().toString().take(8)}",
+        createdAtMs: Long = System.currentTimeMillis(),
+        activeTiles: List<QsTileModel>? = null,
+        tileSpansOverride: Map<String, TileGridSpan>? = null,
+        tilePositionsOverride: Map<String, TileGridPosition>? = null
+    ): SavedLayoutPreset {
+        val appCtx = context.applicationContext
+        val fullGlobalObj = org.json.JSONObject()
+        populateAllQsDesignAndTweaksToJson(appCtx, fullGlobalObj)
+        val keysToRemove = buildList {
+            val kIter = fullGlobalObj.keys()
+            while (kIter.hasNext()) {
+                val key = kIter.next()
+                if (isExcludedFromPresetGlobalJson(key)) add(key)
+            }
+        }
+        keysToRemove.forEach { fullGlobalObj.remove(it) }
+
+        val effectiveActiveIds = (activeTiles?.map { it.id } ?: getSavedActiveTileIds(appCtx)).orEmpty()
+        val effectivePositions = tilePositionsOverride ?: _advancedTilePositions.value
+        val effectiveSpans = tileSpansOverride ?: _tileCellSpans.value
+
+        val activeShapes = _tileCustomShapes.value
+        val inactiveShapes = _tileCustomInactiveShapes.value
+        val cornerStyles = _tileCornerStyles.value
+        val largeStyles = _largeTileStyles.value
+        val insideStyles = _tileInsideStyles.value
+
+        val widgetOrderIndices = buildMap {
+            effectiveActiveIds.forEachIndexed { idx, tileId ->
+                if (isPresetWidgetTileId(tileId)) {
+                    put(tileId, idx)
+                }
+            }
+        }
+        val now = System.currentTimeMillis()
+        return SavedLayoutPreset(
+            id = id,
+            name = name.trim().ifEmpty { "Layout Preset" },
+            createdAtMs = createdAtMs,
+            updatedAtMs = now,
+            globalSettingsJson = fullGlobalObj.toString(),
+            tilePositions = effectivePositions.filterKeys { !isPresetWidgetTileId(it) },
+            tileSpans = effectiveSpans.filterKeys { !isPresetWidgetTileId(it) },
+            activeTileIds = effectiveActiveIds,
+            tileStyling = buildPresetStyleSection(
+                activeShapes = activeShapes,
+                inactiveShapes = inactiveShapes,
+                cornerStyles = cornerStyles,
+                largeStyles = largeStyles,
+                insideStyles = insideStyles,
+                predicate = { !isPresetWidgetTileId(it) && !isPresetComplicationTileId(it) }
+            ),
+            complicationStyling = PresetComplicationSection(
+                activeShapeId = _complicationTileShapeId.value,
+                inactiveShapeId = _inactiveComplicationTileShapeId.value,
+                arcThicknessDp = _complicationArcThicknessDp.value,
+                outlineEnabled = _complicationOutlineEnabled.value,
+                sublinePlacementId = _complicationSublinePlacement.value.id,
+                brightnessTileSliderStyleId = _brightnessTileSliderStyle.value.id,
+                volumeTileSliderStyleId = _volumeTileSliderStyle.value.id,
+                volume2x2VariantId = _volume2x2Variant.value.id,
+                media4x1Config = _media4x1Config.value,
+                batteryCornerDp = _batteryComplicationCornerDp.value,
+                widthScale = _complicationWidthScale.value,
+                enableQqsComplicationsRow = _enableQqsComplicationsRow.value,
+                qqs2x1ComplicationIds = _qqs2x1ComplicationIds.value,
+                qqs2x1HorizontalLine = _qqs2x1HorizontalLine.value,
+                qqs2x1PerimeterProgress = _qqs2x1PerimeterProgress.value,
+                qqs2x1ActiveCornerDp = _qqs2x1ActiveCornerDp.value,
+                qqs2x1InactiveCornerDp = _qqs2x1InactiveCornerDp.value,
+                qqs2x1TileHeightDp = _qqs2x1TileHeightDp.value,
+                perTileStyling = buildPresetStyleSection(
+                    activeShapes = activeShapes,
+                    inactiveShapes = inactiveShapes,
+                    cornerStyles = cornerStyles,
+                    largeStyles = largeStyles,
+                    insideStyles = insideStyles,
+                    predicate = { isPresetComplicationTileId(it) }
+                )
+            ),
+            widgetPositions = PresetWidgetPositionsSection(
+                positions = effectivePositions.filterKeys { isPresetWidgetTileId(it) },
+                activeOrderIndices = widgetOrderIndices
+            ),
+            widgetSizes = PresetWidgetSizesSection(
+                spans = effectiveSpans.filterKeys { isPresetWidgetTileId(it) },
+                removeBackground = _appWidgetRemoveBackground.value,
+                contentPaddingDp = _appWidgetContentPaddingDp.value,
+                widthScale = _appWidgetWidthScale.value,
+                hideSubtitles = _hideWidgetSubtitles.value,
+                perWidgetStyling = buildPresetStyleSection(
+                    activeShapes = activeShapes,
+                    inactiveShapes = inactiveShapes,
+                    cornerStyles = cornerStyles,
+                    largeStyles = largeStyles,
+                    insideStyles = insideStyles,
+                    predicate = { isPresetWidgetTileId(it) }
+                )
+            )
+        )
+    }
+
+    fun saveCustomLayoutPreset(
+        context: Context,
+        name: String,
+        activeTiles: List<QsTileModel>? = null,
+        tileSpansOverride: Map<String, TileGridSpan>? = null,
+        tilePositionsOverride: Map<String, TileGridPosition>? = null
+    ): SavedLayoutPreset {
+        val cleanName = name.trim().ifEmpty { "Layout Preset ${_savedLayoutPresets.value.size + 1}" }
+        val captured = captureCustomLayoutPreset(
+            context = context,
+            name = cleanName,
+            activeTiles = activeTiles,
+            tileSpansOverride = tileSpansOverride,
+            tilePositionsOverride = tilePositionsOverride
+        )
+        val updated = listOf(captured) + _savedLayoutPresets.value.filterNot { it.id == captured.id }
+        persistSavedLayoutPresets(context, updated)
+        return captured
+    }
+
+    fun overwriteCustomLayoutPreset(
+        context: Context,
+        presetId: String,
+        activeTiles: List<QsTileModel>? = null,
+        tileSpansOverride: Map<String, TileGridSpan>? = null,
+        tilePositionsOverride: Map<String, TileGridPosition>? = null
+    ): SavedLayoutPreset? {
+        val existing = _savedLayoutPresets.value.firstOrNull { it.id == presetId } ?: return null
+        val updatedPreset = captureCustomLayoutPreset(
+            context = context,
+            name = existing.name,
+            id = existing.id,
+            createdAtMs = existing.createdAtMs,
+            activeTiles = activeTiles,
+            tileSpansOverride = tileSpansOverride,
+            tilePositionsOverride = tilePositionsOverride
+        )
+        val updatedList = _savedLayoutPresets.value.map { if (it.id == presetId) updatedPreset else it }
+        persistSavedLayoutPresets(context, updatedList)
+        return updatedPreset
+    }
+
+    fun renameCustomLayoutPreset(context: Context, presetId: String, newName: String) {
+        val cleanName = newName.trim()
+        if (cleanName.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val updated = _savedLayoutPresets.value.map { preset ->
+            if (preset.id == presetId) preset.copy(name = cleanName, updatedAtMs = now) else preset
+        }
+        persistSavedLayoutPresets(context, updated)
+    }
+
+    fun deleteCustomLayoutPreset(context: Context, presetId: String) {
+        val updated = _savedLayoutPresets.value.filterNot { it.id == presetId }
+        persistSavedLayoutPresets(context, updated)
+    }
+
+    private fun setAllPerTileStyleSections(
+        context: Context,
+        activeShapes: Map<String, String>,
+        inactiveShapes: Map<String, String>,
+        cornerStyles: Map<String, com.example.model.TileCornerStyle>,
+        largeStyles: Map<String, LargeTileCustomStyle>,
+        insideStyles: Map<String, com.example.model.TileInsideStyle>
+    ) {
+        val cleanActiveShapes = activeShapes.filterValues { it.isNotBlank() }
+        val cleanInactiveShapes = inactiveShapes.filterValues { it.isNotBlank() }
+        val cleanCorners = cornerStyles.filterValues { !it.isDefault }
+        val cleanLarge = largeStyles.filterValues { !it.isDefault }
+        val cleanInside = insideStyles.filterValues { !it.isDefault }
+
+        _tileCustomShapes.value = cleanActiveShapes
+        _tileCustomInactiveShapes.value = cleanInactiveShapes
+        _tileCornerStyles.value = cleanCorners
+        _largeTileStyles.value = cleanLarge
+        _tileInsideStyles.value = cleanInside
+
+        val serActive = serializeTileCustomShapesJson(cleanActiveShapes)
+        val serInactive = serializeTileCustomShapesJson(cleanInactiveShapes)
+        val serCorners = serializeTileCornerStylesJson(cleanCorners)
+        val serLarge = serializeLargeTileStylesJson(cleanLarge)
+        val serInside = serializeTileInsideStylesJson(cleanInside)
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            putString(KEY_TILE_CUSTOM_SHAPES, serActive)
+            putString(getStyleKey(KEY_TILE_CUSTOM_SHAPES), serActive)
+            putString(KEY_TILE_CUSTOM_INACTIVE_SHAPES, serInactive)
+            putString(getStyleKey(KEY_TILE_CUSTOM_INACTIVE_SHAPES), serInactive)
+            putString(KEY_TILE_CORNER_STYLES, serCorners)
+            putString(getStyleKey(KEY_TILE_CORNER_STYLES), serCorners)
+            putString(KEY_LARGE_TILE_STYLES, serLarge)
+            putString(getStyleKey(KEY_LARGE_TILE_STYLES), serLarge)
+            putString(KEY_TILE_INSIDE_STYLES, serInside)
+            putString(getStyleKey(KEY_TILE_INSIDE_STYLES), serInside)
+            putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            apply()
+        }
+    }
+
+    fun applyCustomLayoutPreset(
+        context: Context,
+        preset: SavedLayoutPreset,
+        currentActiveTiles: List<QsTileModel> = emptyList(),
+        currentInactiveTiles: List<QsTileModel> = emptyList()
+    ): AppliedLayoutPresetResult {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // 0. Restore Global settings cleanly without wiping custom presets list
+        val globalJson = runCatching { org.json.JSONObject(preset.globalSettingsJson) }.getOrNull()
+        if (globalJson != null && globalJson.length() > 0) {
+            val editor = prefs.edit()
+            clearQsDesignAndTweaksFromEditor(editor, prefs.all.keys.toSet())
+            val keys = globalJson.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (globalJson.isNull(key) || isExcludedFromPresetGlobalJson(key)) continue
+                writeJsonValueToEditor(editor, key, globalJson.get(key))
+            }
+            editor.commit()
+            init(appCtx, forceRefresh = true)
+        }
+
+        // 1 & 4. Restore Tile + Widget Positions and Sizes
+        val mergedPositions = buildMap {
+            putAll(preset.tilePositions.filterKeys { !isPresetWidgetTileId(it) })
+            putAll(preset.widgetPositions.positions.filterKeys { isPresetWidgetTileId(it) })
+        }
+        val mergedSpans = buildMap {
+            putAll(preset.tileSpans.filterKeys { !isPresetWidgetTileId(it) })
+            putAll(preset.widgetSizes.spans.filterKeys { isPresetWidgetTileId(it) })
+        }
+        setAdvancedTilePositions(appCtx, mergedPositions)
+        setTileCellSpansBatch(appCtx, mergedSpans)
+
+        // 2, 3, 5. Merge per-tile styling across regular tiles, complications, and widgets
+        val mergedActiveShapes = buildMap {
+            putAll(preset.tileStyling.customActiveShapes)
+            putAll(preset.complicationStyling.perTileStyling.customActiveShapes)
+            putAll(preset.widgetSizes.perWidgetStyling.customActiveShapes)
+        }
+        val mergedInactiveShapes = buildMap {
+            putAll(preset.tileStyling.customInactiveShapes)
+            putAll(preset.complicationStyling.perTileStyling.customInactiveShapes)
+            putAll(preset.widgetSizes.perWidgetStyling.customInactiveShapes)
+        }
+        val mergedCorners = buildMap {
+            putAll(preset.tileStyling.cornerStyles)
+            putAll(preset.complicationStyling.perTileStyling.cornerStyles)
+            putAll(preset.widgetSizes.perWidgetStyling.cornerStyles)
+        }
+        val mergedLarge = buildMap {
+            putAll(preset.tileStyling.largeStyles)
+            putAll(preset.complicationStyling.perTileStyling.largeStyles)
+            putAll(preset.widgetSizes.perWidgetStyling.largeStyles)
+        }
+        val mergedInside = buildMap {
+            putAll(preset.tileStyling.insideStyles)
+            putAll(preset.complicationStyling.perTileStyling.insideStyles)
+            putAll(preset.widgetSizes.perWidgetStyling.insideStyles)
+        }
+        setAllPerTileStyleSections(
+            context = appCtx,
+            activeShapes = mergedActiveShapes,
+            inactiveShapes = mergedInactiveShapes,
+            cornerStyles = mergedCorners,
+            largeStyles = mergedLarge,
+            insideStyles = mergedInside
+        )
+
+        // 3. Restore global Complication styling settings
+        val comp = preset.complicationStyling
+        setComplicationTileShapeId(appCtx, comp.activeShapeId)
+        setInactiveComplicationTileShapeId(appCtx, comp.inactiveShapeId)
+        setComplicationArcThicknessDp(appCtx, comp.arcThicknessDp)
+        setComplicationOutlineEnabled(appCtx, comp.outlineEnabled)
+        setComplicationSublinePlacement(
+            appCtx,
+            com.example.model.ComplicationSublinePlacement.fromId(comp.sublinePlacementId)
+        )
+        setBrightnessTileSliderStyle(appCtx, BrightnessTileSliderStyle.fromId(comp.brightnessTileSliderStyleId))
+        setVolumeTileSliderStyle(appCtx, BrightnessTileSliderStyle.fromId(comp.volumeTileSliderStyleId))
+        setVolume2x2Variant(appCtx, Volume2x2Variant.fromId(comp.volume2x2VariantId))
+        setMedia4x1Config(appCtx, comp.media4x1Config)
+        setBatteryComplicationCornerDp(appCtx, comp.batteryCornerDp)
+        setComplicationWidthScale(appCtx, comp.widthScale)
+        setEnableQqsComplicationsRow(appCtx, comp.enableQqsComplicationsRow)
+        if (comp.qqs2x1ComplicationIds.isNotEmpty()) {
+            setQqs2x1ComplicationIds(appCtx, comp.qqs2x1ComplicationIds)
+        }
+        setQqs2x1HorizontalLine(appCtx, comp.qqs2x1HorizontalLine)
+        setQqs2x1PerimeterProgress(appCtx, comp.qqs2x1PerimeterProgress)
+        setQqs2x1ActiveCornerDp(appCtx, comp.qqs2x1ActiveCornerDp)
+        setQqs2x1InactiveCornerDp(appCtx, comp.qqs2x1InactiveCornerDp)
+        setQqs2x1TileHeightDp(appCtx, comp.qqs2x1TileHeightDp)
+
+        // 5. Restore Widget global settings
+        val wSizes = preset.widgetSizes
+        setAppWidgetRemoveBackground(appCtx, wSizes.removeBackground)
+        setAppWidgetContentPaddingDp(appCtx, wSizes.contentPaddingDp)
+        setAppWidgetWidthScale(appCtx, wSizes.widthScale)
+        setHideWidgetSubtitles(appCtx, wSizes.hideSubtitles)
+
+        // Restore active tile list + order (including widget ordering)
+        val allKnownTiles = (currentActiveTiles + currentInactiveTiles).distinctBy { it.id }
+        val (restoredActive, restoredInactive) = if (allKnownTiles.isNotEmpty() && preset.activeTileIds.isNotEmpty()) {
+            val byId = allKnownTiles.associateBy { it.id }
+            val activeOrdered = mutableListOf<QsTileModel>()
+            val usedIds = mutableSetOf<String>()
+            for (tileId in preset.activeTileIds) {
+                val tile = byId[tileId]
+                if (tile != null && usedIds.add(tileId)) {
+                    activeOrdered.add(tile.copy(isVisible = true))
+                }
+            }
+            preset.widgetPositions.activeOrderIndices
+                .entries
+                .sortedBy { it.value }
+                .forEach { (wid, targetIdx) ->
+                    if (wid !in usedIds) {
+                        val wTile = byId[wid]
+                        if (wTile != null) {
+                            usedIds.add(wid)
+                            activeOrdered.add(targetIdx.coerceIn(0, activeOrdered.size), wTile.copy(isVisible = true))
+                        }
+                    }
+                }
+            val inactiveRemaining = allKnownTiles
+                .filter { it.id !in usedIds }
+                .map { it.copy(isVisible = false) }
+            activeOrdered.toList() to inactiveRemaining
+        } else {
+            currentActiveTiles to currentInactiveTiles
+        }
+
+        if (restoredActive.isNotEmpty()) {
+            saveActiveTileIds(appCtx, restoredActive.map { it.id })
+        } else if (preset.activeTileIds.isNotEmpty()) {
+            saveActiveTileIds(appCtx, preset.activeTileIds)
+        }
+
+        return AppliedLayoutPresetResult(
+            activeTiles = restoredActive,
+            inactiveTiles = restoredInactive,
+            tileSpans = mergedSpans,
+            tilePositions = mergedPositions
+        )
     }
 }

@@ -356,12 +356,14 @@ fun ComplicationWidgetGridCellWrapper(
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
     val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val hideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
     val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
+    val isAppWidgetTile = isAppWidgetTileId(tile.id)
     val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
     val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
@@ -369,7 +371,13 @@ fun ComplicationWidgetGridCellWrapper(
         false
     }
     val effectiveHideSubtitles = effectiveHideLabels || (
-        if (experimentalAdvancedEditMode) {
+        if (isAppWidgetTile) {
+            if (experimentalAdvancedEditMode) {
+                perTileInside?.hideSubtitle ?: (hideWidgetSubtitles || hideTileSubtitles)
+            } else {
+                hideWidgetSubtitles
+            }
+        } else if (experimentalAdvancedEditMode) {
             perTileInside?.hideSubtitle ?: hideTileSubtitles
         } else {
             false

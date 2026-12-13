@@ -923,7 +923,8 @@ fun isTileOutsideSubtitleVisible(
     globalDisableLabels: Boolean,
     globalHideSubtitles: Boolean,
     globalSubtitlesInside: Boolean,
-    perTileInsideStyles: Map<String, com.example.model.TileInsideStyle>
+    perTileInsideStyles: Map<String, com.example.model.TileInsideStyle>,
+    globalHideWidgetSubtitles: Boolean = true
 ): Boolean {
     val perTile = if (advancedModeEnabled) {
         perTileInsideStyles[tileId]?.takeIf { !it.isDefault }
@@ -932,8 +933,13 @@ fun isTileOutsideSubtitleVisible(
     }
     val effectiveHideLabels = perTile?.hideLabel ?: globalDisableLabels
     if (effectiveHideLabels) return false
-    val effectiveHideSubtitle = perTile?.hideSubtitle ?: globalHideSubtitles
-    if (effectiveHideSubtitle) return false
+    if (isAppWidgetTileId(tileId)) {
+        val widgetHidden = perTile?.hideSubtitle ?: (globalHideWidgetSubtitles || globalHideSubtitles)
+        if (widgetHidden) return false
+    } else {
+        val effectiveHideSubtitle = perTile?.hideSubtitle ?: globalHideSubtitles
+        if (effectiveHideSubtitle) return false
+    }
     val effectiveSubtitlesInside = if (advancedModeEnabled) {
         perTile?.subtitlesInside ?: globalSubtitlesInside
     } else {
@@ -955,7 +961,8 @@ fun isTileOutsideSubtitleShown(
     globalDisableLabels: Boolean,
     globalHideSubtitles: Boolean,
     globalSubtitlesInside: Boolean,
-    perTileInsideStyles: Map<String, com.example.model.TileInsideStyle>
+    perTileInsideStyles: Map<String, com.example.model.TileInsideStyle>,
+    globalHideWidgetSubtitles: Boolean = true
 ): Boolean {
     if (!isTileOutsideSubtitleVisible(
             tileId = tile.id,
@@ -963,7 +970,8 @@ fun isTileOutsideSubtitleShown(
             globalDisableLabels = globalDisableLabels,
             globalHideSubtitles = globalHideSubtitles,
             globalSubtitlesInside = globalSubtitlesInside,
-            perTileInsideStyles = perTileInsideStyles
+            perTileInsideStyles = perTileInsideStyles,
+            globalHideWidgetSubtitles = globalHideWidgetSubtitles
         )
     ) return false
     if (tile.subtitle.isNotBlank()) return true
@@ -1428,6 +1436,48 @@ fun extractAppWidgetId(tileId: String?): Int? =
     tileId?.takeIf { it.startsWith(APP_WIDGET_TILE_PREFIX) }
         ?.removePrefix(APP_WIDGET_TILE_PREFIX)
         ?.toIntOrNull()
+
+fun isComplicationTileId(tileId: String?): Boolean {
+    if (tileId.isNullOrBlank()) return false
+    return tileId.startsWith("comp_") ||
+        tileId.startsWith("complication_") ||
+        tileId == "battery"
+}
+
+fun isComplicationAnyTile(tile: QsTileModel): Boolean =
+    tile.isComplicationTile || tile.complicationSpec != null || isComplicationTileId(tile.id)
+
+fun resolveEffectiveTileWidthScale(
+    tile: QsTileModel,
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalWidgetWidthScale: Float,
+    globalComplicationWidthScale: Float
+): Float {
+    val isWidget = isAppWidgetTileId(tile.id)
+    val isComplication = !isWidget && isComplicationAnyTile(tile)
+    if (!isWidget && !isComplication) return 1.0f
+    val raw = perTileLargeStyle?.widthScale
+        ?: if (isWidget) globalWidgetWidthScale else globalComplicationWidthScale
+    return raw.coerceIn(
+        com.example.data.PanelPreferences.MIN_TILE_WIDTH_SCALE,
+        com.example.data.PanelPreferences.MAX_TILE_WIDTH_SCALE
+    )
+}
+
+fun applyWidthScaleToShapeWidth(
+    baseShapeWidth: Dp,
+    widthScale: Float
+): Dp {
+    val clamped = widthScale.coerceIn(
+        com.example.data.PanelPreferences.MIN_TILE_WIDTH_SCALE,
+        com.example.data.PanelPreferences.MAX_TILE_WIDTH_SCALE
+    )
+    return if (kotlin.math.abs(clamped - 1.0f) < 0.005f) {
+        baseShapeWidth
+    } else {
+        (baseShapeWidth * clamped).coerceAtLeast(32.dp)
+    }
+}
 
 /**
  * Restores active and inactive tile lists to the default system order and visibility

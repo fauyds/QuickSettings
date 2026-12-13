@@ -226,12 +226,15 @@ fun UnifiedTileCustomizePopup(
     val globalHideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val globalLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
     val globalHideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val globalHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
     val globalSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val globalInsideLabelPos by PanelPreferences.tileInsideLabelPosition.collectAsState()
     val globalInsideIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
     val globalInsideLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
     val globalInsideIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
     val globalInsideLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
+    val globalWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
+    val globalComplicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
 
     val effectiveIconPos = currentInsideStyle?.iconPosition ?: globalInsideIconPos
     val effectiveIconBgEnabled = currentInsideStyle?.iconBgEnabled ?: globalIconBgEnabled
@@ -241,7 +244,10 @@ fun UnifiedTileCustomizePopup(
     val effectiveIconBgStyle = currentInsideStyle?.iconBgStyle ?: globalIconBgStyle
     val effectiveHideLabels = currentInsideStyle?.hideLabel ?: globalHideLabels
     val effectiveLabelsInside = currentInsideStyle?.labelsInside ?: globalLabelsInside
-    val effectiveHideSubtitles = currentInsideStyle?.hideSubtitle ?: globalHideSubtitles
+    val isAppWidget = isAppWidgetTileId(tile.id)
+    val isComplicationTileAny = !isAppWidget && isComplicationAnyTile(tile)
+    val effectiveHideSubtitles = currentInsideStyle?.hideSubtitle
+        ?: if (isAppWidget) (globalHideWidgetSubtitles || globalHideSubtitles) else globalHideSubtitles
     val effectiveSubtitlesInside = currentInsideStyle?.subtitlesInside ?: globalSubtitlesInside
     val effectiveLabelPos = currentInsideStyle?.labelPosition ?: globalInsideLabelPos
     val effectiveIconSizeDp = (currentInsideStyle?.iconSizeDp ?: globalInsideIconSizeDp)
@@ -267,7 +273,6 @@ fun UnifiedTileCustomizePopup(
     val isBatteryWidget = isBatteryWidgetTile(tile.id, colSpan, rowSpan)
     val isBatteryVertical = isBattery1x2Tile(tile.id, colSpan, rowSpan)
     val richCompKind = resolveRichComplicationWidgetKind(tile.id, colSpan, rowSpan)
-    val isAppWidget = isAppWidgetTileId(tile.id)
     val appWidgetId = remember(tile.id) { extractAppWidgetId(tile.id) }
     val appWidgetConfigurable = remember(appWidgetId, context) {
         appWidgetId?.let { id ->
@@ -315,7 +320,7 @@ fun UnifiedTileCustomizePopup(
     )
     val resolvedLargeStyle = currentLargeStyle ?: LargeTileCustomStyle()
 
-    val availableTabs = remember(isComplicationSlider, isMedia4x1, isMediaWidget, isBatteryWidget, richCompKind, isAppWidget, isSquareAspect, isLargeTile) {
+    val availableTabs = remember(isComplicationSlider, isMedia4x1, isMediaWidget, isBatteryWidget, richCompKind, isAppWidget, isComplicationTileAny, isSquareAspect, isLargeTile) {
         buildList {
             if (isComplicationSlider) {
                 add(TileCustomizeTab.SLIDER)
@@ -325,7 +330,7 @@ fun UnifiedTileCustomizePopup(
                 add(TileCustomizeTab.STYLE)
             } else if (isMediaWidget || isBatteryWidget || richCompKind != null || isAppWidget) {
                 add(TileCustomizeTab.STYLE)
-            } else if (isSquareAspect && isLargeTile) {
+            } else if (isSquareAspect && (isLargeTile || isComplicationTileAny)) {
                 add(TileCustomizeTab.SHAPE)
                 add(TileCustomizeTab.STYLE)
             } else if (isSquareAspect) {
@@ -400,7 +405,8 @@ fun UnifiedTileCustomizePopup(
         globalDisableLabels = globalHideLabels,
         globalHideSubtitles = globalHideSubtitles,
         globalSubtitlesInside = globalSubtitlesInside,
-        perTileInsideStyles = currentInsideStyle?.let { mapOf(tile.id to it) } ?: emptyMap()
+        perTileInsideStyles = currentInsideStyle?.let { mapOf(tile.id to it) } ?: emptyMap(),
+        globalHideWidgetSubtitles = globalHideWidgetSubtitles
     )
     val previewNoOutsideText = previewNoOutsideLabel && !previewHasOutsideSubtitle
     val previewBaseShapeSize = computeAdvancedBaseShapeSize(
@@ -419,7 +425,14 @@ fun UnifiedTileCustomizePopup(
         hasCustomTileHeight = hasCustomRowHeight,
         reserveSubtitleSpace = previewHasOutsideSubtitle
     )
-    val realisticShapeW = previewShapeWidthDp ?: computedShapePair.first
+    val baseRealisticShapeW = previewShapeWidthDp ?: computedShapePair.first
+    val previewWidthScale = resolveEffectiveTileWidthScale(
+        tile = tile,
+        perTileLargeStyle = resolvedLargeStyle,
+        globalWidgetWidthScale = globalWidgetWidthScale,
+        globalComplicationWidthScale = globalComplicationWidthScale
+    )
+    val realisticShapeW = applyWidthScaleToShapeWidth(baseRealisticShapeW, previewWidthScale)
     val realisticShapeH = previewShapeHeightDp ?: computedShapePair.second
     val previewElementAccent = com.example.ui.theme.getQsTilesElementColor(isDark)
     val previewInactiveElementColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
@@ -970,7 +983,8 @@ fun UnifiedTileCustomizePopup(
                                         colSpan = colSpan,
                                         rowSpan = rowSpan,
                                         storedStyle = currentLargeStyle,
-                                        globalStyle = PanelPreferences.globalTileStyle.collectAsState().value
+                                        globalStyle = PanelPreferences.globalTileStyle.collectAsState().value,
+                                        allow1x1TileStyle = isComplicationTileAny
                                     )
                                     val perTileActivePreviewShape = if (isSquareAspect) currentPerTileShapeId else null
                                     val perTileInactivePreviewShape = if (isSquareAspect) currentPerTileInactiveShapeId else null
@@ -1340,6 +1354,143 @@ fun UnifiedTileCustomizePopup(
                                             .testTag("app_widget_content_padding_slider")
                                     )
                                 }
+                                val effectiveWidgetWidthScale = (resolvedLargeStyle.widthScale ?: globalWidgetWidthScale)
+                                    .coerceIn(PanelPreferences.MIN_TILE_WIDTH_SCALE, PanelPreferences.MAX_TILE_WIDTH_SCALE)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(ExpressiveTheme.colors.nestedElementSurface)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = "Widget Width",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Scale horizontal width of this widget inside its cell",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            text = "${(effectiveWidgetWidthScale * 100f).roundToInt()}%",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Slider(
+                                        value = effectiveWidgetWidthScale,
+                                        onValueChange = { nextVal ->
+                                            val snapped = ((nextVal * 20f).roundToInt() / 20f).coerceIn(
+                                                PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                                                PanelPreferences.MAX_TILE_WIDTH_SCALE
+                                            )
+                                            val nextOverride = if (
+                                                kotlin.math.abs(snapped - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f &&
+                                                kotlin.math.abs(globalWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f
+                                            ) {
+                                                null
+                                            } else {
+                                                snapped
+                                            }
+                                            val updated = resolvedLargeStyle.copy(widthScale = nextOverride)
+                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                        },
+                                        valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("app_widget_width_slider")
+                                    )
+                                }
+                            } else if (isComplicationTileAny) {
+                                val effectiveCompWidthScale = (resolvedLargeStyle.widthScale ?: globalComplicationWidthScale)
+                                    .coerceIn(PanelPreferences.MIN_TILE_WIDTH_SCALE, PanelPreferences.MAX_TILE_WIDTH_SCALE)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(ExpressiveTheme.colors.nestedElementSurface)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = "Complication Width",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Scale horizontal width of this complication inside its cell",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            text = "${(effectiveCompWidthScale * 100f).roundToInt()}%",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Slider(
+                                        value = effectiveCompWidthScale,
+                                        onValueChange = { nextVal ->
+                                            val snapped = ((nextVal * 20f).roundToInt() / 20f).coerceIn(
+                                                PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                                                PanelPreferences.MAX_TILE_WIDTH_SCALE
+                                            )
+                                            val nextOverride = if (
+                                                kotlin.math.abs(snapped - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f &&
+                                                kotlin.math.abs(globalComplicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f
+                                            ) {
+                                                null
+                                            } else {
+                                                snapped
+                                            }
+                                            val updated = resolvedLargeStyle.copy(widthScale = nextOverride)
+                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                        },
+                                        valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("complication_width_slider")
+                                    )
+                                }
                             }
                             LargeTileAppearanceSection(
                                 resolved = resolvedLargeStyle,
@@ -1379,7 +1530,7 @@ fun UnifiedTileCustomizePopup(
                     val hasAnyCustomXmlShape = !currentPerTileShapeId.isNullOrBlank() || !currentPerTileInactiveShapeId.isNullOrBlank()
                     val hasAnyOverride =
                         (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
-                            ((isLargeTile || richCompKind != null || isAppWidget) && !resolvedLargeStyle.isDefault) ||
+                            ((isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) && !resolvedLargeStyle.isDefault) ||
                             (currentCornerStyle != null && !currentCornerStyle.isDefault) ||
                             (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
                             (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
@@ -1396,7 +1547,7 @@ fun UnifiedTileCustomizePopup(
                             OutlinedButton(
                                 onClick = {
                                     if (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget) onSelectShape(null)
-                                    if (isLargeTile || richCompKind != null || isAppWidget) onLargeStyleChange(null)
+                                    if (isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) onLargeStyleChange(null)
                                     onCornerStyleChange(null)
                                     onInsideStyleChange(null)
                                     if (isComplicationSlider) {

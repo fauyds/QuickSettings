@@ -172,6 +172,7 @@ data class CopiedTileStyleSnapshot(
                     if (ls.topRimOverride != null) add(if (ls.topRimOverride) "Top rim On" else "Top rim Off")
                     if (ls.removeBackground == true) add("No background")
                     ls.contentPaddingDp?.let { add("Pad ${it.roundToInt()}dp") }
+                    ls.widthScale?.let { add("Width ${(it * 100f).roundToInt()}%") }
                 }.joinToString(" • ")
             }
         }
