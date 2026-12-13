@@ -3,8 +3,6 @@ package com.example.ui.overlay
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,8 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -58,7 +54,6 @@ import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import com.example.ui.theme.LocalIsDarkTheme
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -115,7 +110,7 @@ fun Brightness2x2ComplicationTile(
     val effectiveTopRim = (largeTileStyle?.topRimOverride ?: enableTileTopRim) && !isEffectiveOutline
 
     val avgGradLuminance = (resolvedAccent.luminance() + scheme.tertiary.luminance()) * 0.5f
-    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
+    val onGradientFg = if (avgGradLuminance > 0.22f) Color(0xFF101318) else Color.White
 
     val containerBg = remember(preset, isEffectiveOutline, isSolidGradient, inactiveTrackColor, resolvedAccent, isDark) {
         when {
@@ -199,54 +194,13 @@ fun Brightness2x2ComplicationTile(
     val canStepDown = clampedBrightness > safeMin
 
     val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
-    val verticalSliderTileGuardModifier = if (isInteractive) {
-        Modifier.pointerInput(isInteractive) {
-            val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(8f)
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                if (down.isConsumed) return@awaitEachGesture
-                var totalDx = 0f
-                var totalDy = 0f
-                var lockedVertical = false
-                var pointerId = down.id
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pointerId }
-                            ?: event.changes.firstOrNull()
-                            ?: break
-                        pointerId = change.id
-                        if (!change.pressed) break
-                        val delta = change.positionChange()
-                        totalDx += abs(delta.x)
-                        totalDy += abs(delta.y)
-                        if (!lockedVertical) {
-                            if (totalDx > touchSlopPx && totalDx > totalDy) {
-                                break
-                            }
-                            if (totalDy > touchSlopPx && totalDy >= totalDx) {
-                                lockedVertical = true
-                                currentSliderInteractionChanged(true)
-                                change.consume()
-                            }
-                        } else {
-                            change.consume()
-                        }
-                    }
-                } finally {
-                    if (lockedVertical) {
-                        currentSliderInteractionChanged(false)
-                    }
-                }
-            }
-        }
-    } else {
-        Modifier
-    }
 
     Box(
         modifier = modifier
-            .then(verticalSliderTileGuardModifier)
+            .verticalComplicationCellGuard(
+                enabled = isInteractive,
+                onSliderInteractionChanged = currentSliderInteractionChanged
+            )
             .panelTopRim(enabled = effectiveTopRim, shape = outerShape, baseColor = rimBaseColor)
             .let { m ->
                 when {
@@ -429,6 +383,8 @@ fun Brightness2x2ComplicationCell(
         labelReserveDp = 34.dp
     )
 
+    val currentCellSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -436,6 +392,10 @@ fun Brightness2x2ComplicationCell(
             .width(tileWidth)
             .height(tileHeight)
             .wrapContentHeight(Alignment.CenterVertically)
+            .verticalComplicationCellGuard(
+                enabled = isInteractive,
+                onSliderInteractionChanged = currentCellSliderInteractionChanged
+            )
     ) {
         Brightness2x2ComplicationTile(
             brightness = brightness,

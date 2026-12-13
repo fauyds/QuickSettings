@@ -100,7 +100,7 @@ internal fun resolveTileIconBgForegroundTint(
     isActive: Boolean = true
 ): Color {
     if (!iconBgEnabled) return baseFgColor
-    if (isDark && !isActive) return baseFgColor
+    if (!isActive) return baseFgColor
     return when (iconBgStyle) {
         TileIconBgStyle.FILLED -> if (baseFgColor.luminance() > 0.5f) Color(0xFF111827) else Color.White
         TileIconBgStyle.GRADIENT -> {
@@ -108,6 +108,81 @@ internal fun resolveTileIconBgForegroundTint(
             if (avgLum > 0.5f) Color(0xFF111827) else Color.White
         }
         else -> baseFgColor
+    }
+}
+
+internal fun resolveTileIconBackdropSolidColor(
+    style: TileIconBgStyle,
+    fgColor: Color,
+    isDark: Boolean,
+    isActive: Boolean
+): Color? {
+    val useDarkDisabledBackdrop = isDark && !isActive
+    val useLightDisabledBackdrop = !isDark && !isActive
+    return when (style) {
+        TileIconBgStyle.SOFT_TINTED -> when {
+            useDarkDisabledBackdrop -> Color.Black.copy(alpha = 0.30f)
+            useLightDisabledBackdrop -> Color.Black.copy(alpha = 0.08f)
+            else -> fgColor.copy(alpha = 0.18f)
+        }
+        TileIconBgStyle.FILLED -> when {
+            useDarkDisabledBackdrop -> Color.Black.copy(alpha = 0.36f)
+            useLightDisabledBackdrop -> Color.Black.copy(alpha = 0.11f)
+            else -> fgColor.copy(alpha = 0.94f)
+        }
+        TileIconBgStyle.OUTLINED -> when {
+            useDarkDisabledBackdrop -> Color.Black.copy(alpha = 0.22f)
+            useLightDisabledBackdrop -> Color.Black.copy(alpha = 0.07f)
+            else -> null
+        }
+        TileIconBgStyle.TONAL_RING -> when {
+            useDarkDisabledBackdrop -> Color.Black.copy(alpha = 0.30f)
+            useLightDisabledBackdrop -> Color.Black.copy(alpha = 0.09f)
+            else -> fgColor.copy(alpha = 0.14f)
+        }
+        else -> null
+    }
+}
+
+internal fun resolveTileIconBackdropGradientStops(
+    style: TileIconBgStyle,
+    fgColor: Color,
+    gradientStart: Color,
+    gradientEnd: Color,
+    isDark: Boolean,
+    isActive: Boolean
+): List<Color>? {
+    val useDarkDisabledBackdrop = isDark && !isActive
+    val useLightDisabledBackdrop = !isDark && !isActive
+    return when (style) {
+        TileIconBgStyle.GLASS -> when {
+            useDarkDisabledBackdrop -> listOf(
+                Color.Black.copy(alpha = 0.32f),
+                Color.Black.copy(alpha = 0.16f)
+            )
+            useLightDisabledBackdrop -> listOf(
+                Color.Black.copy(alpha = 0.10f),
+                Color.Black.copy(alpha = 0.05f)
+            )
+            else -> {
+                val isLightFg = fgColor.luminance() > 0.5f
+                val topCol = if (isLightFg) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
+                val botCol = if (isLightFg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
+                listOf(topCol, botCol)
+            }
+        }
+        TileIconBgStyle.GRADIENT -> when {
+            useDarkDisabledBackdrop -> listOf(
+                Color.Black.copy(alpha = 0.42f),
+                Color.Black.copy(alpha = 0.22f)
+            )
+            useLightDisabledBackdrop -> listOf(
+                Color.Black.copy(alpha = 0.12f),
+                Color.Black.copy(alpha = 0.06f)
+            )
+            else -> listOf(gradientStart, gradientEnd)
+        }
+        else -> null
     }
 }
 
@@ -125,79 +200,68 @@ internal fun Modifier.tileIconBackdropModifier(
     if (!enabled) return this
     val sized = this.size(size)
     val useDarkDisabledBackdrop = isDark && !isActive
+    val useLightDisabledBackdrop = !isDark && !isActive
+    val solidBg = resolveTileIconBackdropSolidColor(
+        style = style,
+        fgColor = fgColor,
+        isDark = isDark,
+        isActive = isActive
+    )
+    val gradientStops = resolveTileIconBackdropGradientStops(
+        style = style,
+        fgColor = fgColor,
+        gradientStart = gradientStart,
+        gradientEnd = gradientEnd,
+        isDark = isDark,
+        isActive = isActive
+    )
     return when (style) {
         TileIconBgStyle.SOFT_TINTED -> sized
             .clip(shape)
-            .background(
-                if (useDarkDisabledBackdrop) Color.Black.copy(alpha = 0.30f)
-                else fgColor.copy(alpha = 0.18f)
-            )
+            .background(solidBg ?: fgColor.copy(alpha = 0.18f))
         TileIconBgStyle.FILLED -> sized
             .clip(shape)
-            .background(
-                if (useDarkDisabledBackdrop) Color.Black.copy(alpha = 0.36f)
-                else fgColor.copy(alpha = 0.94f)
-            )
-        TileIconBgStyle.OUTLINED -> if (useDarkDisabledBackdrop) {
-            sized
+            .background(solidBg ?: fgColor.copy(alpha = 0.94f))
+        TileIconBgStyle.OUTLINED -> when {
+            useDarkDisabledBackdrop -> sized
                 .insideShapeBorder(1.2.dp, fgColor.copy(alpha = 0.32f), shape)
                 .clip(shape)
-                .background(Color.Black.copy(alpha = 0.22f))
-        } else {
-            sized
+                .background(solidBg ?: Color.Black.copy(alpha = 0.22f))
+            useLightDisabledBackdrop -> sized
+                .insideShapeBorder(1.2.dp, fgColor.copy(alpha = 0.24f), shape)
+                .clip(shape)
+                .background(solidBg ?: Color.Black.copy(alpha = 0.07f))
+            else -> sized
                 .insideShapeBorder(1.5.dp, fgColor.copy(alpha = 0.72f), shape)
                 .clip(shape)
         }
         TileIconBgStyle.TONAL_RING -> sized
             .insideShapeBorder(
                 1.2.dp,
-                if (useDarkDisabledBackdrop) fgColor.copy(alpha = 0.26f)
-                else fgColor.copy(alpha = 0.45f),
+                when {
+                    useDarkDisabledBackdrop -> fgColor.copy(alpha = 0.26f)
+                    useLightDisabledBackdrop -> fgColor.copy(alpha = 0.22f)
+                    else -> fgColor.copy(alpha = 0.45f)
+                },
                 shape
             )
             .clip(shape)
-            .background(
-                if (useDarkDisabledBackdrop) Color.Black.copy(alpha = 0.30f)
-                else fgColor.copy(alpha = 0.14f)
-            )
+            .background(solidBg ?: fgColor.copy(alpha = 0.14f))
         TileIconBgStyle.GLASS -> {
-            if (useDarkDisabledBackdrop) {
-                sized
-                    .insideShapeBorder(1.dp, Color.White.copy(alpha = 0.14f), shape)
-                    .clip(shape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.32f),
-                                Color.Black.copy(alpha = 0.16f)
-                            )
-                        )
-                    )
-            } else {
-                val isLightFg = fgColor.luminance() > 0.5f
-                val borderCol = if (isLightFg) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.22f)
-                val topCol = if (isLightFg) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
-                val botCol = if (isLightFg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
-                sized
-                    .insideShapeBorder(1.dp, borderCol, shape)
-                    .clip(shape)
-                    .background(Brush.verticalGradient(listOf(topCol, botCol)))
+            val borderCol = when {
+                useDarkDisabledBackdrop -> Color.White.copy(alpha = 0.14f)
+                useLightDisabledBackdrop -> Color.Black.copy(alpha = 0.12f)
+                fgColor.luminance() > 0.5f -> Color.White.copy(alpha = 0.42f)
+                else -> Color.Black.copy(alpha = 0.22f)
             }
+            sized
+                .insideShapeBorder(1.dp, borderCol, shape)
+                .clip(shape)
+                .background(Brush.verticalGradient(gradientStops.orEmpty()))
         }
         TileIconBgStyle.GRADIENT -> sized
             .clip(shape)
-            .background(
-                if (useDarkDisabledBackdrop) {
-                    Brush.linearGradient(
-                        listOf(
-                            Color.Black.copy(alpha = 0.42f),
-                            Color.Black.copy(alpha = 0.22f)
-                        )
-                    )
-                } else {
-                    Brush.linearGradient(listOf(gradientStart, gradientEnd))
-                }
-            )
+            .background(Brush.linearGradient(gradientStops.orEmpty()))
     }
 }
 

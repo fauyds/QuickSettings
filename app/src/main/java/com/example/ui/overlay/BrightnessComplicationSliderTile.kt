@@ -64,10 +64,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -170,9 +173,13 @@ fun BrightnessComplicationSliderTile(
     val effectiveTopRim = !suppressOuterContainerGradient && (largeTileStyle?.topRimOverride ?: enableTileTopRim) && !isEffectiveOutline
 
     val avgGradLuminance = (resolvedAccent.luminance() + secondaryAccent.luminance()) * 0.5f
-    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
+    val onGradientFg = if (avgGradLuminance > 0.22f) Color(0xFF101318) else Color.White
     val onGradientBtnContent = if (onGradientFg == Color.White) {
-        if (resolvedAccent.luminance() < 0.45f) resolvedAccent else Color(0xFF101318)
+        if (ColorUtils.calculateContrast(resolvedAccent.toArgb(), 0xFFFFFFFF.toInt()) >= 3.0) {
+            resolvedAccent
+        } else {
+            Color(0xFF101318)
+        }
     } else {
         Color.White
     }
@@ -246,12 +253,21 @@ fun BrightnessComplicationSliderTile(
         "brightness_complication_slider_tile"
     }
 
+    val hasCustomAccent = largeTileStyle?.customAccentArgb != null
+    val onResolvedAccentColor = resolveComplicationOnAccentColor(
+        fillAccent = resolvedAccent,
+        isDark = isDark,
+        preset = preset,
+        hasCustomAccent = hasCustomAccent
+    )
+    val onSecondaryAccentColor = resolveComplicationOnAccentColor(
+        fillAccent = secondaryAccent,
+        isDark = isDark,
+        preset = LargeTileStylePreset.TERTIARY,
+        hasCustomAccent = false
+    )
     val sliderPrimaryFg = if (isSolidGradient) onGradientFg else resolvedAccent
-    val onFillContentColor = when {
-        isSolidGradient -> onGradientBtnContent
-        resolvedAccent.luminance() > 0.52f -> Color(0xFF111827)
-        else -> Color.White
-    }
+    val onFillContentColor = if (isSolidGradient) onGradientBtnContent else onResolvedAccentColor
     val onTrackContentColor = when {
         isSolidGradient -> onGradientFg
         isDark -> Color.White
@@ -294,8 +310,11 @@ fun BrightnessComplicationSliderTile(
             val isSplitCapsule = style == BrightnessTileSliderStyle.SPLIT_CAPSULE
             val splitHandleThicknessPx = (if (hasOutsideLabel) 4.5.dp else 4.dp).toPx()
             val splitEdgePadPx = splitHandleThicknessPx * 0.5f + 2.dp.toPx()
+            val m3TopPadPx = 14.dp.toPx()
+            val minimalTopPadPx = 26.dp.toPx()
+            val iconTrackBottomInsetPx = 34.dp.toPx()
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val downTimeMs = android.os.SystemClock.uptimeMillis()
                 val downPos = down.position
                 var didDrag = false
@@ -326,9 +345,10 @@ fun BrightnessComplicationSliderTile(
                                     (1f - ((pos.y - topEdge) / (bottomEdge - topEdge))).coerceIn(0f, 1f)
                                 }
                                 else -> {
-                                    val pad = (h * 0.06f).coerceIn(6f, 20f)
-                                    val usable = (h - pad * 2f).coerceAtLeast(1f)
-                                    (1f - ((pos.y - pad) / usable)).coerceIn(0f, 1f)
+                                    val topEdge = if (style == BrightnessTileSliderStyle.MINIMAL) minimalTopPadPx else m3TopPadPx
+                                    val bottomEdge = (h - iconTrackBottomInsetPx).coerceAtLeast(topEdge + 12f)
+                                    val usable = (bottomEdge - topEdge).coerceAtLeast(1f)
+                                    (1f - ((pos.y - topEdge) / usable)).coerceIn(0f, 1f)
                                 }
                             }
                         } else {
@@ -364,17 +384,21 @@ fun BrightnessComplicationSliderTile(
 
                     var pointerId = down.id
                     while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: event.changes.firstOrNull() ?: break
+                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                            ?: event.changes.firstOrNull()
+                            ?: break
                         pointerId = change.id
+                        change.consume()
                         if (!change.pressed) {
-                            change.consume()
-                            break
+                            if (event.changes.none { it.pressed }) {
+                                break
+                            }
+                            continue
                         }
                         if (!didDrag && (change.position - downPos).getDistance() > touchSlopPx) {
                             didDrag = true
                         }
-                        change.consume()
                         if (didDrag || !isPotentialDoubleTap) {
                             dispatchFraction(computeFrac(change.position), haptic = false)
                         }
@@ -493,11 +517,12 @@ fun BrightnessComplicationSliderTile(
                     } else {
                         animatedFraction >= ((travelDp - 14.dp) / travelDp).coerceIn(0.65f, 0.92f)
                     }
+                    val pctOnGradColor = if (isGrad && !isSolidGradient) onSecondaryAccentColor else onFillContentColor
                     Text(
                         text = "${pct}%",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (pctOnFill) onFillContentColor else onTrackContentColor,
+                        color = if (pctOnFill) pctOnGradColor else onTrackContentColor,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 10.dp, start = 4.dp, end = 4.dp)
@@ -541,6 +566,7 @@ fun BrightnessComplicationSliderTile(
                         )
                     }
 
+                    val pctOnGradColor = if (isGrad && !isSolidGradient) onSecondaryAccentColor else onFillContentColor
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -552,7 +578,7 @@ fun BrightnessComplicationSliderTile(
                             text = "${pct}%",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (pctOnFill) onFillContentColor else onTrackContentColor
+                            color = if (pctOnFill) pctOnGradColor else onTrackContentColor
                         )
                     }
                 }
@@ -931,9 +957,13 @@ fun BrightnessComplicationSliderTile(
                 val splitOnActiveColor = when {
                     isEffectiveOutline -> resolvedAccent
                     suppressOuterContainerGradient && isSolidGradient -> onGradientBtnContent
-                    isSolidGradient -> onGradientFg
-                    splitActiveSolidColor.luminance() > 0.52f -> Color(0xFF111827)
-                    else -> Color.White
+                    isSolidGradient -> onResolvedAccentColor
+                    else -> resolveComplicationOnAccentColor(
+                        fillAccent = splitActiveSolidColor,
+                        isDark = isDark,
+                        preset = preset,
+                        hasCustomAccent = hasCustomAccent || (suppressOuterContainerGradient && isSolidGradient)
+                    )
                 }
                 val splitOnInactiveColor = when {
                     isEffectiveOutline -> if (isDark) Color.White else Color(0xFF1F2937)
@@ -1335,50 +1365,6 @@ fun BrightnessComplicationSliderCell(
     )
 
     val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
-    val verticalSliderCellGuardModifier = if (isVertical && isInteractive) {
-        Modifier.pointerInput(isVertical, isInteractive) {
-            val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(8f)
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                if (down.isConsumed) return@awaitEachGesture
-                var totalDx = 0f
-                var totalDy = 0f
-                var lockedVertical = false
-                var pointerId = down.id
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pointerId }
-                            ?: event.changes.firstOrNull()
-                            ?: break
-                        pointerId = change.id
-                        if (!change.pressed) break
-                        val delta = change.positionChange()
-                        totalDx += abs(delta.x)
-                        totalDy += abs(delta.y)
-                        if (!lockedVertical) {
-                            if (totalDx > touchSlopPx && totalDx > totalDy) {
-                                break
-                            }
-                            if (totalDy > touchSlopPx && totalDy >= totalDx) {
-                                lockedVertical = true
-                                currentSliderInteractionChanged(true)
-                                change.consume()
-                            }
-                        } else {
-                            change.consume()
-                        }
-                    }
-                } finally {
-                    if (lockedVertical) {
-                        currentSliderInteractionChanged(false)
-                    }
-                }
-            }
-        }
-    } else {
-        Modifier
-    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1387,7 +1373,10 @@ fun BrightnessComplicationSliderCell(
             .width(tileWidth)
             .height(tileHeight)
             .wrapContentHeight(Alignment.CenterVertically)
-            .then(verticalSliderCellGuardModifier)
+            .verticalComplicationCellGuard(
+                enabled = isVertical && isInteractive,
+                onSliderInteractionChanged = currentSliderInteractionChanged
+            )
     ) {
         BrightnessComplicationSliderTile(
             brightness = brightness,
@@ -1485,6 +1474,90 @@ fun VolumeComplicationSliderCell(
         },
         modifier = modifier
     )
+}
+
+private val DARK_ON_COMPLICATION_FILL = Color(0xFF111827)
+
+internal fun bestBwContrastColor(bgColor: Color): Color {
+    val bgArgb = bgColor.toArgb()
+    val darkContrast = ColorUtils.calculateContrast(DARK_ON_COMPLICATION_FILL.toArgb(), bgArgb)
+    val whiteContrast = ColorUtils.calculateContrast(0xFFFFFFFF.toInt(), bgArgb)
+    return if (darkContrast >= whiteContrast) DARK_ON_COMPLICATION_FILL else Color.White
+}
+
+@Composable
+internal fun resolveComplicationOnAccentColor(
+    fillAccent: Color,
+    isDark: Boolean,
+    preset: LargeTileStylePreset,
+    hasCustomAccent: Boolean
+): Color {
+    val scheme = MaterialTheme.colorScheme
+    val themeElementColor = com.example.ui.theme.getQsTilesElementColor(isDark)
+    val themeOnElementColor = com.example.ui.theme.getQsTilesOnElementColor(isDark)
+    return remember(fillAccent, isDark, preset, hasCustomAccent, scheme, themeElementColor, themeOnElementColor) {
+        val candidate = when {
+            hasCustomAccent -> bestBwContrastColor(fillAccent)
+            preset == LargeTileStylePreset.SECONDARY -> scheme.onSecondary
+            preset == LargeTileStylePreset.TERTIARY -> scheme.onTertiary
+            preset == LargeTileStylePreset.CONTRAST ->
+                if (isDark) Color(0xFF18181B) else Color(0xFFF4F4F5)
+            fillAccent.toArgb() == themeElementColor.toArgb() -> themeOnElementColor
+            else -> bestBwContrastColor(fillAccent)
+        }
+        val contrast = ColorUtils.calculateContrast(candidate.toArgb(), fillAccent.toArgb())
+        if (contrast >= 3.0) candidate else bestBwContrastColor(fillAccent)
+    }
+}
+
+internal fun Modifier.verticalComplicationCellGuard(
+    enabled: Boolean,
+    onSliderInteractionChanged: (Boolean) -> Unit
+): Modifier {
+    if (!enabled) return this
+    return this.pointerInput(enabled) {
+        val verticalGuardSlopPx = (viewConfiguration.touchSlop * 0.45f).coerceIn(4f, 12f)
+        val horizontalExitSlopPx = (viewConfiguration.touchSlop * 1.15f).coerceAtLeast(14f)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var totalDx = 0f
+            var totalDy = 0f
+            var lockedVertical = false
+            var pointerId = down.id
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) break
+                    val change = event.changes.firstOrNull { it.id == pointerId }
+                        ?: event.changes.firstOrNull { it.pressed }
+                        ?: break
+                    pointerId = change.id
+                    if (change.isConsumed) {
+                        if (lockedVertical) continue else break
+                    }
+                    val delta = change.positionChange()
+                    totalDx += abs(delta.x)
+                    totalDy += abs(delta.y)
+                    if (!lockedVertical) {
+                        if (totalDx > horizontalExitSlopPx && totalDx > totalDy * 1.4f) {
+                            break
+                        }
+                        if (totalDy > verticalGuardSlopPx && totalDy >= totalDx * 0.7f) {
+                            lockedVertical = true
+                            onSliderInteractionChanged(true)
+                            change.consume()
+                        }
+                    } else {
+                        change.consume()
+                    }
+                }
+            } finally {
+                if (lockedVertical) {
+                    onSliderInteractionChanged(false)
+                }
+            }
+        }
+    }
 }
 
 

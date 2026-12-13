@@ -150,6 +150,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -525,53 +526,124 @@ fun QuickSettingsPanel(
 
     val shadeDragModifier = Modifier.pointerInput(maxDragDistancePx, expansionStage, isEditingTiles, isLandscape) {
         if (isEditingTiles || isLandscape) return@pointerInput // Disable vertical swipe collapse while editing tiles or in landscape mode
-        var dragAccumulatedY = 0f
-        var blockedBySlider = false
-        detectVerticalDragGestures(
-            onDragStart = {
-                blockedBySlider = activeSliderInteractionCountState.intValue > 0
-                dragAccumulatedY = 0f
+        val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(12f)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (activeSliderInteractionCountState.intValue > 0) {
+                return@awaitEachGesture
+            }
+            var pointerId = down.id
+            var totalDx = 0f
+            var signedTotalDy = 0f
+            var startedVerticalDrag = false
+            while (true) {
+                val event = awaitPointerEvent(pass = PointerEventPass.Main)
+                if (activeSliderInteractionCountState.intValue > 0) {
+                    return@awaitEachGesture
+                }
+                val change = event.changes.firstOrNull { it.id == pointerId }
+                    ?: event.changes.firstOrNull()
+                    ?: return@awaitEachGesture
+                pointerId = change.id
+                if (!change.pressed || change.isConsumed) {
+                    return@awaitEachGesture
+                }
+                val delta = change.positionChange()
+                totalDx += abs(delta.x)
+                signedTotalDy += delta.y
+                val totalDy = abs(signedTotalDy)
+                if (totalDx > touchSlopPx && totalDx > totalDy) {
+                    return@awaitEachGesture
+                }
+                if (totalDy > touchSlopPx && totalDy >= totalDx) {
+                    startedVerticalDrag = true
+                    change.consume()
+                    break
+                }
+            }
+            if (!startedVerticalDrag || activeSliderInteractionCountState.intValue > 0) {
+                return@awaitEachGesture
+            }
+
+            var dragAccumulatedY = 0f
+            dragTranslationYState.floatValue = 0f
+            manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
+            isDraggingMorph = false
+            com.example.system.NativeTileManager.instance?.isDraggingShade = true
+            com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+
+            fun applyVerticalDelta(dragAmount: Float) {
+                dragAccumulatedY += dragAmount
+                if (expansionStage == QsExpansionStage.QQS) {
+                    if (dragAccumulatedY > 0f) {
+                        // Dragging DOWN in QQS: Do NOT translate the panel vertically! Only follow morph transition!
+                        dragTranslationYState.floatValue = 0f
+                        isDraggingMorph = true
+                        manualDragMorphFraction = (dragAccumulatedY / morphDragDistancePx).coerceIn(0f, 1f)
+                    } else {
+                        // Dragging UP in QQS: Translate panel upward for dismissal glide
+                        isDraggingMorph = false
+                        manualDragMorphFraction = 0f
+                        dragTranslationYState.floatValue = dragAccumulatedY.coerceIn(-maxDragDistancePx, 0f)
+                    }
+                } else if (expansionStage == QsExpansionStage.FULL_QS) {
+                    if (dragAccumulatedY < 0f) {
+                        // Dragging UP in FULL_QS: Follow morph transition back to QQS without translation
+                        dragTranslationYState.floatValue = 0f
+                        isDraggingMorph = true
+                        manualDragMorphFraction = (1f - (abs(dragAccumulatedY) / morphDragDistancePx)).coerceIn(0f, 1f)
+                    } else {
+                        dragTranslationYState.floatValue = 0f
+                        isDraggingMorph = false
+                        manualDragMorphFraction = 1f
+                    }
+                }
+            }
+
+            val initialOvershoot = signedTotalDy - kotlin.math.sign(signedTotalDy) * touchSlopPx
+            if (initialOvershoot != 0f) {
+                applyVerticalDelta(initialOvershoot)
+            }
+
+            var finishedNormally = false
+            var cancelledBySlider = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Main)
+                    if (activeSliderInteractionCountState.intValue > 0) {
+                        cancelledBySlider = true
+                        break
+                    }
+                    val change = event.changes.firstOrNull { it.id == pointerId }
+                        ?: event.changes.firstOrNull()
+                        ?: break
+                    pointerId = change.id
+                    if (!change.pressed) {
+                        change.consume()
+                        finishedNormally = true
+                        break
+                    }
+                    if (change.isConsumed) {
+                        cancelledBySlider = true
+                        break
+                    }
+                    val dragAmount = change.positionChange().y
+                    change.consume()
+                    applyVerticalDelta(dragAmount)
+                }
+            } finally {
+                com.example.system.NativeTileManager.instance?.isDraggingShade = false
+                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
+            }
+
+            if (cancelledBySlider) {
                 dragTranslationYState.floatValue = 0f
-                if (!blockedBySlider) {
-                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
-                    isDraggingMorph = false
-                    com.example.system.NativeTileManager.instance?.isDraggingShade = true
-                    com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
-                }
-            },
-            onDragCancel = {
-                com.example.system.NativeTileManager.instance?.isDraggingShade = false
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
-                if (blockedBySlider) {
-                    blockedBySlider = false
-                    dragTranslationYState.floatValue = 0f
-                    isDraggingMorph = false
-                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
-                    return@detectVerticalDragGestures
-                }
-                val draggedDownPx = dragAccumulatedY.coerceAtLeast(0f)
-                val dismissThresholdPx = with(density) { 36.dp.toPx() }
-                if (expansionStage == QsExpansionStage.QQS && (draggedDownPx >= dismissThresholdPx || manualDragMorphFraction > 0.25f)) {
-                    // Swiped down past threshold: smoothly expand to FULL_QS rather than getting stuck or snapping closed
-                    isDraggingMorph = false
-                    dragTranslationYState.floatValue = 0f
-                    onStageChange(QsExpansionStage.FULL_QS)
-                } else {
-                    dragTranslationYState.floatValue = 0f
-                    isDraggingMorph = false
-                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
-                }
-            },
-            onDragEnd = {
-                com.example.system.NativeTileManager.instance?.isDraggingShade = false
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
-                if (blockedBySlider) {
-                    blockedBySlider = false
-                    dragTranslationYState.floatValue = 0f
-                    isDraggingMorph = false
-                    manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
-                    return@detectVerticalDragGestures
-                }
+                isDraggingMorph = false
+                manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
+                return@awaitEachGesture
+            }
+
+            if (finishedNormally) {
                 val dismissThresholdPx = with(density) { 36.dp.toPx() } // Require dragging up by at least 36dp
                 val draggedUpPx = (-dragAccumulatedY).coerceAtLeast(0f)
                 val translationUpPx = (-dragTranslationYState.floatValue).coerceAtLeast(0f)
@@ -649,142 +721,167 @@ fun QuickSettingsPanel(
                         }
                     }
                 }
-            },
-            onVerticalDrag = { change, dragAmount ->
-                if (blockedBySlider || activeSliderInteractionCountState.intValue > 0) {
-                    blockedBySlider = true
+            } else {
+                val draggedDownPx = dragAccumulatedY.coerceAtLeast(0f)
+                val dismissThresholdPx = with(density) { 36.dp.toPx() }
+                if (expansionStage == QsExpansionStage.QQS && (draggedDownPx >= dismissThresholdPx || manualDragMorphFraction > 0.25f)) {
+                    isDraggingMorph = false
+                    dragTranslationYState.floatValue = 0f
+                    onStageChange(QsExpansionStage.FULL_QS)
+                } else {
                     dragTranslationYState.floatValue = 0f
                     isDraggingMorph = false
                     manualDragMorphFraction = if (expansionStage == QsExpansionStage.FULL_QS) 1f else 0f
-                    return@detectVerticalDragGestures
-                }
-                change.consume()
-                dragAccumulatedY += dragAmount
-
-                if (expansionStage == QsExpansionStage.QQS) {
-                    if (dragAccumulatedY > 0f) {
-                        // Dragging DOWN in QQS: Do NOT translate the panel vertically! Only follow morph transition!
-                        dragTranslationYState.floatValue = 0f
-                        isDraggingMorph = true
-                        manualDragMorphFraction = (dragAccumulatedY / morphDragDistancePx).coerceIn(0f, 1f)
-                    } else {
-                        // Dragging UP in QQS: Translate panel upward for dismissal glide
-                        isDraggingMorph = false
-                        manualDragMorphFraction = 0f
-                        dragTranslationYState.floatValue = dragAccumulatedY.coerceIn(-maxDragDistancePx, 0f)
-                    }
-                } else if (expansionStage == QsExpansionStage.FULL_QS) {
-                    if (dragAccumulatedY < 0f) {
-                        // Dragging UP in FULL_QS: Follow morph transition back to QQS without translation
-                        dragTranslationYState.floatValue = 0f
-                        isDraggingMorph = true
-                        manualDragMorphFraction = (1f - (kotlin.math.abs(dragAccumulatedY) / morphDragDistancePx)).coerceIn(0f, 1f)
-                    } else {
-                        dragTranslationYState.floatValue = 0f
-                        isDraggingMorph = false
-                        manualDragMorphFraction = 1f
-                    }
                 }
             }
-        )
+        }
     }
 
     val shadeDragToCloseModifier = Modifier.pointerInput(maxDragDistancePx, expansionStage, isEditingTiles, isLandscape) {
         if (isEditingTiles || isLandscape) return@pointerInput
-        var dragAccumulatedY = 0f
-        var blockedBySlider = false
-        detectVerticalDragGestures(
-            onDragStart = {
-                blockedBySlider = activeSliderInteractionCountState.intValue > 0
-                dragAccumulatedY = 0f
-                dragTranslationYState.floatValue = 0f
-                if (!blockedBySlider) {
-                    com.example.system.NativeTileManager.instance?.isDraggingShade = true
-                    com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+        val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(12f)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (activeSliderInteractionCountState.intValue > 0) {
+                return@awaitEachGesture
+            }
+            var pointerId = down.id
+            var totalDx = 0f
+            var signedTotalDy = 0f
+            var startedVerticalDrag = false
+            while (true) {
+                val event = awaitPointerEvent(pass = PointerEventPass.Main)
+                if (activeSliderInteractionCountState.intValue > 0) {
+                    return@awaitEachGesture
                 }
-            },
-            onDragCancel = {
-                blockedBySlider = false
-                dragTranslationYState.floatValue = 0f
-                com.example.system.NativeTileManager.instance?.isDraggingShade = false
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
-            },
-            onDragEnd = {
-                com.example.system.NativeTileManager.instance?.isDraggingShade = false
-                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
-                if (blockedBySlider) {
-                    blockedBySlider = false
-                    dragTranslationYState.floatValue = 0f
-                    return@detectVerticalDragGestures
+                val change = event.changes.firstOrNull { it.id == pointerId }
+                    ?: event.changes.firstOrNull()
+                    ?: return@awaitEachGesture
+                pointerId = change.id
+                if (!change.pressed || change.isConsumed) {
+                    return@awaitEachGesture
                 }
-                val dismissThresholdPx = with(density) { 36.dp.toPx() } // Require dragging up by at least 36dp
-                val draggedUpPx = (-dragAccumulatedY).coerceAtLeast(0f)
-                val translationUpPx = (-dragTranslationYState.floatValue).coerceAtLeast(0f)
-                val isDraggedUp = draggedUpPx >= dismissThresholdPx || translationUpPx >= dismissThresholdPx
+                val delta = change.positionChange()
+                totalDx += abs(delta.x)
+                signedTotalDy += delta.y
+                val totalDy = abs(signedTotalDy)
+                if (totalDx > touchSlopPx && totalDx > totalDy) {
+                    return@awaitEachGesture
+                }
+                if (totalDy > touchSlopPx && totalDy >= totalDx) {
+                    startedVerticalDrag = true
+                    change.consume()
+                    break
+                }
+            }
+            if (!startedVerticalDrag || activeSliderInteractionCountState.intValue > 0) {
+                return@awaitEachGesture
+            }
 
-                if (expansionStage == QsExpansionStage.FULL_QS || expansionStage == QsExpansionStage.QQS) {
-                    if (isDraggedUp) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        if (expansionStage == QsExpansionStage.FULL_QS) {
-                            if (com.example.data.PanelPreferences.isAndroidKitKatStyle(context)) {
-                                dragTranslationYState.floatValue = 0f
-                                onStageChange(QsExpansionStage.COLLAPSED)
-                            } else {
-                                // Swiped UP in FULL_QS -> Collapse to QQS
-                                dragTranslationYState.floatValue = 0f
-                                onStageChange(QsExpansionStage.QQS)
-                            }
+            var dragAccumulatedY = 0f
+            dragTranslationYState.floatValue = 0f
+            com.example.system.NativeTileManager.instance?.isDraggingShade = true
+            com.example.system.CpuPerformanceManager.getInstance(context).onInteractionStart()
+            val panelHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+
+            val initialOvershoot = signedTotalDy - kotlin.math.sign(signedTotalDy) * touchSlopPx
+            if (initialOvershoot != 0f) {
+                dragAccumulatedY += initialOvershoot
+                dragTranslationYState.floatValue = (dragTranslationYState.floatValue + initialOvershoot).coerceIn(-panelHeightPx, panelHeightPx)
+            }
+
+            var finishedNormally = false
+            var cancelledBySlider = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Main)
+                    if (activeSliderInteractionCountState.intValue > 0) {
+                        cancelledBySlider = true
+                        break
+                    }
+                    val change = event.changes.firstOrNull { it.id == pointerId }
+                        ?: event.changes.firstOrNull()
+                        ?: break
+                    pointerId = change.id
+                    if (!change.pressed) {
+                        change.consume()
+                        finishedNormally = true
+                        break
+                    }
+                    if (change.isConsumed) {
+                        cancelledBySlider = true
+                        break
+                    }
+                    val dragAmount = change.positionChange().y
+                    change.consume()
+                    dragAccumulatedY += dragAmount
+                    dragTranslationYState.floatValue = (dragTranslationYState.floatValue + dragAmount).coerceIn(-panelHeightPx, panelHeightPx)
+                }
+            } finally {
+                com.example.system.NativeTileManager.instance?.isDraggingShade = false
+                com.example.system.CpuPerformanceManager.getInstance(context).onInteractionEnd()
+            }
+
+            if (cancelledBySlider || !finishedNormally) {
+                dragTranslationYState.floatValue = 0f
+                return@awaitEachGesture
+            }
+
+            val dismissThresholdPx = with(density) { 36.dp.toPx() } // Require dragging up by at least 36dp
+            val draggedUpPx = (-dragAccumulatedY).coerceAtLeast(0f)
+            val translationUpPx = (-dragTranslationYState.floatValue).coerceAtLeast(0f)
+            val isDraggedUp = draggedUpPx >= dismissThresholdPx || translationUpPx >= dismissThresholdPx
+
+            if (expansionStage == QsExpansionStage.FULL_QS || expansionStage == QsExpansionStage.QQS) {
+                if (isDraggedUp) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (expansionStage == QsExpansionStage.FULL_QS) {
+                        if (com.example.data.PanelPreferences.isAndroidKitKatStyle(context)) {
+                            dragTranslationYState.floatValue = 0f
+                            onStageChange(QsExpansionStage.COLLAPSED)
                         } else {
-                            // Swiped UP in QQS -> Trigger dismissal
-                            val panelHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-                            val startVal = dragTranslationYState.floatValue
-                            if (disablePanelAnimations) {
-                                dragTranslationYState.floatValue = 0f
-                                onStageChange(QsExpansionStage.COLLAPSED)
-                            } else {
-                                coroutineScope.launch {
-                                    val anim = androidx.compose.animation.core.Animatable(startVal)
-                                    anim.animateTo(
-                                        targetValue = -panelHeightPx,
-                                        animationSpec = androidx.compose.animation.core.tween(
-                                            durationMillis = 220,
-                                            easing = androidx.compose.animation.core.FastOutLinearInEasing
-                                        )
-                                    ) {
-                                        dragTranslationYState.floatValue = this.value
-                                    }
-                                    dragTranslationYState.floatValue = 0f
-                                }
-                                onStageChange(QsExpansionStage.COLLAPSED)
-                            }
+                            // Swiped UP in FULL_QS -> Collapse to QQS
+                            dragTranslationYState.floatValue = 0f
+                            onStageChange(QsExpansionStage.QQS)
                         }
                     } else {
-                        // Dragged less than threshold -> Snap back open!
+                        // Swiped UP in QQS -> Trigger dismissal
+                        val startVal = dragTranslationYState.floatValue
                         if (disablePanelAnimations) {
                             dragTranslationYState.floatValue = 0f
+                            onStageChange(QsExpansionStage.COLLAPSED)
                         } else {
                             coroutineScope.launch {
-                                val anim = androidx.compose.animation.core.Animatable(dragTranslationYState.floatValue)
-                                anim.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)) {
+                                val anim = androidx.compose.animation.core.Animatable(startVal)
+                                anim.animateTo(
+                                    targetValue = -panelHeightPx,
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = 220,
+                                        easing = androidx.compose.animation.core.FastOutLinearInEasing
+                                    )
+                                ) {
                                     dragTranslationYState.floatValue = this.value
                                 }
+                                dragTranslationYState.floatValue = 0f
+                            }
+                            onStageChange(QsExpansionStage.COLLAPSED)
+                        }
+                    }
+                } else {
+                    // Dragged less than threshold -> Snap back open!
+                    if (disablePanelAnimations) {
+                        dragTranslationYState.floatValue = 0f
+                    } else {
+                        coroutineScope.launch {
+                            val anim = androidx.compose.animation.core.Animatable(dragTranslationYState.floatValue)
+                            anim.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)) {
+                                dragTranslationYState.floatValue = this.value
                             }
                         }
                     }
                 }
-            },
-            onVerticalDrag = { change, dragAmount ->
-                if (blockedBySlider || activeSliderInteractionCountState.intValue > 0) {
-                    blockedBySlider = true
-                    dragTranslationYState.floatValue = 0f
-                    return@detectVerticalDragGestures
-                }
-                change.consume()
-                dragAccumulatedY += dragAmount
-                val panelHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-                dragTranslationYState.floatValue = (dragTranslationYState.floatValue + dragAmount).coerceIn(-panelHeightPx, panelHeightPx)
             }
-        )
+        }
     }
 
     CompositionLocalProvider(
@@ -11812,16 +11909,20 @@ fun UnifiedQsPanel(
                                                     val startedAtBottom = (qsScrollState.maxValue == 0 || qsScrollState.value >= qsScrollState.maxValue - 8)
 
                                                     var hasTriggered = false
+                                                    var blockedBySlider = currentIsSliderInteracting || down.isConsumed
 
                                                     while (true) {
                                                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                                                         val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                        if (currentIsSliderInteracting || pointer.isConsumed) {
+                                                            blockedBySlider = true
+                                                        }
 
                                                         if (!pointer.pressed) {
                                                             // Pointer released (KitKat ACTION_UP style)
                                                             val deltaY = pointer.position.y - downY
                                                             val deltaX = pointer.position.x - downX
-                                                            if (!hasTriggered && !currentIsSliderInteracting && !pointer.isConsumed && startedAtBottom && (qsScrollState.maxValue == 0 || qsScrollState.value >= qsScrollState.maxValue - 8)) {
+                                                            if (!hasTriggered && !blockedBySlider && !currentIsSliderInteracting && !pointer.isConsumed && startedAtBottom && (qsScrollState.maxValue == 0 || qsScrollState.value >= qsScrollState.maxValue - 8)) {
                                                                 if (deltaY < -flingThresholdPx && kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX)) {
                                                                     hasTriggered = true
                                                                     pointer.consume()
@@ -11831,7 +11932,7 @@ fun UnifiedQsPanel(
                                                             break
                                                         }
 
-                                                        if (currentIsSliderInteracting || pointer.isConsumed) {
+                                                        if (blockedBySlider || currentIsSliderInteracting || pointer.isConsumed) {
                                                             continue
                                                         }
 
@@ -11850,7 +11951,7 @@ fun UnifiedQsPanel(
                                                     }
                                                 }
                                             }
-                                            .verticalScroll(qsScrollState)
+                                            .verticalScroll(qsScrollState, enabled = !currentIsSliderInteracting)
                                     } else Modifier
                                 )
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -13791,11 +13892,12 @@ fun UnifiedQsPanel(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // LEFT COLUMN (Quick Settings & Media Player)
+            val isLandscapeSliderInteracting = LocalIsSliderInteracting.current
             Column(
                 modifier = Modifier
                     .weight(1.08f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState(), enabled = !isLandscapeSliderInteracting),
                 verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
             ) {
                 qsCardContent()
@@ -13899,11 +14001,12 @@ private fun QsTileHorizontalPager(
             )
         }
     } else {
+        val isSliderInteracting = LocalIsSliderInteracting.current
         HorizontalPager(
             state = pagerState,
             key = { it },
             beyondViewportPageCount = 1,
-            userScrollEnabled = true,
+            userScrollEnabled = !isSliderInteracting,
             verticalAlignment = Alignment.Top,
             flingBehavior = PagerDefaults.flingBehavior(state = pagerState),
             modifier = modifier
@@ -13982,10 +14085,11 @@ private fun QsTilePagerPageContent(
             contentAlignment = Alignment.TopStart
         ) {
             val viewportHeightDp = maxHeight
+            val isPageSliderInteracting = LocalIsSliderInteracting.current
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(state = pageScrollState, enabled = isScrollable)
+                    .verticalScroll(state = pageScrollState, enabled = isScrollable && !isPageSliderInteracting)
                     .testTag("qs_tile_page_scroll_$pageIndex"),
                 contentAlignment = Alignment.TopStart
             ) {
