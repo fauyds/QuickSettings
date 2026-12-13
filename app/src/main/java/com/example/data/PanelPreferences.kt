@@ -888,6 +888,7 @@ object PanelPreferences {
     private const val KEY_LARGE_TILE_STYLES = "large_tile_styles"
     private const val KEY_GLOBAL_TILE_STYLE = "global_tile_style"
     private const val KEY_TILE_CUSTOM_SHAPES = "tile_custom_shapes"
+    private const val KEY_TILE_CUSTOM_INACTIVE_SHAPES = "tile_custom_inactive_shapes"
     private const val KEY_REPLACE_XML_WITH_ROUNDED_SHAPE = "replace_xml_with_rounded_shape"
     private const val KEY_GLOBAL_TILE_ACTIVE_CORNER_DP = "global_tile_active_corner_dp"
     private const val KEY_GLOBAL_TILE_INACTIVE_CORNER_DP = "global_tile_inactive_corner_dp"
@@ -900,6 +901,8 @@ object PanelPreferences {
     private const val KEY_TILE_ICON_BG_SHAPE_ID = "tile_icon_bg_shape_id"
     private const val KEY_TILE_ICON_BG_STYLE = "tile_icon_bg_style"
     private const val KEY_TILE_LABELS_INSIDE = "tile_labels_inside"
+    private const val KEY_HIDE_TILE_SUBTITLES = "hide_tile_subtitles"
+    private const val KEY_TILE_SUBTITLES_INSIDE = "tile_subtitles_inside"
     private const val KEY_TILE_INSIDE_LABEL_POSITION = "tile_inside_label_position"
     private const val KEY_TILE_INSIDE_ICON_SIZE_DP = "tile_inside_icon_size_dp"
     private const val KEY_TILE_INSIDE_LABEL_SIZE_SP = "tile_inside_label_size_sp"
@@ -2999,6 +3002,9 @@ object PanelPreferences {
     private val _tileCustomShapes = MutableStateFlow<Map<String, String>>(emptyMap())
     val tileCustomShapes: StateFlow<Map<String, String>> = _tileCustomShapes.asStateFlow()
 
+    private val _tileCustomInactiveShapes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val tileCustomInactiveShapes: StateFlow<Map<String, String>> = _tileCustomInactiveShapes.asStateFlow()
+
     private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {
         if (raw.isNullOrBlank()) return LargeTileCustomStyle()
         return try {
@@ -3165,6 +3171,12 @@ object PanelPreferences {
 
     private val _tileLabelsInside = MutableStateFlow(false)
     val tileLabelsInside: StateFlow<Boolean> = _tileLabelsInside.asStateFlow()
+
+    private val _hideTileSubtitles = MutableStateFlow(false)
+    val hideTileSubtitles: StateFlow<Boolean> = _hideTileSubtitles.asStateFlow()
+
+    private val _tileSubtitlesInside = MutableStateFlow(false)
+    val tileSubtitlesInside: StateFlow<Boolean> = _tileSubtitlesInside.asStateFlow()
 
     private val _tileInsideLabelPosition = MutableStateFlow(TileInsideLabelPosition.BOTTOM_CENTER)
     val tileInsideLabelPosition: StateFlow<TileInsideLabelPosition> = _tileInsideLabelPosition.asStateFlow()
@@ -3387,6 +3399,8 @@ object PanelPreferences {
                     entry.optDouble("lop", com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP.toDouble()).toFloat()
                         .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
                 } else null
+                val hideSub = if (entry.has("hs") && !entry.isNull("hs")) entry.optBoolean("hs") else null
+                val subInside = if (entry.has("si") && !entry.isNull("si")) entry.optBoolean("si") else null
                 val style = com.example.model.TileInsideStyle(
                     iconPosition = iconPos,
                     iconBgEnabled = iconBgEn,
@@ -3400,7 +3414,9 @@ object PanelPreferences {
                     iconSizeDp = iconSz,
                     labelSizeSp = lblSz,
                     iconOffsetPaddingDp = iconPad,
-                    labelOffsetPaddingDp = lblPad
+                    labelOffsetPaddingDp = lblPad,
+                    hideSubtitle = hideSub,
+                    subtitlesInside = subInside
                 )
                 if (!style.isDefault) {
                     result[tileId] = style
@@ -3438,6 +3454,8 @@ object PanelPreferences {
                     style.labelOffsetPaddingDp?.let {
                         put("lop", it.coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP).toDouble())
                     }
+                    style.hideSubtitle?.let { put("hs", it) }
+                    style.subtitlesInside?.let { put("si", it) }
                 })
             }
         }
@@ -3767,6 +3785,7 @@ object PanelPreferences {
         _largeTileStyles.value = parseLargeTileStylesJson(getSafeString(prefs, KEY_LARGE_TILE_STYLES, null))
         _globalTileStyle.value = parseSingleLargeTileStyleJson(getSafeString(prefs, KEY_GLOBAL_TILE_STYLE, null))
         _tileCustomShapes.value = parseTileCustomShapesJson(getSafeString(prefs, KEY_TILE_CUSTOM_SHAPES, null))
+        _tileCustomInactiveShapes.value = parseTileCustomShapesJson(getSafeString(prefs, KEY_TILE_CUSTOM_INACTIVE_SHAPES, null))
         _replaceCustomXmlWithRoundedShape.value = prefs.getBoolean(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, false)
         _globalTileActiveCornerDp.value = prefs.getFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f)
         _globalTileInactiveCornerDp.value = prefs.getFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f)
@@ -3779,6 +3798,8 @@ object PanelPreferences {
         _tileIconBgShapeId.value = getSafeString(prefs, KEY_TILE_ICON_BG_SHAPE_ID, "circle")?.ifBlank { "circle" } ?: "circle"
         _tileIconBgStyle.value = TileIconBgStyle.fromId(getSafeString(prefs, KEY_TILE_ICON_BG_STYLE, null))
         _tileLabelsInside.value = prefs.getBoolean(KEY_TILE_LABELS_INSIDE, false)
+        _hideTileSubtitles.value = prefs.getBoolean(KEY_HIDE_TILE_SUBTITLES, false)
+        _tileSubtitlesInside.value = prefs.getBoolean(KEY_TILE_SUBTITLES_INSIDE, false)
         _tileInsideLabelPosition.value = TileInsideLabelPosition.fromId(getSafeString(prefs, KEY_TILE_INSIDE_LABEL_POSITION, null))
         _tileInsideIconSizeDp.value = prefs.getFloat(KEY_TILE_INSIDE_ICON_SIZE_DP, com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP)
             .coerceIn(com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP, com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP)
@@ -4635,6 +4656,7 @@ object PanelPreferences {
             putString(getStyleKey(KEY_LARGE_TILE_STYLES, style), serializeLargeTileStylesJson(_largeTileStyles.value))
             putString(getStyleKey(KEY_GLOBAL_TILE_STYLE, style), serializeSingleLargeTileStyleJson(_globalTileStyle.value))
             putString(getStyleKey(KEY_TILE_CUSTOM_SHAPES, style), serializeTileCustomShapesJson(_tileCustomShapes.value))
+            putString(getStyleKey(KEY_TILE_CUSTOM_INACTIVE_SHAPES, style), serializeTileCustomShapesJson(_tileCustomInactiveShapes.value))
             putBoolean(getStyleKey(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, style), _replaceCustomXmlWithRoundedShape.value)
             putFloat(getStyleKey(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, style), _globalTileActiveCornerDp.value)
             putFloat(getStyleKey(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, style), _globalTileInactiveCornerDp.value)
@@ -4647,6 +4669,8 @@ object PanelPreferences {
             putString(getStyleKey(KEY_TILE_ICON_BG_SHAPE_ID, style), _tileIconBgShapeId.value)
             putString(getStyleKey(KEY_TILE_ICON_BG_STYLE, style), _tileIconBgStyle.value.id)
             putBoolean(getStyleKey(KEY_TILE_LABELS_INSIDE, style), _tileLabelsInside.value)
+            putBoolean(getStyleKey(KEY_HIDE_TILE_SUBTITLES, style), _hideTileSubtitles.value)
+            putBoolean(getStyleKey(KEY_TILE_SUBTITLES_INSIDE, style), _tileSubtitlesInside.value)
             putString(getStyleKey(KEY_TILE_INSIDE_LABEL_POSITION, style), _tileInsideLabelPosition.value.id)
             putFloat(getStyleKey(KEY_TILE_INSIDE_ICON_SIZE_DP, style), _tileInsideIconSizeDp.value)
             putFloat(getStyleKey(KEY_TILE_INSIDE_LABEL_SIZE_SP, style), _tileInsideLabelSizeSp.value)
@@ -4890,6 +4914,7 @@ object PanelPreferences {
         val targetLargeTileStyles = parseLargeTileStylesJson(if (isInitialized) readStyleString(KEY_LARGE_TILE_STYLES, "{}") else "{}")
         val targetGlobalTileStyle = parseSingleLargeTileStyleJson(if (isInitialized) readStyleString(KEY_GLOBAL_TILE_STYLE, "{}") else "{}")
         val targetTileCustomShapes = parseTileCustomShapesJson(if (isInitialized) readStyleString(KEY_TILE_CUSTOM_SHAPES, "{}") else "{}")
+        val targetTileCustomInactiveShapes = parseTileCustomShapesJson(if (isInitialized) readStyleString(KEY_TILE_CUSTOM_INACTIVE_SHAPES, "{}") else "{}")
         val targetReplaceXmlWithRounded = if (isInitialized) readStyleBool(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, false) else false
         val targetGlobalTileActiveCornerDp = if (isInitialized) readStyleFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f) else 22.0f
         val targetGlobalTileInactiveCornerDp = if (isInitialized) readStyleFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, 22.0f).coerceIn(0f, 48f) else 22.0f
@@ -4908,6 +4933,8 @@ object PanelPreferences {
             else TileIconBgStyle.SOFT_TINTED.id
         )
         val targetTileLabelsInside = if (isInitialized) readStyleBool(KEY_TILE_LABELS_INSIDE, false) else false
+        val targetHideTileSubtitles = if (isInitialized) readStyleBool(KEY_HIDE_TILE_SUBTITLES, false) else false
+        val targetTileSubtitlesInside = if (isInitialized) readStyleBool(KEY_TILE_SUBTITLES_INSIDE, false) else false
         val targetTileInsideLabelPosition = TileInsideLabelPosition.fromId(
             if (isInitialized) readStyleString(KEY_TILE_INSIDE_LABEL_POSITION, TileInsideLabelPosition.BOTTOM_CENTER.id)
             else TileInsideLabelPosition.BOTTOM_CENTER.id
@@ -5154,6 +5181,7 @@ object PanelPreferences {
         _largeTileStyles.value = targetLargeTileStyles
         _globalTileStyle.value = targetGlobalTileStyle
         _tileCustomShapes.value = targetTileCustomShapes
+        _tileCustomInactiveShapes.value = targetTileCustomInactiveShapes
         _replaceCustomXmlWithRoundedShape.value = targetReplaceXmlWithRounded
         _globalTileActiveCornerDp.value = targetGlobalTileActiveCornerDp
         _globalTileInactiveCornerDp.value = targetGlobalTileInactiveCornerDp
@@ -5166,6 +5194,8 @@ object PanelPreferences {
         _tileIconBgShapeId.value = targetTileIconBgShapeId
         _tileIconBgStyle.value = targetTileIconBgStyle
         _tileLabelsInside.value = targetTileLabelsInside
+        _hideTileSubtitles.value = targetHideTileSubtitles
+        _tileSubtitlesInside.value = targetTileSubtitlesInside
         _tileInsideLabelPosition.value = targetTileInsideLabelPosition
         _tileInsideIconSizeDp.value = targetTileInsideIconSizeDp
         _tileInsideLabelSizeSp.value = targetTileInsideLabelSizeSp
@@ -5277,6 +5307,7 @@ object PanelPreferences {
             putString(KEY_LARGE_TILE_STYLES, serializeLargeTileStylesJson(targetLargeTileStyles))
             putString(KEY_GLOBAL_TILE_STYLE, serializeSingleLargeTileStyleJson(targetGlobalTileStyle))
             putString(KEY_TILE_CUSTOM_SHAPES, serializeTileCustomShapesJson(targetTileCustomShapes))
+            putString(KEY_TILE_CUSTOM_INACTIVE_SHAPES, serializeTileCustomShapesJson(targetTileCustomInactiveShapes))
             putBoolean(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, targetReplaceXmlWithRounded)
             putFloat(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, targetGlobalTileActiveCornerDp)
             putFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, targetGlobalTileInactiveCornerDp)
@@ -5289,6 +5320,8 @@ object PanelPreferences {
             putString(KEY_TILE_ICON_BG_SHAPE_ID, targetTileIconBgShapeId)
             putString(KEY_TILE_ICON_BG_STYLE, targetTileIconBgStyle.id)
             putBoolean(KEY_TILE_LABELS_INSIDE, targetTileLabelsInside)
+            putBoolean(KEY_HIDE_TILE_SUBTITLES, targetHideTileSubtitles)
+            putBoolean(KEY_TILE_SUBTITLES_INSIDE, targetTileSubtitlesInside)
             putString(KEY_TILE_INSIDE_LABEL_POSITION, targetTileInsideLabelPosition.id)
             putFloat(KEY_TILE_INSIDE_ICON_SIZE_DP, targetTileInsideIconSizeDp)
             putFloat(KEY_TILE_INSIDE_LABEL_SIZE_SP, targetTileInsideLabelSizeSp)
@@ -5789,7 +5822,7 @@ object PanelPreferences {
             .apply()
     }
 
-    fun setTileCustomShapeId(context: Context, tileId: String, shapeId: String?) {
+    fun setTileCustomActiveShapeId(context: Context, tileId: String, shapeId: String?) {
         val updated = _tileCustomShapes.value.toMutableMap()
         val trimmed = shapeId?.trim().orEmpty()
         if (trimmed.isEmpty()) {
@@ -5808,12 +5841,39 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setTileCustomInactiveShapeId(context: Context, tileId: String, shapeId: String?) {
+        val updated = _tileCustomInactiveShapes.value.toMutableMap()
+        val trimmed = shapeId?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = trimmed
+        }
+        val snapshot = updated.toMap()
+        _tileCustomInactiveShapes.value = snapshot
+        val serialized = serializeTileCustomShapesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_TILE_CUSTOM_INACTIVE_SHAPES, serialized)
+            .putString(getStyleKey(KEY_TILE_CUSTOM_INACTIVE_SHAPES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileCustomShapeId(context: Context, tileId: String, shapeId: String?) {
+        setTileCustomActiveShapeId(context, tileId, shapeId)
+        setTileCustomInactiveShapeId(context, tileId, shapeId)
+    }
+
     fun resetAllTileCustomShapes(context: Context) {
         _tileCustomShapes.value = emptyMap()
+        _tileCustomInactiveShapes.value = emptyMap()
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_TILE_CUSTOM_SHAPES, "{}")
             .putString(getStyleKey(KEY_TILE_CUSTOM_SHAPES), "{}")
+            .putString(KEY_TILE_CUSTOM_INACTIVE_SHAPES, "{}")
+            .putString(getStyleKey(KEY_TILE_CUSTOM_INACTIVE_SHAPES), "{}")
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -6031,6 +6091,26 @@ object PanelPreferences {
         prefs.edit()
             .putBoolean(KEY_TILE_LABELS_INSIDE, inside)
             .putBoolean(getStyleKey(KEY_TILE_LABELS_INSIDE), inside)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideTileSubtitles(context: Context, hide: Boolean) {
+        _hideTileSubtitles.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_HIDE_TILE_SUBTITLES, hide)
+            .putBoolean(getStyleKey(KEY_HIDE_TILE_SUBTITLES), hide)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileSubtitlesInside(context: Context, inside: Boolean) {
+        _tileSubtitlesInside.value = inside
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_TILE_SUBTITLES_INSIDE, inside)
+            .putBoolean(getStyleKey(KEY_TILE_SUBTITLES_INSIDE), inside)
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -8980,6 +9060,7 @@ object PanelPreferences {
         KEY_LARGE_TILE_STYLES,
         KEY_GLOBAL_TILE_STYLE,
         KEY_TILE_CUSTOM_SHAPES,
+        KEY_TILE_CUSTOM_INACTIVE_SHAPES,
         KEY_REPLACE_XML_WITH_ROUNDED_SHAPE,
         KEY_GLOBAL_TILE_ACTIVE_CORNER_DP,
         KEY_GLOBAL_TILE_INACTIVE_CORNER_DP,
@@ -8992,6 +9073,8 @@ object PanelPreferences {
         KEY_TILE_ICON_BG_SHAPE_ID,
         KEY_TILE_ICON_BG_STYLE,
         KEY_TILE_LABELS_INSIDE,
+        KEY_HIDE_TILE_SUBTITLES,
+        KEY_TILE_SUBTITLES_INSIDE,
         KEY_TILE_INSIDE_LABEL_POSITION,
         KEY_TILE_INSIDE_ICON_SIZE_DP,
         KEY_TILE_INSIDE_LABEL_SIZE_SP,
@@ -9335,6 +9418,7 @@ object PanelPreferences {
         settingsJson.put(KEY_LARGE_TILE_STYLES, serializeLargeTileStylesJson(_largeTileStyles.value))
         settingsJson.put(KEY_GLOBAL_TILE_STYLE, serializeSingleLargeTileStyleJson(_globalTileStyle.value))
         settingsJson.put(KEY_TILE_CUSTOM_SHAPES, serializeTileCustomShapesJson(_tileCustomShapes.value))
+        settingsJson.put(KEY_TILE_CUSTOM_INACTIVE_SHAPES, serializeTileCustomShapesJson(_tileCustomInactiveShapes.value))
         settingsJson.put(KEY_REPLACE_XML_WITH_ROUNDED_SHAPE, _replaceCustomXmlWithRoundedShape.value)
         settingsJson.put(KEY_GLOBAL_TILE_ACTIVE_CORNER_DP, _globalTileActiveCornerDp.value.toDouble())
         settingsJson.put(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, _globalTileInactiveCornerDp.value.toDouble())
@@ -9347,6 +9431,8 @@ object PanelPreferences {
         settingsJson.put(KEY_TILE_ICON_BG_SHAPE_ID, _tileIconBgShapeId.value)
         settingsJson.put(KEY_TILE_ICON_BG_STYLE, _tileIconBgStyle.value.id)
         settingsJson.put(KEY_TILE_LABELS_INSIDE, _tileLabelsInside.value)
+        settingsJson.put(KEY_HIDE_TILE_SUBTITLES, _hideTileSubtitles.value)
+        settingsJson.put(KEY_TILE_SUBTITLES_INSIDE, _tileSubtitlesInside.value)
         settingsJson.put(KEY_TILE_INSIDE_LABEL_POSITION, _tileInsideLabelPosition.value.id)
         settingsJson.put(KEY_TILE_INSIDE_ICON_SIZE_DP, _tileInsideIconSizeDp.value.toDouble())
         settingsJson.put(KEY_TILE_INSIDE_LABEL_SIZE_SP, _tileInsideLabelSizeSp.value.toDouble())

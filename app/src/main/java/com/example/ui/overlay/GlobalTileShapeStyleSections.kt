@@ -142,6 +142,8 @@ internal fun GlobalTileLivePreviewBanner(
     iconBgStyle: TileIconBgStyle = TileIconBgStyle.SOFT_TINTED,
     hideLabels: Boolean,
     labelsInside: Boolean,
+    hideSubtitles: Boolean = false,
+    subtitlesInside: Boolean = false,
     labelPosition: TileInsideLabelPosition,
     iconSizeDp: Float,
     labelSizeSp: Float,
@@ -223,6 +225,7 @@ internal fun GlobalTileLivePreviewBanner(
             ) {
                 GlobalPreviewTileCell(
                     label = "Wi-Fi",
+                    subtitle = "Home",
                     icon = Icons.Default.Wifi,
                     tileShape = activeShape,
                     bgColor = activeBg,
@@ -244,6 +247,8 @@ internal fun GlobalTileLivePreviewBanner(
                     iconBgGradientEnd = scheme.tertiary,
                     hideLabels = hideLabels,
                     labelsInside = labelsInside,
+                    hideSubtitles = hideSubtitles,
+                    subtitlesInside = subtitlesInside,
                     labelPosition = labelPosition,
                     iconSizeDp = iconSizeDp,
                     labelSizeSp = labelSizeSp,
@@ -254,6 +259,7 @@ internal fun GlobalTileLivePreviewBanner(
                 )
                 GlobalPreviewTileCell(
                     label = "BT",
+                    subtitle = "Off",
                     icon = Icons.Default.Bluetooth,
                     tileShape = inactiveShape,
                     bgColor = inactiveBg,
@@ -274,6 +280,8 @@ internal fun GlobalTileLivePreviewBanner(
                     iconBgGradientEnd = scheme.tertiary,
                     hideLabels = hideLabels,
                     labelsInside = labelsInside,
+                    hideSubtitles = hideSubtitles,
+                    subtitlesInside = subtitlesInside,
                     labelPosition = labelPosition,
                     iconSizeDp = iconSizeDp,
                     labelSizeSp = labelSizeSp,
@@ -311,6 +319,7 @@ internal fun GlobalTileLivePreviewBanner(
 @Composable
 private fun GlobalPreviewTileCell(
     label: String,
+    subtitle: String = "",
     icon: ImageVector,
     tileShape: Shape,
     bgColor: Color,
@@ -327,6 +336,8 @@ private fun GlobalPreviewTileCell(
     iconBgGradientEnd: Color,
     hideLabels: Boolean,
     labelsInside: Boolean,
+    hideSubtitles: Boolean = false,
+    subtitlesInside: Boolean = false,
     labelPosition: TileInsideLabelPosition,
     iconSizeDp: Float,
     labelSizeSp: Float,
@@ -337,9 +348,13 @@ private fun GlobalPreviewTileCell(
 ) {
     val scheme = MaterialTheme.colorScheme
     val showInside = !hideLabels && labelsInside
+    val showInsideSubtitle = !hideLabels && !hideSubtitles && subtitlesInside && subtitle.isNotBlank()
+    val showOutsideLabel = !hideLabels && !labelsInside
+    val showOutsideSubtitle = !hideLabels && !hideSubtitles && !subtitlesInside && subtitle.isNotBlank()
     val previewIconDp = (iconSizeDp * 0.78f).coerceIn(10f, 32f).dp
     val previewBgDp = (previewIconDp * 1.42f).coerceIn(18.dp, 42.dp)
     val previewLabelSp = (labelSizeSp * 0.85f).coerceIn(6.5f, 14f).sp
+    val previewSubtitleSp = (labelSizeSp * 0.72f).coerceIn(6.0f, 11.5f).sp
     val previewIconPadDp = (iconOffsetPaddingDp * 0.75f).coerceIn(0f, 16f).dp
     val previewLabelPadDp = (labelOffsetPaddingDp * 0.75f).coerceIn(0f, 16f).dp
     val previewIconTint = resolveTileIconBgForegroundTint(
@@ -354,7 +369,7 @@ private fun GlobalPreviewTileCell(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Box(
             modifier = Modifier
@@ -381,7 +396,11 @@ private fun GlobalPreviewTileCell(
                 labelText = label,
                 labelFontSize = previewLabelSp,
                 labelFontWeight = FontWeight.Bold,
-                labelColor = fgColor
+                labelColor = fgColor,
+                showInsideSubtitle = showInsideSubtitle,
+                subtitleText = subtitle,
+                subtitleFontSize = previewSubtitleSp,
+                subtitleColor = fgColor.copy(alpha = 0.78f)
             ) {
                 Box(
                     modifier = Modifier.tileIconBackdropModifier(
@@ -406,12 +425,22 @@ private fun GlobalPreviewTileCell(
                 }
             }
         }
-        if (!hideLabels && !labelsInside) {
+        if (showOutsideLabel) {
             Text(
                 text = label,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (showOutsideSubtitle) {
+            Text(
+                text = subtitle,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Normal,
+                color = if (isActive) scheme.primary.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -144,7 +144,7 @@ class QuickSettingsOverlayService : Service() {
 
     private val volumeStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (isPanelShowing) {
+            if (isPanelShowing && !NativeTileManager.shouldSuppressExternalVolumeDismiss()) {
                 hideOverlayPanelSmoothly()
                 if (PanelPreferences.enableCustomVolumePanel.value) {
                     context?.let { VolumePanelOverlay.show(it) }

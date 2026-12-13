@@ -338,6 +338,41 @@ class NativeTileManager(
         private var lastShellBtLookupMs: Long = 0L
         @Volatile
         private var cachedShellBtDeviceName: String? = null
+
+        private const val INTERNAL_VOLUME_SUPPRESS_WINDOW_MS = 1200L
+        private val internalVolumeInteractionCount = java.util.concurrent.atomic.AtomicInteger(0)
+        @Volatile
+        private var lastInternalVolumeChangeUptimeMs: Long = 0L
+
+        fun markInternalVolumeAdjustment(nowUptimeMs: Long = android.os.SystemClock.uptimeMillis()) {
+            lastInternalVolumeChangeUptimeMs = nowUptimeMs
+        }
+
+        fun setInternalVolumeInteractionActive(
+            active: Boolean,
+            nowUptimeMs: Long = android.os.SystemClock.uptimeMillis()
+        ) {
+            if (active) {
+                internalVolumeInteractionCount.incrementAndGet()
+                lastInternalVolumeChangeUptimeMs = nowUptimeMs
+            } else {
+                lastInternalVolumeChangeUptimeMs = nowUptimeMs
+                internalVolumeInteractionCount.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
+            }
+        }
+
+        fun shouldSuppressExternalVolumeDismiss(
+            nowUptimeMs: Long = android.os.SystemClock.uptimeMillis()
+        ): Boolean {
+            if (internalVolumeInteractionCount.get() > 0) return true
+            val lastMs = lastInternalVolumeChangeUptimeMs
+            return lastMs > 0L && (nowUptimeMs - lastMs) in 0L..INTERNAL_VOLUME_SUPPRESS_WINDOW_MS
+        }
+
+        internal fun resetInternalVolumeSuppressionForTest() {
+            internalVolumeInteractionCount.set(0)
+            lastInternalVolumeChangeUptimeMs = 0L
+        }
         private val shellQueryLock = Any()
 
         @Volatile
@@ -2115,6 +2150,7 @@ class NativeTileManager(
 
     fun setRingerMode(mode: Int) {
         val am = audioManager ?: return
+        markInternalVolumeAdjustment()
         val targetMode = when (mode) {
             AudioManager.RINGER_MODE_SILENT -> AudioManager.RINGER_MODE_SILENT
             AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
@@ -2534,6 +2570,7 @@ class NativeTileManager(
     }
 
     fun setStreamVolume(streamType: Int, fraction: Float) {
+        markInternalVolumeAdjustment()
         audioManager?.let { am ->
             val max = am.getStreamMaxVolume(streamType)
             val index = (fraction * max).toInt().coerceIn(0, max)

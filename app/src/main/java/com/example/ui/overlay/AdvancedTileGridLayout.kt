@@ -802,6 +802,66 @@ fun isTileOutsideLabelHidden(
 }
 
 /**
+ * Returns true when a tile displays an outside subtitle below its shape surface,
+ * respecting global and per-tile Hide Labels, Hide Subtitle, and Subtitle Inside Tile settings.
+ */
+fun isTileOutsideSubtitleVisible(
+    tileId: String,
+    advancedModeEnabled: Boolean,
+    globalDisableLabels: Boolean,
+    globalHideSubtitles: Boolean,
+    globalSubtitlesInside: Boolean,
+    perTileInsideStyles: Map<String, com.example.model.TileInsideStyle>
+): Boolean {
+    val perTile = if (advancedModeEnabled) {
+        perTileInsideStyles[tileId]?.takeIf { !it.isDefault }
+    } else {
+        null
+    }
+    val effectiveHideLabels = perTile?.hideLabel ?: globalDisableLabels
+    if (effectiveHideLabels) return false
+    val effectiveHideSubtitle = perTile?.hideSubtitle ?: globalHideSubtitles
+    if (effectiveHideSubtitle) return false
+    val effectiveSubtitlesInside = if (advancedModeEnabled) {
+        perTile?.subtitlesInside ?: globalSubtitlesInside
+    } else {
+        false
+    }
+    return !effectiveSubtitlesInside
+}
+
+/**
+ * Computes a strictly 1:1 square shape side for tiles inside the Available Tiles section
+ * when Advanced Edit Mode is active.
+ */
+fun computeAvailablePoolSquareSideDp(
+    targetTileWidth: Dp,
+    hideOutsideLabels: Boolean
+): Dp {
+    return if (hideOutsideLabels) {
+        (targetTileWidth * 0.82f).coerceIn(52.dp, 68.dp).coerceAtMost(targetTileWidth)
+    } else {
+        minOf(56.dp, targetTileWidth)
+    }
+}
+
+/**
+ * Resolves the effective XML shape ID for a 1:1 tile based on its active/inactive state,
+ * supporting separate per-tile ON and OFF custom shapes with fallback to global state shapes.
+ */
+fun resolvePerTileCustomShapeIdForState(
+    isActive: Boolean,
+    perTileActiveShapeId: String?,
+    perTileInactiveShapeId: String?,
+    globalActiveShapeId: String,
+    globalInactiveShapeId: String
+): String {
+    val overrideId = if (isActive) perTileActiveShapeId else perTileInactiveShapeId
+    return overrideId?.takeIf { it.isNotBlank() }
+        ?: if (isActive) globalActiveShapeId else globalInactiveShapeId
+}
+
+/**
  * Resolves the effective single-row cell height in dp for Advanced Edit Mode and live QS grids.
  * When [advancedModeEnabled] is true and [customTileHeightDp] > 0, uses the user-configured height;
  * otherwise falls back to the automatic height based on label visibility.
@@ -838,7 +898,8 @@ fun computeAdvancedShapeBoxSize(
     baseShapeSize: Dp,
     isSquareAspect: Boolean,
     noOutsideLabel: Boolean = false,
-    hasCustomTileHeight: Boolean = false
+    hasCustomTileHeight: Boolean = false,
+    reserveSubtitleSpace: Boolean = false
 ): Pair<Dp, Dp> {
     if (noOutsideLabel) {
         if (hasCustomTileHeight) {
@@ -855,7 +916,7 @@ fun computeAdvancedShapeBoxSize(
         return tileWidth to h
     }
     if (hasCustomTileHeight) {
-        val labelReserve = 30.dp
+        val labelReserve = if (reserveSubtitleSpace) 38.dp else 30.dp
         val availH = (tileHeight - labelReserve).coerceAtLeast(36.dp)
         val insetX = (singleCellWidth - baseShapeSize).coerceAtLeast(4.dp)
         val availW = (tileWidth - insetX).coerceAtLeast(baseShapeSize.coerceAtMost(tileWidth))
@@ -866,7 +927,8 @@ fun computeAdvancedShapeBoxSize(
         }
     }
     val insetX = (singleCellWidth - baseShapeSize).coerceAtLeast(4.dp)
-    val insetY = maxOf(singleCellHeight - baseShapeSize, 34.dp).coerceAtMost((tileHeight - 44.dp).coerceAtLeast(4.dp))
+    val minInsetY = if (reserveSubtitleSpace) 38.dp else 34.dp
+    val insetY = maxOf(singleCellHeight - baseShapeSize, minInsetY).coerceAtMost((tileHeight - 40.dp).coerceAtLeast(4.dp))
     val availW = (tileWidth - insetX).coerceAtLeast(baseShapeSize)
     val availH = (tileHeight - insetY).coerceAtLeast(baseShapeSize.coerceAtMost(tileHeight))
     return if (isSquareAspect) {

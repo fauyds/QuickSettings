@@ -290,6 +290,7 @@ fun Volume2x2ComplicationTile(
                                     if (isInteractive) {
                                         Modifier.clickable {
                                             val next = (clampedVolume + 0.10f).coerceIn(0f, 1f)
+                                            com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                             runCatching {
                                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                             }
@@ -323,6 +324,7 @@ fun Volume2x2ComplicationTile(
                                     if (isInteractive) {
                                         Modifier.clickable {
                                             val next = (clampedVolume - 0.10f).coerceIn(0f, 1f)
+                                            com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                             runCatching {
                                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                             }
@@ -399,6 +401,7 @@ fun Volume2x2ComplicationTile(
                             .then(
                                 if (isInteractive) {
                                     Modifier.clickable {
+                                        com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                         runCatching {
                                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         }
@@ -456,6 +459,7 @@ fun Volume2x2ComplicationTile(
                                 .then(
                                     if (isInteractive) {
                                         Modifier.clickable {
+                                            com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                             runCatching {
                                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                             }
@@ -506,6 +510,7 @@ fun Volume2x2ComplicationTile(
                                 .then(
                                     if (isInteractive) {
                                         Modifier.clickable {
+                                            com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                             runCatching {
                                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                             }

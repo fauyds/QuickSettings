@@ -101,6 +101,7 @@ fun GlobalTileInsideStylePopup(
     val pageRowHeights by PanelPreferences.advancedPageRowHeights.collectAsState()
     val advancedAllowOverlapEditing by PanelPreferences.advancedAllowOverlapEditing.collectAsState()
     val perTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+    val perTileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
     val perTileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
 
     // Style state
@@ -122,6 +123,8 @@ fun GlobalTileInsideStylePopup(
     val iconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
     val hideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val labelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val hideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val subtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val labelPosition by PanelPreferences.tileInsideLabelPosition.collectAsState()
     val iconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
     val labelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
@@ -162,6 +165,8 @@ fun GlobalTileInsideStylePopup(
         iconBgStyle,
         hideLabels,
         labelsInside,
+        hideSubtitles,
+        subtitlesInside,
         labelPosition,
         iconSizeDp,
         labelSizeSp,
@@ -181,12 +186,14 @@ fun GlobalTileInsideStylePopup(
             iconSizeDp = iconSizeDp,
             labelSizeSp = labelSizeSp,
             iconOffsetPaddingDp = iconOffsetPaddingDp,
-            labelOffsetPaddingDp = labelOffsetPaddingDp
+            labelOffsetPaddingDp = labelOffsetPaddingDp,
+            hideSubtitle = hideSubtitles,
+            subtitlesInside = subtitlesInside
         )
     }
 
-    val perTileShapeOverrideCount = remember(perTileCustomShapes, perTileCornerStyles) {
-        (perTileCustomShapes.keys + perTileCornerStyles.keys).size
+    val perTileShapeOverrideCount = remember(perTileCustomShapes, perTileCustomInactiveShapes, perTileCornerStyles) {
+        (perTileCustomShapes.keys + perTileCustomInactiveShapes.keys + perTileCornerStyles.keys).size
     }
 
     val isShapeCustomized = replaceXmlWithRounded ||
@@ -219,6 +226,8 @@ fun GlobalTileInsideStylePopup(
         iconBgStyle != TileIconBgStyle.SOFT_TINTED ||
         hideLabels ||
         labelsInside ||
+        hideSubtitles ||
+        subtitlesInside ||
         labelPosition != TileInsideLabelPosition.BOTTOM_CENTER ||
         kotlin.math.abs(iconSizeDp - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f ||
         kotlin.math.abs(labelSizeSp - TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f ||
@@ -277,6 +286,16 @@ fun GlobalTileInsideStylePopup(
                         else -> "Labels below"
                     }
                 )
+                if (!hideLabels) {
+                    append(" • ")
+                    append(
+                        when {
+                            hideSubtitles -> "Subtitles hidden"
+                            subtitlesInside -> "Subtitles inside"
+                            else -> "Subtitles below"
+                        }
+                    )
+                }
             }
             "Icon: ${iconPosition.label}" to subtitle
         }
@@ -373,6 +392,8 @@ fun GlobalTileInsideStylePopup(
                         iconBgStyle = iconBgStyle,
                         hideLabels = hideLabels,
                         labelsInside = labelsInside,
+                        hideSubtitles = hideSubtitles,
+                        subtitlesInside = subtitlesInside,
                         labelPosition = labelPosition,
                         iconSizeDp = iconSizeDp,
                         labelSizeSp = labelSizeSp,
@@ -575,6 +596,8 @@ fun GlobalTileInsideStylePopup(
                                 globalIconBgStyle = TileIconBgStyle.SOFT_TINTED,
                                 globalHideLabels = false,
                                 globalLabelsInside = false,
+                                globalHideSubtitles = false,
+                                globalSubtitlesInside = false,
                                 globalLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER,
                                 globalIconSizeDp = TileInsideStyle.DEFAULT_ICON_SIZE_DP,
                                 globalLabelSizeSp = TileInsideStyle.DEFAULT_LABEL_SIZE_SP,
@@ -591,6 +614,8 @@ fun GlobalTileInsideStylePopup(
                                     val nextBgStyle = next.iconBgStyle ?: TileIconBgStyle.SOFT_TINTED
                                     val nextHideLabels = next.hideLabel ?: false
                                     val nextLabelsInside = next.labelsInside ?: false
+                                    val nextHideSubtitles = next.hideSubtitle ?: false
+                                    val nextSubtitlesInside = next.subtitlesInside ?: false
                                     val nextLabelPos = next.labelPosition ?: TileInsideLabelPosition.BOTTOM_CENTER
                                     val nextIconSize = next.iconSizeDp ?: TileInsideStyle.DEFAULT_ICON_SIZE_DP
                                     val nextLabelSize = next.labelSizeSp ?: TileInsideStyle.DEFAULT_LABEL_SIZE_SP
@@ -620,6 +645,12 @@ fun GlobalTileInsideStylePopup(
                                     }
                                     if (nextLabelsInside != labelsInside) {
                                         PanelPreferences.setTileLabelsInside(context, nextLabelsInside)
+                                    }
+                                    if (nextHideSubtitles != hideSubtitles) {
+                                        PanelPreferences.setHideTileSubtitles(context, nextHideSubtitles)
+                                    }
+                                    if (nextSubtitlesInside != subtitlesInside) {
+                                        PanelPreferences.setTileSubtitlesInside(context, nextSubtitlesInside)
                                     }
                                     if (nextLabelPos != labelPosition) {
                                         PanelPreferences.setTileInsideLabelPosition(context, nextLabelPos)
@@ -690,6 +721,8 @@ fun GlobalTileInsideStylePopup(
                                             PanelPreferences.setTileIconBgStyle(context, TileIconBgStyle.SOFT_TINTED)
                                             PanelPreferences.setDisableLabelsInExpanded(context, false)
                                             PanelPreferences.setTileLabelsInside(context, false)
+                                            PanelPreferences.setHideTileSubtitles(context, false)
+                                            PanelPreferences.setTileSubtitlesInside(context, false)
                                             PanelPreferences.setTileInsideLabelPosition(context, TileInsideLabelPosition.BOTTOM_CENTER)
                                             PanelPreferences.setTileInsideIconSizeDp(context, TileInsideStyle.DEFAULT_ICON_SIZE_DP)
                                             PanelPreferences.setTileInsideLabelSizeSp(context, TileInsideStyle.DEFAULT_LABEL_SIZE_SP)

@@ -301,7 +301,7 @@ fun BrightnessComplicationSliderTile(
     val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
 
     val dragModifier = if (isInteractive) {
-        Modifier.pointerInput(isVertical, style, hasOutsideLabel, currentMin, currentMax) {
+        Modifier.pointerInput(isVertical, style, hasOutsideLabel, currentMin, currentMax, sliderKind) {
             var lastQuickTapUpMs = 0L
             var lastQuickTapPos = Offset.Zero
             val touchSlopPx = viewConfiguration.touchSlop.coerceAtLeast(12f)
@@ -319,11 +319,16 @@ fun BrightnessComplicationSliderTile(
                 val downPos = down.position
                 var didDrag = false
                 var interactionNotified = false
+                var volumeGuardNotified = false
                 try {
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     isDragging = true
                     currentSliderInteractionChanged(true)
                     interactionNotified = true
+                    if (sliderKind == ComplicationSliderKind.VOLUME) {
+                        com.example.system.NativeTileManager.setInternalVolumeInteractionActive(true)
+                        volumeGuardNotified = true
+                    }
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
                     val innerW = (w - pillPadPx * 2f).coerceAtLeast(1f)
@@ -379,6 +384,9 @@ fun BrightnessComplicationSliderTile(
 
                     down.consume()
                     if (!isPotentialDoubleTap) {
+                        if (sliderKind == ComplicationSliderKind.VOLUME) {
+                            com.example.system.NativeTileManager.markInternalVolumeAdjustment()
+                        }
                         dispatchFraction(computeFrac(down.position), haptic = true)
                     }
 
@@ -400,6 +408,9 @@ fun BrightnessComplicationSliderTile(
                             didDrag = true
                         }
                         if (didDrag || !isPotentialDoubleTap) {
+                            if (sliderKind == ComplicationSliderKind.VOLUME) {
+                                com.example.system.NativeTileManager.markInternalVolumeAdjustment()
+                            }
                             dispatchFraction(computeFrac(change.position), haptic = false)
                         }
                     }
@@ -420,6 +431,9 @@ fun BrightnessComplicationSliderTile(
                     }
                 } finally {
                     isDragging = false
+                    if (volumeGuardNotified) {
+                        com.example.system.NativeTileManager.setInternalVolumeInteractionActive(false)
+                    }
                     if (interactionNotified) {
                         currentSliderInteractionChanged(false)
                     }

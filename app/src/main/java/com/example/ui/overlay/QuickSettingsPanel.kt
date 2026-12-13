@@ -6792,6 +6792,7 @@ fun EditStudioTileView(
     customShapeHeight: Dp? = null,
     allowCustomShape: Boolean = true,
     perTileCustomShapeId: String? = null,
+    perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null
 ) {
     if (isKitKat) {
@@ -6819,6 +6820,7 @@ fun EditStudioTileView(
             customShapeHeight = customShapeHeight,
             allowCustomShape = allowCustomShape,
             perTileCustomShapeId = perTileCustomShapeId,
+            perTileCustomInactiveShapeId = perTileCustomInactiveShapeId,
             largeTileStyle = largeTileStyle,
             onClick = {},
             onLongClick = {}
@@ -6860,6 +6862,7 @@ fun EditModeTileStudio(
     val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
     val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
     val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+    val tileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
     val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
@@ -6871,6 +6874,8 @@ fun EditModeTileStudio(
     val inactiveComplicationTileShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
     val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
     val advancedAdditionalRows by PanelPreferences.advancedAdditionalRows.collectAsState()
@@ -8353,10 +8358,19 @@ fun EditModeTileStudio(
                                                         globalLabelsInside = tileLabelsInside,
                                                         perTileInsideStyles = tileInsideStyles
                                                     )
+                                                    val tileHasOutsideSubtitle = isTileOutsideSubtitleVisible(
+                                                        tileId = tile.id,
+                                                        advancedModeEnabled = true,
+                                                        globalDisableLabels = disableLabelsInExpanded,
+                                                        globalHideSubtitles = hideTileSubtitles,
+                                                        globalSubtitlesInside = tileSubtitlesInside,
+                                                        perTileInsideStyles = tileInsideStyles
+                                                    ) && tile.subtitle.isNotBlank()
+                                                    val tileNoOutsideText = tileNoOutsideLabel && !tileHasOutsideSubtitle
                                                     val tileBaseShapeSize = computeAdvancedBaseShapeSize(
                                                         columns = columns,
                                                         cellWidth = cellW,
-                                                        hideLabels = tileNoOutsideLabel
+                                                        hideLabels = tileNoOutsideText
                                                     )
                                                     val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
                                                         tileWidth = liveWDp,
@@ -8365,8 +8379,9 @@ fun EditModeTileStudio(
                                                         singleCellHeight = tileRowCellH,
                                                         baseShapeSize = tileBaseShapeSize,
                                                         isSquareAspect = allowCustomShape,
-                                                        noOutsideLabel = tileNoOutsideLabel,
-                                                        hasCustomTileHeight = tileHasCustomHeight
+                                                        noOutsideLabel = tileNoOutsideText,
+                                                        hasCustomTileHeight = tileHasCustomHeight,
+                                                        reserveSubtitleSpace = tileHasOutsideSubtitle
                                                     )
 
                                                     val originXPx = (placed.col * stepWPx).roundToInt()
@@ -8670,6 +8685,7 @@ fun EditModeTileStudio(
                                                             allow1x1TileStyle = isLiveAppWidget || liveRichCompKind != null
                                                         )
                                                         val perTileShapeId = if (allowCustomShape) tileCustomShapes[tile.id] else null
+                                                        val perTileInactiveShapeId = if (allowCustomShape) tileCustomInactiveShapes[tile.id] else null
 
                                                         Box(
                                                             modifier = Modifier
@@ -8936,6 +8952,7 @@ fun EditModeTileStudio(
                                                                     customShapeHeight = shapeH,
                                                                     allowCustomShape = allowCustomShape,
                                                                     perTileCustomShapeId = perTileShapeId,
+                                                                    perTileCustomInactiveShapeId = perTileInactiveShapeId,
                                                                     largeTileStyle = effectiveLargeStyle
                                                                 )
                                                             }
@@ -8978,7 +8995,7 @@ fun EditModeTileStudio(
                                                             if (!isRowHeightResizeMode && draggedTileId == null && !isResizing) {
                                                                 val placedRichCompKind = resolveRichComplicationWidgetKind(tile.id, placed.colSpan, placed.rowSpan)
                                                                 val isPlacedAppWidget = isAppWidgetTileId(tile.id)
-                                                                val hasCustomShape = isSquareAspect && !isPlacedBrightness2x2 && !isPlacedVolume2x2 && !isPlacedMedia2x2 && placedRichCompKind == null && !isPlacedAppWidget && !tileCustomShapes[tile.id].isNullOrEmpty()
+                                                                val hasCustomShape = isSquareAspect && !isPlacedBrightness2x2 && !isPlacedVolume2x2 && !isPlacedMedia2x2 && placedRichCompKind == null && !isPlacedAppWidget && (!tileCustomShapes[tile.id].isNullOrEmpty() || !tileCustomInactiveShapes[tile.id].isNullOrEmpty())
                                                                 val hasCustomCorner = tileCornerStyles[tile.id] != null
                                                                 val hasCustomInside = tileInsideStyles[tile.id]?.let { !it.isDefault } == true
                                                                 val hasCustomLarge = (placed.colSpan > 1 || placed.rowSpan > 1 || placedRichCompKind != null || isPlacedAppWidget) &&
@@ -9927,6 +9944,8 @@ fun EditModeTileStudio(
                                             tileBoundsMap = tileBoundsMap,
                                             isKitKat = isKitKat,
                                             isMarshmallow = isMarshmallow,
+                                            columns = gridLayout.columns,
+                                            forceSquareShape = isAdvancedEditEnabled,
                                             onDragStart = { offset ->
                                                 draggedTileId = tile.id
                                                 dragSourceKind = "inactive"
@@ -10475,10 +10494,19 @@ fun EditModeTileStudio(
                         globalLabelsInside = tileLabelsInside,
                         perTileInsideStyles = tileInsideStyles
                     )
+                    val dragHasOutsideSubtitle = isTileOutsideSubtitleVisible(
+                        tileId = draggedTile.id,
+                        advancedModeEnabled = true,
+                        globalDisableLabels = disableLabelsInExpanded,
+                        globalHideSubtitles = hideTileSubtitles,
+                        globalSubtitlesInside = tileSubtitlesInside,
+                        perTileInsideStyles = tileInsideStyles
+                    ) && draggedTile.subtitle.isNotBlank()
+                    val dragNoOutsideText = dragNoOutsideLabel && !dragHasOutsideSubtitle
                     val dragBaseShape = computeAdvancedBaseShapeSize(
                         columns = cols,
                         cellWidth = advancedCellWidthDp,
-                        hideLabels = dragNoOutsideLabel
+                        hideLabels = dragNoOutsideText
                     )
                     val (dragShapeW, dragShapeH) = computeAdvancedShapeBoxSize(
                         tileWidth = dragW,
@@ -10487,8 +10515,9 @@ fun EditModeTileStudio(
                         singleCellHeight = dragSingleRowH,
                         baseShapeSize = dragBaseShape,
                         isSquareAspect = dragCustomAllowed,
-                        noOutsideLabel = dragNoOutsideLabel,
-                        hasCustomTileHeight = dragHasCustomHeight
+                        noOutsideLabel = dragNoOutsideText,
+                        hasCustomTileHeight = dragHasCustomHeight,
+                        reserveSubtitleSpace = dragHasOutsideSubtitle
                     )
                     val tileHalfW = with(density) { (dragW / 2f).toPx() }
                     val tileHalfH = with(density) { (dragH / 2f).toPx() }
@@ -10521,6 +10550,7 @@ fun EditModeTileStudio(
                                 resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null
                         )
                         val dragPerTileShapeId = if (dragCustomAllowed) tileCustomShapes[draggedTile.id] else null
+                        val dragPerTileInactiveShapeId = if (dragCustomAllowed) tileCustomInactiveShapes[draggedTile.id] else null
 
                         if (isBrightness2x2Tile(draggedTile.id, cSpan, rSpan)) {
                             val dragCornerDp = resolveEffectiveTileCornerDp(
@@ -10765,6 +10795,7 @@ fun EditModeTileStudio(
                                 customShapeHeight = dragShapeH,
                                 allowCustomShape = dragCustomAllowed,
                                 perTileCustomShapeId = dragPerTileShapeId,
+                                perTileCustomInactiveShapeId = dragPerTileInactiveShapeId,
                                 largeTileStyle = dragEffectiveLargeStyle
                             )
                         }
@@ -10828,11 +10859,15 @@ fun EditModeTileStudio(
         }
         if (activeCustomizeTarget != null) {
             val (targetTile, cSpan, rSpan) = activeCustomizeTarget
-            val globalShapeForTile = if (targetTile.complicationSpec != null) {
-                if (targetTile.state == TileState.ACTIVE) complicationTileShapeId
-                else inactiveComplicationTileShapeId
+            val globalActiveShapeForTile = if (targetTile.complicationSpec != null) {
+                complicationTileShapeId
             } else {
-                if (targetTile.state == TileState.ACTIVE) enabledTileShapeId else disabledTileShapeId
+                enabledTileShapeId
+            }
+            val globalInactiveShapeForTile = if (targetTile.complicationSpec != null) {
+                inactiveComplicationTileShapeId
+            } else {
+                disabledTileShapeId
             }
             val isTargetVolumeSlider = isVolumeSliderTile(targetTile.id, cSpan, rSpan)
             val isTargetVolume2x2 = isVolume2x2Tile(targetTile.id, cSpan, rSpan)
@@ -10853,7 +10888,9 @@ fun EditModeTileStudio(
                 colSpan = cSpan,
                 rowSpan = rSpan,
                 currentPerTileShapeId = tileCustomShapes[targetTile.id],
-                globalShapeId = globalShapeForTile,
+                globalShapeId = globalActiveShapeForTile,
+                currentPerTileInactiveShapeId = tileCustomInactiveShapes[targetTile.id],
+                globalInactiveShapeId = globalInactiveShapeForTile,
                 currentLargeStyle = largeTileStyles[targetTile.id],
                 currentCornerStyle = tileCornerStyles[targetTile.id],
                 currentInsideStyle = tileInsideStyles[targetTile.id],
@@ -10866,6 +10903,14 @@ fun EditModeTileStudio(
                 hasCustomRowHeight = targetHasCustomRowHeight,
                 onSelectShape = { selectedId ->
                     PanelPreferences.setTileCustomShapeId(context, targetTile.id, selectedId)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onSelectActiveShape = { selectedId ->
+                    PanelPreferences.setTileCustomActiveShapeId(context, targetTile.id, selectedId)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onSelectInactiveShape = { selectedId ->
+                    PanelPreferences.setTileCustomInactiveShapeId(context, targetTile.id, selectedId)
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
                 onLargeStyleChange = { updatedStyle ->
@@ -14174,8 +14219,11 @@ private fun TilePageGrid(
         val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
         val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
         val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+        val tileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
         val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
         val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+        val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+        val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
         val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
         val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
         val brightnessTileSliderStyle by PanelPreferences.brightnessTileSliderStyle.collectAsState()
@@ -14277,10 +14325,19 @@ private fun TilePageGrid(
                         globalLabelsInside = tileLabelsInside,
                         perTileInsideStyles = tileInsideStyles
                     )
+                    val tileHasOutsideSubtitle = isTileOutsideSubtitleVisible(
+                        tileId = placed.tile.id,
+                        advancedModeEnabled = true,
+                        globalDisableLabels = disableLabelsInExpanded,
+                        globalHideSubtitles = hideTileSubtitles,
+                        globalSubtitlesInside = tileSubtitlesInside,
+                        perTileInsideStyles = tileInsideStyles
+                    ) && placed.tile.subtitle.isNotBlank()
+                    val tileNoOutsideText = tileNoOutsideLabel && !tileHasOutsideSubtitle
                     val tileBaseShapeSize = computeAdvancedBaseShapeSize(
                         columns = cols,
                         cellWidth = cellW,
-                        hideLabels = tileNoOutsideLabel
+                        hideLabels = tileNoOutsideText
                     )
                     val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
                         tileWidth = spanW,
@@ -14289,8 +14346,9 @@ private fun TilePageGrid(
                         singleCellHeight = tileRowCellH,
                         baseShapeSize = tileBaseShapeSize,
                         isSquareAspect = allowCustom,
-                        noOutsideLabel = tileNoOutsideLabel,
-                        hasCustomTileHeight = tileHasCustomHeight
+                        noOutsideLabel = tileNoOutsideText,
+                        hasCustomTileHeight = tileHasCustomHeight,
+                        reserveSubtitleSpace = tileHasOutsideSubtitle
                     )
                     val effectiveLargeStyle = resolveEffectiveLargeTileStyle(
                         advancedModeEnabled = true,
@@ -14302,6 +14360,7 @@ private fun TilePageGrid(
                             resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan) != null
                     )
                     val perTileShapeId = if (allowCustom) tileCustomShapes[placed.tile.id] else null
+                    val perTileInactiveShapeId = if (allowCustom) tileCustomInactiveShapes[placed.tile.id] else null
 
                     val isOutOfBoundsAppWidget = isAppWidgetTileId(placed.tile.id) &&
                         ((effectiveLargeStyle?.contentPaddingDp ?: appWidgetContentPaddingDp) < 0f)
@@ -14390,6 +14449,7 @@ private fun TilePageGrid(
                                 shapeWidth = shapeW,
                                 shapeHeight = shapeH,
                                 onVolumeChange = { nextFrac ->
+                                    com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                     val mgr = com.example.system.NativeTileManager.instance
                                     if (mgr != null) {
                                         mgr.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, nextFrac)
@@ -14408,6 +14468,7 @@ private fun TilePageGrid(
                                     }
                                 },
                                 onRingerModeChange = { targetMode ->
+                                    com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                     val mgr = com.example.system.NativeTileManager.instance
                                     if (mgr != null) {
                                         mgr.setRingerMode(targetMode)
@@ -14441,6 +14502,7 @@ private fun TilePageGrid(
                                 shapeWidth = shapeW,
                                 shapeHeight = shapeH,
                                 onVolumeChange = { nextFrac ->
+                                    com.example.system.NativeTileManager.markInternalVolumeAdjustment()
                                     val mgr = com.example.system.NativeTileManager.instance
                                     if (mgr != null) {
                                         mgr.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, nextFrac)
@@ -14658,6 +14720,7 @@ private fun TilePageGrid(
                                 customShapeHeight = shapeH,
                                 allowCustomShape = allowCustom,
                                 perTileCustomShapeId = perTileShapeId,
+                                perTileCustomInactiveShapeId = perTileInactiveShapeId,
                                 largeTileStyle = effectiveLargeStyle,
                                 onClick = { onTileClick(placed.tile) },
                                 onLongClick = { onTileLongClick(placed.tile) }
@@ -16260,6 +16323,7 @@ fun CircularQsTile(
     customShapeHeight: Dp? = null,
     allowCustomShape: Boolean = true,
     perTileCustomShapeId: String? = null,
+    perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
@@ -16302,8 +16366,13 @@ fun CircularQsTile(
         globalInactiveCornerDp = globalTileInactiveCornerDp
     )
 
-    val chosenShapeId = perTileCustomShapeId?.takeIf { it.isNotBlank() }
-        ?: if (isActive) enabledTileShapeId else disabledTileShapeId
+    val chosenShapeId = resolvePerTileCustomShapeIdForState(
+        isActive = isActive,
+        perTileActiveShapeId = perTileCustomShapeId,
+        perTileInactiveShapeId = perTileCustomInactiveShapeId,
+        globalActiveShapeId = enabledTileShapeId,
+        globalInactiveShapeId = disabledTileShapeId
+    )
 
     val customTileShape = remember(chosenShapeId) {
         com.example.ui.shape.QsShapeManager.getComposeShape(chosenShapeId)
@@ -16332,6 +16401,8 @@ fun CircularQsTile(
 
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val tileInsideIconPosition by PanelPreferences.tileInsideIconPosition.collectAsState()
     val tileIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
     val tileIconBgUseRounded by PanelPreferences.tileIconBgUseRounded.collectAsState()
@@ -16347,8 +16418,20 @@ fun CircularQsTile(
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
 
     val effectiveDisableLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveHideSubtitles = effectiveDisableLabels || (
+        if (experimentalAdvancedEditMode) {
+            perTileInside?.hideSubtitle ?: hideTileSubtitles
+        } else {
+            false
+        }
+    )
     val effectiveTileLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
+    } else {
+        false
+    }
+    val effectiveTileSubtitlesInside = if (experimentalAdvancedEditMode) {
+        perTileInside?.subtitlesInside ?: tileSubtitlesInside
     } else {
         false
     }
@@ -16387,22 +16470,33 @@ fun CircularQsTile(
         perTileInside?.labelSizeSp != null ||
             kotlin.math.abs(tileInsideLabelSizeSp - com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f
         )
-    val effectiveIconOffsetPaddingDp = (perTileInside?.iconOffsetPaddingDp ?: tileInsideIconOffsetPaddingDp)
-        .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
-    val hasCustomIconOffsetPadding = experimentalAdvancedEditMode && (
+    val isExpanded = morphProgress >= 0.5f
+    val effectiveIconOffsetPaddingDp = if (experimentalAdvancedEditMode && isExpanded) {
+        (perTileInside?.iconOffsetPaddingDp ?: tileInsideIconOffsetPaddingDp)
+            .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+    } else {
+        com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+    }
+    val hasCustomIconOffsetPadding = experimentalAdvancedEditMode && isExpanded && (
         perTileInside?.iconOffsetPaddingDp != null ||
             kotlin.math.abs(tileInsideIconOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
         )
-    val effectiveLabelOffsetPaddingDp = (perTileInside?.labelOffsetPaddingDp ?: tileInsideLabelOffsetPaddingDp)
-        .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
-    val hasCustomLabelOffsetPadding = experimentalAdvancedEditMode && (
+    val effectiveLabelOffsetPaddingDp = if (experimentalAdvancedEditMode && isExpanded) {
+        (perTileInside?.labelOffsetPaddingDp ?: tileInsideLabelOffsetPaddingDp)
+            .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
+    } else {
+        com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+    }
+    val hasCustomLabelOffsetPadding = experimentalAdvancedEditMode && isExpanded && (
         perTileInside?.labelOffsetPaddingDp != null ||
             kotlin.math.abs(tileInsideLabelOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
         )
 
-    val isExpanded = morphProgress >= 0.5f
     val showInsideLabels = isExpanded && !effectiveDisableLabels && effectiveTileLabelsInside && tile.label.isNotBlank()
-    val hideLabels = isExpanded && (effectiveDisableLabels || effectiveTileLabelsInside)
+    val showInsideSubtitles = isExpanded && !effectiveHideSubtitles && effectiveTileSubtitlesInside && tile.subtitle.isNotBlank()
+    val showOutsideLabel = isExpanded && !effectiveDisableLabels && !effectiveTileLabelsInside
+    val showOutsideSubtitle = isExpanded && !effectiveHideSubtitles && !effectiveTileSubtitlesInside && tile.subtitle.isNotBlank()
+    val hideLabels = isExpanded && !showOutsideLabel && !showOutsideSubtitle
     val isCompactColumns = columns == 3 || columns == 4
 
     val circleSize = if (isExpanded) {
@@ -16423,7 +16517,7 @@ fun CircularQsTile(
             effectiveInsideIconSizeDp.dp
         } else {
             when {
-                showInsideLabels -> (circleSize * 0.34f).coerceIn(17.dp, 23.dp)
+                showInsideLabels || showInsideSubtitles -> (circleSize * 0.34f).coerceIn(17.dp, 23.dp)
                 effectiveTileIconBgEnabled -> (circleSize * 0.36f).coerceIn(18.dp, 24.dp)
                 hideLabels -> circleSize * 0.46f
                 else -> 26.dp
@@ -16437,6 +16531,7 @@ fun CircularQsTile(
     } else {
         (qsTileLabelFontSize * 0.88f).coerceIn(8.5f, 12.5f)
     }
+    val resolvedInsideSubtitleFontSp = (resolvedInsideLabelFontSp * 0.82f).coerceIn(7.0f, 12.0f)
     val labelAlpha = if (hideLabels) 0f else morphProgress.coerceIn(0f, 1f)
     val tileHeight = if (isExpanded) {
         if (hideLabels) circleSize + 6.dp else 100.dp
@@ -16674,7 +16769,7 @@ fun CircularQsTile(
                     showGridCardContainer = false,
                     isInteractive = false,
                     showTitle = false,
-                    showBelowSubline = renderShapeBg && !showInsideLabels && (isExpanded || compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING),
+                    showBelowSubline = renderShapeBg && !showInsideLabels && !showInsideSubtitles && !effectiveHideSubtitles && (isExpanded || compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING),
                     showRingBackground = renderShapeBg,
                     showInsideSubline = true,
                     customRingSize = effectiveRingSize,
@@ -16684,6 +16779,7 @@ fun CircularQsTile(
                     forceRoundedRectShape = useRoundedShape,
                     roundedCornerDp = effectiveCornerDp.dp,
                     customShapeIdOverride = if (!useRoundedShape) perTileCustomShapeId else null,
+                    customInactiveShapeIdOverride = if (!useRoundedShape) perTileCustomInactiveShapeId else null,
                     largeTileStyle = activeLargeStyle,
                     insideIconPosition = if (isExpanded) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER,
                     iconBgEnabled = isExpanded && effectiveTileIconBgEnabled,
@@ -16692,6 +16788,7 @@ fun CircularQsTile(
                     iconBgShapeId = effectiveTileIconBgShapeId,
                     iconBgStyle = effectiveTileIconBgStyle,
                     insideLabelText = if (showInsideLabels) tile.label else null,
+                    insideSubtitleText = if (showInsideSubtitles) tile.subtitle else null,
                     insideLabelPosition = effectiveTileInsideLabelPos,
                     insideLabelFontSizeSp = resolvedInsideLabelFontSp,
                     insideIconOffsetPaddingDp = effectiveIconOffsetPaddingDp,
@@ -16762,6 +16859,7 @@ fun CircularQsTile(
                     effectiveInsideIconPos != TileInsideIconPosition.CENTER ||
                         effectiveIconBgEnabled ||
                         showInsideLabels ||
+                        showInsideSubtitles ||
                         hasCustomIconOffsetPadding ||
                         hasCustomLabelOffsetPadding
                 )
@@ -16825,7 +16923,11 @@ fun CircularQsTile(
                         labelText = tile.label,
                         labelFontSize = resolvedInsideLabelFontSp.sp,
                         labelFontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                        labelColor = iconColor
+                        labelColor = iconColor,
+                        showInsideSubtitle = showInsideSubtitles,
+                        subtitleText = tile.subtitle,
+                        subtitleFontSize = resolvedInsideSubtitleFontSp.sp,
+                        subtitleColor = iconColor.copy(alpha = 0.78f)
                     ) {
                         Box(
                             modifier = Modifier.tileIconBackdropModifier(
@@ -16848,8 +16950,8 @@ fun CircularQsTile(
             }
         }
 
-        if (labelAlpha > 0.02f) {
-            Spacer(modifier = Modifier.height(if (renderShapeBg && compSpec != null && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) 2.dp else 4.dp))
+        if (labelAlpha > 0.02f && (showOutsideLabel || showOutsideSubtitle)) {
+            Spacer(modifier = Modifier.height(if (renderShapeBg && compSpec != null && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) 2.dp else 3.dp))
 
             val tileLabelColor = when {
                 isUnavailable -> (if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)).copy(alpha = 0.50f)
@@ -16863,24 +16965,31 @@ fun CircularQsTile(
                 else -> Color(0xFF333333).copy(alpha = 0.8f)
             }
 
-            Text(
-                text = tile.label,
-                fontSize = qsTileLabelFontSize.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                color = tileLabelColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (showOutsideLabel) {
+                Text(
+                    text = tile.label,
+                    fontSize = qsTileLabelFontSize.sp,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                    color = tileLabelColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = androidx.compose.ui.text.TextStyle(
+                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+                            includeFontPadding = false
+                        )
+                    )
+                )
+            }
 
             val skipDuplicateSubline = renderShapeBg &&
                 compSpec != null &&
                 compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING &&
                 tile.subtitle == compSpec.subline
-            if (!skipDuplicateSubline) {
-                val isMarshmallowStyle = PanelPreferences.isAndroidMarshmallowStyle(context)
-                val subtitleOffset = if (isMarshmallowStyle) 1.dp else (-1.5).dp
-
+            if (showOutsideSubtitle && !skipDuplicateSubline) {
+                if (showOutsideLabel) {
+                    Spacer(modifier = Modifier.height(1.dp))
+                }
                 Text(
                     text = tile.subtitle,
                     fontSize = qsTileSubtitleFontSize.sp,
@@ -16888,7 +16997,6 @@ fun CircularQsTile(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.offset(y = subtitleOffset),
                     style = androidx.compose.ui.text.TextStyle(
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(
                             includeFontPadding = false
@@ -17477,6 +17585,8 @@ fun InactiveTileItem(
     tileBoundsMap: MutableMap<String, Rect>,
     isKitKat: Boolean = false,
     isMarshmallow: Boolean = false,
+    columns: Int = 3,
+    forceSquareShape: Boolean = false,
     onDragStart: (Offset) -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
@@ -17484,6 +17594,24 @@ fun InactiveTileItem(
     onClick: () -> Unit
 ) {
     val isThisDragging = draggedTileId == tile.id
+    val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val squareSide = if (forceSquareShape) {
+        val noOutsideLabels = isTileOutsideLabelHidden(
+            tileId = tile.id,
+            advancedModeEnabled = true,
+            globalDisableLabels = disableLabelsInExpanded,
+            globalLabelsInside = tileLabelsInside,
+            perTileInsideStyles = tileInsideStyles
+        )
+        computeAvailablePoolSquareSideDp(
+            targetTileWidth = targetTileWidth,
+            hideOutsideLabels = noOutsideLabels
+        )
+    } else {
+        null
+    }
     Box(
         modifier = Modifier
             .width(targetTileWidth)
@@ -17519,7 +17647,12 @@ fun InactiveTileItem(
                     tileWidth = targetTileWidth,
                     isKitKat = isKitKat,
                     isMarshmallow = isMarshmallow,
-                    isActive = false
+                    isActive = false,
+                    columns = columns,
+                    singleCellWidth = targetTileWidth,
+                    customShapeWidth = squareSide,
+                    customShapeHeight = squareSide,
+                    allowCustomShape = true
                 )
 
                 // Plus add button

@@ -308,32 +308,89 @@ internal fun TileInsideIconAndLabelLayout(
     labelFontSize: TextUnit,
     labelFontWeight: FontWeight,
     labelColor: Color,
+    showInsideSubtitle: Boolean = false,
+    subtitleText: String = "",
+    subtitleFontSize: TextUnit = 8.5.sp,
+    subtitleColor: Color = labelColor.copy(alpha = 0.78f),
     iconSlot: @Composable () -> Unit
 ) {
     val iconAlign = tileInsideIconAlignment(iconPosition)
     val labelAlign = tileInsideLabelAlignment(labelPosition)
     val arrangedGap = (labelPadding * 0.40f).coerceIn(0.dp, 12.dp)
+    val hasInsideTitle = showInsideLabel && labelText.isNotBlank()
+    val hasInsideSub = showInsideSubtitle && subtitleText.isNotBlank()
+    val hasAnyInsideText = hasInsideTitle || hasInsideSub
 
     @Composable
     fun InsideLabelText(
         textAlign: TextAlign,
         modifier: Modifier = Modifier
     ) {
-        Text(
-            text = labelText,
-            fontSize = labelFontSize,
-            fontWeight = labelFontWeight,
-            color = labelColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = textAlign,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = modifier
-        )
+        when {
+            hasInsideTitle && hasInsideSub -> {
+                val colAlign = when (textAlign) {
+                    TextAlign.Start -> Alignment.Start
+                    TextAlign.End -> Alignment.End
+                    else -> Alignment.CenterHorizontally
+                }
+                Column(
+                    modifier = modifier,
+                    horizontalAlignment = colAlign,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = labelText,
+                        fontSize = labelFontSize,
+                        fontWeight = labelFontWeight,
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = textAlign,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                    Text(
+                        text = subtitleText,
+                        fontSize = subtitleFontSize,
+                        fontWeight = FontWeight.Medium,
+                        color = subtitleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = textAlign,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                }
+            }
+            hasInsideTitle -> {
+                Text(
+                    text = labelText,
+                    fontSize = labelFontSize,
+                    fontWeight = labelFontWeight,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = textAlign,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    modifier = modifier
+                )
+            }
+            else -> {
+                Text(
+                    text = subtitleText,
+                    fontSize = subtitleFontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = textAlign,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    modifier = modifier
+                )
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (!showInsideLabel) {
+        if (!hasAnyInsideText) {
             Box(
                 modifier = Modifier
                     .align(iconAlign)
@@ -580,6 +637,8 @@ internal fun PerTileInsideStyleSection(
     globalIconBgStyle: TileIconBgStyle = TileIconBgStyle.SOFT_TINTED,
     globalHideLabels: Boolean,
     globalLabelsInside: Boolean,
+    globalHideSubtitles: Boolean = false,
+    globalSubtitlesInside: Boolean = false,
     globalLabelPosition: TileInsideLabelPosition,
     globalIconSizeDp: Float = TileInsideStyle.DEFAULT_ICON_SIZE_DP,
     globalLabelSizeSp: Float = TileInsideStyle.DEFAULT_LABEL_SIZE_SP,
@@ -599,6 +658,8 @@ internal fun PerTileInsideStyleSection(
     val effectiveIconBgStyle = base.iconBgStyle ?: globalIconBgStyle
     val effectiveHideLabels = base.hideLabel ?: globalHideLabels
     val effectiveLabelsInside = base.labelsInside ?: globalLabelsInside
+    val effectiveHideSubtitles = base.hideSubtitle ?: globalHideSubtitles
+    val effectiveSubtitlesInside = base.subtitlesInside ?: globalSubtitlesInside
     val effectiveLabelPos = base.labelPosition ?: globalLabelPosition
     val effectiveIconSizeDp = (base.iconSizeDp ?: globalIconSizeDp)
         .coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP)
@@ -1214,8 +1275,90 @@ internal fun PerTileInsideStyleSection(
                             )
                         }
 
+                        // 5b. Hide Subtitle toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = "Hide Subtitle",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurface
+                                )
+                                Text(
+                                    text = if (tileId == "global") {
+                                        "Hide the secondary status text on tiles"
+                                    } else {
+                                        "Hide the secondary status text for this tile"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = scheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = effectiveHideSubtitles,
+                                onCheckedChange = { checked ->
+                                    emitUpdated(
+                                        base.copy(
+                                            hideSubtitle = if (checked == globalHideSubtitles) null else checked
+                                        )
+                                    )
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = scheme.onPrimary,
+                                    checkedTrackColor = scheme.primary
+                                ),
+                                modifier = Modifier.testTag("per_tile_hide_subtitle_toggle")
+                            )
+                        }
+
+                        // 5c. Subtitle Inside Tile toggle
+                        if (!effectiveHideSubtitles) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = "Subtitle Inside Tile",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (tileId == "global") {
+                                            "Move tile subtitles inside the tile surface"
+                                        } else {
+                                            "Move the subtitle inside this tile's surface"
+                                        },
+                                        fontSize = 11.sp,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = effectiveSubtitlesInside,
+                                    onCheckedChange = { checked ->
+                                        emitUpdated(
+                                            base.copy(
+                                                subtitlesInside = if (checked == globalSubtitlesInside) null else checked
+                                            )
+                                        )
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = scheme.onPrimary,
+                                        checkedTrackColor = scheme.primary
+                                    ),
+                                    modifier = Modifier.testTag("per_tile_subtitles_inside_toggle")
+                                )
+                            }
+                        }
+
                         // 6. Label Position Inside Tile
-                        if (effectiveLabelsInside) {
+                        if (effectiveLabelsInside || (!effectiveHideSubtitles && effectiveSubtitlesInside)) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "LABEL POSITION INSIDE TILE",

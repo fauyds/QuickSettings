@@ -110,6 +110,12 @@ private enum class TileCustomizeTab(val id: String, val label: String, val compa
     INSIDE("inside", "Inside", "Inside")
 }
 
+internal enum class PerTileShapeTarget(val id: String, val label: String) {
+    BOTH("both", "Both"),
+    ACTIVE("active", "On"),
+    INACTIVE("inactive", "Off")
+}
+
 private data class AccentSwatchOption(
     val label: String,
     val argb: Int?
@@ -145,7 +151,11 @@ fun UnifiedTileCustomizePopup(
     onSelectBrightnessSliderStyle: (BrightnessTileSliderStyle) -> Unit,
     onSelectVolume2x2Variant: (Volume2x2Variant) -> Unit = {},
     onMedia4x1ConfigChange: (Media4x1Config) -> Unit = {},
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    currentPerTileInactiveShapeId: String? = currentPerTileShapeId,
+    globalInactiveShapeId: String = globalShapeId,
+    onSelectActiveShape: ((String?) -> Unit)? = null,
+    onSelectInactiveShape: ((String?) -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val scheme = MaterialTheme.colorScheme
@@ -159,6 +169,8 @@ fun UnifiedTileCustomizePopup(
     val globalIconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
     val globalHideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val globalLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val globalHideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val globalSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val globalInsideLabelPos by PanelPreferences.tileInsideLabelPosition.collectAsState()
     val globalInsideIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
     val globalInsideLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
@@ -173,6 +185,8 @@ fun UnifiedTileCustomizePopup(
     val effectiveIconBgStyle = currentInsideStyle?.iconBgStyle ?: globalIconBgStyle
     val effectiveHideLabels = currentInsideStyle?.hideLabel ?: globalHideLabels
     val effectiveLabelsInside = currentInsideStyle?.labelsInside ?: globalLabelsInside
+    val effectiveHideSubtitles = currentInsideStyle?.hideSubtitle ?: globalHideSubtitles
+    val effectiveSubtitlesInside = currentInsideStyle?.subtitlesInside ?: globalSubtitlesInside
     val effectiveLabelPos = currentInsideStyle?.labelPosition ?: globalInsideLabelPos
     val effectiveIconSizeDp = (currentInsideStyle?.iconSizeDp ?: globalInsideIconSizeDp)
         .coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP)
@@ -210,8 +224,21 @@ fun UnifiedTileCustomizePopup(
     val isVerticalSlider = isVerticalComplicationSliderTile(colSpan, rowSpan)
 
     val effectiveShapeId = currentPerTileShapeId?.takeIf { it.isNotBlank() } ?: globalShapeId
+    val effectiveInactiveShapeId = currentPerTileInactiveShapeId?.takeIf { it.isNotBlank() } ?: globalInactiveShapeId
     val selectedShapeItem = remember(effectiveShapeId, allShapes) {
         QsShapeManager.getShapeItem(effectiveShapeId)
+    }
+    val selectedInactiveShapeItem = remember(effectiveInactiveShapeId, allShapes) {
+        QsShapeManager.getShapeItem(effectiveInactiveShapeId)
+    }
+    var shapeTarget by remember(tile.id) {
+        mutableStateOf(
+            if (currentPerTileShapeId != currentPerTileInactiveShapeId) {
+                PerTileShapeTarget.ACTIVE
+            } else {
+                PerTileShapeTarget.BOTH
+            }
+        )
     }
     val usesRounded = resolveTileUsesRoundedShape(
         allowCustomShapeByAspect = isSquareAspect,
@@ -220,6 +247,12 @@ fun UnifiedTileCustomizePopup(
     )
     val effectiveActiveCornerDp = resolveEffectiveTileCornerDp(
         isActive = true,
+        perTileCornerStyle = currentCornerStyle,
+        globalActiveCornerDp = globalActiveCornerDp,
+        globalInactiveCornerDp = globalInactiveCornerDp
+    )
+    val effectiveInactiveCornerDp = resolveEffectiveTileCornerDp(
+        isActive = false,
         perTileCornerStyle = currentCornerStyle,
         globalActiveCornerDp = globalActiveCornerDp,
         globalInactiveCornerDp = globalInactiveCornerDp
@@ -842,6 +875,13 @@ fun UnifiedTileCustomizePopup(
                                 QsShapeManager.getComposeShape(selectedShapeItem.id)
                             }
                         }
+                        val previewInactiveShape = remember(selectedInactiveShapeItem.id, usesRounded, effectiveInactiveCornerDp, isSquareAspect) {
+                            if (!isSquareAspect || usesRounded) {
+                                RoundedCornerShape(effectiveInactiveCornerDp.dp)
+                            } else {
+                                QsShapeManager.getComposeShape(selectedInactiveShapeItem.id)
+                            }
+                        }
                         val activePreset = if (isLargeTile) resolvedLargeStyle.preset else LargeTileStylePreset.DEFAULT
 
                         Row(
@@ -853,7 +893,7 @@ fun UnifiedTileCustomizePopup(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            val boxMod = Modifier.size(width = if (isSquareAspect) 66.dp else 98.dp, height = 66.dp)
+                            val boxMod = Modifier.size(width = if (isSquareAspect) 56.dp else 98.dp, height = if (isSquareAspect) 56.dp else 66.dp)
                             val styledMod = when (activePreset) {
                                 LargeTileStylePreset.OUTLINE -> boxMod
                                     .insideShapeBorder(2.dp, previewAccent, previewShape)
@@ -889,7 +929,11 @@ fun UnifiedTileCustomizePopup(
                                     if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
                                 else -> previewOnAccent
                             }
+                            val previewSubtitleText = tile.subtitle.ifBlank { if (tile.state == com.example.model.TileState.ACTIVE) "On" else "Off" }
                             val previewShowInsideLabel = !effectiveHideLabels && effectiveLabelsInside && tile.label.isNotBlank()
+                            val previewShowInsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && effectiveSubtitlesInside && previewSubtitleText.isNotBlank()
+                            val previewShowOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside && tile.label.isNotBlank()
+                            val previewShowOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside && previewSubtitleText.isNotBlank()
                             val previewIconBgShape = remember(
                                 effectiveIconBgUseRounded,
                                 effectiveIconBgCornerDp,
@@ -901,11 +945,12 @@ fun UnifiedTileCustomizePopup(
                                     QsShapeManager.getComposeShape(effectiveIconBgShapeId)
                                 }
                             }
-                            val previewIconDp = (effectiveIconSizeDp * 0.85f).coerceIn(11f, 38f).dp
-                            val previewBgDp = (previewIconDp * 1.45f).coerceIn(20.dp, 48.dp)
-                            val previewLabelSp = (effectiveLabelSizeSp * 0.90f).coerceIn(6.5f, 16f).sp
-                            val previewIconPadDp = (effectiveIconOffsetPaddingDp * 0.85f).coerceIn(0f, 20f).dp
-                            val previewLabelPadDp = (effectiveLabelOffsetPaddingDp * 0.85f).coerceIn(0f, 20f).dp
+                            val previewIconDp = (effectiveIconSizeDp * 0.80f).coerceIn(11f, 34f).dp
+                            val previewBgDp = (previewIconDp * 1.45f).coerceIn(20.dp, 44.dp)
+                            val previewLabelSp = (effectiveLabelSizeSp * 0.88f).coerceIn(6.5f, 15f).sp
+                            val previewSubtitleSp = (effectiveLabelSizeSp * 0.74f).coerceIn(6.0f, 12f).sp
+                            val previewIconPadDp = (effectiveIconOffsetPaddingDp * 0.80f).coerceIn(0f, 18f).dp
+                            val previewLabelPadDp = (effectiveLabelOffsetPaddingDp * 0.80f).coerceIn(0f, 18f).dp
                             val previewIconInBgTint = resolveTileIconBgForegroundTint(
                                 iconBgEnabled = effectiveIconBgEnabled,
                                 iconBgStyle = effectiveIconBgStyle,
@@ -914,53 +959,143 @@ fun UnifiedTileCustomizePopup(
                                 gradientEnd = scheme.tertiary
                             )
 
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top
                             ) {
-                                Box(modifier = styledMod) {
-                                    TileInsideIconAndLabelLayout(
-                                        showInsideLabel = previewShowInsideLabel,
-                                        iconPosition = effectiveIconPos,
-                                        labelPosition = effectiveLabelPos,
-                                        iconPadding = previewIconPadDp,
-                                        labelPadding = previewLabelPadDp,
-                                        labelText = tile.label,
-                                        labelFontSize = previewLabelSp,
-                                        labelFontWeight = FontWeight.Bold,
-                                        labelColor = previewIconTint
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.tileIconBackdropModifier(
-                                                enabled = effectiveIconBgEnabled,
-                                                size = previewBgDp,
-                                                shape = previewIconBgShape,
-                                                style = effectiveIconBgStyle,
-                                                fgColor = previewIconTint,
-                                                gradientStart = previewAccent,
-                                                gradientEnd = scheme.tertiary
-                                            ),
-                                            contentAlignment = Alignment.Center
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Box(modifier = styledMod) {
+                                        TileInsideIconAndLabelLayout(
+                                            showInsideLabel = previewShowInsideLabel,
+                                            iconPosition = effectiveIconPos,
+                                            labelPosition = effectiveLabelPos,
+                                            iconPadding = previewIconPadDp,
+                                            labelPadding = previewLabelPadDp,
+                                            labelText = tile.label,
+                                            labelFontSize = previewLabelSp,
+                                            labelFontWeight = FontWeight.Bold,
+                                            labelColor = previewIconTint,
+                                            showInsideSubtitle = previewShowInsideSubtitle,
+                                            subtitleText = previewSubtitleText,
+                                            subtitleFontSize = previewSubtitleSp,
+                                            subtitleColor = previewIconTint.copy(alpha = 0.80f)
                                         ) {
-                                            Icon(
-                                                imageVector = tile.iconVector ?: tile.complicationSpec?.icon ?: Icons.Default.Palette,
-                                                contentDescription = null,
-                                                tint = previewIconInBgTint,
-                                                modifier = Modifier.size(previewIconDp)
-                                            )
+                                            Box(
+                                                modifier = Modifier.tileIconBackdropModifier(
+                                                    enabled = effectiveIconBgEnabled,
+                                                    size = previewBgDp,
+                                                    shape = previewIconBgShape,
+                                                    style = effectiveIconBgStyle,
+                                                    fgColor = previewIconTint,
+                                                    gradientStart = previewAccent,
+                                                    gradientEnd = scheme.tertiary
+                                                ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = tile.iconVector ?: tile.complicationSpec?.icon ?: Icons.Default.Palette,
+                                                    contentDescription = null,
+                                                    tint = previewIconInBgTint,
+                                                    modifier = Modifier.size(previewIconDp)
+                                                )
+                                            }
                                         }
                                     }
+                                    if (previewShowOutsideLabel) {
+                                        Text(
+                                            text = tile.label,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = if (isSquareAspect) 64.dp else 104.dp)
+                                        )
+                                    }
+                                    if (previewShowOutsideSubtitle) {
+                                        Text(
+                                            text = previewSubtitleText,
+                                            fontSize = 8.sp,
+                                            color = scheme.primary.copy(alpha = 0.85f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = if (isSquareAspect) 64.dp else 104.dp)
+                                        )
+                                    }
                                 }
-                                if (!effectiveHideLabels && !effectiveLabelsInside && tile.label.isNotBlank()) {
-                                    Text(
-                                        text = tile.label,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = scheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = if (isSquareAspect) 72.dp else 104.dp)
+
+                                // Dual OFF state preview for 1:1 tiles so custom ON vs OFF shapes are immediately visible
+                                if (isSquareAspect && !isLargeTile) {
+                                    val inactiveBg = if (isDark) Color(0xFF2B2E36) else Color(0xFFE4E7EE)
+                                    val inactiveFg = if (isDark) Color.White.copy(alpha = 0.86f) else Color(0xFF1E293B)
+                                    val inactiveIconInBgTint = resolveTileIconBgForegroundTint(
+                                        iconBgEnabled = effectiveIconBgEnabled,
+                                        iconBgStyle = effectiveIconBgStyle,
+                                        baseFgColor = inactiveFg,
+                                        gradientStart = previewAccent,
+                                        gradientEnd = scheme.tertiary,
+                                        isDark = isDark,
+                                        isActive = false
                                     )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(previewInactiveShape)
+                                                .background(inactiveBg)
+                                        ) {
+                                            TileInsideIconAndLabelLayout(
+                                                showInsideLabel = previewShowInsideLabel,
+                                                iconPosition = effectiveIconPos,
+                                                labelPosition = effectiveLabelPos,
+                                                iconPadding = previewIconPadDp,
+                                                labelPadding = previewLabelPadDp,
+                                                labelText = tile.label,
+                                                labelFontSize = previewLabelSp,
+                                                labelFontWeight = FontWeight.SemiBold,
+                                                labelColor = inactiveFg,
+                                                showInsideSubtitle = previewShowInsideSubtitle,
+                                                subtitleText = "Off",
+                                                subtitleFontSize = previewSubtitleSp,
+                                                subtitleColor = inactiveFg.copy(alpha = 0.72f)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.tileIconBackdropModifier(
+                                                        enabled = effectiveIconBgEnabled,
+                                                        size = previewBgDp,
+                                                        shape = previewIconBgShape,
+                                                        style = effectiveIconBgStyle,
+                                                        fgColor = inactiveFg,
+                                                        gradientStart = previewAccent,
+                                                        gradientEnd = scheme.tertiary,
+                                                        isDark = isDark,
+                                                        isActive = false
+                                                    ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = tile.iconVector ?: tile.complicationSpec?.icon ?: Icons.Default.Palette,
+                                                        contentDescription = null,
+                                                        tint = inactiveIconInBgTint,
+                                                        modifier = Modifier.size(previewIconDp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = "Off",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = scheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -970,11 +1105,15 @@ fun UnifiedTileCustomizePopup(
                                             "${activePreset.label} Style"
                                         !isSquareAspect || usesRounded ->
                                             "Rounded (${effectiveActiveCornerDp.roundToInt()} dp)"
+                                        selectedShapeItem.id != selectedInactiveShapeItem.id ->
+                                            "${selectedShapeItem.label} / ${selectedInactiveShapeItem.label}"
                                         else -> selectedShapeItem.label
                                     },
-                                    fontSize = 14.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = scheme.onSurface
+                                    color = scheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = when {
@@ -982,7 +1121,10 @@ fun UnifiedTileCustomizePopup(
                                             "Custom inside style • Icon: ${effectiveIconPos.label}"
                                         !isSquareAspect -> "Non-1:1 tile • Rounded (${effectiveActiveCornerDp.roundToInt()} dp)"
                                         usesRounded -> "1:1 tile • Rounded corners replacing XML"
-                                        currentPerTileShapeId.isNullOrBlank() -> "1:1 tile • Following global XML shape"
+                                        currentPerTileShapeId.isNullOrBlank() && currentPerTileInactiveShapeId.isNullOrBlank() ->
+                                            "1:1 tile • Following global XML shape"
+                                        currentPerTileShapeId != currentPerTileInactiveShapeId ->
+                                            "1:1 tile • Custom On/Off shapes saved"
                                         else -> "1:1 tile • Custom XML shape saved"
                                     },
                                     fontSize = 11.5.sp,
@@ -1086,10 +1228,24 @@ fun UnifiedTileCustomizePopup(
                             PerTileXmlShapePickerSection(
                                 tileId = tile.id,
                                 allShapes = allShapes,
-                                selectedShapeItem = selectedShapeItem,
-                                currentPerTileShapeId = currentPerTileShapeId,
-                                globalShapeId = globalShapeId,
-                                onSelectShape = onSelectShape
+                                shapeTarget = shapeTarget,
+                                onShapeTargetChange = { shapeTarget = it },
+                                selectedShapeItem = if (shapeTarget == PerTileShapeTarget.INACTIVE) {
+                                    selectedInactiveShapeItem
+                                } else {
+                                    selectedShapeItem
+                                },
+                                currentPerTileActiveShapeId = currentPerTileShapeId,
+                                currentPerTileInactiveShapeId = currentPerTileInactiveShapeId,
+                                globalActiveShapeId = globalShapeId,
+                                globalInactiveShapeId = globalInactiveShapeId,
+                                onSelectShapeForTarget = { target, shapeId ->
+                                    when (target) {
+                                        PerTileShapeTarget.BOTH -> onSelectShape(shapeId)
+                                        PerTileShapeTarget.ACTIVE -> (onSelectActiveShape ?: onSelectShape)(shapeId)
+                                        PerTileShapeTarget.INACTIVE -> (onSelectInactiveShape ?: onSelectShape)(shapeId)
+                                    }
+                                }
                             )
                         }
 
@@ -1247,6 +1403,8 @@ fun UnifiedTileCustomizePopup(
                                 globalIconBgStyle = globalIconBgStyle,
                                 globalHideLabels = globalHideLabels,
                                 globalLabelsInside = globalLabelsInside,
+                                globalHideSubtitles = globalHideSubtitles,
+                                globalSubtitlesInside = globalSubtitlesInside,
                                 globalLabelPosition = globalInsideLabelPos,
                                 globalIconSizeDp = globalInsideIconSizeDp,
                                 globalLabelSizeSp = globalInsideLabelSizeSp,
@@ -1261,8 +1419,9 @@ fun UnifiedTileCustomizePopup(
                     // Footer Actions (Unified Reset + Done)
                     val hasCustomBatteryCorner = isBatteryWidget &&
                         kotlin.math.abs(batteryInnerCornerDp - PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP) > 0.05f
+                    val hasAnyCustomXmlShape = !currentPerTileShapeId.isNullOrBlank() || !currentPerTileInactiveShapeId.isNullOrBlank()
                     val hasAnyOverride =
-                        (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && !currentPerTileShapeId.isNullOrBlank()) ||
+                        (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
                             ((isLargeTile || richCompKind != null || isAppWidget) && !resolvedLargeStyle.isDefault) ||
                             (currentCornerStyle != null && !currentCornerStyle.isDefault) ||
                             (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
@@ -1431,6 +1590,35 @@ internal fun PerTileXmlShapePickerSection(
     globalShapeId: String,
     onSelectShape: (String?) -> Unit
 ) {
+    PerTileXmlShapePickerSection(
+        tileId = tileId,
+        allShapes = allShapes,
+        shapeTarget = PerTileShapeTarget.BOTH,
+        onShapeTargetChange = {},
+        selectedShapeItem = selectedShapeItem,
+        currentPerTileActiveShapeId = currentPerTileShapeId,
+        currentPerTileInactiveShapeId = currentPerTileShapeId,
+        globalActiveShapeId = globalShapeId,
+        globalInactiveShapeId = globalShapeId,
+        onSelectShapeForTarget = { _, pickedId -> onSelectShape(pickedId) },
+        showTargetSelector = false
+    )
+}
+
+@Composable
+internal fun PerTileXmlShapePickerSection(
+    tileId: String,
+    allShapes: List<QsShapeItem>,
+    shapeTarget: PerTileShapeTarget,
+    onShapeTargetChange: (PerTileShapeTarget) -> Unit,
+    selectedShapeItem: QsShapeItem,
+    currentPerTileActiveShapeId: String?,
+    currentPerTileInactiveShapeId: String?,
+    globalActiveShapeId: String,
+    globalInactiveShapeId: String,
+    onSelectShapeForTarget: (PerTileShapeTarget, String?) -> Unit,
+    showTargetSelector: Boolean = true
+) {
     val scheme = MaterialTheme.colorScheme
     val builtInShapes = remember(allShapes) { allShapes.filter { !it.isCustom } }
     val customShapes = remember(allShapes) { allShapes.filter { it.isCustom } }
@@ -1489,111 +1677,191 @@ internal fun PerTileXmlShapePickerSection(
 
         AnimatedVisibility(visible = isPickerExp) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Segmented Category Selector (Built-In / Custom XML)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            val tabs = listOf(
-                "builtin" to "Built-In (${builtInShapes.size})",
-                "custom" to "Custom XML (${customShapes.size})"
-            )
-            tabs.forEachIndexed { idx, (tabId, tabLabel) ->
-                val isSelected = activeTab == tabId
-                val segShape = when {
-                    isSelected -> RoundedCornerShape(percent = 50)
-                    idx == 0 -> RoundedCornerShape(
-                        topStart = CornerSize(50),
-                        bottomStart = CornerSize(50),
-                        topEnd = CornerSize(4.dp),
-                        bottomEnd = CornerSize(4.dp)
+                // Expressive 3-way State Target Selector (Both / On / Off)
+                if (showTargetSelector) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "APPLY SHAPE TO",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = scheme.onSurfaceVariant
                     )
-                    else -> RoundedCornerShape(
-                        topStart = CornerSize(4.dp),
-                        bottomStart = CornerSize(4.dp),
-                        topEnd = CornerSize(50),
-                        bottomEnd = CornerSize(50)
-                    )
-                }
-                Surface(
-                    onClick = { activeTab = tabId },
-                    shape = segShape,
-                    color = if (isSelected) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 42.dp)
-                        .testTag("per_tile_shape_tab_$tabId")
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
-                        Text(
-                            text = tabLabel,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("per_tile_shape_target_selector"),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val targets = PerTileShapeTarget.entries
+                        targets.forEachIndexed { idx, target ->
+                            val isSelected = shapeTarget == target
+                            val segShape = when {
+                                isSelected -> RoundedCornerShape(percent = 50)
+                                idx == 0 -> RoundedCornerShape(
+                                    topStart = CornerSize(50),
+                                    bottomStart = CornerSize(50),
+                                    topEnd = CornerSize(4.dp),
+                                    bottomEnd = CornerSize(4.dp)
+                                )
+                                idx == targets.lastIndex -> RoundedCornerShape(
+                                    topStart = CornerSize(4.dp),
+                                    bottomStart = CornerSize(4.dp),
+                                    topEnd = CornerSize(50),
+                                    bottomEnd = CornerSize(50)
+                                )
+                                else -> RoundedCornerShape(4.dp)
+                            }
+                            Surface(
+                                onClick = { onShapeTargetChange(target) },
+                                shape = segShape,
+                                color = if (isSelected) {
+                                    ExpressiveTheme.colors.selectorSelected
+                                } else {
+                                    ExpressiveTheme.colors.cardSurface
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .testTag("per_tile_shape_target_${target.id}")
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
+                                    Text(
+                                        text = target.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
+                }
 
-        if (displayedShapes.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(ExpressiveTheme.colors.nestedElementSurface)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No custom XML shapes imported yet. Import XML shapes in Tile Customization.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        } else {
-            val shapeRows = remember(displayedShapes) { displayedShapes.chunked(3) }
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 240.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(shapeRows) { rowShapes ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowShapes.forEach { shapeItem ->
-                            val isChosen = currentPerTileShapeId == shapeItem.id ||
-                                (currentPerTileShapeId == null && globalShapeId == shapeItem.id)
-                            ShapeGridOptionItem(
-                                shapeItem = shapeItem,
-                                isSelected = isChosen,
-                                isPerTileExplicit = currentPerTileShapeId == shapeItem.id,
-                                onClick = { onSelectShape(shapeItem.id) },
-                                modifier = Modifier.weight(1f)
+                // Segmented Category Selector (Built-In / Custom XML)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val tabs = listOf(
+                        "builtin" to "Built-In (${builtInShapes.size})",
+                        "custom" to "Custom XML (${customShapes.size})"
+                    )
+                    tabs.forEachIndexed { idx, (tabId, tabLabel) ->
+                        val isSelected = activeTab == tabId
+                        val segShape = when {
+                            isSelected -> RoundedCornerShape(percent = 50)
+                            idx == 0 -> RoundedCornerShape(
+                                topStart = CornerSize(50),
+                                bottomStart = CornerSize(50),
+                                topEnd = CornerSize(4.dp),
+                                bottomEnd = CornerSize(4.dp)
+                            )
+                            else -> RoundedCornerShape(
+                                topStart = CornerSize(4.dp),
+                                bottomStart = CornerSize(4.dp),
+                                topEnd = CornerSize(50),
+                                bottomEnd = CornerSize(50)
                             )
                         }
-                        repeat(3 - rowShapes.size) {
-                            Spacer(modifier = Modifier.weight(1f))
+                        Surface(
+                            onClick = { activeTab = tabId },
+                            shape = segShape,
+                            color = if (isSelected) {
+                                ExpressiveTheme.colors.selectorSelected
+                            } else {
+                                ExpressiveTheme.colors.cardSurface
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                                .testTag("per_tile_shape_tab_$tabId")
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
+                                Text(
+                                    text = tabLabel,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
+
+                if (displayedShapes.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(ExpressiveTheme.colors.cardSurface)
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No custom XML shapes imported yet. Import XML shapes in Tile Customization.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    val effectiveActiveId = currentPerTileActiveShapeId?.takeIf { it.isNotBlank() } ?: globalActiveShapeId
+                    val effectiveInactiveId = currentPerTileInactiveShapeId?.takeIf { it.isNotBlank() } ?: globalInactiveShapeId
+                    val shapeRows = remember(displayedShapes) { displayedShapes.chunked(3) }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(shapeRows) { rowShapes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowShapes.forEach { shapeItem ->
+                                    val isChosen = when (shapeTarget) {
+                                        PerTileShapeTarget.BOTH ->
+                                            effectiveActiveId == shapeItem.id && effectiveInactiveId == shapeItem.id
+                                        PerTileShapeTarget.ACTIVE ->
+                                            effectiveActiveId == shapeItem.id
+                                        PerTileShapeTarget.INACTIVE ->
+                                            effectiveInactiveId == shapeItem.id
+                                    }
+                                    val isExplicitOverride = when (shapeTarget) {
+                                        PerTileShapeTarget.BOTH ->
+                                            currentPerTileActiveShapeId == shapeItem.id && currentPerTileInactiveShapeId == shapeItem.id
+                                        PerTileShapeTarget.ACTIVE ->
+                                            currentPerTileActiveShapeId == shapeItem.id
+                                        PerTileShapeTarget.INACTIVE ->
+                                            currentPerTileInactiveShapeId == shapeItem.id
+                                    }
+                                    ShapeGridOptionItem(
+                                        shapeItem = shapeItem,
+                                        isSelected = isChosen,
+                                        isPerTileExplicit = isExplicitOverride,
+                                        onClick = { onSelectShapeForTarget(shapeTarget, shapeItem.id) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - rowShapes.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

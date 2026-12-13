@@ -849,7 +849,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                 "android.media.VOLUME_CHANGED_ACTION",
                 "android.media.STREAM_DEVICES_CHANGED_ACTION",
                 "android.media.RINGER_MODE_CHANGED" -> {
-                    if (isPanelShowing) {
+                    if (isPanelShowing && !NativeTileManager.shouldSuppressExternalVolumeDismiss()) {
                         hideOverlayPanelSmoothly()
                         if (PanelPreferences.enableCustomVolumePanel.value) {
                             context?.let { VolumePanelOverlay.show(it) }

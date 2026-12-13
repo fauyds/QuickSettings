@@ -159,7 +159,9 @@ data class TileInsideStyle(
     val iconSizeDp: Float? = null,
     val labelSizeSp: Float? = null,
     val iconOffsetPaddingDp: Float? = null,
-    val labelOffsetPaddingDp: Float? = null
+    val labelOffsetPaddingDp: Float? = null,
+    val hideSubtitle: Boolean? = null,
+    val subtitlesInside: Boolean? = null
 ) {
     val isDefault: Boolean
         get() = iconPosition == null &&
@@ -174,7 +176,9 @@ data class TileInsideStyle(
             iconSizeDp == null &&
             labelSizeSp == null &&
             iconOffsetPaddingDp == null &&
-            labelOffsetPaddingDp == null
+            labelOffsetPaddingDp == null &&
+            hideSubtitle == null &&
+            subtitlesInside == null
 
     companion object {
         const val DEFAULT_ICON_SIZE_DP = 24.0f

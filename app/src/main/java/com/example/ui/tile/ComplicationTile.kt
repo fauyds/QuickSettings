@@ -377,6 +377,7 @@ fun ComplicationTileView(
     forceRoundedRectShape: Boolean = false,
     roundedCornerDp: Dp = com.example.ui.overlay.AdvancedNonSquareCornerDp,
     customShapeIdOverride: String? = null,
+    customInactiveShapeIdOverride: String? = customShapeIdOverride,
     largeTileStyle: com.example.model.LargeTileCustomStyle? = null,
     inactiveIconTintOverride: Color? = null,
     enableTopRim: Boolean? = null,
@@ -387,6 +388,7 @@ fun ComplicationTileView(
     iconBgShapeId: String = "circle",
     iconBgStyle: TileIconBgStyle = TileIconBgStyle.SOFT_TINTED,
     insideLabelText: String? = null,
+    insideSubtitleText: String? = null,
     insideLabelPosition: TileInsideLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER,
     insideLabelFontSizeSp: Float = 10f,
     insideIconOffsetPaddingDp: Float = 6f,
@@ -679,8 +681,13 @@ fun ComplicationTileView(
             // Complication Container clipped to selected Complication Shape (active vs inactive, or per-tile 1:1 override)
             val activeComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
             val inactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
-            val complicationShapeId = customShapeIdOverride?.takeIf { it.isNotBlank() }
-                ?: if (model.isActive) activeComplicationShapeId else inactiveComplicationShapeId
+            val complicationShapeId = com.example.ui.overlay.resolvePerTileCustomShapeIdForState(
+                isActive = model.isActive,
+                perTileActiveShapeId = customShapeIdOverride,
+                perTileInactiveShapeId = customInactiveShapeIdOverride,
+                globalActiveShapeId = activeComplicationShapeId,
+                globalInactiveShapeId = inactiveComplicationShapeId
+            )
             val allShapes by QsShapeManager.allShapes.collectAsState()
             val shapeItem = remember(complicationShapeId, allShapes) {
                 QsShapeManager.getShapeItem(complicationShapeId)
@@ -943,34 +950,52 @@ fun ComplicationTileView(
                     }
                 }
 
-                // Center / Inside-styled content: Icon (+ optional inside subline) & optional inside label
+                // Center / Inside-styled content: Icon (+ optional inside subline) & optional inside label/subtitle
                 val hasInsideLabel = !insideLabelText.isNullOrBlank()
+                val hasInsideSubtitle = !insideSubtitleText.isNullOrBlank()
+                val insideMetrics = resolveComplicationInsideMetrics(
+                    boxWidthDp = resolvedBoxWidth.value,
+                    boxHeightDp = resolvedBoxHeight.value,
+                    strokeWidthDp = strokeWidthDp.value,
+                    showProgressArc = showProgressArc && !isOutlineMode,
+                    sublineText = model.subline,
+                    isCompactHeader = isCompactHeader,
+                    customIconSizeDp = customIconSize?.value
+                )
                 val useCustomInsideBox = iconBgEnabled ||
                     insideIconPosition != TileInsideIconPosition.CENTER ||
                     hasInsideLabel ||
+                    hasInsideSubtitle ||
                     kotlin.math.abs(insideIconOffsetPaddingDp - 6f) > 0.05f ||
                     kotlin.math.abs(insideLabelOffsetPaddingDp - 6f) > 0.05f
                 if (!useCustomInsideBox) {
                     if (hasInsideSubline) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            verticalArrangement = Arrangement.spacedBy(
+                                insideMetrics.verticalGapDp.dp,
+                                Alignment.CenterVertically
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = insideMetrics.horizontalInsetDp.dp)
                         ) {
                             ComplicationCenterIcon(
                                 icon = model.icon,
                                 iconResId = model.iconResId,
                                 tint = iconTint,
-                                size = iconSize,
+                                size = insideMetrics.iconSizeDp.dp,
                                 contentDescription = null
                             )
                             Text(
                                 text = model.subline,
-                                fontSize = if (isCompactHeader) 9.sp else 10.5.sp,
+                                fontSize = insideMetrics.sublineFontSizeSp.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = insideSublineColor,
                                 maxLines = 1,
-                                overflow = TextOverflow.Clip,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
                                 style = TextStyle(
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     fontFeatureSettings = "tnum"
@@ -996,13 +1021,15 @@ fun ComplicationTileView(
                     }
                     val effectiveInnerIconSize = when {
                         customIconSize != null -> customIconSize
-                        hasInsideLabel && resolvedBoxHeight < 90.dp -> (iconSize * 0.85f).coerceIn(14.dp, 22.dp)
+                        (hasInsideLabel || hasInsideSubtitle) && resolvedBoxHeight < 90.dp -> (iconSize * 0.85f).coerceIn(14.dp, 22.dp)
+                        hasInsideSubline -> insideMetrics.iconSizeDp.dp
                         else -> iconSize
                     }
                     val iconBackdropSize = (effectiveInnerIconSize * 1.45f).coerceIn(22.dp, 56.dp)
                     val safeIconPadDp = insideIconOffsetPaddingDp.coerceIn(0f, 24f).dp
                     val safeLabelPadDp = insideLabelOffsetPaddingDp.coerceIn(0f, 24f).dp
                     val safeLabelSp = insideLabelFontSizeSp.coerceIn(7f, 18f).sp
+                    val safeSubtitleSp = (insideLabelFontSizeSp * 0.84f).coerceIn(6.5f, 14f).sp
                     val iconInBgTint = resolveTileIconBgForegroundTint(
                         iconBgEnabled = iconBgEnabled,
                         iconBgStyle = iconBgStyle,
@@ -1022,7 +1049,11 @@ fun ComplicationTileView(
                         labelText = insideLabelText ?: "",
                         labelFontSize = safeLabelSp,
                         labelFontWeight = FontWeight.SemiBold,
-                        labelColor = insideSublineColor
+                        labelColor = insideSublineColor,
+                        showInsideSubtitle = hasInsideSubtitle,
+                        subtitleText = insideSubtitleText ?: "",
+                        subtitleFontSize = safeSubtitleSp,
+                        subtitleColor = insideSublineColor.copy(alpha = 0.80f)
                     ) {
                         Box(
                             modifier = Modifier.tileIconBackdropModifier(
@@ -1038,10 +1069,16 @@ fun ComplicationTileView(
                             ),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (hasInsideSubline && !hasInsideLabel) {
+                            if (hasInsideSubline && !hasInsideLabel && !hasInsideSubtitle) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    verticalArrangement = Arrangement.spacedBy(
+                                        insideMetrics.verticalGapDp.dp,
+                                        Alignment.CenterVertically
+                                    ),
+                                    modifier = Modifier.padding(
+                                        horizontal = if (iconBgEnabled) 2.dp else insideMetrics.horizontalInsetDp.dp
+                                    )
                                 ) {
                                     ComplicationCenterIcon(
                                         icon = model.icon,
@@ -1052,11 +1089,13 @@ fun ComplicationTileView(
                                     )
                                     Text(
                                         text = model.subline,
-                                        fontSize = if (isCompactHeader) 8.5.sp else 9.5.sp,
+                                        fontSize = insideMetrics.sublineFontSizeSp.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (iconBgEnabled) iconInBgTint else insideSublineColor,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Clip,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
                                         style = TextStyle(
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             fontFeatureSettings = "tnum"
@@ -1116,6 +1155,64 @@ fun ComplicationTileView(
             }
         }
     }
+}
+
+internal data class ComplicationInsideMetrics(
+    val iconSizeDp: Float,
+    val sublineFontSizeSp: Float,
+    val horizontalInsetDp: Float,
+    val verticalGapDp: Float
+)
+
+/**
+ * Computes responsive icon size, subline font size, and arc-aware horizontal inset
+ * so complication sublines stay completely inside circular or shaped tile bounds
+ * without clipping even when Advanced Edit Mode is turned off.
+ */
+internal fun resolveComplicationInsideMetrics(
+    boxWidthDp: Float,
+    boxHeightDp: Float,
+    strokeWidthDp: Float,
+    showProgressArc: Boolean,
+    sublineText: String,
+    isCompactHeader: Boolean,
+    customIconSizeDp: Float? = null
+): ComplicationInsideMetrics {
+    val minSide = minOf(boxWidthDp, boxHeightDp).coerceAtLeast(32f)
+    val arcInset = if (showProgressArc) (strokeWidthDp + 2.5f) else 2.5f
+    val horizontalInset = (arcInset + (minSide * 0.05f)).coerceIn(5f, minSide * 0.24f)
+    val safeInnerWidth = (boxWidthDp - horizontalInset * 2f).coerceAtLeast(22f)
+    val trimmedLen = sublineText.trim().length.coerceAtLeast(1)
+
+    val baseSp = when {
+        isCompactHeader || minSide <= 46f -> 8.5f
+        minSide <= 58f -> 9.5f
+        else -> 10.5f
+    }
+    val widthConstrainedSp = (safeInnerWidth / (trimmedLen * 0.62f)).coerceIn(6.5f, baseSp)
+    val sublineSp = when {
+        trimmedLen >= 7 -> minOf(widthConstrainedSp, baseSp - 1.5f).coerceAtLeast(6.5f)
+        trimmedLen >= 5 -> minOf(widthConstrainedSp, baseSp - 0.8f).coerceAtLeast(7.0f)
+        else -> widthConstrainedSp.coerceAtLeast(7.5f)
+    }
+
+    val safeInnerHeight = (boxHeightDp - arcInset * 2f).coerceAtLeast(24f)
+    val estimatedSublineHeight = sublineSp * 1.25f
+    val verticalGap = if (minSide <= 48f) 0.5f else 1.5f
+    val maxIconForHeight = (safeInnerHeight - estimatedSublineHeight - verticalGap).coerceIn(11f, 26f)
+    val defaultIconDp = if (isCompactHeader || minSide <= 48f) {
+        (minSide * 0.34f).coerceIn(12f, 16f)
+    } else {
+        (minSide * 0.31f).coerceIn(15f, 20f)
+    }
+    val resolvedIconDp = (customIconSizeDp ?: defaultIconDp).coerceAtMost(maxIconForHeight)
+
+    return ComplicationInsideMetrics(
+        iconSizeDp = resolvedIconDp,
+        sublineFontSizeSp = sublineSp,
+        horizontalInsetDp = horizontalInset,
+        verticalGapDp = verticalGap
+    )
 }
 
 internal data class ComplicationForegroundColors(
