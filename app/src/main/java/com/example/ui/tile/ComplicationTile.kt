@@ -1133,20 +1133,29 @@ fun ComplicationTileView(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 96.dp),
+                    modifier = Modifier.widthIn(max = if (customBoxWidth != null && customBoxWidth > 96.dp) customBoxWidth else 96.dp),
                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                 )
             }
 
             if (showSublineBelow) {
+                val isNarrowTallBelowSubline = customBoxWidth != null &&
+                    customBoxHeight != null &&
+                    customBoxWidth < 115.dp &&
+                    customBoxHeight > customBoxWidth * 1.25f
                 Text(
                     text = model.subline,
                     fontSize = if (isCompactHeader) 10.sp else 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = belowSublineColor,
-                    maxLines = 1,
+                    maxLines = if (isNarrowTallBelowSubline) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
+                    modifier = if (isNarrowTallBelowSubline && customBoxWidth != null) {
+                        Modifier.widthIn(max = customBoxWidth)
+                    } else {
+                        Modifier
+                    },
                     style = TextStyle(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                         fontFeatureSettings = "tnum"

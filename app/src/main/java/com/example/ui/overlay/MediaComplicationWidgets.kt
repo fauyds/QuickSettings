@@ -63,6 +63,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -690,9 +691,10 @@ fun Media2x2ComplicationTile(
                     Text(
                         text = displayArtist,
                         fontSize = 10.sp,
+                        lineHeight = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = palette.subtitleColor,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(
                             platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -888,6 +890,23 @@ fun Media4x1ComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val showOutsideLabel = rememberShowMediaOutsideLabel(tile.id)
+    val fontScale = LocalDensity.current.fontScale
+    val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
+        labelFontSizeSp = qsTileLabelFontSize,
+        subtitleFontSizeSp = 0f,
+        showOutsideLabel = showOutsideLabel,
+        showOutsideSubtitle = false,
+        fontScale = fontScale
+    )
+    val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
+        tileWidth = tileWidth,
+        tileHeight = tileHeight,
+        shapeWidth = shapeWidth,
+        shapeHeight = shapeHeight,
+        showOutsideLabel = showOutsideLabel,
+        labelReserveDp = labelReserveDp
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -911,8 +930,8 @@ fun Media4x1ComplicationCell(
             onSeek = onSeek,
             onOpenAppClick = onOpenAppClick,
             modifier = Modifier.size(
-                width = shapeWidth.coerceAtMost(tileWidth),
-                height = shapeHeight.coerceAtMost(tileHeight)
+                width = resolvedShapeWidth,
+                height = resolvedShapeHeight
             )
         )
         if (showOutsideLabel) {
@@ -947,11 +966,24 @@ fun Media2x2ComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val showOutsideLabel = rememberShowMediaOutsideLabel(tile.id)
-
-    val effectiveShapeWidth = shapeWidth.coerceAtMost(tileWidth)
-    val effectiveShapeHeight = shapeHeight.coerceAtMost(tileHeight)
-    val estimatedLabelReserve = if (showOutsideLabel) 20.dp else 0.dp
-    val unusedVerticalSpace = (tileHeight - effectiveShapeHeight - estimatedLabelReserve).coerceAtLeast(0.dp)
+    val fontScale = LocalDensity.current.fontScale
+    val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
+        labelFontSizeSp = qsTileLabelFontSize,
+        subtitleFontSizeSp = 0f,
+        showOutsideLabel = showOutsideLabel,
+        showOutsideSubtitle = false,
+        fontScale = fontScale
+    )
+    val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
+        tileWidth = tileWidth,
+        tileHeight = tileHeight,
+        shapeWidth = shapeWidth,
+        shapeHeight = shapeHeight,
+        showOutsideLabel = showOutsideLabel,
+        labelReserveDp = labelReserveDp
+    )
+    val unusedVerticalSpace = (tileHeight - resolvedShapeHeight - labelReserveDp).coerceAtLeast(0.dp)
     val upwardShiftPadding = (unusedVerticalSpace * 0.5f).coerceIn(0.dp, 20.dp)
 
     Column(
@@ -975,8 +1007,8 @@ fun Media2x2ComplicationCell(
             onNextClick = onNextClick,
             onOpenAppClick = onOpenAppClick,
             modifier = Modifier.size(
-                width = shapeWidth.coerceAtMost(tileWidth),
-                height = shapeHeight.coerceAtMost(tileHeight)
+                width = resolvedShapeWidth,
+                height = resolvedShapeHeight
             )
         )
         if (showOutsideLabel) {
@@ -1572,6 +1604,23 @@ fun Media4x2ComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val showOutsideLabel = rememberShowMediaOutsideLabel(tile.id)
+    val fontScale = LocalDensity.current.fontScale
+    val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
+        labelFontSizeSp = qsTileLabelFontSize,
+        subtitleFontSizeSp = 0f,
+        showOutsideLabel = showOutsideLabel,
+        showOutsideSubtitle = false,
+        fontScale = fontScale
+    )
+    val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
+        tileWidth = tileWidth,
+        tileHeight = tileHeight,
+        shapeWidth = shapeWidth,
+        shapeHeight = shapeHeight,
+        showOutsideLabel = showOutsideLabel,
+        labelReserveDp = labelReserveDp
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1601,8 +1650,8 @@ fun Media4x2ComplicationCell(
             onOutputDeviceClick = onOutputDeviceClick,
             onCardClick = onCardClick,
             modifier = Modifier.size(
-                width = shapeWidth.coerceAtMost(tileWidth),
-                height = shapeHeight.coerceAtMost(tileHeight)
+                width = resolvedShapeWidth,
+                height = resolvedShapeHeight
             )
         )
         if (showOutsideLabel) {

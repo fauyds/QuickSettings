@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -326,7 +328,7 @@ fun TimerComplicationCard(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -341,7 +343,10 @@ fun TimerComplicationCard(
                                     fontSize = 10.5.sp,
                                     color = palette.subtitleColor,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(1f),
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                 )
                             }
                         }
@@ -378,10 +383,11 @@ fun TimerComplicationCard(
             }
             ComplicationWidgetLayoutMode.VERTICAL -> {
                 val tall = maxHeight >= 210.dp
+                val compactVert = maxHeight < 145.dp
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else 10.dp),
+                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else if (compactVert) 7.dp else 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -389,12 +395,12 @@ fun TimerComplicationCard(
                         imageVector = Icons.Default.Timer,
                         contentDescription = null,
                         tint = palette.primaryFill,
-                        modifier = Modifier.size(if (tall) 20.dp else 18.dp)
+                        modifier = Modifier.size(if (tall) 20.dp else if (compactVert) 16.dp else 18.dp)
                     )
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else 6.dp, Alignment.CenterVertically)
+                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else if (compactVert) 4.dp else 6.dp, Alignment.CenterVertically)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -407,7 +413,9 @@ fun TimerComplicationCard(
                                 text = statusText,
                                 fontSize = 9.5.sp,
                                 color = palette.subtitleColor,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }
                         LinearMetricBar(
@@ -416,7 +424,7 @@ fun TimerComplicationCard(
                             trackColor = palette.trackFill,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(if (tall) 6.dp else 5.dp)
+                                .height(if (tall) 6.dp else 4.5.dp)
                         )
                     }
                     WidgetActionPill(
@@ -424,7 +432,7 @@ fun TimerComplicationCard(
                         contentDescription = if (timer.isFinished) "Dismiss timer" else if (timer.isRunning) "Pause timer" else "Start timer",
                         bgColor = palette.primaryFill,
                         tint = palette.onFillColor,
-                        sizeDp = if (tall) 38.dp else 34.dp,
+                        sizeDp = if (tall) 38.dp else if (compactVert) 30.dp else 34.dp,
                         isInteractive = isInteractive,
                         onClick = onToggle
                     )
@@ -579,7 +587,7 @@ fun StopwatchComplicationCard(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -594,7 +602,10 @@ fun StopwatchComplicationCard(
                                     fontSize = 10.sp,
                                     color = palette.subtitleColor,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(1f),
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                 )
                             }
                         }
@@ -631,18 +642,19 @@ fun StopwatchComplicationCard(
             }
             ComplicationWidgetLayoutMode.VERTICAL -> {
                 val tall = maxHeight >= 210.dp
+                val compactVert = maxHeight < 145.dp
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else 10.dp),
+                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else if (compactVert) 7.dp else 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(Icons.Default.AvTimer, null, tint = palette.primaryFill, modifier = Modifier.size(if (tall) 20.dp else 18.dp))
+                    Icon(Icons.Default.AvTimer, null, tint = palette.primaryFill, modifier = Modifier.size(if (tall) 20.dp else if (compactVert) 16.dp else 18.dp))
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else 6.dp, Alignment.CenterVertically)
+                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else if (compactVert) 4.dp else 6.dp, Alignment.CenterVertically)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -655,7 +667,9 @@ fun StopwatchComplicationCard(
                                 text = if (sw.laps.isNotEmpty()) "${sw.laps.size} laps" else if (sw.isRunning) "Running" else "Ready",
                                 fontSize = 9.5.sp,
                                 color = palette.subtitleColor,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }
                         LinearMetricBar(
@@ -664,7 +678,7 @@ fun StopwatchComplicationCard(
                             trackColor = palette.trackFill,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(if (tall) 6.dp else 5.dp)
+                                .height(if (tall) 6.dp else 4.5.dp)
                         )
                     }
                     WidgetActionPill(
@@ -672,7 +686,7 @@ fun StopwatchComplicationCard(
                         contentDescription = if (sw.isRunning) "Pause stopwatch" else "Start stopwatch",
                         bgColor = palette.primaryFill,
                         tint = palette.onFillColor,
-                        sizeDp = if (tall) 38.dp else 34.dp,
+                        sizeDp = if (tall) 38.dp else if (compactVert) 30.dp else 34.dp,
                         isInteractive = isInteractive,
                         onClick = onToggle
                     )
@@ -944,9 +958,11 @@ fun TargetEventComplicationCard(
                         Text(
                             text = detailText,
                             fontSize = 11.sp,
+                            lineHeight = 12.5.sp,
                             color = palette.subtitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                     }
 
@@ -1010,12 +1026,13 @@ fun SignalComplicationCard(
         val compact = maxHeight < 70.dp
         when (layoutMode) {
             ComplicationWidgetLayoutMode.HORIZONTAL -> {
+                val narrowHorizontal = maxWidth < 185.dp
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 9.dp),
+                        .padding(horizontal = if (narrowHorizontal) 10.dp else 12.dp, vertical = if (compact) 7.dp else 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (narrowHorizontal) 8.dp else 10.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1036,13 +1053,14 @@ fun SignalComplicationCard(
                             fontWeight = FontWeight.Bold,
                             color = palette.titleColor,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                         Text(
                             text = if (sig.isConnected) "${sig.strengthPct}% • ${sig.qualityLabel}" else "Disconnected",
-                            style = tabularTextStyle(10.5f, FontWeight.Medium),
+                            style = tabularTextStyle(if (narrowHorizontal) 10f else 10.5f, FontWeight.Medium).copy(lineHeight = 11.5.sp),
                             color = palette.subtitleColor,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1051,20 +1069,21 @@ fun SignalComplicationCard(
                         activeColor = palette.primaryFill,
                         inactiveColor = palette.trackFill,
                         modifier = Modifier
-                            .size(width = 30.dp, height = 20.dp)
+                            .size(width = if (narrowHorizontal) 22.dp else 28.dp, height = 18.dp)
                     )
                 }
             }
             ComplicationWidgetLayoutMode.VERTICAL -> {
                 val tall = maxHeight >= 210.dp
+                val compactVert = maxHeight < 145.dp
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else 10.dp),
+                        .padding(horizontal = 6.dp, vertical = if (tall) 12.dp else if (compactVert) 7.dp else 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(icon, null, tint = palette.primaryFill, modifier = Modifier.size(if (tall) 20.dp else 18.dp))
+                    Icon(icon, null, tint = palette.primaryFill, modifier = Modifier.size(if (tall) 20.dp else if (compactVert) 16.dp else 18.dp))
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.Center
@@ -1074,7 +1093,10 @@ fun SignalComplicationCard(
                             activeColor = palette.primaryFill,
                             inactiveColor = palette.trackFill,
                             modifier = Modifier
-                                .size(width = if (tall) 42.dp else 36.dp, height = if (tall) 46.dp else 34.dp)
+                                .size(
+                                    width = if (tall) 42.dp else 34.dp,
+                                    height = if (tall) 46.dp else if (compactVert) 24.dp else 32.dp
+                                )
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1086,11 +1108,14 @@ fun SignalComplicationCard(
                         )
                         Text(
                             text = sig.networkTypeShort,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.subtitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                     }
                 }
@@ -1134,9 +1159,9 @@ fun SignalComplicationCard(
                         )
                         Text(
                             text = techDetail,
-                            style = tabularTextStyle(10.5f, FontWeight.Medium),
+                            style = tabularTextStyle(10.5f, FontWeight.Medium).copy(lineHeight = 12.5.sp),
                             color = palette.subtitleColor,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

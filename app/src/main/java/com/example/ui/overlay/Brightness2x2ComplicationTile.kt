@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -346,6 +347,7 @@ fun Brightness2x2ComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
+    val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
@@ -355,6 +357,8 @@ fun Brightness2x2ComplicationCell(
     }
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
@@ -366,7 +370,21 @@ fun Brightness2x2ComplicationCell(
     } else {
         false
     }
+    val effectiveHideSubtitles = effectiveHideLabels || (
+        if (experimentalAdvancedEditMode) {
+            perTileInside?.hideSubtitle ?: hideTileSubtitles
+        } else {
+            false
+        }
+    )
+    val effectiveSubtitlesInside = if (experimentalAdvancedEditMode) {
+        perTileInside?.subtitlesInside ?: tileSubtitlesInside
+    } else {
+        false
+    }
     val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
+    val showOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside
+    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
     val effectiveLabel = tile.label.ifBlank { "Brightness" }
     val safeMin = minBrightness.coerceAtLeast(1)
     val safeMax = maxBrightness.coerceAtLeast(safeMin + 1)
@@ -374,13 +392,23 @@ fun Brightness2x2ComplicationCell(
         .roundToInt()
         .coerceIn(0, 100)
 
+    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
+        labelFontSizeSp = qsTileLabelFontSize,
+        subtitleFontSizeSp = qsTileSubtitleFontSize,
+        showOutsideLabel = showOutsideLabel,
+        showOutsideSubtitle = showOutsideSubtitle,
+        fontScale = fontScale,
+        subtitleMaxLines = 1,
+        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
+    )
+
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showOutsideLabel,
-        labelReserveDp = 34.dp
+        showOutsideLabel = showAnyOutsideText,
+        labelReserveDp = labelReserveDp
     )
 
     val currentCellSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
@@ -412,35 +440,42 @@ fun Brightness2x2ComplicationCell(
             onBrightnessChange = onBrightnessChange,
             modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)
         )
-        if (showOutsideLabel) {
+        if (showAnyOutsideText) {
             Spacer(modifier = Modifier.height(4.dp))
             val tileLabelColor = when {
                 isAndroidOreoStyle -> accentColor
                 else -> if (isDark) Color(0xFFCCCCCC) else Color(0xFF333333)
             }
             val tileSubtitleColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-            Text(
-                text = effectiveLabel,
-                fontSize = qsTileLabelFontSize.sp,
-                fontWeight = FontWeight.Bold,
-                color = tileLabelColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else (-1.5).dp
-            Text(
-                text = "${pct}%",
-                fontSize = qsTileSubtitleFontSize.sp,
-                color = tileSubtitleColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.offset(y = subtitleOffset),
-                style = TextStyle(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+            if (showOutsideLabel) {
+                Text(
+                    text = effectiveLabel,
+                    fontSize = qsTileLabelFontSize.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tileLabelColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
                 )
-            )
+            }
+            if (showOutsideSubtitle) {
+                val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else 0.dp
+                Text(
+                    text = "${pct}%",
+                    fontSize = qsTileSubtitleFontSize.sp,
+                    color = tileSubtitleColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.offset(y = subtitleOffset),
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                )
+            }
         }
     }
 }

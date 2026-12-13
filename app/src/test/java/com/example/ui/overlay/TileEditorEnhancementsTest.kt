@@ -532,4 +532,85 @@ class TileEditorEnhancementsTest {
         }
         assertEquals("R1–R4 • Auto", formatRowHeightHandleLabel(3, listOf(0, 1, 2, 3), isCustomized = false, heightDp = 96))
     }
+
+    // -------------------------------------------------------------------------
+    // Feature 1b: Copy Style Exclusively Inside Customize Tile
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun editModeTileStudio_copyStyleLivesOnlyInCustomizeTile_applyButtonsAppearAfterSelectingTargets() {
+        val prefs = context.getSharedPreferences("quick_panel_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        PanelPreferences.init(context, forceRefresh = true)
+        PanelPreferences.setExperimentalAdvancedEditMode(context, true)
+        PanelPreferences.setTileCustomActiveShapeId(context, "wifi", "squircle")
+        PanelPreferences.setTileCustomInactiveShapeId(context, "wifi", "circle")
+
+        val activeTiles = listOf(
+            testTile("wifi", "Wi-Fi"),
+            testTile("bluetooth", "Bluetooth"),
+            testTile("nfc", "NFC")
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.theme.LocalIsDarkTheme provides false
+                ) {
+                    val scrollState = androidx.compose.foundation.rememberScrollState()
+                    EditModeTileStudio(
+                        activeTiles = activeTiles,
+                        inactiveTiles = emptyList(),
+                        gridLayout = com.example.model.QsGridLayout.GRID_4X3,
+                        editScrollState = scrollState,
+                        onTilesUpdated = { _, _ -> },
+                        onDone = {}
+                    )
+                }
+            }
+        }
+
+        // 1. Verify '+' menu no longer exposes a Copy Style entry
+        composeRule.onNodeWithTag("edit_studio_plus_menu_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_studio_menu_global_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_studio_menu_copy_style_button").assertDoesNotExist()
+        // Close menu
+        composeRule.onNodeWithTag("edit_studio_plus_menu_button").performClick()
+        composeRule.waitForIdle()
+
+        // 2. Open "Customize Tile" for Wi-Fi -> "Apply to others" button appears
+        composeRule.onNodeWithTag("tile_customize_button_wifi").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("unified_tile_customize_copy_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 3. Copy bar appears; Apply buttons do NOT appear while 0 targets are selected
+        composeRule.onNodeWithTag("edit_studio_copy_paste_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_studio_copy_paste_apply_row").assertDoesNotExist()
+        composeRule.onNodeWithTag("edit_studio_done_copy_paste_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("edit_studio_apply_all_copy_paste_button").assertDoesNotExist()
+
+        // 4. Select target tiles on the grid -> Apply Custom & Apply All buttons appear
+        composeRule.onNodeWithTag("tile_copy_select_overlay_bluetooth").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_studio_copy_paste_apply_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_studio_done_copy_paste_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_studio_apply_all_copy_paste_button").assertIsDisplayed()
+
+        // Select a second target and tap Apply All (2)
+        composeRule.onNodeWithTag("tile_copy_select_overlay_nfc").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_studio_apply_all_copy_paste_button").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("squircle", PanelPreferences.tileCustomShapes.value["bluetooth"])
+        assertEquals("circle", PanelPreferences.tileCustomInactiveShapes.value["bluetooth"])
+        assertEquals("squircle", PanelPreferences.tileCustomShapes.value["nfc"])
+        assertEquals("circle", PanelPreferences.tileCustomInactiveShapes.value["nfc"])
+        composeRule.onNodeWithTag("edit_studio_copy_paste_bar").assertDoesNotExist()
+
+        prefs.edit().clear().commit()
+        PanelPreferences.init(context, forceRefresh = true)
+    }
 }

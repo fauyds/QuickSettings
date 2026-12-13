@@ -943,6 +943,39 @@ fun isTileOutsideSubtitleVisible(
 }
 
 /**
+ * Returns true when a tile renders an outside subtitle below its card/shape, including
+ * custom-sized (>1x1) complication widgets whose subtitle is generated dynamically even when
+ * [QsTileModel.subtitle] is initially blank. Standard 1x1 tiles are unaffected.
+ */
+fun isTileOutsideSubtitleShown(
+    tile: QsTileModel,
+    colSpan: Int,
+    rowSpan: Int,
+    advancedModeEnabled: Boolean,
+    globalDisableLabels: Boolean,
+    globalHideSubtitles: Boolean,
+    globalSubtitlesInside: Boolean,
+    perTileInsideStyles: Map<String, com.example.model.TileInsideStyle>
+): Boolean {
+    if (!isTileOutsideSubtitleVisible(
+            tileId = tile.id,
+            advancedModeEnabled = advancedModeEnabled,
+            globalDisableLabels = globalDisableLabels,
+            globalHideSubtitles = globalHideSubtitles,
+            globalSubtitlesInside = globalSubtitlesInside,
+            perTileInsideStyles = perTileInsideStyles
+        )
+    ) return false
+    if (tile.subtitle.isNotBlank()) return true
+    val isCustomSized = colSpan.coerceAtLeast(1) > 1 || rowSpan.coerceAtLeast(1) > 1
+    return isCustomSized &&
+        (tile.isComplicationTile || tile.complicationSpec != null) &&
+        !isMedia4x1Tile(tile.id, colSpan, rowSpan) &&
+        !isMedia2x2Tile(tile.id, colSpan, rowSpan) &&
+        !isMedia4x2Tile(tile.id, colSpan, rowSpan)
+}
+
+/**
  * Computes a strictly 1:1 square shape side for tiles inside the Available Tiles section
  * when Advanced Edit Mode is active.
  */
@@ -1395,6 +1428,34 @@ fun extractAppWidgetId(tileId: String?): Int? =
     tileId?.takeIf { it.startsWith(APP_WIDGET_TILE_PREFIX) }
         ?.removePrefix(APP_WIDGET_TILE_PREFIX)
         ?.toIntOrNull()
+
+/**
+ * Restores active and inactive tile lists to the default system order and visibility
+ * defined in [com.example.system.TileRegistry.defaultSystemTiles] without dropping any
+ * installed third-party or widget tiles.
+ */
+fun restoreDefaultTileOrderAndVisibility(
+    activeTiles: List<QsTileModel>,
+    inactiveTiles: List<QsTileModel>
+): Pair<List<QsTileModel>, List<QsTileModel>> {
+    val defaultsById = com.example.system.TileRegistry.defaultSystemTiles.associateBy { it.tileId }
+    val allUnique = (activeTiles + inactiveTiles).distinctBy { it.id }
+    val defaultActive = allUnique
+        .filter { defaultsById[it.id]?.isVisible == true }
+        .sortedBy { defaultsById[it.id]?.orderIndex ?: Int.MAX_VALUE }
+        .map { it.copy(isVisible = true) }
+    val defaultActiveIds = defaultActive.mapTo(HashSet()) { it.id }
+    val defaultInactive = allUnique
+        .filter { it.id !in defaultActiveIds }
+        .sortedWith(
+            compareBy<QsTileModel>(
+                { defaultsById[it.id]?.orderIndex ?: Int.MAX_VALUE },
+                { it.label.lowercase() }
+            )
+        )
+        .map { it.copy(isVisible = false) }
+    return defaultActive to defaultInactive
+}
 
 
 

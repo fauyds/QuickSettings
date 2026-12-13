@@ -119,10 +119,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.tile.TileEditorFilter
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
@@ -6792,6 +6797,7 @@ fun EditStudioTileView(
     customShapeWidth: Dp? = null,
     customShapeHeight: Dp? = null,
     allowCustomShape: Boolean = true,
+    isCustomSizedTile: Boolean = false,
     perTileCustomShapeId: String? = null,
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null
@@ -6820,6 +6826,7 @@ fun EditStudioTileView(
             customShapeWidth = customShapeWidth,
             customShapeHeight = customShapeHeight,
             allowCustomShape = allowCustomShape,
+            isCustomSizedTile = isCustomSizedTile,
             perTileCustomShapeId = perTileCustomShapeId,
             perTileCustomInactiveShapeId = perTileCustomInactiveShapeId,
             largeTileStyle = largeTileStyle,
@@ -6928,11 +6935,11 @@ fun EditModeTileStudio(
     var resizingRowPageIndex by remember { mutableStateOf<Int?>(null) }
     var resizingRowIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var resizingRowLiveHeightDp by remember { mutableFloatStateOf(96f) }
-    var isPickingCopySource by remember { mutableStateOf(false) }
     var copiedStyleSnapshot by remember { mutableStateOf<CopiedTileStyleSnapshot?>(null) }
     var selectedCopyTargetIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBatchPasteParametersDialog by remember { mutableStateOf(false) }
-    val isCopyPasteMode = isPickingCopySource || copiedStyleSnapshot != null
+    var showResetLayoutConfirmDialog by remember { mutableStateOf(false) }
+    val isCopyPasteMode = copiedStyleSnapshot != null
 
     var localActive by remember(activeTiles) { mutableStateOf(activeTiles) }
     var localInactive by remember(inactiveTiles) { mutableStateOf(inactiveTiles) }
@@ -7132,10 +7139,10 @@ fun EditModeTileStudio(
             isRowHeightResizeMode = false
             resizingRowPageIndex = null
             resizingRowIndices = emptySet()
-            isPickingCopySource = false
             copiedStyleSnapshot = null
             selectedCopyTargetIds = emptySet()
             showBatchPasteParametersDialog = false
+            showResetLayoutConfirmDialog = false
         }
     }
 
@@ -7313,10 +7320,12 @@ fun EditModeTileStudio(
                             text = when {
                                 hasTileOverlap ->
                                     "Resolve overlapping tiles to save"
-                                isAdvancedEditEnabled && isPickingCopySource ->
-                                    "Tap any tile to copy its style configuration"
                                 isAdvancedEditEnabled && copiedStyleSnapshot != null ->
-                                    "Tap tiles to select targets, then tap Done"
+                                    if (selectedCopyTargetIds.isEmpty()) {
+                                        "Tap tiles to paste style onto"
+                                    } else {
+                                        "Tap Apply when ready to paste style"
+                                    }
                                 isAdvancedEditEnabled && isRowHeightResizeMode ->
                                     "Drag row handles to resize (multi-row tiles link together) • Tap × to reset"
                                 isOverlapPlacementMode ->
@@ -7404,6 +7413,30 @@ fun EditModeTileStudio(
                             }
                         }
 
+                        Surface(
+                            onClick = {
+                                showEditActionsMenu = false
+                                showResetLayoutConfirmDialog = true
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            shape = headerActionShape,
+                            color = globalButtonBg,
+                            contentColor = globalButtonFg,
+                            modifier = Modifier.testTag("edit_studio_reset_layout_button")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.RestartAlt,
+                                    contentDescription = "Reset layout",
+                                    tint = globalButtonFg,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
                         Box {
                             Surface(
                                 onClick = {
@@ -7486,7 +7519,6 @@ fun EditModeTileStudio(
                                             resizeDragOffset = Offset.Zero
                                             draggedTileId = null
                                             customizeTileId = null
-                                            isPickingCopySource = false
                                             copiedStyleSnapshot = null
                                             selectedCopyTargetIds = emptySet()
                                             showBatchPasteParametersDialog = false
@@ -7501,72 +7533,6 @@ fun EditModeTileStudio(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     },
                                     modifier = Modifier.testTag("edit_studio_menu_row_height_button")
-                                )
-
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = "Copy Style",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isCopyPasteMode) {
-                                                    legacyAccent
-                                                } else {
-                                                    androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-                                                }
-                                            )
-                                            if (isCopyPasteMode) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(percent = 50))
-                                                        .background(legacyAccent.copy(alpha = 0.16f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "ON",
-                                                        fontSize = 9.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = legacyAccent
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.ContentCopy,
-                                            contentDescription = null,
-                                            tint = if (isCopyPasteMode) legacyAccent else globalButtonFg,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        if (isCopyPasteMode) {
-                                            isPickingCopySource = false
-                                            copiedStyleSnapshot = null
-                                            selectedCopyTargetIds = emptySet()
-                                            showBatchPasteParametersDialog = false
-                                        } else {
-                                            isPickingCopySource = true
-                                            copiedStyleSnapshot = null
-                                            selectedCopyTargetIds = emptySet()
-                                            showBatchPasteParametersDialog = false
-                                            isRowHeightResizeMode = false
-                                            resizingRowPageIndex = null
-                                            resizingRowIndices = emptySet()
-                                            resizingTileId = null
-                                            resizeDragOffset = Offset.Zero
-                                            draggedTileId = null
-                                            customizeTileId = null
-                                        }
-                                        showEditActionsMenu = false
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    modifier = Modifier.testTag("edit_studio_menu_copy_style_button")
                                 )
 
                                 DropdownMenuItem(
@@ -7617,6 +7583,36 @@ fun EditModeTileStudio(
                                         AppWidgetPickerActivity.start(context)
                                     },
                                     modifier = Modifier.testTag("edit_studio_menu_widget_button")
+                                )
+
+                                HorizontalDivider(
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Reset Layout",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.RestartAlt,
+                                            contentDescription = null,
+                                            tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showEditActionsMenu = false
+                                        showResetLayoutConfirmDialog = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.testTag("edit_studio_menu_reset_layout_button")
                                 )
                             }
                         }
@@ -7703,14 +7699,18 @@ fun EditModeTileStudio(
                 }
             }
 
-            AnimatedVisibility(visible = isAdvancedEditEnabled && isCopyPasteMode) {
-                val activeSnapshot = copiedStyleSnapshot
+            var lastCopiedStyleSnapshot by remember { mutableStateOf<CopiedTileStyleSnapshot?>(null) }
+            if (copiedStyleSnapshot != null) {
+                lastCopiedStyleSnapshot = copiedStyleSnapshot
+            }
+            AnimatedVisibility(visible = isAdvancedEditEnabled && copiedStyleSnapshot != null) {
+                val activeSnapshot = copiedStyleSnapshot ?: lastCopiedStyleSnapshot ?: return@AnimatedVisibility
                 val selectableTargetIds = remember(visibleLocalActive, activeSnapshot) {
-                    if (activeSnapshot == null) emptySet()
-                    else visibleLocalActive.map { it.id }.filter { it != activeSnapshot.sourceTileId }.toSet()
+                    visibleLocalActive.map { it.id }.filter { it != activeSnapshot.sourceTileId }.toSet()
                 }
                 val allTargetsSelected = selectableTargetIds.isNotEmpty() &&
                     selectableTargetIds.all { it in selectedCopyTargetIds }
+                val hasSelectedTargets = selectedCopyTargetIds.isNotEmpty()
 
                 Column(
                     modifier = Modifier
@@ -7747,11 +7747,7 @@ fun EditModeTileStudio(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (activeSnapshot == null) {
-                                    "Select Source Tile to Copy"
-                                } else {
-                                    "Copied: ${activeSnapshot.sourceLabel}"
-                                },
+                                text = "Apply style from ${activeSnapshot.sourceLabel}",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
@@ -7759,10 +7755,10 @@ fun EditModeTileStudio(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (activeSnapshot == null) {
-                                    "Tap any tile on the grid below to copy its style"
-                                } else {
+                                text = if (hasSelectedTargets) {
                                     "${selectedCopyTargetIds.size} target tile(s) selected"
+                                } else {
+                                    "Tap tiles below to select targets"
                                 },
                                 fontSize = 11.sp,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
@@ -7770,137 +7766,142 @@ fun EditModeTileStudio(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if (activeSnapshot == null) {
-                            Surface(
-                                onClick = {
-                                    isPickingCopySource = false
-                                    copiedStyleSnapshot = null
-                                    selectedCopyTargetIds = emptySet()
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                shape = RoundedCornerShape(percent = 50),
-                                color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
-                                modifier = Modifier
-                                    .heightIn(min = 38.dp)
-                                    .testTag("edit_studio_cancel_copy_paste_button")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "Cancel",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                        Surface(
+                            onClick = {
+                                selectedCopyTargetIds = if (allTargetsSelected) {
+                                    emptySet()
+                                } else {
+                                    selectableTargetIds
                                 }
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .testTag("edit_studio_select_all_copy_targets_button")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = if (allTargetsSelected) "Clear" else "Select All",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = {
+                                copiedStyleSnapshot = null
+                                selectedCopyTargetIds = emptySet()
+                                showBatchPasteParametersDialog = false
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .testTag("edit_studio_cancel_copy_paste_button")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
 
-                    if (activeSnapshot != null) {
+                    AnimatedVisibility(visible = hasSelectedTargets) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("edit_studio_copy_paste_apply_row"),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
                                 onClick = {
-                                    selectedCopyTargetIds = if (allTargetsSelected) {
-                                        emptySet()
-                                    } else {
-                                        selectableTargetIds
-                                    }
+                                    showBatchPasteParametersDialog = true
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 },
                                 shape = RoundedCornerShape(percent = 50),
-                                color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
+                                color = com.example.ui.theme.ExpressiveTheme.colors.buttonTertiarySubtle,
                                 modifier = Modifier
-                                    .heightIn(min = 40.dp)
-                                    .testTag("edit_studio_select_all_copy_targets_button")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (allTargetsSelected) "Clear" else "Select All",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = {
-                                    isPickingCopySource = false
-                                    copiedStyleSnapshot = null
-                                    selectedCopyTargetIds = emptySet()
-                                    showBatchPasteParametersDialog = false
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                shape = RoundedCornerShape(percent = 50),
-                                color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
-                                modifier = Modifier
-                                    .heightIn(min = 40.dp)
-                                    .testTag("edit_studio_cancel_copy_paste_button")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "Cancel",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.weight(1f))
-
-                            val canFinishCopyPaste = selectedCopyTargetIds.isNotEmpty()
-                            Surface(
-                                onClick = {
-                                    if (canFinishCopyPaste) {
-                                        showBatchPasteParametersDialog = true
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                },
-                                enabled = canFinishCopyPaste,
-                                shape = RoundedCornerShape(percent = 50),
-                                color = if (canFinishCopyPaste) legacyAccent else legacyAccent.copy(alpha = 0.28f),
-                                modifier = Modifier
-                                    .heightIn(min = 40.dp)
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
                                     .testTag("edit_studio_done_copy_paste_button")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Apply Custom (${selectedCopyTargetIds.size})",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onTertiaryContainer,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = {
+                                    applyCopiedTileStyleToTargets(
+                                        context = context,
+                                        snapshot = activeSnapshot,
+                                        targetTileIds = selectedCopyTargetIds,
+                                        selectedParameters = TileStyleCopyParameter.entries.toSet()
+                                    )
+                                    showBatchPasteParametersDialog = false
+                                    copiedStyleSnapshot = null
+                                    selectedCopyTargetIds = emptySet()
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = legacyAccent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .testTag("edit_studio_apply_all_copy_paste_button")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(
-                                            alpha = if (canFinishCopyPaste) 1f else 0.5f
-                                        ),
+                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = if (canFinishCopyPaste) {
-                                            "Done (${selectedCopyTargetIds.size})"
-                                        } else {
-                                            "Done"
-                                        },
-                                        fontSize = 12.sp,
+                                        text = "Apply All (${selectedCopyTargetIds.size})",
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(
-                                            alpha = if (canFinishCopyPaste) 1f else 0.5f
-                                        )
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -8655,14 +8656,16 @@ fun EditModeTileStudio(
                                                         globalLabelsInside = tileLabelsInside,
                                                         perTileInsideStyles = tileInsideStyles
                                                     )
-                                                    val tileHasOutsideSubtitle = isTileOutsideSubtitleVisible(
-                                                        tileId = tile.id,
+                                                    val tileHasOutsideSubtitle = isTileOutsideSubtitleShown(
+                                                        tile = tile,
+                                                        colSpan = snappedPreviewSpan.colSpan,
+                                                        rowSpan = snappedPreviewSpan.rowSpan,
                                                         advancedModeEnabled = true,
                                                         globalDisableLabels = disableLabelsInExpanded,
                                                         globalHideSubtitles = hideTileSubtitles,
                                                         globalSubtitlesInside = tileSubtitlesInside,
                                                         perTileInsideStyles = tileInsideStyles
-                                                    ) && tile.subtitle.isNotBlank()
+                                                    )
                                                     val tileNoOutsideText = tileNoOutsideLabel && !tileHasOutsideSubtitle
                                                     val tileBaseShapeSize = computeAdvancedBaseShapeSize(
                                                         columns = columns,
@@ -9248,6 +9251,7 @@ fun EditModeTileStudio(
                                                                     customShapeWidth = shapeW,
                                                                     customShapeHeight = shapeH,
                                                                     allowCustomShape = allowCustomShape,
+                                                                    isCustomSizedTile = snappedPreviewSpan.colSpan > 1 || snappedPreviewSpan.rowSpan > 1,
                                                                     perTileCustomShapeId = perTileShapeId,
                                                                     perTileCustomInactiveShapeId = perTileInactiveShapeId,
                                                                     largeTileStyle = effectiveLargeStyle
@@ -9314,7 +9318,6 @@ fun EditModeTileStudio(
                                                                         )
                                                                         .semantics {
                                                                             contentDescription = when {
-                                                                                isPickingCopySource -> "Copy style from ${tile.label}"
                                                                                 isCopySourceTile -> "${tile.label} style source"
                                                                                 isCopySelectedTarget -> "Deselect ${tile.label}"
                                                                                 else -> "Select ${tile.label} to paste style"
@@ -9325,12 +9328,7 @@ fun EditModeTileStudio(
                                                                             interactionSource = remember { MutableInteractionSource() },
                                                                             indication = null
                                                                         ) {
-                                                                            if (isPickingCopySource) {
-                                                                                copiedStyleSnapshot = captureTileStyleSnapshot(tile.id, tile.label)
-                                                                                isPickingCopySource = false
-                                                                                selectedCopyTargetIds = emptySet()
-                                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                            } else if (copiedStyleSnapshot != null && !isCopySourceTile) {
+                                                                            if (copiedStyleSnapshot != null && !isCopySourceTile) {
                                                                                 selectedCopyTargetIds = if (isCopySelectedTarget) {
                                                                                     selectedCopyTargetIds - tile.id
                                                                                 } else {
@@ -10928,14 +10926,16 @@ fun EditModeTileStudio(
                         globalLabelsInside = tileLabelsInside,
                         perTileInsideStyles = tileInsideStyles
                     )
-                    val dragHasOutsideSubtitle = isTileOutsideSubtitleVisible(
-                        tileId = draggedTile.id,
+                    val dragHasOutsideSubtitle = isTileOutsideSubtitleShown(
+                        tile = draggedTile,
+                        colSpan = cSpan,
+                        rowSpan = rSpan,
                         advancedModeEnabled = true,
                         globalDisableLabels = disableLabelsInExpanded,
                         globalHideSubtitles = hideTileSubtitles,
                         globalSubtitlesInside = tileSubtitlesInside,
                         perTileInsideStyles = tileInsideStyles
-                    ) && draggedTile.subtitle.isNotBlank()
+                    )
                     val dragNoOutsideText = dragNoOutsideLabel && !dragHasOutsideSubtitle
                     val dragBaseShape = computeAdvancedBaseShapeSize(
                         columns = cols,
@@ -11228,6 +11228,7 @@ fun EditModeTileStudio(
                                 customShapeWidth = dragShapeW,
                                 customShapeHeight = dragShapeH,
                                 allowCustomShape = dragCustomAllowed,
+                                isCustomSizedTile = cSpan > 1 || rSpan > 1,
                                 perTileCustomShapeId = dragPerTileShapeId,
                                 perTileCustomInactiveShapeId = dragPerTileInactiveShapeId,
                                 largeTileStyle = dragEffectiveLargeStyle
@@ -11345,14 +11346,16 @@ fun EditModeTileStudio(
                 globalLabelsInside = tileLabelsInside,
                 perTileInsideStyles = tileInsideStyles
             )
-            val targetHasOutsideSubtitle = isTileOutsideSubtitleVisible(
-                tileId = targetTile.id,
+            val targetHasOutsideSubtitle = isTileOutsideSubtitleShown(
+                tile = targetTile,
+                colSpan = cSpan,
+                rowSpan = rSpan,
                 advancedModeEnabled = true,
                 globalDisableLabels = disableLabelsInExpanded,
                 globalHideSubtitles = hideTileSubtitles,
                 globalSubtitlesInside = tileSubtitlesInside,
                 perTileInsideStyles = tileInsideStyles
-            ) && targetTile.subtitle.isNotBlank()
+            )
             val targetNoOutsideText = targetNoOutsideLabel && !targetHasOutsideSubtitle
             val targetBaseShapeSize = computeAdvancedBaseShapeSize(
                 columns = advancedColumns,
@@ -11397,7 +11400,6 @@ fun EditModeTileStudio(
                 previewColumns = advancedColumns,
                 onCopyTileStyle = {
                     copiedStyleSnapshot = captureTileStyleSnapshot(targetTile.id, targetTile.label)
-                    isPickingCopySource = false
                     selectedCopyTargetIds = emptySet()
                     showBatchPasteParametersDialog = false
                     isRowHeightResizeMode = false
@@ -11450,21 +11452,20 @@ fun EditModeTileStudio(
             )
         }
 
-        if (isAdvancedEditEnabled && showBatchPasteParametersDialog && copiedStyleSnapshot != null) {
-            val activeSnapshot = copiedStyleSnapshot!!
+        val batchDialogSnapshot = copiedStyleSnapshot
+        if (isAdvancedEditEnabled && showBatchPasteParametersDialog && batchDialogSnapshot != null) {
             BatchStylePasteParametersDialog(
-                snapshot = activeSnapshot,
+                snapshot = batchDialogSnapshot,
                 targetCount = selectedCopyTargetIds.size,
                 onApply = { chosenParameters ->
                     applyCopiedTileStyleToTargets(
                         context = context,
-                        snapshot = activeSnapshot,
+                        snapshot = batchDialogSnapshot,
                         targetTileIds = selectedCopyTargetIds,
                         selectedParameters = chosenParameters
                     )
                     showBatchPasteParametersDialog = false
                     copiedStyleSnapshot = null
-                    isPickingCopySource = false
                     selectedCopyTargetIds = emptySet()
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
@@ -11482,6 +11483,212 @@ fun EditModeTileStudio(
                 activePageCount = activeEditPageCount,
                 onDismiss = { showGlobalInsideStylePopup = false }
             )
+        }
+
+        if (isAdvancedEditEnabled && showResetLayoutConfirmDialog) {
+            ResetAdvancedLayoutConfirmPopup(
+                onConfirm = { restoreDefaultOrderAndVisibility ->
+                    isRowHeightResizeMode = false
+                    resizingRowPageIndex = null
+                    resizingRowIndices = emptySet()
+                    resizingTileId = null
+                    resizeDragOffset = Offset.Zero
+                    draggedTileId = null
+                    hoveredFreeCell = null
+                    customizeTileId = null
+                    copiedStyleSnapshot = null
+                    selectedCopyTargetIds = emptySet()
+                    showBatchPasteParametersDialog = false
+
+                    localTileSpans = emptyMap()
+                    localTilePositions = emptyMap()
+                    extraBlankPages = 0
+                    PanelPreferences.resetAdvancedTileLayout(context)
+
+                    if (restoreDefaultOrderAndVisibility) {
+                        val (resetActive, resetInactive) = restoreDefaultTileOrderAndVisibility(
+                            activeTiles = localActive,
+                            inactiveTiles = localInactive
+                        )
+                        localActive = resetActive
+                        localInactive = resetInactive
+                        onTilesUpdated(resetActive, resetInactive)
+                    }
+
+                    showResetLayoutConfirmDialog = false
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                onDismiss = { showResetLayoutConfirmDialog = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResetAdvancedLayoutConfirmPopup(
+    onConfirm: (restoreDefaultOrderAndVisibility: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    var restoreDefaultOrder by remember { mutableStateOf(false) }
+
+    Popup(
+        alignment = Alignment.Center,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = ExpressiveTheme.colors.cardSurface,
+                tonalElevation = 6.dp,
+                shadowElevation = 18.dp,
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp)
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    .testTag("edit_studio_reset_layout_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(scheme.error.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = "Reset layout",
+                                tint = scheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Reset Layout?",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Text(
+                                text = "Restore default grid sizing and placement",
+                                fontSize = 11.5.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Resets all tile sizes back to 1×1, clears custom positions and blank pages, and restores default row heights, extra rows, and spacing.",
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        color = scheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(ExpressiveTheme.colors.nestedElementSurface)
+                            .clickable { restoreDefaultOrder = !restoreDefaultOrder }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("edit_studio_reset_order_option_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Checkbox(
+                            checked = restoreDefaultOrder,
+                            onCheckedChange = { restoreDefaultOrder = it },
+                            modifier = Modifier.testTag("edit_studio_reset_order_checkbox")
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Also restore default tiles & order",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface
+                            )
+                            Text(
+                                text = "Restores default system tile order and visibility",
+                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(percent = 50),
+                            color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("edit_studio_reset_layout_cancel_button")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onTertiaryContainer
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { onConfirm(restoreDefaultOrder) },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = scheme.error,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("edit_studio_reset_layout_confirm_button")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = "Reset Layout",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onError
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -14884,14 +15091,16 @@ private fun TilePageGrid(
                         globalLabelsInside = tileLabelsInside,
                         perTileInsideStyles = tileInsideStyles
                     )
-                    val tileHasOutsideSubtitle = isTileOutsideSubtitleVisible(
-                        tileId = placed.tile.id,
+                    val tileHasOutsideSubtitle = isTileOutsideSubtitleShown(
+                        tile = placed.tile,
+                        colSpan = placed.colSpan,
+                        rowSpan = placed.rowSpan,
                         advancedModeEnabled = true,
                         globalDisableLabels = disableLabelsInExpanded,
                         globalHideSubtitles = hideTileSubtitles,
                         globalSubtitlesInside = tileSubtitlesInside,
                         perTileInsideStyles = tileInsideStyles
-                    ) && placed.tile.subtitle.isNotBlank()
+                    )
                     val tileNoOutsideText = tileNoOutsideLabel && !tileHasOutsideSubtitle
                     val tileBaseShapeSize = computeAdvancedBaseShapeSize(
                         columns = cols,
@@ -15278,6 +15487,7 @@ private fun TilePageGrid(
                                 customShapeWidth = shapeW,
                                 customShapeHeight = shapeH,
                                 allowCustomShape = allowCustom,
+                                isCustomSizedTile = placed.colSpan > 1 || placed.rowSpan > 1,
                                 perTileCustomShapeId = perTileShapeId,
                                 perTileCustomInactiveShapeId = perTileInactiveShapeId,
                                 largeTileStyle = effectiveLargeStyle,
@@ -16875,6 +17085,7 @@ fun CircularQsTile(
     customShapeWidth: Dp? = null,
     customShapeHeight: Dp? = null,
     allowCustomShape: Boolean = true,
+    isCustomSizedTile: Boolean = false,
     perTileCustomShapeId: String? = null,
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
@@ -16882,6 +17093,7 @@ fun CircularQsTile(
     onLongClick: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val haptic = LocalHapticFeedback.current
 
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
@@ -17249,6 +17461,74 @@ fun CircularQsTile(
     }
 
     val compSpec = tile.complicationSpec
+    val isNarrowTallCustomComplication = isCustomSizedTile &&
+        tile.isComplicationTile &&
+        tileWidth < 115.dp &&
+        (tileHeightOverride ?: 0.dp) > tileWidth * 1.25f
+    val customComplicationSubtitleMaxLines = if (isNarrowTallCustomComplication) 2 else 1
+    val effectiveLayoutModeForReserve = if (isExpanded) {
+        com.example.model.ComplicationLayoutMode.GRID_TILE
+    } else {
+        com.example.model.ComplicationLayoutMode.HEADER_ROW
+    }
+    val effectiveCompModelForReserve = if (compSpec != null && !renderShapeBg && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) {
+        compSpec.copy(
+            layoutMode = effectiveLayoutModeForReserve,
+            sublinePlacement = com.example.model.ComplicationSublinePlacement.INSIDE_RING
+        )
+    } else {
+        compSpec?.copy(layoutMode = effectiveLayoutModeForReserve)
+    }
+    val hasBelowSublineInComplication = isCustomSizedTile &&
+        tile.isComplicationTile &&
+        effectiveCompModelForReserve != null &&
+        renderShapeBg &&
+        !showInsideLabels &&
+        !showInsideSubtitles &&
+        !effectiveHideSubtitles &&
+        (isExpanded || effectiveCompModelForReserve.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) &&
+        effectiveCompModelForReserve.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING &&
+        effectiveCompModelForReserve.subline.isNotBlank()
+    val skipDuplicateSubline = renderShapeBg &&
+        compSpec != null &&
+        compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING &&
+        tile.subtitle == compSpec.subline
+    val rendersOutsideLabel = labelAlpha > 0.02f && showOutsideLabel
+    val rendersOutsideSubtitle = labelAlpha > 0.02f && showOutsideSubtitle && !skipDuplicateSubline
+    val (resolvedCustomShapeWidth, resolvedCustomShapeHeight) = if (
+        isCustomSizedTile && tile.isComplicationTile && tileHeightOverride != null && customShapeHeight != null
+    ) {
+        val belowRingExtraDp = if (hasBelowSublineInComplication) (5f + 10.5f * 1.25f * fontScale) else 0f
+        val outsideTextReserveDp = computeComplicationOutsideLabelReserveDp(
+            labelFontSizeSp = qsTileLabelFontSize,
+            subtitleFontSizeSp = qsTileSubtitleFontSize,
+            showOutsideLabel = rendersOutsideLabel,
+            showOutsideSubtitle = rendersOutsideSubtitle,
+            fontScale = fontScale,
+            subtitleMaxLines = customComplicationSubtitleMaxLines
+        ) + belowRingExtraDp.dp
+        resolveComplicationCellShapeDimensions(
+            tileWidth = tileWidth,
+            tileHeight = tileHeightOverride,
+            shapeWidth = customShapeWidth ?: tileWidth,
+            shapeHeight = customShapeHeight,
+            showOutsideLabel = rendersOutsideLabel || rendersOutsideSubtitle || hasBelowSublineInComplication,
+            labelReserveDp = outsideTextReserveDp
+        )
+    } else {
+        (customShapeWidth ?: tileWidth) to (customShapeHeight ?: 0.dp)
+    }
+    val effectiveCustomShapeWidth = if (customShapeWidth != null && isCustomSizedTile && tile.isComplicationTile && tileHeightOverride != null && customShapeHeight != null) {
+        resolvedCustomShapeWidth
+    } else {
+        customShapeWidth
+    }
+    val effectiveCustomShapeHeight = if (customShapeHeight != null && isCustomSizedTile && tile.isComplicationTile && tileHeightOverride != null) {
+        resolvedCustomShapeHeight
+    } else {
+        customShapeHeight
+    }
+
     val tileInteractionSource = remember { MutableInteractionSource() }
 
     Column(
@@ -17290,19 +17570,7 @@ fun CircularQsTile(
             } else {
                 circleSize
             }
-            val effectiveLayoutMode = if (isExpanded) {
-                com.example.model.ComplicationLayoutMode.GRID_TILE
-            } else {
-                com.example.model.ComplicationLayoutMode.HEADER_ROW
-            }
-            val effectiveModel = if (!renderShapeBg && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) {
-                compSpec.copy(
-                    layoutMode = effectiveLayoutMode,
-                    sublinePlacement = com.example.model.ComplicationSublinePlacement.INSIDE_RING
-                )
-            } else {
-                compSpec.copy(layoutMode = effectiveLayoutMode)
-            }
+            val effectiveModel = effectiveCompModelForReserve ?: compSpec.copy(layoutMode = effectiveLayoutModeForReserve)
             Box(
                 modifier = Modifier
                     .qsTilePressAnimation(
@@ -17328,8 +17596,8 @@ fun CircularQsTile(
                     showInsideSubline = true,
                     customRingSize = effectiveRingSize,
                     customIconSize = if (isExpanded && hasCustomInsideIconSize) effectiveInsideIconSizeDp.dp else null,
-                    customBoxWidth = customShapeWidth ?: if (isExpanded && hideLabels) noLabelSquareSide else null,
-                    customBoxHeight = customShapeHeight ?: if (isExpanded && hideLabels) noLabelSquareSide else null,
+                    customBoxWidth = effectiveCustomShapeWidth ?: if (isExpanded && hideLabels) noLabelSquareSide else null,
+                    customBoxHeight = effectiveCustomShapeHeight ?: if (isExpanded && hideLabels) noLabelSquareSide else null,
                     forceRoundedRectShape = useRoundedShape,
                     roundedCornerDp = effectiveCornerDp.dp,
                     customShapeIdOverride = if (!useRoundedShape) perTileCustomShapeId else null,
@@ -17355,8 +17623,8 @@ fun CircularQsTile(
                 isActive && useAnyGradient -> primaryThemeColor
                 else -> backgroundColor
             }
-            val shapeBoxSizeModifier = if (customShapeWidth != null && customShapeHeight != null) {
-                Modifier.size(width = customShapeWidth, height = customShapeHeight)
+            val shapeBoxSizeModifier = if (effectiveCustomShapeWidth != null && effectiveCustomShapeHeight != null) {
+                Modifier.size(width = effectiveCustomShapeWidth, height = effectiveCustomShapeHeight)
             } else if (isExpanded && hideLabels) {
                 Modifier.size(minOf(tileWidth, circleSize))
             } else {
@@ -17537,10 +17805,6 @@ fun CircularQsTile(
                 )
             }
 
-            val skipDuplicateSubline = renderShapeBg &&
-                compSpec != null &&
-                compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING &&
-                tile.subtitle == compSpec.subline
             if (showOutsideSubtitle && !skipDuplicateSubline) {
                 if (showOutsideLabel) {
                     Spacer(modifier = Modifier.height(1.dp))
@@ -17550,12 +17814,22 @@ fun CircularQsTile(
                     fontSize = qsTileSubtitleFontSize.sp,
                     color = tileSubtitleColor,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = customComplicationSubtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = if (isNarrowTallCustomComplication) {
+                        Modifier.padding(horizontal = 2.dp)
+                    } else {
+                        Modifier
+                    },
                     style = androidx.compose.ui.text.TextStyle(
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(
                             includeFontPadding = false
-                        )
+                        ),
+                        lineHeight = if (isNarrowTallCustomComplication) {
+                            (qsTileSubtitleFontSize * 1.16f).sp
+                        } else {
+                            androidx.compose.ui.unit.TextUnit.Unspecified
+                        }
                     )
                 )
             }

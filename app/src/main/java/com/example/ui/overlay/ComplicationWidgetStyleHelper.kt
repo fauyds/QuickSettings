@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -289,6 +290,29 @@ fun ComplicationWidgetCardSurface(
     )
 }
 
+fun computeComplicationOutsideLabelReserveDp(
+    labelFontSizeSp: Float,
+    subtitleFontSizeSp: Float,
+    showOutsideLabel: Boolean,
+    showOutsideSubtitle: Boolean,
+    fontScale: Float = 1f,
+    subtitleMaxLines: Int = 1,
+    hasExtraMarshmallowOffset: Boolean = false
+): Dp {
+    if (!showOutsideLabel && !showOutsideSubtitle) return 0.dp
+    val safeFontScale = fontScale.coerceIn(0.85f, 1.8f)
+    val spacerDp = 4f
+    val labelHeightDp = if (showOutsideLabel) {
+        labelFontSizeSp * 1.24f * safeFontScale
+    } else 0f
+    val subtitleHeightDp = if (showOutsideSubtitle) {
+        val lines = subtitleMaxLines.coerceIn(1, 2)
+        (subtitleFontSizeSp * 1.24f * lines * safeFontScale) +
+            if (hasExtraMarshmallowOffset) 1f else 0f
+    } else 0f
+    return (spacerDp + labelHeightDp + subtitleHeightDp + 3f).dp
+}
+
 fun resolveComplicationCellShapeDimensions(
     tileWidth: Dp,
     tileHeight: Dp,
@@ -298,9 +322,9 @@ fun resolveComplicationCellShapeDimensions(
     labelReserveDp: Dp = 34.dp
 ): Pair<Dp, Dp> {
     val resolvedWidth = shapeWidth.coerceAtMost(tileWidth)
-    val minAcceptableGap = (labelReserveDp - 2.dp).coerceAtLeast(18.dp)
-    val resolvedHeight = if (showOutsideLabel && (tileHeight - shapeHeight) < minAcceptableGap) {
-        (tileHeight - labelReserveDp).coerceAtLeast(44.dp).coerceAtMost(shapeHeight)
+    val minShapeHeight = minOf(40.dp, (tileHeight - labelReserveDp).coerceAtLeast(24.dp))
+    val resolvedHeight = if (showOutsideLabel && (tileHeight - shapeHeight) < labelReserveDp) {
+        (tileHeight - labelReserveDp).coerceAtLeast(minShapeHeight).coerceAtMost(shapeHeight)
     } else {
         shapeHeight.coerceAtMost(tileHeight)
     }
@@ -321,6 +345,7 @@ fun ComplicationWidgetGridCellWrapper(
     cardContent: @Composable (cardWidth: Dp, cardHeight: Dp, showInsideLabel: Boolean) -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
+    val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
@@ -330,6 +355,8 @@ fun ComplicationWidgetGridCellWrapper(
     }
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
@@ -341,27 +368,46 @@ fun ComplicationWidgetGridCellWrapper(
     } else {
         false
     }
+    val effectiveHideSubtitles = effectiveHideLabels || (
+        if (experimentalAdvancedEditMode) {
+            perTileInside?.hideSubtitle ?: hideTileSubtitles
+        } else {
+            false
+        }
+    )
+    val effectiveSubtitlesInside = if (experimentalAdvancedEditMode) {
+        perTileInside?.subtitlesInside ?: tileSubtitlesInside
+    } else {
+        false
+    }
     val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
     val showInsideLabel = !effectiveHideLabels && effectiveLabelsInside
     val effectiveLabel = tile.label.ifBlank { fallbackLabel }
     val effectiveSubtitle = subtitleOverride?.takeIf { it.isNotBlank() }
         ?: tile.complicationSpec?.subline?.takeIf { it.isNotBlank() }
         ?: tile.subtitle
+    val showOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside && effectiveSubtitle.isNotBlank()
+    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
+    val subtitleMaxLines = if (tileWidth < 115.dp && tileHeight > tileWidth * 1.25f) 2 else 1
 
-    val labelReserveDp = when {
-        !showOutsideLabel -> 0.dp
-        effectiveSubtitle.isNotBlank() -> 34.dp
-        else -> 22.dp
-    }
+    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
+        labelFontSizeSp = qsTileLabelFontSize,
+        subtitleFontSizeSp = qsTileSubtitleFontSize,
+        showOutsideLabel = showOutsideLabel,
+        showOutsideSubtitle = showOutsideSubtitle,
+        fontScale = fontScale,
+        subtitleMaxLines = subtitleMaxLines,
+        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
+    )
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showOutsideLabel,
+        showOutsideLabel = showAnyOutsideText,
         labelReserveDp = labelReserveDp
     )
-    val upwardShiftPadding = if (showOutsideLabel && effectiveSubtitle.isBlank()) {
+    val upwardShiftPadding = if (showOutsideLabel && !showOutsideSubtitle) {
         val unusedVertical = (tileHeight - resolvedShapeHeight - labelReserveDp).coerceAtLeast(0.dp)
         (unusedVertical * 0.45f).coerceIn(0.dp, 12.dp)
     } else {
@@ -378,31 +424,39 @@ fun ComplicationWidgetGridCellWrapper(
             .padding(bottom = upwardShiftPadding)
     ) {
         cardContent(resolvedShapeWidth, resolvedShapeHeight, showInsideLabel)
-        if (showOutsideLabel) {
+        if (showAnyOutsideText) {
             Spacer(modifier = Modifier.height(4.dp))
             val tileLabelColor = if (isAndroidOreoStyle) {
                 accentColor
             } else if (isDark) Color(0xFFCCCCCC) else Color(0xFF333333)
             val tileSubtitleColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-            Text(
-                text = effectiveLabel,
-                fontSize = qsTileLabelFontSize.sp,
-                fontWeight = FontWeight.Bold,
-                color = tileLabelColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (effectiveSubtitle.isNotBlank()) {
-                val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else (-1.5).dp
+            if (showOutsideLabel) {
                 Text(
-                    text = effectiveSubtitle,
-                    fontSize = qsTileSubtitleFontSize.sp,
-                    color = tileSubtitleColor,
+                    text = effectiveLabel,
+                    fontSize = qsTileLabelFontSize.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tileLabelColor,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.offset(y = subtitleOffset),
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                )
+            }
+            if (showOutsideSubtitle) {
+                val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else 0.dp
+                Text(
+                    text = effectiveSubtitle,
+                    fontSize = qsTileSubtitleFontSize.sp,
+                    lineHeight = (qsTileSubtitleFontSize * 1.16f).sp,
+                    color = tileSubtitleColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .offset(y = subtitleOffset),
                     style = TextStyle(
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                     )

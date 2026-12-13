@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -372,16 +374,17 @@ fun NetSpeedComplicationCard(
         when (layoutMode) {
             ComplicationWidgetLayoutMode.VERTICAL -> {
                 val tall = maxHeight >= 210.dp
+                val compactVert = maxHeight < 145.dp
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else 10.dp),
+                        .padding(horizontal = 8.dp, vertical = if (tall) 12.dp else if (compactVert) 7.dp else 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(if (compactVert) 26.dp else 30.dp)
                             .clip(CircleShape)
                             .background(palette.iconContainerBg),
                         contentAlignment = Alignment.Center
@@ -390,13 +393,13 @@ fun NetSpeedComplicationCard(
                             imageVector = Icons.Default.Speed,
                             contentDescription = null,
                             tint = palette.primaryFill,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(if (compactVert) 14.dp else 16.dp)
                         )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else 4.dp, Alignment.CenterVertically)
+                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else if (compactVert) 3.dp else 4.dp, Alignment.CenterVertically)
                     ) {
                         Text(
                             text = net.compactSubline,
@@ -407,19 +410,21 @@ fun NetSpeedComplicationCard(
                         )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(if (compactVert) 1.dp else 2.dp)
                         ) {
                             Text(
                                 text = "↓ $rxText",
                                 style = tabularTextStyle(9.5f, FontWeight.SemiBold),
                                 color = palette.primaryFill,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "↑ $txText",
                                 style = tabularTextStyle(9.5f, FontWeight.Medium),
                                 color = palette.subtitleColor,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -430,7 +435,7 @@ fun NetSpeedComplicationCard(
                         isVertical = false,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (tall) 6.dp else 5.dp)
+                            .height(if (tall) 6.dp else 4.5.dp)
                     )
                 }
             }
@@ -462,7 +467,7 @@ fun NetSpeedComplicationCard(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -470,14 +475,17 @@ fun NetSpeedComplicationCard(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.titleColor,
-                                maxLines = 1
+                                maxLines = 1,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                             Text(
                                 text = if (showInsideLabel) "↓$rxText ↑$txText" else "↑ $txText",
                                 style = tabularTextStyle(11f, FontWeight.SemiBold),
                                 color = palette.primaryFill,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         LinearMetricBar(
@@ -716,16 +724,17 @@ private fun MetricWidgetCard(
                 }
             }
             ComplicationWidgetLayoutMode.VERTICAL -> {
+                val compactVert = maxHeight < 145.dp
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                        .padding(horizontal = 6.dp, vertical = if (compactVert) 7.dp else 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(if (compactVert) 26.dp else 30.dp)
                             .clip(CircleShape)
                             .background(palette.iconContainerBg),
                         contentAlignment = Alignment.Center
@@ -734,13 +743,13 @@ private fun MetricWidgetCard(
                             imageVector = icon,
                             contentDescription = null,
                             tint = palette.primaryFill,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(if (compactVert) 14.dp else 16.dp)
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = if (compactVert) 3.dp else 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         LinearMetricBar(
@@ -763,12 +772,14 @@ private fun MetricWidgetCard(
                         )
                         Text(
                             text = title,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.subtitleColor,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                     }
                 }
@@ -821,14 +832,17 @@ private fun MetricWidgetCard(
                             fontWeight = FontWeight.Bold,
                             color = palette.titleColor,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                         Text(
                             text = subtitle,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.5.sp,
                             color = palette.subtitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                     }
 

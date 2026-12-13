@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -718,6 +719,7 @@ fun BatteryComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
+    val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
@@ -727,6 +729,8 @@ fun BatteryComplicationCell(
     }
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
@@ -739,6 +743,18 @@ fun BatteryComplicationCell(
     } else {
         false
     }
+    val effectiveHideSubtitles = effectiveHideLabels || (
+        if (experimentalAdvancedEditMode) {
+            perTileInside?.hideSubtitle ?: hideTileSubtitles
+        } else {
+            false
+        }
+    )
+    val effectiveSubtitlesInside = if (experimentalAdvancedEditMode) {
+        perTileInside?.subtitlesInside ?: tileSubtitlesInside
+    } else {
+        false
+    }
     val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
     val effectiveLabel = tile.label.ifBlank { "Battery" }
 
@@ -748,14 +764,27 @@ fun BatteryComplicationCell(
         isBatterySaver -> "Saver On"
         else -> "$batteryPct%"
     }
+    val showOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside && effectiveSubtitle.isNotBlank()
+    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
+    val subtitleMaxLines = if (tileWidth < 115.dp && tileHeight > tileWidth * 1.25f) 2 else 1
+
+    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
+        labelFontSizeSp = qsTileLabelFontSize,
+        subtitleFontSizeSp = qsTileSubtitleFontSize,
+        showOutsideLabel = showOutsideLabel,
+        showOutsideSubtitle = showOutsideSubtitle,
+        fontScale = fontScale,
+        subtitleMaxLines = subtitleMaxLines,
+        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
+    )
 
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showOutsideLabel,
-        labelReserveDp = 34.dp
+        showOutsideLabel = showAnyOutsideText,
+        labelReserveDp = labelReserveDp
     )
 
     Column(
@@ -784,35 +813,45 @@ fun BatteryComplicationCell(
                 height = resolvedShapeHeight
             )
         )
-        if (showOutsideLabel) {
+        if (showAnyOutsideText) {
             Spacer(modifier = Modifier.height(4.dp))
             val tileLabelColor = when {
                 isAndroidOreoStyle -> accentColor
                 else -> if (isDark) Color(0xFFCCCCCC) else Color(0xFF333333)
             }
             val tileSubtitleColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-            Text(
-                text = effectiveLabel,
-                fontSize = qsTileLabelFontSize.sp,
-                fontWeight = FontWeight.Bold,
-                color = tileLabelColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else (-1.5).dp
-            Text(
-                text = effectiveSubtitle,
-                fontSize = qsTileSubtitleFontSize.sp,
-                color = tileSubtitleColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.offset(y = subtitleOffset),
-                style = TextStyle(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+            if (showOutsideLabel) {
+                Text(
+                    text = effectiveLabel,
+                    fontSize = qsTileLabelFontSize.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tileLabelColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
                 )
-            )
+            }
+            if (showOutsideSubtitle) {
+                val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else 0.dp
+                Text(
+                    text = effectiveSubtitle,
+                    fontSize = qsTileSubtitleFontSize.sp,
+                    lineHeight = (qsTileSubtitleFontSize * 1.16f).sp,
+                    color = tileSubtitleColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .offset(y = subtitleOffset),
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                )
+            }
         }
     }
 }

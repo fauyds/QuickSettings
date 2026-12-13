@@ -6312,6 +6312,22 @@ object PanelPreferences {
             .apply()
     }
 
+    /**
+     * Resets all Advanced Tile Editor layout settings (cell spans, custom positions,
+     * per-row heights, separate row heights, tile height/spacing, additional rows, and
+     * free-placement overlap mode) back to their defaults while keeping tile styling intact.
+     */
+    fun resetAdvancedTileLayout(context: Context) {
+        resetAllTileCellSpans(context)
+        resetAdvancedTilePositions(context)
+        resetAdvancedPageRowHeights(context)
+        setAdvancedSeparateRowHeight(context, false)
+        setAdvancedTileHeightDp(context, AUTO_ADVANCED_TILE_HEIGHT_DP)
+        setAdvancedTileSpacingDp(context, DEFAULT_ADVANCED_TILE_SPACING_DP)
+        setAdvancedAdditionalRows(context, DEFAULT_ADVANCED_ADDITIONAL_ROWS)
+        setAdvancedAllowOverlapEditing(context, false)
+    }
+
     fun setBrightnessTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
         _brightnessTileSliderStyle.value = style
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

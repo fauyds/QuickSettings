@@ -392,7 +392,16 @@ fun UnifiedTileCustomizePopup(
     val realisticTileH = previewTileHeightDp
         ?: (fallbackRowH * rowSpan.coerceAtLeast(1) + fallbackGap * (rowSpan - 1).coerceAtLeast(0))
     val previewNoOutsideLabel = effectiveHideLabels || effectiveLabelsInside
-    val previewHasOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside && tile.subtitle.isNotBlank()
+    val previewHasOutsideSubtitle = isTileOutsideSubtitleShown(
+        tile = tile,
+        colSpan = colSpan,
+        rowSpan = rowSpan,
+        advancedModeEnabled = true,
+        globalDisableLabels = globalHideLabels,
+        globalHideSubtitles = globalHideSubtitles,
+        globalSubtitlesInside = globalSubtitlesInside,
+        perTileInsideStyles = currentInsideStyle?.let { mapOf(tile.id to it) } ?: emptyMap()
+    )
     val previewNoOutsideText = previewNoOutsideLabel && !previewHasOutsideSubtitle
     val previewBaseShapeSize = computeAdvancedBaseShapeSize(
         columns = previewColumns,
@@ -496,15 +505,17 @@ fun UnifiedTileCustomizePopup(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.ContentCopy,
-                                            contentDescription = "Copy style to other tiles",
+                                            contentDescription = "Apply style to other tiles",
                                             tint = scheme.primary,
-                                            modifier = Modifier.size(15.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = "Copy",
+                                            text = "Apply to others",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = scheme.primary
+                                            color = scheme.primary,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -1059,6 +1070,7 @@ fun UnifiedTileCustomizePopup(
                                                 customShapeWidth = realisticShapeW,
                                                 customShapeHeight = realisticShapeH,
                                                 allowCustomShape = isSquareAspect,
+                                                isCustomSizedTile = isLargeTile,
                                                 perTileCustomShapeId = perTileActivePreviewShape,
                                                 perTileCustomInactiveShapeId = perTileInactivePreviewShape,
                                                 largeTileStyle = effectiveLargeForPreview
