@@ -168,6 +168,118 @@ fun computeRowSpanHeightDp(
 }
 
 /**
+ * Resolves all row indices on a page that should resize together when adjusting [targetRow].
+ * Whenever any tile spans multiple rows vertically (`rowSpan > 1`) and covers [targetRow]
+ * (including transitively across overlapping/chained multi-row tiles), all rows occupied by
+ * those multi-row tiles are returned together in sorted ascending order.
+ */
+fun resolveLinkedRowIndicesForResize(
+    pagePlacedTiles: List<PlacedQsTile>,
+    targetRow: Int,
+    maxRows: Int
+): List<Int> {
+    val safeMaxRows = maxRows.coerceAtLeast(1)
+    val clampedTarget = targetRow.coerceIn(0, safeMaxRows - 1)
+    val affected = linkedSetOf(clampedTarget)
+    val multiRowTiles = pagePlacedTiles.filter { it.rowSpan > 1 }
+    if (multiRowTiles.isEmpty()) return listOf(clampedTarget)
+
+    var changed = true
+    while (changed) {
+        changed = false
+        for (placed in multiRowTiles) {
+            val startR = placed.row.coerceIn(0, safeMaxRows - 1)
+            val endExclusive = (placed.row + placed.rowSpan).coerceIn(startR + 1, safeMaxRows)
+            val overlaps = (startR until endExclusive).any { it in affected }
+            if (overlaps) {
+                for (r in startR until endExclusive) {
+                    if (affected.add(r)) {
+                        changed = true
+                    }
+                }
+            }
+        }
+    }
+    return affected.sorted()
+}
+
+/**
+ * Computes the live row height (dp) during a vertical drag of [draggedRowIndex] across a
+ * set of [linkedRows], dividing the screen-space Y delta by the number of linked rows at or
+ * above [draggedRowIndex] so the dragged bottom handle tracks the user's finger 1:1.
+ */
+fun computeLinkedRowResizeHeightDp(
+    dragStartHeightDp: Float,
+    totalDeltaDp: Float,
+    draggedRowIndex: Int,
+    linkedRows: List<Int>,
+    minHeightDp: Float,
+    maxHeightDp: Float
+): Float {
+    val rowsAboveAndIncluding = linkedRows.count { it <= draggedRowIndex }.coerceAtLeast(1)
+    val perRowDeltaDp = totalDeltaDp / rowsAboveAndIncluding.toFloat()
+    return (dragStartHeightDp + perRowDeltaDp).coerceIn(minHeightDp, maxHeightDp)
+}
+
+/**
+ * Formats the pill label for a row height drag handle, showing a range (e.g. "R1–R4 • 110dp")
+ * when multiple rows are linked together by a tall tile.
+ */
+fun formatRowHeightHandleLabel(
+    rowIndex: Int,
+    linkedRows: List<Int>,
+    isCustomized: Boolean,
+    heightDp: Int
+): String {
+    val heightPart = if (isCustomized) "${heightDp}dp" else "Auto"
+    val rowPart = if (linkedRows.size <= 1) {
+        "R${rowIndex + 1}"
+    } else {
+        val sorted = linkedRows.sorted()
+        val isContiguous = sorted.last() - sorted.first() + 1 == sorted.size
+        if (isContiguous) {
+            "R${sorted.first() + 1}–R${sorted.last() + 1}"
+        } else {
+            "R${rowIndex + 1} (${sorted.size} rows)"
+        }
+    }
+    return "$rowPart • $heightPart"
+}
+
+/**
+ * Computed proportional preview layout dimensions so tile previews render at realistic
+ * true-to-grid proportions without artificial 1x1 size caps, scaling down proportionally
+ * only when the true tile dimensions exceed the available popup preview viewport.
+ */
+data class RealisticPreviewMetrics(
+    val renderWidthDp: Dp,
+    val renderHeightDp: Dp,
+    val displayWidthDp: Dp,
+    val displayHeightDp: Dp,
+    val scale: Float
+)
+
+fun computeRealisticTilePreviewMetrics(
+    realTileWidthDp: Dp,
+    realTileHeightDp: Dp,
+    availableWidthDp: Dp,
+    maxViewportHeightDp: Dp
+): RealisticPreviewMetrics {
+    val safeRealW = realTileWidthDp.value.coerceAtLeast(40f)
+    val safeRealH = realTileHeightDp.value.coerceAtLeast(40f)
+    val safeAvailW = availableWidthDp.value.coerceAtLeast(60f)
+    val safeMaxH = maxViewportHeightDp.value.coerceAtLeast(80f)
+    val scale = minOf(1f, safeAvailW / safeRealW, safeMaxH / safeRealH).coerceIn(0.25f, 1f)
+    return RealisticPreviewMetrics(
+        renderWidthDp = safeRealW.dp,
+        renderHeightDp = safeRealH.dp,
+        displayWidthDp = (safeRealW * scale).dp,
+        displayHeightDp = (safeRealH * scale).dp,
+        scale = scale
+    )
+}
+
+/**
  * Snaps a free-form vertical pixel drag height to the nearest integer row span when rows on the
  * page can have different individual heights.
  */
@@ -871,7 +983,9 @@ fun resolveEffectiveAdvancedRowHeightDp(
     customTileHeightDp: Float,
     disableLabels: Boolean,
     labelsInside: Boolean,
-    defaultWithLabelsDp: Dp = 96.dp
+    defaultWithLabelsDp: Dp = 96.dp,
+    hideSubtitles: Boolean = false,
+    subtitlesInside: Boolean = false
 ): Dp {
     if (advancedModeEnabled && customTileHeightDp > 0.5f) {
         return customTileHeightDp.coerceIn(56f, 148f).dp
@@ -879,6 +993,7 @@ fun resolveEffectiveAdvancedRowHeightDp(
     return when {
         disableLabels -> 76.dp
         labelsInside -> 84.dp
+        advancedModeEnabled && (hideSubtitles || subtitlesInside) -> minOf(defaultWithLabelsDp, 86.dp)
         else -> defaultWithLabelsDp
     }
 }
@@ -908,12 +1023,12 @@ fun computeAdvancedShapeBoxSize(
         val singleRowVisualH = minOf(singleCellWidth, singleCellHeight)
         val verticalInset = (singleCellHeight - singleRowVisualH).coerceAtLeast(0.dp)
         val availH = (tileHeight - verticalInset).coerceAtLeast(singleRowVisualH)
-        val h = if (isSquareAspect) {
-            minOf(tileWidth, availH)
+        return if (isSquareAspect) {
+            val side = minOf(tileWidth, availH)
+            side to side
         } else {
-            availH
+            tileWidth to availH
         }
-        return tileWidth to h
     }
     if (hasCustomTileHeight) {
         val labelReserve = if (reserveSubtitleSpace) 38.dp else 30.dp
@@ -927,7 +1042,7 @@ fun computeAdvancedShapeBoxSize(
         }
     }
     val insetX = (singleCellWidth - baseShapeSize).coerceAtLeast(4.dp)
-    val minInsetY = if (reserveSubtitleSpace) 38.dp else 34.dp
+    val minInsetY = if (reserveSubtitleSpace) 38.dp else 30.dp
     val insetY = maxOf(singleCellHeight - baseShapeSize, minInsetY).coerceAtMost((tileHeight - 40.dp).coerceAtLeast(4.dp))
     val availW = (tileWidth - insetX).coerceAtLeast(baseShapeSize)
     val availH = (tileHeight - insetY).coerceAtLeast(baseShapeSize.coerceAtMost(tileHeight))

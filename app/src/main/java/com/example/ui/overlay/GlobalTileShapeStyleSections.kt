@@ -129,176 +129,104 @@ internal fun GlobalOverridesNoticeBanner(
 
 @Composable
 internal fun GlobalTileLivePreviewBanner(
-    activeShape: Shape,
-    inactiveShape: Shape,
+    columns: Int = 4,
+    advancedTileSpacingDp: Float = PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP,
+    advancedTileHeightDp: Float = PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP,
+    hasCustomRowHeight: Boolean = false,
     globalTileStyle: LargeTileCustomStyle,
-    tileOutlineEnabled: Boolean,
-    tileOutlineThicknessDp: Float,
-    showQsTileGradient: Boolean,
-    enableTileTopRim: Boolean,
-    iconPosition: TileInsideIconPosition,
-    iconBgEnabled: Boolean,
-    iconBgShape: Shape,
-    iconBgStyle: TileIconBgStyle = TileIconBgStyle.SOFT_TINTED,
     hideLabels: Boolean,
     labelsInside: Boolean,
     hideSubtitles: Boolean = false,
     subtitlesInside: Boolean = false,
-    labelPosition: TileInsideLabelPosition,
-    iconSizeDp: Float,
-    labelSizeSp: Float,
-    iconOffsetPaddingDp: Float,
-    labelOffsetPaddingDp: Float,
     summaryTitle: String,
     summarySubtitle: String
 ) {
     val scheme = MaterialTheme.colorScheme
-    val isDark = LocalIsDarkTheme.current
-    val activeStyle = globalTileStyle.takeIf { !it.isDefault }
+    var isPreviewCollapsed by remember { mutableStateOf(false) }
 
-    val styledPrimary = activeStyle?.let { st ->
-        st.customAccentArgb?.let { Color(it) } ?: when (st.preset) {
-            LargeTileStylePreset.SECONDARY -> scheme.secondary
-            LargeTileStylePreset.TERTIARY -> scheme.tertiary
-            else -> null
-        }
-    } ?: scheme.primary
-    val styledOnPrimary = if (activeStyle?.customAccentArgb != null) {
-        if (styledPrimary.luminance() > 0.5f) Color(0xFF111827) else Color.White
-    } else when (activeStyle?.preset) {
-        LargeTileStylePreset.SECONDARY -> scheme.onSecondary
-        LargeTileStylePreset.TERTIARY -> scheme.onTertiary
-        else -> scheme.onPrimary
-    }
+    val safeColumns = columns.coerceAtLeast(1)
+    val safeSpacing = advancedTileSpacingDp.coerceIn(
+        PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+        PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+    )
+    val realisticCellWidthDp = ((344f - safeSpacing * (safeColumns - 1)) / safeColumns)
+        .coerceAtLeast(48f)
+        .dp
+    val realisticRowHeightDp = resolveEffectiveAdvancedRowHeightDp(
+        advancedModeEnabled = true,
+        customTileHeightDp = advancedTileHeightDp,
+        disableLabels = hideLabels,
+        labelsInside = labelsInside,
+        defaultWithLabelsDp = 96.dp,
+        hideSubtitles = hideSubtitles,
+        subtitlesInside = subtitlesInside
+    )
+    val noOutsideLabel = hideLabels || labelsInside
+    val hasOutsideSubtitle = !hideLabels && !hideSubtitles && !subtitlesInside
+    val noOutsideText = noOutsideLabel && !hasOutsideSubtitle
+    val baseShapeSize = computeAdvancedBaseShapeSize(
+        columns = safeColumns,
+        cellWidth = realisticCellWidthDp,
+        hideLabels = noOutsideText
+    )
+    val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
+        tileWidth = realisticCellWidthDp,
+        tileHeight = realisticRowHeightDp,
+        singleCellWidth = realisticCellWidthDp,
+        singleCellHeight = realisticRowHeightDp,
+        baseShapeSize = baseShapeSize,
+        isSquareAspect = !hasCustomRowHeight,
+        noOutsideLabel = noOutsideText,
+        hasCustomTileHeight = hasCustomRowHeight,
+        reserveSubtitleSpace = hasOutsideSubtitle
+    )
 
-    val isEffectiveOutline = tileOutlineEnabled || activeStyle?.preset == LargeTileStylePreset.OUTLINE
-    val useGradient = showQsTileGradient || activeStyle?.preset == LargeTileStylePreset.GRADIENT
-    val effectiveTopRim = activeStyle?.topRimOverride ?: enableTileTopRim
-    val inactiveBaseBg = if (isDark) Color(0xFF2B2E36) else Color(0xFFE4E7EE)
-    val inactiveBaseFg = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E293B)
-
-    val activeBg = when {
-        isEffectiveOutline -> Color.Transparent
-        activeStyle?.preset == LargeTileStylePreset.TONAL -> styledPrimary.copy(alpha = if (isDark) 0.34f else 0.22f)
-        activeStyle?.preset == LargeTileStylePreset.GLASS -> styledPrimary.copy(alpha = 0.24f)
-        activeStyle?.preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFFF3F4F6) else Color(0xFF18181B)
-        else -> styledPrimary
+    val previewActiveTile = remember {
+        com.example.model.QsTileModel(
+            id = "__global_preview_wifi",
+            label = "Wi-Fi",
+            subtitle = "Home",
+            state = com.example.model.TileState.ACTIVE,
+            category = com.example.model.TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi
+        )
     }
-    val activeFg = when {
-        isEffectiveOutline -> styledPrimary
-        activeStyle?.preset == LargeTileStylePreset.TONAL -> if (isDark) Color.White else styledPrimary
-        activeStyle?.preset == LargeTileStylePreset.GLASS -> if (isDark) Color.White else styledPrimary
-        activeStyle?.preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
-        else -> styledOnPrimary
+    val previewInactiveTile = remember {
+        com.example.model.QsTileModel(
+            id = "__global_preview_bt",
+            label = "Bluetooth",
+            subtitle = "Off",
+            state = com.example.model.TileState.INACTIVE,
+            category = com.example.model.TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Bluetooth
+        )
     }
-    val inactiveBg = when {
-        isEffectiveOutline -> Color.Transparent
-        activeStyle?.preset == LargeTileStylePreset.TONAL -> inactiveBaseBg.copy(alpha = 0.72f)
-        activeStyle?.preset == LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f)
-        activeStyle?.preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFF27272A) else Color(0xFFE4E4E7)
-        else -> inactiveBaseBg
-    }
-    val inactiveFg = when {
-        activeStyle?.preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)
-        else -> inactiveBaseFg
-    }
-    val gradientBrush = remember(styledPrimary, scheme.tertiary) {
-        Brush.linearGradient(colors = listOf(styledPrimary, scheme.tertiary))
-    }
+    val effectiveLargeStyle = globalTileStyle.takeIf { !it.isDefault }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(ExpressiveTheme.colors.nestedElementSurface)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("global_preview_sticky_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Header row with summary + Collapse/Expand toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                GlobalPreviewTileCell(
-                    label = "Wi-Fi",
-                    subtitle = "Home",
-                    icon = Icons.Default.Wifi,
-                    tileShape = activeShape,
-                    bgColor = activeBg,
-                    fgColor = activeFg,
-                    gradientBrush = if (useGradient && !isEffectiveOutline) gradientBrush else null,
-                    outlineColor = when {
-                        isEffectiveOutline -> styledPrimary
-                        activeStyle?.preset == LargeTileStylePreset.TONAL -> styledPrimary.copy(alpha = 0.35f)
-                        activeStyle?.preset == LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.28f)
-                        else -> null
-                    },
-                    outlineWidthDp = if (isEffectiveOutline) tileOutlineThicknessDp else 1f,
-                    showTopRim = effectiveTopRim && !isEffectiveOutline,
-                    iconPosition = iconPosition,
-                    iconBgEnabled = iconBgEnabled,
-                    iconBgShape = iconBgShape,
-                    iconBgStyle = iconBgStyle,
-                    iconBgGradientStart = styledPrimary,
-                    iconBgGradientEnd = scheme.tertiary,
-                    hideLabels = hideLabels,
-                    labelsInside = labelsInside,
-                    hideSubtitles = hideSubtitles,
-                    subtitlesInside = subtitlesInside,
-                    labelPosition = labelPosition,
-                    iconSizeDp = iconSizeDp,
-                    labelSizeSp = labelSizeSp,
-                    iconOffsetPaddingDp = iconOffsetPaddingDp,
-                    labelOffsetPaddingDp = labelOffsetPaddingDp,
-                    isDark = isDark,
-                    isActive = true
-                )
-                GlobalPreviewTileCell(
-                    label = "BT",
-                    subtitle = "Off",
-                    icon = Icons.Default.Bluetooth,
-                    tileShape = inactiveShape,
-                    bgColor = inactiveBg,
-                    fgColor = inactiveFg,
-                    gradientBrush = null,
-                    outlineColor = when {
-                        isEffectiveOutline -> inactiveFg.copy(alpha = 0.55f)
-                        activeStyle?.preset == LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.20f)
-                        else -> null
-                    },
-                    outlineWidthDp = if (isEffectiveOutline) tileOutlineThicknessDp else 1f,
-                    showTopRim = effectiveTopRim && !isEffectiveOutline,
-                    iconPosition = iconPosition,
-                    iconBgEnabled = iconBgEnabled,
-                    iconBgShape = iconBgShape,
-                    iconBgStyle = iconBgStyle,
-                    iconBgGradientStart = styledPrimary,
-                    iconBgGradientEnd = scheme.tertiary,
-                    hideLabels = hideLabels,
-                    labelsInside = labelsInside,
-                    hideSubtitles = hideSubtitles,
-                    subtitlesInside = subtitlesInside,
-                    labelPosition = labelPosition,
-                    iconSizeDp = iconSizeDp,
-                    labelSizeSp = labelSizeSp,
-                    iconOffsetPaddingDp = iconOffsetPaddingDp,
-                    labelOffsetPaddingDp = labelOffsetPaddingDp,
-                    isDark = isDark,
-                    isActive = false
-                )
-            }
-
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
                     text = summaryTitle,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -306,144 +234,95 @@ internal fun GlobalTileLivePreviewBanner(
                 )
                 Text(
                     text = summarySubtitle,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     color = scheme.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = if (isPreviewCollapsed) 1 else 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-    }
-}
 
-@Composable
-private fun GlobalPreviewTileCell(
-    label: String,
-    subtitle: String = "",
-    icon: ImageVector,
-    tileShape: Shape,
-    bgColor: Color,
-    fgColor: Color,
-    gradientBrush: Brush?,
-    outlineColor: Color?,
-    outlineWidthDp: Float,
-    showTopRim: Boolean,
-    iconPosition: TileInsideIconPosition,
-    iconBgEnabled: Boolean,
-    iconBgShape: Shape,
-    iconBgStyle: TileIconBgStyle,
-    iconBgGradientStart: Color,
-    iconBgGradientEnd: Color,
-    hideLabels: Boolean,
-    labelsInside: Boolean,
-    hideSubtitles: Boolean = false,
-    subtitlesInside: Boolean = false,
-    labelPosition: TileInsideLabelPosition,
-    iconSizeDp: Float,
-    labelSizeSp: Float,
-    iconOffsetPaddingDp: Float,
-    labelOffsetPaddingDp: Float,
-    isDark: Boolean = false,
-    isActive: Boolean = true
-) {
-    val scheme = MaterialTheme.colorScheme
-    val showInside = !hideLabels && labelsInside
-    val showInsideSubtitle = !hideLabels && !hideSubtitles && subtitlesInside && subtitle.isNotBlank()
-    val showOutsideLabel = !hideLabels && !labelsInside
-    val showOutsideSubtitle = !hideLabels && !hideSubtitles && !subtitlesInside && subtitle.isNotBlank()
-    val previewIconDp = (iconSizeDp * 0.78f).coerceIn(10f, 32f).dp
-    val previewBgDp = (previewIconDp * 1.42f).coerceIn(18.dp, 42.dp)
-    val previewLabelSp = (labelSizeSp * 0.85f).coerceIn(6.5f, 14f).sp
-    val previewSubtitleSp = (labelSizeSp * 0.72f).coerceIn(6.0f, 11.5f).sp
-    val previewIconPadDp = (iconOffsetPaddingDp * 0.75f).coerceIn(0f, 16f).dp
-    val previewLabelPadDp = (labelOffsetPaddingDp * 0.75f).coerceIn(0f, 16f).dp
-    val previewIconTint = resolveTileIconBgForegroundTint(
-        iconBgEnabled = iconBgEnabled,
-        iconBgStyle = iconBgStyle,
-        baseFgColor = fgColor,
-        gradientStart = iconBgGradientStart,
-        gradientEnd = iconBgGradientEnd,
-        isDark = isDark,
-        isActive = isActive
-    )
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .panelTopRim(enabled = showTopRim, shape = tileShape, baseColor = bgColor)
-                .then(
-                    if (outlineColor != null) {
-                        Modifier.insideShapeBorder(outlineWidthDp.dp, outlineColor, tileShape)
-                    } else Modifier
-                )
-                .clip(tileShape)
-                .then(
-                    if (gradientBrush != null) Modifier.background(gradientBrush)
-                    else Modifier.background(bgColor)
-                )
-                .panelTopRimBackground(enabled = showTopRim, baseColor = bgColor)
-        ) {
-            TileInsideIconAndLabelLayout(
-                showInsideLabel = showInside,
-                iconPosition = iconPosition,
-                labelPosition = labelPosition,
-                iconPadding = previewIconPadDp,
-                labelPadding = previewLabelPadDp,
-                labelText = label,
-                labelFontSize = previewLabelSp,
-                labelFontWeight = FontWeight.Bold,
-                labelColor = fgColor,
-                showInsideSubtitle = showInsideSubtitle,
-                subtitleText = subtitle,
-                subtitleFontSize = previewSubtitleSp,
-                subtitleColor = fgColor.copy(alpha = 0.78f)
+            Surface(
+                onClick = { isPreviewCollapsed = !isPreviewCollapsed },
+                shape = RoundedCornerShape(percent = 50),
+                color = ExpressiveTheme.colors.cardSurface,
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .testTag("global_preview_collapse_toggle_btn")
             ) {
-                Box(
-                    modifier = Modifier.tileIconBackdropModifier(
-                        enabled = iconBgEnabled,
-                        size = previewBgDp,
-                        shape = iconBgShape,
-                        style = iconBgStyle,
-                        fgColor = fgColor,
-                        gradientStart = iconBgGradientStart,
-                        gradientEnd = iconBgGradientEnd,
-                        isDark = isDark,
-                        isActive = isActive
-                    ),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
+                    Text(
+                        text = if (isPreviewCollapsed) "Show" else "Hide",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant
+                    )
                     Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = previewIconTint,
-                        modifier = Modifier.size(previewIconDp)
+                        imageVector = if (isPreviewCollapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                        contentDescription = if (isPreviewCollapsed) "Expand live preview" else "Collapse live preview",
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
         }
-        if (showOutsideLabel) {
-            Text(
-                text = label,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (showOutsideSubtitle) {
-            Text(
-                text = subtitle,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Normal,
-                color = if (isActive) scheme.primary.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+
+        AnimatedVisibility(visible = !isPreviewCollapsed) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("global_preview_expanded_body"),
+                contentAlignment = Alignment.Center
+            ) {
+                ScaledRealTilePreviewBox(
+                    realWidthDp = realisticCellWidthDp * 2 + safeSpacing.dp,
+                    realHeightDp = realisticRowHeightDp,
+                    maxViewportHeightDp = 160.dp
+                ) { _, _ ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(safeSpacing.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(width = realisticCellWidthDp, height = realisticRowHeightDp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularQsTile(
+                                tile = previewActiveTile,
+                                tileWidth = realisticCellWidthDp,
+                                isInteractive = false,
+                                columns = safeColumns,
+                                singleCellWidth = realisticCellWidthDp,
+                                tileHeightOverride = realisticRowHeightDp,
+                                customShapeWidth = shapeW,
+                                customShapeHeight = shapeH,
+                                allowCustomShape = !hasCustomRowHeight,
+                                largeTileStyle = effectiveLargeStyle
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.size(width = realisticCellWidthDp, height = realisticRowHeightDp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularQsTile(
+                                tile = previewInactiveTile,
+                                tileWidth = realisticCellWidthDp,
+                                isInteractive = false,
+                                columns = safeColumns,
+                                singleCellWidth = realisticCellWidthDp,
+                                tileHeightOverride = realisticRowHeightDp,
+                                customShapeWidth = shapeW,
+                                customShapeHeight = shapeH,
+                                allowCustomShape = !hasCustomRowHeight,
+                                largeTileStyle = effectiveLargeStyle
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

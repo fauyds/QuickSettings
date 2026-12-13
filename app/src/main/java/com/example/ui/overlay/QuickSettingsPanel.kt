@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CellTower
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.Edit
@@ -6924,8 +6925,14 @@ fun EditModeTileStudio(
     var showGlobalInsideStylePopup by remember { mutableStateOf(false) }
     var showEditActionsMenu by remember { mutableStateOf(false) }
     var isRowHeightResizeMode by remember { mutableStateOf(false) }
-    var resizingRowKey by remember { mutableStateOf<String?>(null) }
+    var resizingRowPageIndex by remember { mutableStateOf<Int?>(null) }
+    var resizingRowIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var resizingRowLiveHeightDp by remember { mutableFloatStateOf(96f) }
+    var isPickingCopySource by remember { mutableStateOf(false) }
+    var copiedStyleSnapshot by remember { mutableStateOf<CopiedTileStyleSnapshot?>(null) }
+    var selectedCopyTargetIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchPasteParametersDialog by remember { mutableStateOf(false) }
+    val isCopyPasteMode = isPickingCopySource || copiedStyleSnapshot != null
 
     var localActive by remember(activeTiles) { mutableStateOf(activeTiles) }
     var localInactive by remember(inactiveTiles) { mutableStateOf(inactiveTiles) }
@@ -7111,8 +7118,8 @@ fun EditModeTileStudio(
     val currentAdvancedMaxRows by rememberUpdatedState(advancedMaxRows)
 
     // Lock/unlock parent vertical scroll while dragging or resizing to prevent gesture cancellation
-    LaunchedEffect(draggedTileId, resizingTileId, resizingRowKey) {
-        onDragStateChange(draggedTileId != null || resizingTileId != null || resizingRowKey != null)
+    LaunchedEffect(draggedTileId, resizingTileId, resizingRowPageIndex, resizingRowIndices) {
+        onDragStateChange(draggedTileId != null || resizingTileId != null || resizingRowIndices.isNotEmpty())
     }
 
     LaunchedEffect(isAdvancedEditEnabled, isOverlapPlacementMode, advancedColumns, advancedMaxRows) {
@@ -7123,7 +7130,12 @@ fun EditModeTileStudio(
             showGlobalInsideStylePopup = false
             showEditActionsMenu = false
             isRowHeightResizeMode = false
-            resizingRowKey = null
+            resizingRowPageIndex = null
+            resizingRowIndices = emptySet()
+            isPickingCopySource = false
+            copiedStyleSnapshot = null
+            selectedCopyTargetIds = emptySet()
+            showBatchPasteParametersDialog = false
         }
     }
 
@@ -7301,8 +7313,12 @@ fun EditModeTileStudio(
                             text = when {
                                 hasTileOverlap ->
                                     "Resolve overlapping tiles to save"
+                                isAdvancedEditEnabled && isPickingCopySource ->
+                                    "Tap any tile to copy its style configuration"
+                                isAdvancedEditEnabled && copiedStyleSnapshot != null ->
+                                    "Tap tiles to select targets, then tap Done"
                                 isAdvancedEditEnabled && isRowHeightResizeMode ->
-                                    "Drag row handles to resize row heights • Tap × to reset"
+                                    "Drag row handles to resize (multi-row tiles link together) • Tap × to reset"
                                 isOverlapPlacementMode ->
                                     "Free placement • Tiles stay in place while dragging or resizing"
                                 isAdvancedEditEnabled ->
@@ -7357,7 +7373,8 @@ fun EditModeTileStudio(
                             Surface(
                                 onClick = {
                                     isRowHeightResizeMode = false
-                                    resizingRowKey = null
+                                    resizingRowPageIndex = null
+                                    resizingRowIndices = emptySet()
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 },
                                 shape = RoundedCornerShape(percent = 50),
@@ -7469,16 +7486,87 @@ fun EditModeTileStudio(
                                             resizeDragOffset = Offset.Zero
                                             draggedTileId = null
                                             customizeTileId = null
+                                            isPickingCopySource = false
+                                            copiedStyleSnapshot = null
+                                            selectedCopyTargetIds = emptySet()
+                                            showBatchPasteParametersDialog = false
                                             if (!advancedSeparateRowHeight) {
                                                 PanelPreferences.setAdvancedSeparateRowHeight(context, true)
                                             }
                                         } else {
-                                            resizingRowKey = null
+                                            resizingRowPageIndex = null
+                                            resizingRowIndices = emptySet()
                                         }
                                         showEditActionsMenu = false
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     },
                                     modifier = Modifier.testTag("edit_studio_menu_row_height_button")
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "Copy Style",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isCopyPasteMode) {
+                                                    legacyAccent
+                                                } else {
+                                                    androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                            if (isCopyPasteMode) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .background(legacyAccent.copy(alpha = 0.16f))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "ON",
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = legacyAccent
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.ContentCopy,
+                                            contentDescription = null,
+                                            tint = if (isCopyPasteMode) legacyAccent else globalButtonFg,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        if (isCopyPasteMode) {
+                                            isPickingCopySource = false
+                                            copiedStyleSnapshot = null
+                                            selectedCopyTargetIds = emptySet()
+                                            showBatchPasteParametersDialog = false
+                                        } else {
+                                            isPickingCopySource = true
+                                            copiedStyleSnapshot = null
+                                            selectedCopyTargetIds = emptySet()
+                                            showBatchPasteParametersDialog = false
+                                            isRowHeightResizeMode = false
+                                            resizingRowPageIndex = null
+                                            resizingRowIndices = emptySet()
+                                            resizingTileId = null
+                                            resizeDragOffset = Offset.Zero
+                                            draggedTileId = null
+                                            customizeTileId = null
+                                        }
+                                        showEditActionsMenu = false
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.testTag("edit_studio_menu_copy_style_button")
                                 )
 
                                 DropdownMenuItem(
@@ -7611,6 +7699,212 @@ fun EditModeTileStudio(
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = isAdvancedEditEnabled && isCopyPasteMode) {
+                val activeSnapshot = copiedStyleSnapshot
+                val selectableTargetIds = remember(visibleLocalActive, activeSnapshot) {
+                    if (activeSnapshot == null) emptySet()
+                    else visibleLocalActive.map { it.id }.filter { it != activeSnapshot.sourceTileId }.toSet()
+                }
+                val allTargetsSelected = selectableTargetIds.isNotEmpty() &&
+                    selectableTargetIds.all { it in selectedCopyTargetIds }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(com.example.ui.theme.ExpressiveTheme.colors.cardSurface)
+                        .border(
+                            width = 1.dp,
+                            color = legacyAccent.copy(alpha = 0.32f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("edit_studio_copy_paste_bar"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(legacyAccent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = null,
+                                tint = legacyAccent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (activeSnapshot == null) {
+                                    "Select Source Tile to Copy"
+                                } else {
+                                    "Copied: ${activeSnapshot.sourceLabel}"
+                                },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (activeSnapshot == null) {
+                                    "Tap any tile on the grid below to copy its style"
+                                } else {
+                                    "${selectedCopyTargetIds.size} target tile(s) selected"
+                                },
+                                fontSize = 11.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (activeSnapshot == null) {
+                            Surface(
+                                onClick = {
+                                    isPickingCopySource = false
+                                    copiedStyleSnapshot = null
+                                    selectedCopyTargetIds = emptySet()
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
+                                modifier = Modifier
+                                    .heightIn(min = 38.dp)
+                                    .testTag("edit_studio_cancel_copy_paste_button")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "Cancel",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (activeSnapshot != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = {
+                                    selectedCopyTargetIds = if (allTargetsSelected) {
+                                        emptySet()
+                                    } else {
+                                        selectableTargetIds
+                                    }
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("edit_studio_select_all_copy_targets_button")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (allTargetsSelected) "Clear" else "Select All",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = {
+                                    isPickingCopySource = false
+                                    copiedStyleSnapshot = null
+                                    selectedCopyTargetIds = emptySet()
+                                    showBatchPasteParametersDialog = false
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = com.example.ui.theme.ExpressiveTheme.colors.nestedElementSurface,
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("edit_studio_cancel_copy_paste_button")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "Cancel",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            val canFinishCopyPaste = selectedCopyTargetIds.isNotEmpty()
+                            Surface(
+                                onClick = {
+                                    if (canFinishCopyPaste) {
+                                        showBatchPasteParametersDialog = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                },
+                                enabled = canFinishCopyPaste,
+                                shape = RoundedCornerShape(percent = 50),
+                                color = if (canFinishCopyPaste) legacyAccent else legacyAccent.copy(alpha = 0.28f),
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("edit_studio_done_copy_paste_button")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(
+                                            alpha = if (canFinishCopyPaste) 1f else 0.5f
+                                        ),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (canFinishCopyPaste) {
+                                            "Done (${selectedCopyTargetIds.size})"
+                                        } else {
+                                            "Done"
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(
+                                            alpha = if (canFinishCopyPaste) 1f else 0.5f
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -8116,7 +8410,9 @@ fun EditModeTileStudio(
                                                 customTileHeightDp = advancedTileHeightDp,
                                                 disableLabels = disableLabelsInExpanded,
                                                 labelsInside = tileLabelsInside,
-                                                defaultWithLabelsDp = 96.dp
+                                                defaultWithLabelsDp = 96.dp,
+                                                hideSubtitles = hideTileSubtitles,
+                                                subtitlesInside = tileSubtitlesInside
                                             )
                                             val storedPageRowHeightsDp = resolvePageRowHeightsDp(
                                                 pageIndex = pageIndex,
@@ -8126,7 +8422,7 @@ fun EditModeTileStudio(
                                                 pageRowHeights = advancedPageRowHeights
                                             )
                                             val pageRowHeightsDp = List(maxRows) { r ->
-                                                if (resizingRowKey == "${pageIndex}_${r}") {
+                                                if (resizingRowPageIndex == pageIndex && r in resizingRowIndices) {
                                                     resizingRowLiveHeightDp.coerceIn(
                                                         PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
                                                         PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
@@ -8148,7 +8444,7 @@ fun EditModeTileStudio(
                                             val stepWPx = cellWPx + hGapPx
 
                                             val activeResizingOnPage = pagePlacedTiles.firstOrNull { it.tile.id == resizingTileId }
-                                            val activeRowResizingOnPage = resizingRowKey?.startsWith("${pageIndex}_") == true
+                                            val activeRowResizingOnPage = resizingRowPageIndex == pageIndex && resizingRowIndices.isNotEmpty()
                                             val activeResizingExtraBottomPx = if (activeResizingOnPage != null) {
                                                 val rBaseHPx = with(density) {
                                                     computeRowSpanHeightDp(pageRowHeightsDp, activeResizingOnPage.row, activeResizingOnPage.rowSpan, vGap).toPx()
@@ -8325,9 +8621,10 @@ fun EditModeTileStudio(
                                                         TileGridSpan(placed.colSpan, placed.rowSpan)
                                                     }
 
-                                                    val isSpanActivelyRowResizing = (placed.row until (placed.row + snappedPreviewSpan.rowSpan)).any { r ->
-                                                        resizingRowKey == "${pageIndex}_${r}"
-                                                    }
+                                                    val isSpanActivelyRowResizing = resizingRowPageIndex == pageIndex &&
+                                                        (placed.row until (placed.row + snappedPreviewSpan.rowSpan)).any { r ->
+                                                            r in resizingRowIndices
+                                                        }
                                                     val tileHasCustomHeight = hasCustomTileHeight || isSpanActivelyRowResizing || hasCustomRowHeightForSpan(
                                                         pageIndex = pageIndex,
                                                         startRow = placed.row,
@@ -8460,7 +8757,7 @@ fun EditModeTileStudio(
                                                             .pointerInput(tile.id) {
                                                                 detectDragGesturesAfterLongPress(
                                                                     onDragStart = { offset ->
-                                                                        if (isRowHeightResizeMode || resizingTileId != null) return@detectDragGesturesAfterLongPress
+                                                                        if (isRowHeightResizeMode || isCopyPasteMode || resizingTileId != null) return@detectDragGesturesAfterLongPress
                                                                         val idx = localActive.indexOfFirst { it.id == tile.id }
                                                                         if (idx < 0) return@detectDragGesturesAfterLongPress
                                                                         draggedTileId = tile.id
@@ -8991,8 +9288,109 @@ fun EditModeTileStudio(
                                                                 }
                                                             }
 
-                                                            // Top-left Customize icon for every tile (hidden during Row Height resize mode)
-                                                            if (!isRowHeightResizeMode && draggedTileId == null && !isResizing) {
+                                                            // Batch Copy/Paste tile selection overlay (active when Copy Style mode is ON)
+                                                            if (isCopyPasteMode) {
+                                                                val isCopySourceTile = copiedStyleSnapshot?.sourceTileId == tile.id
+                                                                val isCopySelectedTarget = tile.id in selectedCopyTargetIds
+                                                                val overlayBorderColor = when {
+                                                                    isCopySourceTile -> legacyAccent
+                                                                    isCopySelectedTarget -> legacyAccent
+                                                                    else -> legacyAccent.copy(alpha = 0.24f)
+                                                                }
+                                                                val overlayFillColor = when {
+                                                                    isCopySourceTile -> legacyAccent.copy(alpha = 0.16f)
+                                                                    isCopySelectedTarget -> legacyAccent.copy(alpha = 0.22f)
+                                                                    else -> Color.Transparent
+                                                                }
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .matchParentSize()
+                                                                        .clip(RoundedCornerShape(20.dp))
+                                                                        .background(overlayFillColor)
+                                                                        .border(
+                                                                            width = if (isCopySourceTile || isCopySelectedTarget) 2.5.dp else 1.dp,
+                                                                            color = overlayBorderColor,
+                                                                            shape = RoundedCornerShape(20.dp)
+                                                                        )
+                                                                        .semantics {
+                                                                            contentDescription = when {
+                                                                                isPickingCopySource -> "Copy style from ${tile.label}"
+                                                                                isCopySourceTile -> "${tile.label} style source"
+                                                                                isCopySelectedTarget -> "Deselect ${tile.label}"
+                                                                                else -> "Select ${tile.label} to paste style"
+                                                                            }
+                                                                        }
+                                                                        .testTag("tile_copy_select_overlay_${tile.id}")
+                                                                        .clickable(
+                                                                            interactionSource = remember { MutableInteractionSource() },
+                                                                            indication = null
+                                                                        ) {
+                                                                            if (isPickingCopySource) {
+                                                                                copiedStyleSnapshot = captureTileStyleSnapshot(tile.id, tile.label)
+                                                                                isPickingCopySource = false
+                                                                                selectedCopyTargetIds = emptySet()
+                                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                            } else if (copiedStyleSnapshot != null && !isCopySourceTile) {
+                                                                                selectedCopyTargetIds = if (isCopySelectedTarget) {
+                                                                                    selectedCopyTargetIds - tile.id
+                                                                                } else {
+                                                                                    selectedCopyTargetIds + tile.id
+                                                                                }
+                                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                            }
+                                                                        }
+                                                                ) {
+                                                                    if (isCopySourceTile) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .align(Alignment.TopStart)
+                                                                                .padding(4.dp)
+                                                                                .clip(RoundedCornerShape(percent = 50))
+                                                                                .background(legacyAccent)
+                                                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                                                .testTag("tile_copy_source_badge_${tile.id}")
+                                                                        ) {
+                                                                            Text(
+                                                                                text = "SOURCE",
+                                                                                fontSize = 8.5.sp,
+                                                                                fontWeight = FontWeight.Bold,
+                                                                                color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                                                                            )
+                                                                        }
+                                                                    } else if (copiedStyleSnapshot != null) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .align(Alignment.TopEnd)
+                                                                                .padding(4.dp)
+                                                                                .size(22.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(
+                                                                                    if (isCopySelectedTarget) legacyAccent
+                                                                                    else com.example.ui.theme.ExpressiveTheme.colors.cardSurface.copy(alpha = 0.90f)
+                                                                                )
+                                                                                .border(
+                                                                                    width = 1.5.dp,
+                                                                                    color = if (isCopySelectedTarget) Color.White else legacyAccent.copy(alpha = 0.7f),
+                                                                                    shape = CircleShape
+                                                                                )
+                                                                                .testTag("tile_copy_target_badge_${tile.id}"),
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            if (isCopySelectedTarget) {
+                                                                                Icon(
+                                                                                    imageVector = Icons.Default.Check,
+                                                                                    contentDescription = "Selected",
+                                                                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+                                                                                    modifier = Modifier.size(13.dp)
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            // Top-left Customize icon for every tile (hidden during Row Height or Copy/Paste mode)
+                                                            if (!isRowHeightResizeMode && !isCopyPasteMode && draggedTileId == null && !isResizing) {
                                                                 val placedRichCompKind = resolveRichComplicationWidgetKind(tile.id, placed.colSpan, placed.rowSpan)
                                                                 val isPlacedAppWidget = isAppWidgetTileId(tile.id)
                                                                 val hasCustomShape = isSquareAspect && !isPlacedBrightness2x2 && !isPlacedVolume2x2 && !isPlacedMedia2x2 && placedRichCompKind == null && !isPlacedAppWidget && (!tileCustomShapes[tile.id].isNullOrEmpty() || !tileCustomInactiveShapes[tile.id].isNullOrEmpty())
@@ -9058,7 +9456,7 @@ fun EditModeTileStudio(
                                                                 }
                                                             }
 
-                                                                if (!isRowHeightResizeMode && draggedTileId == null && !isResizing) {
+                                                                if (!isRowHeightResizeMode && !isCopyPasteMode && draggedTileId == null && !isResizing) {
                                                                     Box(
                                                                         modifier = Modifier
                                                                             .align(Alignment.TopEnd)
@@ -9101,8 +9499,8 @@ fun EditModeTileStudio(
                                                                     }
                                                                 }
 
-                                                                // Single resize handle in the bottom-right corner (disabled during Row Height resize mode)
-                                                                if (!isRowHeightResizeMode && draggedTileId == null && (resizingTileId == null || isResizing)) {
+                                                                // Single resize handle in the bottom-right corner (disabled during Row Height or Copy/Paste mode)
+                                                                if (!isRowHeightResizeMode && !isCopyPasteMode && draggedTileId == null && (resizingTileId == null || isResizing)) {
                                                                     Box(
                                                                         modifier = Modifier
                                                                             .align(Alignment.BottomEnd)
@@ -9290,12 +9688,22 @@ fun EditModeTileStudio(
                                                     for (r in 0 until maxRows) {
                                                         key("row_resize_overlay_${pageIndex}_${r}") {
                                                             val rowKey = "${pageIndex}_${r}"
-                                                            val isThisRowDragging = resizingRowKey == rowKey
+                                                            val linkedRows = remember(pagePlacedTiles, r, maxRows) {
+                                                                resolveLinkedRowIndicesForResize(
+                                                                    pagePlacedTiles = pagePlacedTiles,
+                                                                    targetRow = r,
+                                                                    maxRows = maxRows
+                                                                )
+                                                            }
+                                                            val currentLinkedRowsState by rememberUpdatedState(linkedRows)
+                                                            val isThisRowDragging = resizingRowPageIndex == pageIndex && r in resizingRowIndices
                                                             val rowTopPx = rowTopOffsetsPx.getOrElse(r) { 0f }
                                                             val rowHeightDp = pageRowHeightsDp.getOrElse(r) { cellH }
                                                             val rowHeightPx = pageRowHeightsPx.getOrElse(r) { cellHPx }
                                                             val isRowCustomized = isThisRowDragging ||
-                                                                (advancedSeparateRowHeight && (advancedPageRowHeights[rowKey] ?: 0f) > 0.5f)
+                                                                (advancedSeparateRowHeight && linkedRows.any { lr ->
+                                                                    (advancedPageRowHeights["${pageIndex}_${lr}"] ?: 0f) > 0.5f
+                                                                })
                                                             val currentRowHeightDpState by rememberUpdatedState(rowHeightDp)
                                                             var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                                             var dragStartRootY by remember { mutableFloatStateOf(0f) }
@@ -9330,7 +9738,7 @@ fun EditModeTileStudio(
                                                                     }
                                                             )
 
-                                                            // Bottom-edge vertical drag handle bar for this row
+                                                            // Bottom-edge vertical drag handle bar for this row (automatically links multi-row tiles)
                                                             Box(
                                                                 modifier = Modifier
                                                                     .offset {
@@ -9346,16 +9754,22 @@ fun EditModeTileStudio(
                                                                         handleCoords = coords
                                                                     }
                                                                     .semantics {
-                                                                        contentDescription = "Drag to resize row ${r + 1} height"
+                                                                        contentDescription = if (linkedRows.size > 1) {
+                                                                            "Drag to resize linked rows ${linkedRows.first() + 1} to ${linkedRows.last() + 1} height"
+                                                                        } else {
+                                                                            "Drag to resize row ${r + 1} height"
+                                                                        }
                                                                     }
                                                                     .testTag("edit_row_height_handle_${pageIndex}_${r}")
                                                                     .pointerInput(rowKey) {
                                                                         detectVerticalDragGestures(
                                                                             onDragStart = { startOffset ->
+                                                                                val groupRows = currentLinkedRowsState
                                                                                 val rootStartY = handleCoords?.localToRoot(startOffset)?.y ?: startOffset.y
                                                                                 dragStartRootY = rootStartY
                                                                                 dragStartHeightDp = currentRowHeightDpState.value
-                                                                                resizingRowKey = rowKey
+                                                                                resizingRowPageIndex = pageIndex
+                                                                                resizingRowIndices = groupRows.toSet()
                                                                                 resizingRowLiveHeightDp = dragStartHeightDp
                                                                                 onDragStateChange(true)
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -9365,9 +9779,13 @@ fun EditModeTileStudio(
                                                                                 val currentRootY = handleCoords?.localToRoot(change.position)?.y
                                                                                 if (currentRootY != null) {
                                                                                     val totalDeltaDp = with(density) { (currentRootY - dragStartRootY).toDp().value }
-                                                                                    resizingRowLiveHeightDp = (dragStartHeightDp + totalDeltaDp).coerceIn(
-                                                                                        PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
-                                                                                        PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
+                                                                                    resizingRowLiveHeightDp = computeLinkedRowResizeHeightDp(
+                                                                                        dragStartHeightDp = dragStartHeightDp,
+                                                                                        totalDeltaDp = totalDeltaDp,
+                                                                                        draggedRowIndex = r,
+                                                                                        linkedRows = currentLinkedRowsState,
+                                                                                        minHeightDp = PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
+                                                                                        maxHeightDp = PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
                                                                                     )
                                                                                 }
                                                                             },
@@ -9377,13 +9795,20 @@ fun EditModeTileStudio(
                                                                                     PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
                                                                                 )
                                                                                 PanelPreferences.setAdvancedSeparateRowHeight(context, true)
-                                                                                PanelPreferences.setAdvancedRowHeightDp(context, pageIndex, r, snappedDp)
-                                                                                resizingRowKey = null
+                                                                                PanelPreferences.setAdvancedRowHeightsDp(
+                                                                                    context = context,
+                                                                                    pageIndex = pageIndex,
+                                                                                    rowIndices = currentLinkedRowsState,
+                                                                                    heightDp = snappedDp
+                                                                                )
+                                                                                resizingRowPageIndex = null
+                                                                                resizingRowIndices = emptySet()
                                                                                 onDragStateChange(false)
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                             },
                                                                             onDragCancel = {
-                                                                                resizingRowKey = null
+                                                                                resizingRowPageIndex = null
+                                                                                resizingRowIndices = emptySet()
                                                                                 onDragStateChange(false)
                                                                             }
                                                                         )
@@ -9424,7 +9849,12 @@ fun EditModeTileStudio(
                                                                         modifier = Modifier.size(13.dp)
                                                                     )
                                                                     Text(
-                                                                        text = "R${r + 1} • ${if (isRowCustomized) "${rowHeightDp.value.roundToInt()}dp" else "Auto"}",
+                                                                        text = formatRowHeightHandleLabel(
+                                                                            rowIndex = r,
+                                                                            linkedRows = linkedRows,
+                                                                            isCustomized = isRowCustomized,
+                                                                            heightDp = rowHeightDp.value.roundToInt()
+                                                                        ),
                                                                         fontSize = 10.5.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         color = pillFg,
@@ -9441,11 +9871,11 @@ fun EditModeTileStudio(
                                                                                     interactionSource = remember { MutableInteractionSource() },
                                                                                     indication = null
                                                                                 ) {
-                                                                                    PanelPreferences.setAdvancedRowHeightDp(
-                                                                                        context,
-                                                                                        pageIndex,
-                                                                                        r,
-                                                                                        PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP
+                                                                                    PanelPreferences.setAdvancedRowHeightsDp(
+                                                                                        context = context,
+                                                                                        pageIndex = pageIndex,
+                                                                                        rowIndices = currentLinkedRowsState,
+                                                                                        heightDp = PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP
                                                                                     )
                                                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                                 },
@@ -9453,7 +9883,11 @@ fun EditModeTileStudio(
                                                                         ) {
                                                                             Icon(
                                                                                 imageVector = Icons.Default.Close,
-                                                                                contentDescription = "Reset row ${r + 1} height to Auto",
+                                                                                contentDescription = if (linkedRows.size > 1) {
+                                                                                    "Reset linked rows ${linkedRows.first() + 1} to ${linkedRows.last() + 1} height to Auto"
+                                                                                } else {
+                                                                                    "Reset row ${r + 1} height to Auto"
+                                                                                },
                                                                                 tint = pillFg,
                                                                                 modifier = Modifier.size(10.dp)
                                                                             )
@@ -10883,6 +11317,60 @@ fun EditModeTileStudio(
                     pageRowHeights = advancedPageRowHeights
                 )
             )
+            val targetGapDp = advancedTileSpacingDp.coerceIn(
+                PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+            ).dp
+            val targetPageIdx = targetPlaced?.pageIndex ?: 0
+            val targetStartRow = targetPlaced?.row ?: 0
+            val targetPageRowHeightsDp = resolvePageRowHeightsDp(
+                pageIndex = targetPageIdx,
+                rowCount = advancedMaxRows,
+                defaultRowHeight = advancedCellHeightDp,
+                separateRowHeightEnabled = advancedSeparateRowHeight,
+                pageRowHeights = advancedPageRowHeights
+            )
+            val targetSingleRowCellH = targetPageRowHeightsDp.getOrElse(targetStartRow) { advancedCellHeightDp }
+            val targetPreviewTileW = (advancedCellWidthDp * cSpan) + (targetGapDp * (cSpan - 1))
+            val targetPreviewTileH = computeRowSpanHeightDp(
+                rowHeights = targetPageRowHeightsDp,
+                startRow = targetStartRow,
+                rowSpan = rSpan,
+                rowGap = targetGapDp
+            )
+            val targetNoOutsideLabel = isTileOutsideLabelHidden(
+                tileId = targetTile.id,
+                advancedModeEnabled = true,
+                globalDisableLabels = disableLabelsInExpanded,
+                globalLabelsInside = tileLabelsInside,
+                perTileInsideStyles = tileInsideStyles
+            )
+            val targetHasOutsideSubtitle = isTileOutsideSubtitleVisible(
+                tileId = targetTile.id,
+                advancedModeEnabled = true,
+                globalDisableLabels = disableLabelsInExpanded,
+                globalHideSubtitles = hideTileSubtitles,
+                globalSubtitlesInside = tileSubtitlesInside,
+                perTileInsideStyles = tileInsideStyles
+            ) && targetTile.subtitle.isNotBlank()
+            val targetNoOutsideText = targetNoOutsideLabel && !targetHasOutsideSubtitle
+            val targetBaseShapeSize = computeAdvancedBaseShapeSize(
+                columns = advancedColumns,
+                cellWidth = advancedCellWidthDp,
+                hideLabels = targetNoOutsideText
+            )
+            val targetAllowCustomShape = !targetHasCustomRowHeight && isTileShapeCustomAllowed(cSpan, rSpan)
+            val (targetPreviewShapeW, targetPreviewShapeH) = computeAdvancedShapeBoxSize(
+                tileWidth = targetPreviewTileW,
+                tileHeight = targetPreviewTileH,
+                singleCellWidth = advancedCellWidthDp,
+                singleCellHeight = targetSingleRowCellH,
+                baseShapeSize = targetBaseShapeSize,
+                isSquareAspect = targetAllowCustomShape,
+                noOutsideLabel = targetNoOutsideText,
+                hasCustomTileHeight = targetHasCustomRowHeight,
+                reserveSubtitleSpace = targetHasOutsideSubtitle
+            )
             UnifiedTileCustomizePopup(
                 tile = targetTile,
                 colSpan = cSpan,
@@ -10901,6 +11389,23 @@ fun EditModeTileStudio(
                 globalActiveCornerDp = globalTileActiveCornerDp,
                 globalInactiveCornerDp = globalTileInactiveCornerDp,
                 hasCustomRowHeight = targetHasCustomRowHeight,
+                previewSingleCellWidthDp = advancedCellWidthDp,
+                previewTileWidthDp = targetPreviewTileW,
+                previewTileHeightDp = targetPreviewTileH,
+                previewShapeWidthDp = targetPreviewShapeW,
+                previewShapeHeightDp = targetPreviewShapeH,
+                previewColumns = advancedColumns,
+                onCopyTileStyle = {
+                    copiedStyleSnapshot = captureTileStyleSnapshot(targetTile.id, targetTile.label)
+                    isPickingCopySource = false
+                    selectedCopyTargetIds = emptySet()
+                    showBatchPasteParametersDialog = false
+                    isRowHeightResizeMode = false
+                    resizingRowPageIndex = null
+                    resizingRowIndices = emptySet()
+                    customizeTileId = null
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
                 onSelectShape = { selectedId ->
                     PanelPreferences.setTileCustomShapeId(context, targetTile.id, selectedId)
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -10942,6 +11447,30 @@ fun EditModeTileStudio(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
                 onDismiss = { customizeTileId = null }
+            )
+        }
+
+        if (isAdvancedEditEnabled && showBatchPasteParametersDialog && copiedStyleSnapshot != null) {
+            val activeSnapshot = copiedStyleSnapshot!!
+            BatchStylePasteParametersDialog(
+                snapshot = activeSnapshot,
+                targetCount = selectedCopyTargetIds.size,
+                onApply = { chosenParameters ->
+                    applyCopiedTileStyleToTargets(
+                        context = context,
+                        snapshot = activeSnapshot,
+                        targetTileIds = selectedCopyTargetIds,
+                        selectedParameters = chosenParameters
+                    )
+                    showBatchPasteParametersDialog = false
+                    copiedStyleSnapshot = null
+                    isPickingCopySource = false
+                    selectedCopyTargetIds = emptySet()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                onDismiss = {
+                    showBatchPasteParametersDialog = false
+                }
             )
         }
 
@@ -12403,12 +12932,18 @@ fun UnifiedQsPanel(
                         val oreoAdvancedSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
                         val oreoAdvancedHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
                         val oreoLabelsInside = experimentalAdvancedEditMode && oreoLabelsInsidePref
+                        val oreoHideSubtitlesPref by PanelPreferences.hideTileSubtitles.collectAsState()
+                        val oreoSubtitlesInsidePref by PanelPreferences.tileSubtitlesInside.collectAsState()
+                        val oreoHideSubtitles = experimentalAdvancedEditMode && oreoHideSubtitlesPref
+                        val oreoSubtitlesInside = experimentalAdvancedEditMode && oreoSubtitlesInsidePref
                         val tileRowHeight = resolveEffectiveAdvancedRowHeightDp(
                             advancedModeEnabled = experimentalAdvancedEditMode,
                             customTileHeightDp = oreoAdvancedHeightDp,
                             disableLabels = oreoDisableLabels,
                             labelsInside = oreoLabelsInside,
-                            defaultWithLabelsDp = 96.dp
+                            defaultWithLabelsDp = 96.dp,
+                            hideSubtitles = oreoHideSubtitles,
+                            subtitlesInside = oreoSubtitlesInside
                         )
                         val effectiveOreoRowGap = if (experimentalAdvancedEditMode) {
                             oreoAdvancedSpacingDp.coerceIn(
@@ -12488,7 +13023,13 @@ fun UnifiedQsPanel(
                             onTileLongClick = onTileLongClick,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(animatedOreoPagerHeightDp)
+                                .then(
+                                    if (experimentalAdvancedEditMode) {
+                                        Modifier.height(animatedOreoPagerHeightDp)
+                                    } else {
+                                        Modifier.heightIn(max = maxOreoPagerHeightDp)
+                                    }
+                                )
                         )
 
                         if (!hideBrightnessSlider && brightnessAtBottom) {
@@ -13156,12 +13697,18 @@ fun UnifiedQsPanel(
                                     val advancedTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
                                     val advancedTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
                                     val tileLabelsInside = experimentalAdvancedEditMode && tileLabelsInsidePref
+                                    val hideTileSubtitlesPref by PanelPreferences.hideTileSubtitles.collectAsState()
+                                    val tileSubtitlesInsidePref by PanelPreferences.tileSubtitlesInside.collectAsState()
+                                    val hideTileSubtitles = experimentalAdvancedEditMode && hideTileSubtitlesPref
+                                    val tileSubtitlesInside = experimentalAdvancedEditMode && tileSubtitlesInsidePref
                                     val tileRowHeight = resolveEffectiveAdvancedRowHeightDp(
                                         advancedModeEnabled = experimentalAdvancedEditMode,
                                         customTileHeightDp = advancedTileHeightDp,
                                         disableLabels = disableLabelsInExpanded,
                                         labelsInside = tileLabelsInside,
-                                        defaultWithLabelsDp = 100.dp
+                                        defaultWithLabelsDp = 100.dp,
+                                        hideSubtitles = hideTileSubtitles,
+                                        subtitlesInside = tileSubtitlesInside
                                     )
                                     val effectiveRowGap = if (experimentalAdvancedEditMode) {
                                         advancedTileSpacingDp.coerceIn(
@@ -13250,7 +13797,13 @@ fun UnifiedQsPanel(
                                         onTileLongClick = onTileLongClick,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(animatedViewPagerHeightDp)
+                                            .then(
+                                                if (experimentalAdvancedEditMode) {
+                                                    Modifier.height(animatedViewPagerHeightDp)
+                                                } else {
+                                                    Modifier.heightIn(max = maxModernPagerHeightDp)
+                                                }
+                                            )
                                     )
                                 }
                             }
@@ -14003,7 +14556,7 @@ fun UnifiedQsPanel(
 }
 
 @Composable
-private fun QsTileHorizontalPager(
+internal fun QsTileHorizontalPager(
     pagerState: PagerState,
     tilePages: List<List<QsTileModel>>,
     placedTilePages: List<List<PlacedQsTile>>,
@@ -14112,7 +14665,7 @@ private fun QsTilePagerPageContent(
                 if (useAdvancedGrid) {
                     isContentOverflowing
                 } else {
-                    isContentOverflowing || (pageScrollState.maxValue in 1 until Int.MAX_VALUE)
+                    pageScrollState.maxValue in 1 until Int.MAX_VALUE
                 }
             }
         }
@@ -14123,17 +14676,23 @@ private fun QsTilePagerPageContent(
             }
         }
 
+        val pageSizeModifier = if (useAdvancedGrid) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+        }
+
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
+            modifier = pageSizeModifier
                 .then(if (isScrollable) Modifier.clipToBounds() else Modifier),
             contentAlignment = Alignment.TopStart
         ) {
             val viewportHeightDp = maxHeight
             val isPageSliderInteracting = LocalIsSliderInteracting.current
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
+                modifier = pageSizeModifier
                     .verticalScroll(state = pageScrollState, enabled = isScrollable && !isPageSliderInteracting)
                     .testTag("qs_tile_page_scroll_$pageIndex"),
                 contentAlignment = Alignment.TopStart
@@ -14749,13 +15308,7 @@ private fun TilePageGrid(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        when {
-                            disableLabelsInExpanded && isCompactColumns -> Modifier.height(72.dp)
-                            tileLabelsInside && isCompactColumns -> Modifier.height(80.dp)
-                            else -> Modifier
-                        }
-                    ),
+                    .wrapContentHeight(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = if (hideOutsideLabels && isCompactColumns) Alignment.CenterVertically else Alignment.Top
             ) {
@@ -16700,14 +17253,14 @@ fun CircularQsTile(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (tileHeightOverride != null || (isCompactColumns && hideLabels)) Arrangement.Center else Arrangement.Top,
+        verticalArrangement = if (tileHeightOverride != null || hideLabels) Arrangement.Center else Arrangement.Top,
         modifier = Modifier
             .width(tileWidth)
             .then(
-                when {
-                    tileHeightOverride != null -> Modifier.height(tileHeightOverride).wrapContentHeight(Alignment.CenterVertically)
-                    isCompactColumns && hideLabels -> Modifier.height(72.dp).wrapContentHeight(Alignment.CenterVertically)
-                    else -> Modifier.wrapContentHeight()
+                if (tileHeightOverride != null) {
+                    Modifier.height(tileHeightOverride).wrapContentHeight(Alignment.CenterVertically)
+                } else {
+                    Modifier.wrapContentHeight()
                 }
             )
             .then(
@@ -16764,6 +17317,7 @@ fun CircularQsTile(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                val noLabelSquareSide = minOf(tileWidth, circleSize)
                 com.example.ui.tile.ComplicationTileView(
                     model = effectiveModel,
                     showGridCardContainer = false,
@@ -16774,8 +17328,8 @@ fun CircularQsTile(
                     showInsideSubline = true,
                     customRingSize = effectiveRingSize,
                     customIconSize = if (isExpanded && hasCustomInsideIconSize) effectiveInsideIconSizeDp.dp else null,
-                    customBoxWidth = customShapeWidth ?: if (isExpanded && hideLabels) tileWidth else null,
-                    customBoxHeight = customShapeHeight ?: if (isExpanded && hideLabels) minOf(tileWidth, circleSize) else null,
+                    customBoxWidth = customShapeWidth ?: if (isExpanded && hideLabels) noLabelSquareSide else null,
+                    customBoxHeight = customShapeHeight ?: if (isExpanded && hideLabels) noLabelSquareSide else null,
                     forceRoundedRectShape = useRoundedShape,
                     roundedCornerDp = effectiveCornerDp.dp,
                     customShapeIdOverride = if (!useRoundedShape) perTileCustomShapeId else null,
@@ -16804,12 +17358,13 @@ fun CircularQsTile(
             val shapeBoxSizeModifier = if (customShapeWidth != null && customShapeHeight != null) {
                 Modifier.size(width = customShapeWidth, height = customShapeHeight)
             } else if (isExpanded && hideLabels) {
-                Modifier.size(width = tileWidth, height = minOf(tileWidth, circleSize))
+                Modifier.size(minOf(tileWidth, circleSize))
             } else {
                 Modifier.size(circleSize)
             }
             Box(
                 modifier = shapeBoxSizeModifier
+                    .testTag("tile_shape_${tile.id}")
                     .qsTilePressAnimation(
                         interactionSource = tileInteractionSource,
                         enabled = isInteractive && !isUnavailable

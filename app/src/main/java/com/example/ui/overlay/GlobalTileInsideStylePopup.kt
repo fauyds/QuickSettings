@@ -2,6 +2,7 @@ package com.example.ui.overlay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -307,40 +309,38 @@ fun GlobalTileInsideStylePopup(
         properties = PopupProperties(focusable = true)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.56f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = ExpressiveTheme.colors.cardSurface,
                 tonalElevation = 6.dp,
                 shadowElevation = 18.dp,
                 modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 24.dp)
                     .fillMaxWidth()
                     .widthIn(max = 396.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
+                    .pointerInput(Unit) { detectTapGestures {} }
                     .testTag("global_tile_inside_style_dialog")
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
                         .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Header
+                    // Header (pinned)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -377,33 +377,22 @@ fun GlobalTileInsideStylePopup(
                         }
                     }
 
-                    // Live Active + Inactive Preview Banner
+                    // Sticky Collapsible Live Active + Inactive Preview Banner (renders real CircularQsTile)
                     GlobalTileLivePreviewBanner(
-                        activeShape = previewActiveShape,
-                        inactiveShape = previewInactiveShape,
+                        columns = gridLayout.columns.coerceAtLeast(1),
+                        advancedTileSpacingDp = advancedTileSpacingDp,
+                        advancedTileHeightDp = advancedTileHeightDp,
+                        hasCustomRowHeight = hasCustomRowHeightConfigured,
                         globalTileStyle = globalTileStyle,
-                        tileOutlineEnabled = tileOutlineEnabled,
-                        tileOutlineThicknessDp = tileOutlineThicknessDp,
-                        showQsTileGradient = showQsTileGradient,
-                        enableTileTopRim = enableTileTopRim,
-                        iconPosition = iconPosition,
-                        iconBgEnabled = iconBgEnabled,
-                        iconBgShape = previewIconBgShape,
-                        iconBgStyle = iconBgStyle,
                         hideLabels = hideLabels,
                         labelsInside = labelsInside,
                         hideSubtitles = hideSubtitles,
                         subtitlesInside = subtitlesInside,
-                        labelPosition = labelPosition,
-                        iconSizeDp = iconSizeDp,
-                        labelSizeSp = labelSizeSp,
-                        iconOffsetPaddingDp = iconOffsetPaddingDp,
-                        labelOffsetPaddingDp = labelOffsetPaddingDp,
                         summaryTitle = summaryTitle,
                         summarySubtitle = summarySubtitle
                     )
 
-                    // Expressive 3-Tab Segmented Bar (Shape / Style / Inside)
+                    // Expressive 3-Tab Segmented Bar (Shape / Style / Inside) — pinned
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -464,7 +453,14 @@ fun GlobalTileInsideStylePopup(
                         }
                     }
 
-                    // Active Tab Body
+                    // Scrollable Active Tab Body (keeps sticky preview visible during scrolling)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     when (selectedTab) {
                         GlobalTileCustomizeTab.SHAPE -> {
                             GlobalTileShapeTabSection(
@@ -672,8 +668,9 @@ fun GlobalTileInsideStylePopup(
                             )
                         }
                     }
+                    }
 
-                    // Footer Actions
+                    // Footer Actions (pinned)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -6230,12 +6230,26 @@ object PanelPreferences {
 
     fun setAdvancedRowHeightDp(context: Context, pageIndex: Int, rowIndex: Int, heightDp: Float) {
         if (pageIndex < 0 || rowIndex < 0) return
-        val key = advancedRowHeightKey(pageIndex, rowIndex)
+        setAdvancedRowHeightsDp(context, pageIndex, listOf(rowIndex), heightDp)
+    }
+
+    fun setAdvancedRowHeightsDp(
+        context: Context,
+        pageIndex: Int,
+        rowIndices: Collection<Int>,
+        heightDp: Float
+    ) {
+        if (pageIndex < 0 || rowIndices.isEmpty()) return
+        val validRows = rowIndices.filter { it >= 0 }.distinct()
+        if (validRows.isEmpty()) return
         val updated = _advancedPageRowHeights.value.toMutableMap().apply {
-            if (heightDp <= 0.5f) {
-                remove(key)
-            } else {
-                this[key] = heightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+            for (rowIndex in validRows) {
+                val key = advancedRowHeightKey(pageIndex, rowIndex)
+                if (heightDp <= 0.5f) {
+                    remove(key)
+                } else {
+                    this[key] = heightDp.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+                }
             }
         }
         _advancedPageRowHeights.value = updated
