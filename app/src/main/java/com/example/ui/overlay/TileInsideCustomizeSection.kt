@@ -1,6 +1,10 @@
 package com.example.ui.overlay
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,19 +21,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -42,11 +44,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -614,6 +625,1052 @@ internal fun TileInsideIconAndLabelLayout(
 }
 
 /**
+ * Material 3 Expressive 3×3 visual position selector grid using crisp tile-anchor icons
+ * instead of text labels.
+ *
+ * - Selected cell smoothly morphs into a full pill (`24.dp` radius) in `selectorSelected`.
+ * - Unselected cells sit on `nestedElementSurface` with `16.dp` outer grid corners and `4.dp` inner corners.
+ * - Each cell carries accessibility semantics (`contentDescription`, `selected`, `Role.RadioButton`).
+ */
+@Composable
+private fun <T> ExpressivePositionIconGrid(
+    positions: List<T>,
+    selectedPosition: T,
+    coordsOf: (T) -> Pair<Int, Int>,
+    labelOf: (T) -> String,
+    testTagOf: (T) -> String,
+    isLabelGlyph: Boolean,
+    onSelect: (T) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val rows = positions.chunked(3)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        rows.forEachIndexed { rowIndex, rowPositions ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                rowPositions.forEachIndexed { colIndex, pos ->
+                    val isSelected = selectedPosition == pos
+                    val (anchorRow, anchorCol) = coordsOf(pos)
+                    val label = labelOf(pos)
+
+                    val isTop = rowIndex == 0
+                    val isBottom = rowIndex == rows.lastIndex
+                    val isStart = colIndex == 0
+                    val isEnd = colIndex == rowPositions.lastIndex
+
+                    val topStartDp by animateDpAsState(
+                        targetValue = when {
+                            isSelected -> 24.dp
+                            isTop && isStart -> 16.dp
+                            else -> 4.dp
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+                        label = "pos_ts"
+                    )
+                    val topEndDp by animateDpAsState(
+                        targetValue = when {
+                            isSelected -> 24.dp
+                            isTop && isEnd -> 16.dp
+                            else -> 4.dp
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+                        label = "pos_te"
+                    )
+                    val bottomStartDp by animateDpAsState(
+                        targetValue = when {
+                            isSelected -> 24.dp
+                            isBottom && isStart -> 16.dp
+                            else -> 4.dp
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+                        label = "pos_bs"
+                    )
+                    val bottomEndDp by animateDpAsState(
+                        targetValue = when {
+                            isSelected -> 24.dp
+                            isBottom && isEnd -> 16.dp
+                            else -> 4.dp
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+                        label = "pos_be"
+                    )
+
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            ExpressiveTheme.colors.selectorSelected
+                        } else {
+                            ExpressiveTheme.colors.nestedElementSurface
+                        },
+                        animationSpec = spring(stiffness = 460f),
+                        label = "pos_bg"
+                    )
+                    val glyphColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            scheme.onPrimary
+                        } else {
+                            scheme.onSurface
+                        },
+                        animationSpec = spring(stiffness = 460f),
+                        label = "pos_fg"
+                    )
+
+                    Surface(
+                        onClick = { onSelect(pos) },
+                        shape = RoundedCornerShape(
+                            topStart = topStartDp,
+                            topEnd = topEndDp,
+                            bottomStart = bottomStartDp,
+                            bottomEnd = bottomEndDp
+                        ),
+                        color = containerColor,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                contentDescription = label
+                                selected = isSelected
+                                role = Role.RadioButton
+                            }
+                            .testTag(testTagOf(pos))
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PositionAnchorGlyph(
+                                anchorRow = anchorRow,
+                                anchorCol = anchorCol,
+                                isLabelGlyph = isLabelGlyph,
+                                isSelected = isSelected,
+                                color = glyphColor
+                            )
+                        }
+                    }
+                }
+                repeat(3 - rowPositions.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Draws a crisp 24dp tile-alignment glyph showing either an icon dot (`isLabelGlyph = false`)
+ * or a horizontal label pill (`isLabelGlyph = true`) anchored at the specified 3×3 `(anchorRow, anchorCol)`.
+ */
+@Composable
+private fun PositionAnchorGlyph(
+    anchorRow: Int,
+    anchorCol: Int,
+    isLabelGlyph: Boolean,
+    isSelected: Boolean,
+    color: Color
+) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val strokePx = 1.6.dp.toPx()
+        val inset = strokePx / 2f + 1.dp.toPx()
+        val frameW = size.width - inset * 2f
+        val frameH = size.height - inset * 2f
+        val frameCorner = 5.5.dp.toPx()
+
+        // Outer mini tile container outline
+        drawRoundRect(
+            color = color.copy(alpha = if (isSelected) 0.62f else 0.40f),
+            topLeft = Offset(inset, inset),
+            size = Size(frameW, frameH),
+            cornerRadius = CornerRadius(frameCorner, frameCorner),
+            style = Stroke(width = strokePx)
+        )
+
+        val innerPad = inset + 2.8.dp.toPx()
+        if (isLabelGlyph) {
+            val barW = 8.5.dp.toPx()
+            val barH = 3.2.dp.toPx()
+            val barLeft = when (anchorCol) {
+                0 -> innerPad
+                2 -> size.width - innerPad - barW
+                else -> (size.width - barW) / 2f
+            }
+            val barTop = when (anchorRow) {
+                0 -> innerPad
+                2 -> size.height - innerPad - barH
+                else -> (size.height - barH) / 2f
+            }
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(barLeft, barTop),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f)
+            )
+        } else {
+            val dotRadius = 3.1.dp.toPx()
+            val cx = when (anchorCol) {
+                0 -> innerPad + dotRadius
+                2 -> size.width - innerPad - dotRadius
+                else -> size.width / 2f
+            }
+            val cy = when (anchorRow) {
+                0 -> innerPad + dotRadius
+                2 -> size.height - innerPad - dotRadius
+                else -> size.height / 2f
+            }
+            drawCircle(
+                color = color,
+                radius = dotRadius,
+                center = Offset(cx, cy)
+            )
+        }
+    }
+}
+
+/**
+ * Builds the 4 Expressive category items for the `Inside` customization tab
+ * (used by both [UnifiedTileCustomizePopup] and [GlobalTileInsideStylePopup]).
+ */
+internal fun buildTileInsideCategoryItems(
+    tileId: String,
+    currentInsideStyle: TileInsideStyle?,
+    globalIconPosition: TileInsideIconPosition,
+    globalIconBgEnabled: Boolean,
+    globalIconBgUseRounded: Boolean,
+    globalIconBgCornerDp: Float,
+    globalIconBgShapeId: String,
+    globalIconBgStyle: TileIconBgStyle = TileIconBgStyle.SOFT_TINTED,
+    globalHideLabels: Boolean,
+    globalLabelsInside: Boolean,
+    globalHideSubtitles: Boolean = false,
+    globalSubtitlesInside: Boolean = false,
+    globalLabelPosition: TileInsideLabelPosition,
+    globalIconSizeDp: Float = TileInsideStyle.DEFAULT_ICON_SIZE_DP,
+    globalLabelSizeSp: Float = TileInsideStyle.DEFAULT_LABEL_SIZE_SP,
+    globalIconOffsetPaddingDp: Float = TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
+    globalLabelOffsetPaddingDp: Float = TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
+    allShapes: List<QsShapeItem>,
+    tagPrefix: String = "inside_cat",
+    onInsideStyleChange: (TileInsideStyle?) -> Unit
+): List<ExpressiveCategoryItem> {
+    val base = currentInsideStyle ?: TileInsideStyle()
+
+    val effectiveIconPos = base.iconPosition ?: globalIconPosition
+    val effectiveIconBgEnabled = base.iconBgEnabled ?: globalIconBgEnabled
+    val effectiveIconBgUseRounded = base.iconBgUseRounded ?: globalIconBgUseRounded
+    val effectiveIconBgCornerDp = (base.iconBgCornerDp ?: globalIconBgCornerDp).coerceIn(0f, 28f)
+    val effectiveIconBgShapeId = base.iconBgShapeId?.takeIf { it.isNotBlank() } ?: globalIconBgShapeId
+    val effectiveIconBgStyle = base.iconBgStyle ?: globalIconBgStyle
+    val effectiveHideLabels = base.hideLabel ?: globalHideLabels
+    val effectiveLabelsInside = base.labelsInside ?: globalLabelsInside
+    val effectiveHideSubtitles = base.hideSubtitle ?: globalHideSubtitles
+    val effectiveSubtitlesInside = base.subtitlesInside ?: globalSubtitlesInside
+    val effectiveLabelPos = base.labelPosition ?: globalLabelPosition
+    val effectiveIconSizeDp = (base.iconSizeDp ?: globalIconSizeDp)
+        .coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP)
+    val effectiveLabelSizeSp = (base.labelSizeSp ?: globalLabelSizeSp)
+        .coerceIn(TileInsideStyle.MIN_LABEL_SIZE_SP, TileInsideStyle.MAX_LABEL_SIZE_SP)
+    val effectiveIconOffsetPaddingDp = (base.iconOffsetPaddingDp ?: globalIconOffsetPaddingDp)
+        .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
+    val effectiveLabelOffsetPaddingDp = (base.labelOffsetPaddingDp ?: globalLabelOffsetPaddingDp)
+        .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
+
+    fun emitUpdated(next: TileInsideStyle) {
+        onInsideStyleChange(next.takeIf { !it.isDefault })
+    }
+
+    val isGlobal = tileId == "global"
+    val posCustomized = if (isGlobal) effectiveIconPos != TileInsideIconPosition.CENTER else base.iconPosition != null
+    val bgCustomized = if (isGlobal) {
+        effectiveIconBgEnabled || !effectiveIconBgUseRounded ||
+            kotlin.math.abs(effectiveIconBgCornerDp - 12f) > 0.05f ||
+            effectiveIconBgShapeId != "circle" ||
+            effectiveIconBgStyle != TileIconBgStyle.SOFT_TINTED
+    } else {
+        base.iconBgEnabled != null || base.iconBgUseRounded != null ||
+            base.iconBgCornerDp != null || base.iconBgShapeId != null || base.iconBgStyle != null
+    }
+    val labelsCustomized = if (isGlobal) {
+        effectiveHideLabels || effectiveLabelsInside || effectiveHideSubtitles ||
+            effectiveSubtitlesInside || effectiveLabelPos != TileInsideLabelPosition.BOTTOM_CENTER
+    } else {
+        base.hideLabel != null || base.labelsInside != null ||
+            base.hideSubtitle != null || base.subtitlesInside != null || base.labelPosition != null
+    }
+    val sizingCustomized = if (isGlobal) {
+        kotlin.math.abs(effectiveIconSizeDp - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f ||
+            kotlin.math.abs(effectiveLabelSizeSp - TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f ||
+            kotlin.math.abs(effectiveIconOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
+            kotlin.math.abs(effectiveLabelOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
+    } else {
+        base.iconSizeDp != null || base.labelSizeSp != null ||
+            base.iconOffsetPaddingDp != null || base.labelOffsetPaddingDp != null
+    }
+
+    return listOf(
+        ExpressiveCategoryItem(
+            id = "inside_icon_pos",
+            label = "Icon Pos",
+            icon = Icons.Default.Place,
+            summary = effectiveIconPos.label,
+            hasOverride = posCustomized,
+            testTag = "${tagPrefix}_icon_pos"
+        ) {
+            ExpressivePositionIconGrid(
+                positions = TileInsideIconPosition.entries,
+                selectedPosition = effectiveIconPos,
+                coordsOf = ::iconGridCoords,
+                labelOf = { it.label },
+                testTagOf = { "per_tile_icon_pos_${it.id}" },
+                isLabelGlyph = false,
+                onSelect = { pos ->
+                    emitUpdated(
+                        base.copy(
+                            iconPosition = if (pos == globalIconPosition) null else pos
+                        )
+                    )
+                }
+            )
+        },
+        ExpressiveCategoryItem(
+            id = "inside_icon_bg",
+            label = "Backdrop",
+            icon = Icons.Default.Layers,
+            summary = if (effectiveIconBgEnabled) effectiveIconBgStyle.label else "Off",
+            hasOverride = bgCustomized,
+            testTag = "${tagPrefix}_icon_bg"
+        ) {
+            val scheme = MaterialTheme.colorScheme
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Icon Background",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "Add a rounded or custom XML shape behind the icon",
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = effectiveIconBgEnabled,
+                    onCheckedChange = { checked ->
+                        emitUpdated(
+                            base.copy(
+                                iconBgEnabled = if (checked == globalIconBgEnabled) null else checked
+                            )
+                        )
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = scheme.onPrimary,
+                        checkedTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier.testTag("per_tile_icon_bg_toggle")
+                )
+            }
+
+            if (effectiveIconBgEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Icon Background Style",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant
+                    )
+                    TileIconBgStyle.entries.chunked(3).forEach { rowStyles ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowStyles.forEach { bgStyle ->
+                                val selected = effectiveIconBgStyle == bgStyle
+                                val chipShape = RoundedCornerShape(12.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                        .clip(chipShape)
+                                        .background(
+                                            if (selected) scheme.primary.copy(alpha = 0.16f)
+                                            else ExpressiveTheme.colors.nestedElementSurface
+                                        )
+                                        .border(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) scheme.primary else Color.Transparent,
+                                            shape = chipShape
+                                        )
+                                        .clickable {
+                                            emitUpdated(
+                                                base.copy(
+                                                    iconBgStyle = if (bgStyle == globalIconBgStyle) null else bgStyle
+                                                )
+                                            )
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                                        .testTag("per_tile_icon_bg_style_${bgStyle.id}"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.tileIconBackdropModifier(
+                                            enabled = true,
+                                            size = 20.dp,
+                                            shape = RoundedCornerShape(6.dp),
+                                            style = bgStyle,
+                                            fgColor = scheme.primary,
+                                            gradientStart = scheme.primary,
+                                            gradientEnd = scheme.tertiary
+                                        )
+                                    )
+                                    Text(
+                                        text = bgStyle.label,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) scheme.primary else scheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                            repeat(3 - rowStyles.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Rounded Icon Backdrop",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = scheme.onSurface
+                        )
+                        Text(
+                            text = if (effectiveIconBgUseRounded) {
+                                "Using adjustable corner radius"
+                            } else {
+                                "Using custom XML shape below"
+                            },
+                            fontSize = 10.5.sp,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = effectiveIconBgUseRounded,
+                        onCheckedChange = { checked ->
+                            emitUpdated(
+                                base.copy(
+                                    iconBgUseRounded = if (checked == globalIconBgUseRounded) null else checked
+                                )
+                            )
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = scheme.onPrimary,
+                            checkedTrackColor = scheme.primary
+                        ),
+                        modifier = Modifier.testTag("per_tile_icon_bg_rounded_toggle")
+                    )
+                }
+
+                if (effectiveIconBgUseRounded) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Icon Background Corner Radius",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = scheme.onSurface
+                            )
+                            Text(
+                                text = "${effectiveIconBgCornerDp.roundToInt()} dp",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.primary
+                            )
+                        }
+                        Slider(
+                            value = effectiveIconBgCornerDp,
+                            onValueChange = { raw ->
+                                val snapped = raw.roundToInt().toFloat().coerceIn(0f, 28f)
+                                emitUpdated(
+                                    base.copy(
+                                        iconBgCornerDp = if (kotlin.math.abs(snapped - globalIconBgCornerDp) < 0.05f) null else snapped
+                                    )
+                                )
+                            },
+                            valueRange = 0f..28f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = scheme.primary,
+                                activeTrackColor = scheme.primary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("per_tile_icon_bg_corner_slider")
+                        )
+                    }
+                } else {
+                    val builtInShapes = remember(allShapes) { allShapes.filter { !it.isCustom } }
+                    val customXmlShapes = remember(allShapes) { allShapes.filter { it.isCustom } }
+                    var shapeTab by remember { mutableIntStateOf(0) }
+                    val displayedShapes = if (shapeTab == 0) builtInShapes else customXmlShapes
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Icon Background XML Shape",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                "Built-In (${builtInShapes.size})",
+                                "Custom XML (${customXmlShapes.size})"
+                            ).forEachIndexed { idx, tabLabel ->
+                                val isSel = shapeTab == idx
+                                val segShape = when {
+                                    isSel -> RoundedCornerShape(percent = 50)
+                                    idx == 0 -> RoundedCornerShape(
+                                        topStart = CornerSize(50),
+                                        bottomStart = CornerSize(50),
+                                        topEnd = CornerSize(4.dp),
+                                        bottomEnd = CornerSize(4.dp)
+                                    )
+                                    else -> RoundedCornerShape(
+                                        topStart = CornerSize(4.dp),
+                                        bottomStart = CornerSize(4.dp),
+                                        topEnd = CornerSize(50),
+                                        bottomEnd = CornerSize(50)
+                                    )
+                                }
+                                Surface(
+                                    onClick = { shapeTab = idx },
+                                    shape = segShape,
+                                    color = if (isSel) {
+                                        ExpressiveTheme.colors.selectorSelected
+                                    } else {
+                                        ExpressiveTheme.colors.nestedElementSurface
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 40.dp)
+                                        .testTag("per_tile_icon_bg_shape_tab_$idx")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = tabLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSel) scheme.onPrimary else scheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (displayedShapes.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(ExpressiveTheme.colors.nestedElementSurface)
+                                    .padding(vertical = 14.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No custom XML shapes imported yet.",
+                                    fontSize = 11.5.sp,
+                                    color = scheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            val rows = remember(displayedShapes) { displayedShapes.chunked(4) }
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 156.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(rows) { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        rowItems.forEach { shapeItem ->
+                                            val isSelected = effectiveIconBgShapeId == shapeItem.id
+                                            val previewShape = remember(shapeItem.id) {
+                                                QsShapeManager.getComposeShape(shapeItem.id)
+                                            }
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        if (isSelected) scheme.primary.copy(alpha = 0.16f)
+                                                        else ExpressiveTheme.colors.nestedElementSurface
+                                                    )
+                                                    .border(
+                                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                                        color = if (isSelected) scheme.primary else Color.Transparent,
+                                                        shape = RoundedCornerShape(12.dp)
+                                                    )
+                                                    .clickable {
+                                                        emitUpdated(
+                                                            base.copy(
+                                                                iconBgShapeId = if (shapeItem.id == globalIconBgShapeId) null else shapeItem.id
+                                                            )
+                                                        )
+                                                    }
+                                                    .padding(vertical = 6.dp, horizontal = 3.dp)
+                                                    .testTag("per_tile_icon_bg_shape_${shapeItem.id}"),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(previewShape)
+                                                        .background(
+                                                            if (isSelected) scheme.primary
+                                                            else scheme.onSurfaceVariant.copy(alpha = 0.25f)
+                                                        )
+                                                )
+                                                Text(
+                                                    text = shapeItem.label,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) scheme.primary else scheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                        repeat(4 - rowItems.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        ExpressiveCategoryItem(
+            id = "inside_labels",
+            label = "Labels",
+            icon = Icons.Default.TextFields,
+            summary = when {
+                effectiveHideLabels -> "Hidden"
+                effectiveLabelsInside -> "Inside"
+                else -> "Below"
+            },
+            hasOverride = labelsCustomized,
+            testTag = "${tagPrefix}_labels"
+        ) {
+            val scheme = MaterialTheme.colorScheme
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Hide Labels",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "Hide title and subtitle for this tile",
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = effectiveHideLabels,
+                    onCheckedChange = { checked ->
+                        emitUpdated(
+                            base.copy(
+                                hideLabel = if (checked == globalHideLabels) null else checked
+                            )
+                        )
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = scheme.onPrimary,
+                        checkedTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier.testTag("per_tile_hide_labels_toggle")
+                )
+            }
+
+            if (!effectiveHideLabels) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Labels Inside Tile",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface
+                        )
+                        Text(
+                            text = "Place the label inside this tile's surface",
+                            fontSize = 11.sp,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = effectiveLabelsInside,
+                        onCheckedChange = { checked ->
+                            emitUpdated(
+                                base.copy(
+                                    labelsInside = if (checked == globalLabelsInside) null else checked
+                                )
+                            )
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = scheme.onPrimary,
+                            checkedTrackColor = scheme.primary
+                        ),
+                        modifier = Modifier.testTag("per_tile_labels_inside_toggle")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Hide Subtitle",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface
+                        )
+                        Text(
+                            text = if (tileId == "global") {
+                                "Hide the secondary status text on tiles"
+                            } else {
+                                "Hide the secondary status text for this tile"
+                            },
+                            fontSize = 11.sp,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = effectiveHideSubtitles,
+                        onCheckedChange = { checked ->
+                            emitUpdated(
+                                base.copy(
+                                    hideSubtitle = if (checked == globalHideSubtitles) null else checked
+                                )
+                            )
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = scheme.onPrimary,
+                            checkedTrackColor = scheme.primary
+                        ),
+                        modifier = Modifier.testTag("per_tile_hide_subtitle_toggle")
+                    )
+                }
+
+                if (!effectiveHideSubtitles) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = "Subtitle Inside Tile",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface
+                            )
+                            Text(
+                                text = if (tileId == "global") {
+                                    "Move tile subtitles inside the tile surface"
+                                } else {
+                                    "Move the subtitle inside this tile's surface"
+                                },
+                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = effectiveSubtitlesInside,
+                            onCheckedChange = { checked ->
+                                emitUpdated(
+                                    base.copy(
+                                        subtitlesInside = if (checked == globalSubtitlesInside) null else checked
+                                    )
+                                )
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = scheme.onPrimary,
+                                checkedTrackColor = scheme.primary
+                            ),
+                            modifier = Modifier.testTag("per_tile_subtitles_inside_toggle")
+                        )
+                    }
+                }
+
+                if (effectiveLabelsInside || (!effectiveHideSubtitles && effectiveSubtitlesInside)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Label Position Inside Tile",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = effectiveLabelPos.label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.primary
+                            )
+                        }
+                        ExpressivePositionIconGrid(
+                            positions = TileInsideLabelPosition.entries,
+                            selectedPosition = effectiveLabelPos,
+                            coordsOf = ::labelGridCoords,
+                            labelOf = { it.label },
+                            testTagOf = { "per_tile_label_pos_${it.id}" },
+                            isLabelGlyph = true,
+                            onSelect = { pos ->
+                                emitUpdated(
+                                    base.copy(
+                                        labelPosition = if (pos == globalLabelPosition) null else pos
+                                    )
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        ExpressiveCategoryItem(
+            id = "inside_sizing",
+            label = "Sizing",
+            icon = Icons.Default.FormatSize,
+            summary = "${effectiveIconSizeDp.roundToInt()} dp",
+            hasOverride = sizingCustomized,
+            testTag = "${tagPrefix}_sizing"
+        ) {
+            val scheme = MaterialTheme.colorScheme
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Inside Icon Size",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "${effectiveIconSizeDp.roundToInt()} dp",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary
+                    )
+                }
+                Slider(
+                    value = effectiveIconSizeDp,
+                    onValueChange = { raw ->
+                        val snapped = raw.roundToInt().toFloat()
+                            .coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP)
+                        emitUpdated(
+                            base.copy(
+                                iconSizeDp = if (kotlin.math.abs(snapped - globalIconSizeDp) < 0.05f) null else snapped
+                            )
+                        )
+                    },
+                    valueRange = TileInsideStyle.MIN_ICON_SIZE_DP..TileInsideStyle.MAX_ICON_SIZE_DP,
+                    colors = SliderDefaults.colors(
+                        thumbColor = scheme.primary,
+                        activeTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("per_tile_inside_icon_size_slider")
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Inside Label Size",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onSurface
+                    )
+                    val formattedSp = if (kotlin.math.abs(effectiveLabelSizeSp - effectiveLabelSizeSp.roundToInt()) < 0.05f) {
+                        "${effectiveLabelSizeSp.roundToInt()} sp"
+                    } else {
+                        String.format(java.util.Locale.US, "%.1f sp", effectiveLabelSizeSp)
+                    }
+                    Text(
+                        text = formattedSp,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary
+                    )
+                }
+                Slider(
+                    value = effectiveLabelSizeSp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f)
+                            .coerceIn(TileInsideStyle.MIN_LABEL_SIZE_SP, TileInsideStyle.MAX_LABEL_SIZE_SP)
+                        emitUpdated(
+                            base.copy(
+                                labelSizeSp = if (kotlin.math.abs(snapped - globalLabelSizeSp) < 0.05f) null else snapped
+                            )
+                        )
+                    },
+                    valueRange = TileInsideStyle.MIN_LABEL_SIZE_SP..TileInsideStyle.MAX_LABEL_SIZE_SP,
+                    colors = SliderDefaults.colors(
+                        thumbColor = scheme.primary,
+                        activeTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("per_tile_inside_label_size_slider")
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Icon Offset Padding",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "${effectiveIconOffsetPaddingDp.roundToInt()} dp",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary
+                    )
+                }
+                Slider(
+                    value = effectiveIconOffsetPaddingDp,
+                    onValueChange = { raw ->
+                        val snapped = raw.roundToInt().toFloat()
+                            .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
+                        emitUpdated(
+                            base.copy(
+                                iconOffsetPaddingDp = if (kotlin.math.abs(snapped - globalIconOffsetPaddingDp) < 0.05f) null else snapped
+                            )
+                        )
+                    },
+                    valueRange = TileInsideStyle.MIN_OFFSET_PADDING_DP..TileInsideStyle.MAX_OFFSET_PADDING_DP,
+                    colors = SliderDefaults.colors(
+                        thumbColor = scheme.primary,
+                        activeTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("per_tile_inside_icon_offset_padding_slider")
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Label Offset Padding",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "${effectiveLabelOffsetPaddingDp.roundToInt()} dp",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary
+                    )
+                }
+                Slider(
+                    value = effectiveLabelOffsetPaddingDp,
+                    onValueChange = { raw ->
+                        val snapped = raw.roundToInt().toFloat()
+                            .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
+                        emitUpdated(
+                            base.copy(
+                                labelOffsetPaddingDp = if (kotlin.math.abs(snapped - globalLabelOffsetPaddingDp) < 0.05f) null else snapped
+                            )
+                        )
+                    },
+                    valueRange = TileInsideStyle.MIN_OFFSET_PADDING_DP..TileInsideStyle.MAX_OFFSET_PADDING_DP,
+                    colors = SliderDefaults.colors(
+                        thumbColor = scheme.primary,
+                        activeTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("per_tile_inside_label_offset_padding_slider")
+                )
+            }
+        }
+    )
+}
+
+/**
  * Per-tile Inside Styling editor section displayed inside [UnifiedTileCustomizePopup]
  * for every tile in Advanced Edit Mode.
  *
@@ -682,7 +1739,7 @@ internal fun PerTileInsideStyleSection(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("per_tile_inside_section_$tileId"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // 1. Icon Position Section
         val isPosExp = isSecExp("inside_icon_pos")
@@ -690,92 +1747,34 @@ internal fun PerTileInsideStyleSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(ExpressiveTheme.colors.nestedElementSurface)
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { toggleSec("inside_icon_pos") }
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Place,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "ICON POSITION",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp,
-                        color = scheme.primary
-                    )
-                }
-                Icon(
-                    imageVector = if (isPosExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isPosExp) "Collapse" else "Expand",
-                    tint = scheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.Place,
+                title = "Icon Position",
+                summaryValue = effectiveIconPos.label,
+                isExpanded = isPosExp,
+                onClick = { toggleSec("inside_icon_pos") }
+            )
 
             AnimatedVisibility(visible = isPosExp) {
-                val iconPositions = TileInsideIconPosition.entries
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    iconPositions.chunked(3).forEach { rowPositions ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            rowPositions.forEach { pos ->
-                                val selected = effectiveIconPos == pos
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (selected) scheme.primary
-                                            else scheme.surfaceContainerHighest.copy(alpha = 0.6f)
-                                        )
-                                        .clickable {
-                                            emitUpdated(
-                                                base.copy(
-                                                    iconPosition = if (pos == globalIconPosition) null else pos
-                                                )
-                                            )
-                                        }
-                                        .padding(horizontal = 6.dp, vertical = 8.dp)
-                                        .testTag("per_tile_icon_pos_${pos.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = pos.label,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) scheme.onPrimary else scheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            repeat(3 - rowPositions.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
+                ExpressivePositionIconGrid(
+                    positions = TileInsideIconPosition.entries,
+                    selectedPosition = effectiveIconPos,
+                    coordsOf = ::iconGridCoords,
+                    labelOf = { it.label },
+                    testTagOf = { "per_tile_icon_pos_${it.id}" },
+                    isLabelGlyph = false,
+                    onSelect = { pos ->
+                        emitUpdated(
+                            base.copy(
+                                iconPosition = if (pos == globalIconPosition) null else pos
+                            )
+                        )
                     }
-                }
+                )
             }
         }
 
@@ -785,45 +1784,17 @@ internal fun PerTileInsideStyleSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(ExpressiveTheme.colors.nestedElementSurface)
-                .padding(12.dp),
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { toggleSec("inside_icon_bg") }
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Layers,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "ICON BACKGROUND",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp,
-                        color = scheme.primary
-                    )
-                }
-                Icon(
-                    imageVector = if (isBgExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isBgExp) "Collapse" else "Expand",
-                    tint = scheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.Layers,
+                title = "Icon Background",
+                summaryValue = if (effectiveIconBgEnabled) effectiveIconBgStyle.label else "Off",
+                isExpanded = isBgExp,
+                onClick = { toggleSec("inside_icon_bg") }
+            )
 
             AnimatedVisibility(visible = isBgExp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -865,10 +1836,9 @@ internal fun PerTileInsideStyleSection(
                     if (effectiveIconBgEnabled) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "ICON BACKGROUND STYLE",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
+                                text = "Icon Background Style",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = scheme.onSurfaceVariant
                             )
                             TileIconBgStyle.entries.chunked(3).forEach { rowStyles ->
@@ -878,7 +1848,7 @@ internal fun PerTileInsideStyleSection(
                                 ) {
                                     rowStyles.forEach { bgStyle ->
                                         val selected = effectiveIconBgStyle == bgStyle
-                                        val chipShape = RoundedCornerShape(10.dp)
+                                        val chipShape = RoundedCornerShape(12.dp)
                                         Column(
                                             modifier = Modifier
                                                 .weight(1f)
@@ -886,7 +1856,7 @@ internal fun PerTileInsideStyleSection(
                                                 .clip(chipShape)
                                                 .background(
                                                     if (selected) scheme.primary.copy(alpha = 0.16f)
-                                                    else scheme.surfaceContainerHighest.copy(alpha = 0.55f)
+                                                    else ExpressiveTheme.colors.nestedElementSurface
                                                 )
                                                 .border(
                                                     width = if (selected) 1.5.dp else 1.dp,
@@ -1024,18 +1994,13 @@ internal fun PerTileInsideStyleSection(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "ICON BACKGROUND XML SHAPE",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
+                                    text = "Icon Background XML Shape",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = scheme.onSurfaceVariant
                                 )
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
-                                        .padding(3.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     listOf(
@@ -1043,22 +2008,45 @@ internal fun PerTileInsideStyleSection(
                                         "Custom XML (${customXmlShapes.size})"
                                     ).forEachIndexed { idx, tabLabel ->
                                         val isSel = shapeTab == idx
-                                        Box(
+                                        val segShape = when {
+                                            isSel -> RoundedCornerShape(percent = 50)
+                                            idx == 0 -> RoundedCornerShape(
+                                                topStart = CornerSize(50),
+                                                bottomStart = CornerSize(50),
+                                                topEnd = CornerSize(4.dp),
+                                                bottomEnd = CornerSize(4.dp)
+                                            )
+                                            else -> RoundedCornerShape(
+                                                topStart = CornerSize(4.dp),
+                                                bottomStart = CornerSize(4.dp),
+                                                topEnd = CornerSize(50),
+                                                bottomEnd = CornerSize(50)
+                                            )
+                                        }
+                                        Surface(
+                                            onClick = { shapeTab = idx },
+                                            shape = segShape,
+                                            color = if (isSel) {
+                                                ExpressiveTheme.colors.selectorSelected
+                                            } else {
+                                                ExpressiveTheme.colors.nestedElementSurface
+                                            },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .background(if (isSel) scheme.primary else Color.Transparent)
-                                                .clickable { shapeTab = idx }
-                                                .padding(vertical = 6.dp)
-                                                .testTag("per_tile_icon_bg_shape_tab_$idx"),
-                                            contentAlignment = Alignment.Center
+                                                .heightIn(min = 40.dp)
+                                                .testTag("per_tile_icon_bg_shape_tab_$idx")
                                         ) {
-                                            Text(
-                                                text = tabLabel,
-                                                fontSize = 11.sp,
-                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSel) scheme.onPrimary else scheme.onSurfaceVariant
-                                            )
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = tabLabel,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSel) scheme.onPrimary else scheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1067,7 +2055,9 @@ internal fun PerTileInsideStyleSection(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 12.dp),
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(ExpressiveTheme.colors.nestedElementSurface)
+                                            .padding(vertical = 14.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -1101,7 +2091,7 @@ internal fun PerTileInsideStyleSection(
                                                             .clip(RoundedCornerShape(12.dp))
                                                             .background(
                                                                 if (isSelected) scheme.primary.copy(alpha = 0.16f)
-                                                                else scheme.surface.copy(alpha = 0.55f)
+                                                                else ExpressiveTheme.colors.nestedElementSurface
                                                             )
                                                             .border(
                                                                 width = if (isSelected) 1.5.dp else 1.dp,
@@ -1160,45 +2150,21 @@ internal fun PerTileInsideStyleSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(ExpressiveTheme.colors.nestedElementSurface)
-                .padding(12.dp),
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { toggleSec("inside_labels") }
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.TextFields,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "TILE LABELS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp,
-                        color = scheme.primary
-                    )
-                }
-                Icon(
-                    imageVector = if (isLabelsExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isLabelsExp) "Collapse" else "Expand",
-                    tint = scheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.TextFields,
+                title = "Tile Labels",
+                summaryValue = when {
+                    effectiveHideLabels -> "Hidden"
+                    effectiveLabelsInside -> "Inside"
+                    else -> "Below"
+                },
+                isExpanded = isLabelsExp,
+                onClick = { toggleSec("inside_labels") }
+            )
 
             AnimatedVisibility(visible = isLabelsExp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1359,57 +2325,40 @@ internal fun PerTileInsideStyleSection(
 
                         // 6. Label Position Inside Tile
                         if (effectiveLabelsInside || (!effectiveHideSubtitles && effectiveSubtitlesInside)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "LABEL POSITION INSIDE TILE",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
-                                    color = scheme.onSurfaceVariant
-                                )
-                                val labelPositions = TileInsideLabelPosition.entries
-                                labelPositions.chunked(3).forEach { rowPositions ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        rowPositions.forEach { pos ->
-                                            val selected = effectiveLabelPos == pos
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 36.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(
-                                                        if (selected) scheme.primary
-                                                        else scheme.surfaceContainerHighest.copy(alpha = 0.6f)
-                                                    )
-                                                    .clickable {
-                                                        emitUpdated(
-                                                            base.copy(
-                                                                labelPosition = if (pos == globalLabelPosition) null else pos
-                                                            )
-                                                        )
-                                                    }
-                                                    .padding(horizontal = 5.dp, vertical = 7.dp)
-                                                    .testTag("per_tile_label_pos_${pos.id}"),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = pos.label,
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (selected) scheme.onPrimary else scheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                        repeat(3 - rowPositions.size) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Label Position Inside Tile",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = effectiveLabelPos.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.primary
+                                    )
                                 }
+                                ExpressivePositionIconGrid(
+                                    positions = TileInsideLabelPosition.entries,
+                                    selectedPosition = effectiveLabelPos,
+                                    coordsOf = ::labelGridCoords,
+                                    labelOf = { it.label },
+                                    testTagOf = { "per_tile_label_pos_${it.id}" },
+                                    isLabelGlyph = true,
+                                    onSelect = { pos ->
+                                        emitUpdated(
+                                            base.copy(
+                                                labelPosition = if (pos == globalLabelPosition) null else pos
+                                            )
+                                        )
+                                    }
+                                )
                             }
                         }
                     }
@@ -1423,45 +2372,17 @@ internal fun PerTileInsideStyleSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(ExpressiveTheme.colors.nestedElementSurface)
-                .padding(12.dp),
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { toggleSec("inside_padding") }
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FormatSize,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "SIZE & OFFSET PADDING",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp,
-                        color = scheme.primary
-                    )
-                }
-                Icon(
-                    imageVector = if (isPaddingExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isPaddingExp) "Collapse" else "Expand",
-                    tint = scheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.FormatSize,
+                title = "Size & Offset Padding",
+                summaryValue = "${effectiveIconSizeDp.roundToInt()} dp",
+                isExpanded = isPaddingExp,
+                onClick = { toggleSec("inside_padding") }
+            )
 
             AnimatedVisibility(visible = isPaddingExp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

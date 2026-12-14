@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -321,7 +322,7 @@ fun resolveComplicationCellShapeDimensions(
     showOutsideLabel: Boolean,
     labelReserveDp: Dp = 34.dp
 ): Pair<Dp, Dp> {
-    val resolvedWidth = shapeWidth.coerceAtMost(tileWidth)
+    val resolvedWidth = shapeWidth.coerceAtLeast(32.dp)
     val minShapeHeight = minOf(40.dp, (tileHeight - labelReserveDp).coerceAtLeast(24.dp))
     val resolvedHeight = if (showOutsideLabel && (tileHeight - shapeHeight) < labelReserveDp) {
         (tileHeight - labelReserveDp).coerceAtLeast(minShapeHeight).coerceAtMost(shapeHeight)
@@ -431,7 +432,16 @@ fun ComplicationWidgetGridCellWrapper(
             .wrapContentHeight(Alignment.CenterVertically)
             .padding(bottom = upwardShiftPadding)
     ) {
-        cardContent(resolvedShapeWidth, resolvedShapeHeight, showInsideLabel)
+        Box(
+            modifier = if (resolvedShapeWidth > tileWidth) {
+                Modifier.wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+            } else {
+                Modifier
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            cardContent(resolvedShapeWidth, resolvedShapeHeight, showInsideLabel)
+        }
         if (showAnyOutsideText) {
             Spacer(modifier = Modifier.height(4.dp))
             val tileLabelColor = if (isAndroidOreoStyle) {

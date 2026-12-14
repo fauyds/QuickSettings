@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness6
@@ -1420,24 +1421,33 @@ fun BrightnessComplicationSliderCell(
                 onSliderInteractionChanged = currentSliderInteractionChanged
             )
     ) {
-        BrightnessComplicationSliderTile(
-            brightness = brightness,
-            minBrightness = minBrightness,
-            maxBrightness = maxBrightness,
-            isVertical = isVertical,
-            style = style,
-            cornerDp = cornerDp,
-            accentColor = accentColor,
-            inactiveTrackColor = inactiveTrackColor,
-            isInteractive = isInteractive,
-            largeTileStyle = largeTileStyle,
-            label = effectiveLabel,
-            showLabelInside = false,
-            hasOutsideLabel = showAnyOutsideText,
-            sliderKind = sliderKind,
-            onBrightnessChange = onBrightnessChange,
-            modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)
-        )
+        Box(
+            modifier = if (resolvedShapeWidth > tileWidth) {
+                Modifier.wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+            } else {
+                Modifier
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            BrightnessComplicationSliderTile(
+                brightness = brightness,
+                minBrightness = minBrightness,
+                maxBrightness = maxBrightness,
+                isVertical = isVertical,
+                style = style,
+                cornerDp = cornerDp,
+                accentColor = accentColor,
+                inactiveTrackColor = inactiveTrackColor,
+                isInteractive = isInteractive,
+                largeTileStyle = largeTileStyle,
+                label = effectiveLabel,
+                showLabelInside = false,
+                hasOutsideLabel = showAnyOutsideText,
+                sliderKind = sliderKind,
+                onBrightnessChange = onBrightnessChange,
+                modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)
+            )
+        }
         if (showAnyOutsideText) {
             Spacer(modifier = Modifier.height(4.dp))
             val tileLabelColor = when {

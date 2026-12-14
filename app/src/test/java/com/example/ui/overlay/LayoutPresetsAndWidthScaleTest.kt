@@ -224,17 +224,27 @@ class LayoutPresetsAndWidthScaleTest {
         assertEquals(0.55f, resolveEffectiveTileWidthScale(widgetTile, widgetCustom, 0.70f, 0.80f), 0.001f)
         assertEquals(0.95f, resolveEffectiveTileWidthScale(compTile, compCustom, 0.70f, 0.80f), 0.001f)
 
-        // Geometry helper scales shape width proportionally with 32.dp floor
+        // Geometry helper scales shape width proportionally with 32.dp floor and up to 200% for wide complications
         assertEquals(100.dp, applyWidthScaleToShapeWidth(200.dp, 0.50f))
         assertEquals(32.dp, applyWidthScaleToShapeWidth(40.dp, 0.50f))
         assertEquals(200.dp, applyWidthScaleToShapeWidth(200.dp, 1.0f))
+        assertEquals(300.dp, applyWidthScaleToShapeWidth(200.dp, 1.50f))
+        assertEquals(400.dp, applyWidthScaleToShapeWidth(200.dp, PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE))
 
-        // Persistence round-trip of LargeTileCustomStyle.widthScale
+        // Global and per-tile complication width support values wider than 100% (up to 200%)
+        PanelPreferences.setComplicationWidthScale(context, 1.65f)
+        assertEquals(1.65f, PanelPreferences.complicationWidthScale.value, 0.001f)
+        PanelPreferences.setComplicationWidthScale(context, 3.0f)
+        assertEquals(PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE, PanelPreferences.complicationWidthScale.value, 0.001f)
+        val wideCompCustom = LargeTileCustomStyle(widthScale = 1.75f)
+        assertEquals(1.75f, resolveEffectiveTileWidthScale(compTile, wideCompCustom, 0.70f, 1.0f), 0.001f)
+
+        // Persistence round-trip of LargeTileCustomStyle.widthScale (including wide complication override)
         PanelPreferences.setLargeTileCustomStyle(context, "app_widget_99", widgetCustom)
-        PanelPreferences.setLargeTileCustomStyle(context, "comp_battery", compCustom)
+        PanelPreferences.setLargeTileCustomStyle(context, "comp_battery", wideCompCustom)
         PanelPreferences.init(context, forceRefresh = true)
         assertEquals(0.55f, PanelPreferences.largeTileStyles.value["app_widget_99"]?.widthScale ?: 0f, 0.001f)
-        assertEquals(0.95f, PanelPreferences.largeTileStyles.value["comp_battery"]?.widthScale ?: 0f, 0.001f)
+        assertEquals(1.75f, PanelPreferences.largeTileStyles.value["comp_battery"]?.widthScale ?: 0f, 0.001f)
     }
 
     @Test
@@ -502,12 +512,23 @@ class LayoutPresetsAndWidthScaleTest {
         composeTestRule.onNodeWithTag("global_tile_tab_style").performClick()
         composeTestRule.waitForIdle()
 
+        // Tap Widgets category icon in the fixed bottom bar to reveal its expandable options panel
+        composeTestRule.onNodeWithTag("global_style_cat_widgets")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("global_style_app_widget_hide_subtitles_toggle")
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onNodeWithTag("global_style_app_widget_width_slider")
             .performScrollTo()
             .assertIsDisplayed()
+
+        // Tap Complications category icon in the fixed bottom bar (automatically switches active panel)
+        composeTestRule.onNodeWithTag("global_style_cat_complications")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("global_style_complication_width_slider")
             .performScrollTo()
             .assertIsDisplayed()
@@ -556,8 +577,12 @@ class LayoutPresetsAndWidthScaleTest {
         }
         composeTestRule.waitForIdle()
 
-        // 1x1 complication exposes STYLE tab containing Complication Width slider
+        // 1x1 complication exposes STYLE tab with Complication Width category button in the fixed bottom bar
         composeTestRule.onNodeWithTag("unified_tile_tab_style").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("unified_tile_cat_complication_width")
+            .performScrollTo()
+            .performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("complication_width_slider")
             .performScrollTo()

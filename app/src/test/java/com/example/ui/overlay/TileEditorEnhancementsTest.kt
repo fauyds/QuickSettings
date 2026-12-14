@@ -390,6 +390,71 @@ class TileEditorEnhancementsTest {
     }
 
     @Test
+    fun unifiedTileCustomizePopup_rendersAsBottomSheetWithDragHandleEditedBadgeAndResetAction() {
+        var dismissed = false
+        var largeStyleCleared = false
+        composeRule.setContent {
+            QuickPanelTheme {
+                UnifiedTileCustomizePopup(
+                    tile = testTile("wifi", "Wi-Fi"),
+                    colSpan = 2,
+                    rowSpan = 1,
+                    currentPerTileShapeId = null,
+                    globalShapeId = "circle",
+                    currentLargeStyle = LargeTileCustomStyle(preset = LargeTileStylePreset.GLASS),
+                    currentCornerStyle = null,
+                    currentInsideStyle = null,
+                    currentBrightnessSliderStyle = com.example.model.BrightnessTileSliderStyle.MATERIAL_3,
+                    globalReplaceXmlWithRounded = false,
+                    globalActiveCornerDp = 22f,
+                    globalInactiveCornerDp = 22f,
+                    onSelectShape = {},
+                    onLargeStyleChange = { if (it == null) largeStyleCleared = true },
+                    onCornerStyleChange = {},
+                    onInsideStyleChange = {},
+                    onSelectBrightnessSliderStyle = {},
+                    onDismiss = { dismissed = true }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val sheetNode = composeRule.onNodeWithTag("unified_tile_customize_bottom_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("unified_tile_customize_drag_handle").assertIsDisplayed()
+        composeRule.onNodeWithTag("unified_tile_customize_edited_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("unified_tile_customize_tabs").assertIsDisplayed()
+        composeRule.onNodeWithTag("unified_tile_customize_category_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("unified_tile_customize_options_panel").assertDoesNotExist()
+
+        // Tap a category icon -> opens expandable options panel; tap same icon -> collapses it
+        composeRule.onNodeWithTag("unified_tile_cat_preset").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("unified_tile_customize_options_panel").assertIsDisplayed()
+
+        // Switch directly to a different category (single-open behavior)
+        composeRule.onNodeWithTag("unified_tile_cat_accent").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("unified_tile_customize_options_panel").assertIsDisplayed()
+
+        // Tapping active category again collapses the options panel
+        composeRule.onNodeWithTag("unified_tile_cat_accent").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("unified_tile_customize_options_panel").assertDoesNotExist()
+
+        // Verify bottom-sheet positioning (anchored below the top scrim)
+        val sheetBounds = sheetNode.fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected bottom sheet top (${sheetBounds.top}) to leave scrim space above", sheetBounds.top > 0f)
+
+        // Reset clears overrides
+        composeRule.onNodeWithTag("unified_tile_customize_reset_btn").assertIsDisplayed().performClick()
+        assertTrue(largeStyleCleared)
+
+        // Done dismisses bottom sheet
+        composeRule.onNodeWithTag("unified_tile_customize_done_btn").assertIsDisplayed().performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
     fun globalTileLivePreviewBanner_canCollapseAndExpand() {
         composeRule.setContent {
             QuickPanelTheme {
@@ -414,6 +479,107 @@ class TileEditorEnhancementsTest {
         composeRule.onNodeWithTag("global_preview_collapse_toggle_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("global_preview_expanded_body").assertIsDisplayed()
+    }
+
+    @Test
+    fun globalTileInsideStylePopup_rendersAsBottomSheetWithDragHandleTabsResetAndDone() {
+        PanelPreferences.setReplaceCustomXmlWithRoundedShape(context, true)
+        var dismissed = false
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                GlobalTileInsideStylePopup(
+                    activePageCount = 2,
+                    onDismiss = { dismissed = true }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val sheetNode = composeRule.onNodeWithTag("global_tile_inside_style_bottom_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_customize_drag_handle").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_customize_edited_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_customize_tabs").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_tab_shape").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_tab_style").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_tab_inside").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_customize_category_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_tile_customize_options_panel").assertDoesNotExist()
+        composeRule.onNodeWithTag("global_preview_sticky_card", useUnmergedTree = true).assertIsDisplayed()
+
+        // Expand Layout category, switch to Corners, then collapse
+        composeRule.onNodeWithTag("global_shape_cat_layout").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_shape_cat_corners").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+        composeRule.onNodeWithTag("global_shape_cat_corners").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("global_tile_customize_options_panel").assertDoesNotExist()
+
+        val sheetBounds = sheetNode.fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected global bottom sheet top (${sheetBounds.top}) to leave scrim space above", sheetBounds.top > 0f)
+
+        // Reset clears active shape overrides
+        composeRule.onNodeWithTag("global_inside_style_reset_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertFalse(PanelPreferences.replaceCustomXmlWithRoundedShape.value)
+
+        // Switch tabs and dismiss via Done
+        composeRule.onNodeWithTag("global_tile_tab_style").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("global_tile_tab_inside").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("global_inside_style_done_btn").assertIsDisplayed().performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun categoryIconButton_morphsBetweenFullCircleAnd12dpRoundedSquare_andEnforcesSingleOpenToggle() {
+        // Collapsed = full circle (buttonSize / 2 = 26.dp); Expanded = 12.dp rounded square
+        assertEquals(26.dp, resolveCategoryButtonCornerRadiusDp(isExpanded = false, buttonSizeDp = 52.dp))
+        assertEquals(12.dp, resolveCategoryButtonCornerRadiusDp(isExpanded = true, buttonSizeDp = 52.dp))
+
+        // Single-open toggle state transitions
+        assertEquals("preset", nextExpandedCategoryId(currentExpandedId = null, tappedCategoryId = "preset"))
+        assertEquals("accent", nextExpandedCategoryId(currentExpandedId = "preset", tappedCategoryId = "accent"))
+        assertNull(nextExpandedCategoryId(currentExpandedId = "accent", tappedCategoryId = "accent"))
+    }
+
+    @Test
+    fun categoryIconBar_rendersWithNavigationBarBottomPadding() {
+        val categories = listOf(
+            ExpressiveCategoryItem(
+                id = "pos",
+                label = "Position",
+                icon = Icons.Default.Wifi,
+                testTag = "test_cat_pos"
+            ) {},
+            ExpressiveCategoryItem(
+                id = "bg",
+                label = "Backdrop",
+                icon = Icons.Default.Wifi,
+                testTag = "test_cat_bg"
+            ) {}
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                ExpressiveBottomCategoryIconBar(
+                    categories = categories,
+                    expandedCategoryId = null,
+                    onCategoryClick = {},
+                    barTestTag = "test_category_bar",
+                    safeBottomPadding = 32.dp
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("test_category_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("test_cat_pos").assertIsDisplayed()
+        composeRule.onNodeWithTag("test_cat_bg").assertIsDisplayed()
     }
 
     // -------------------------------------------------------------------------

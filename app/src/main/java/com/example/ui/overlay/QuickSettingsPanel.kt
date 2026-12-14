@@ -2,6 +2,7 @@ package com.example.ui.overlay
 
 import com.example.R
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import com.example.ui.notification.MonetThemeHelper
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15224,6 +15225,7 @@ private fun TilePageGrid(
 
                     val isOutOfBoundsAppWidget = isAppWidgetTileId(placed.tile.id) &&
                         ((effectiveLargeStyle?.contentPaddingDp ?: appWidgetContentPaddingDp) < 0f)
+                    val isOutOfBoundsWideComplication = tileWidthScale > 1.005f
 
                     Box(
                         modifier = Modifier
@@ -15234,7 +15236,7 @@ private fun TilePageGrid(
                                 )
                             }
                             .size(width = spanW, height = spanH)
-                            .then(if (isOutOfBoundsAppWidget) Modifier.zIndex(2f) else Modifier),
+                            .then(if (isOutOfBoundsAppWidget || isOutOfBoundsWideComplication) Modifier.zIndex(2f) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isBrightness2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
@@ -17673,8 +17675,39 @@ fun CircularQsTile(
                 circleSize
             }
             val effectiveModel = effectiveCompModelForReserve ?: compSpec.copy(layoutMode = effectiveLayoutModeForReserve)
+            val noLabelSquareSide = minOf(tileWidth, circleSize)
+            val fallbackWidthScale = if (
+                customShapeWidth == null &&
+                isExpanded &&
+                experimentalAdvancedEditMode &&
+                isComplicationAnyTile(tile)
+            ) {
+                resolveEffectiveTileWidthScale(
+                    tile = tile,
+                    perTileLargeStyle = activeLargeStyle,
+                    globalWidgetWidthScale = appWidgetWidthScale,
+                    globalComplicationWidthScale = complicationWidthScale
+                )
+            } else {
+                1.0f
+            }
+            val baseFallbackW = if (isExpanded && hideLabels) noLabelSquareSide else effectiveRingSize
+            val baseFallbackH = if (isExpanded && hideLabels) noLabelSquareSide else effectiveRingSize
+            val scaledFallbackW = applyWidthScaleToShapeWidth(baseFallbackW, fallbackWidthScale)
+            val hasCustomFallbackWidthScale = kotlin.math.abs(fallbackWidthScale - 1.0f) > 0.005f
+            val resolvedCompCustomBoxW = effectiveCustomShapeWidth
+                ?: if ((isExpanded && hideLabels) || hasCustomFallbackWidthScale) scaledFallbackW else null
+            val resolvedCompCustomBoxH = effectiveCustomShapeHeight
+                ?: if ((isExpanded && hideLabels) || hasCustomFallbackWidthScale) baseFallbackH else null
             Box(
                 modifier = Modifier
+                    .then(
+                        if (resolvedCompCustomBoxW != null && resolvedCompCustomBoxW > tileWidth) {
+                            Modifier.wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .qsTilePressAnimation(
                         interactionSource = tileInteractionSource,
                         enabled = isInteractive && !isUnavailable
@@ -17687,29 +17720,6 @@ fun CircularQsTile(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val noLabelSquareSide = minOf(tileWidth, circleSize)
-                val fallbackWidthScale = if (
-                    customShapeWidth == null &&
-                    isExpanded &&
-                    experimentalAdvancedEditMode &&
-                    isComplicationAnyTile(tile)
-                ) {
-                    resolveEffectiveTileWidthScale(
-                        tile = tile,
-                        perTileLargeStyle = activeLargeStyle,
-                        globalWidgetWidthScale = appWidgetWidthScale,
-                        globalComplicationWidthScale = complicationWidthScale
-                    )
-                } else {
-                    1.0f
-                }
-                val baseFallbackW = if (isExpanded && hideLabels) noLabelSquareSide else effectiveRingSize
-                val baseFallbackH = if (isExpanded && hideLabels) noLabelSquareSide else effectiveRingSize
-                val scaledFallbackW = applyWidthScaleToShapeWidth(baseFallbackW, fallbackWidthScale)
-                val resolvedCompCustomBoxW = effectiveCustomShapeWidth
-                    ?: if ((isExpanded && hideLabels) || fallbackWidthScale < 0.999f) scaledFallbackW else null
-                val resolvedCompCustomBoxH = effectiveCustomShapeHeight
-                    ?: if ((isExpanded && hideLabels) || fallbackWidthScale < 0.999f) baseFallbackH else null
                 com.example.ui.tile.ComplicationTileView(
                     model = effectiveModel,
                     showGridCardContainer = false,

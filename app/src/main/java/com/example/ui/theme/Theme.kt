@@ -215,6 +215,7 @@ fun QuickPanelTheme(
 
     val appBg = if (isDark) Color(0xFF262626) else Color(0xFFCCCCCC)
     val cardSurf = if (isDark) Color(0xFF404040) else Color(0xFFFFFFFF)
+    val selectorUnselected = if (isDark) Color(0xFF333333) else cardSurf.copy(alpha = 0.92f)
     val expressiveColors = ExpressiveColors(
         appBackground = appBg,
         cardSurface = cardSurf,
@@ -222,7 +223,7 @@ fun QuickPanelTheme(
         buttonPrimary = colorScheme.primary,
         buttonTertiarySubtle = colorScheme.tertiaryContainer.copy(alpha = 0.85f),
         selectorSelected = colorScheme.primary,
-        selectorUnselected = cardSurf
+        selectorUnselected = selectorUnselected
     )
 
     MaterialTheme(

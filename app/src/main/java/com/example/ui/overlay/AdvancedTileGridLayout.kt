@@ -1458,9 +1458,14 @@ fun resolveEffectiveTileWidthScale(
     if (!isWidget && !isComplication) return 1.0f
     val raw = perTileLargeStyle?.widthScale
         ?: if (isWidget) globalWidgetWidthScale else globalComplicationWidthScale
+    val maxScale = if (isComplication) {
+        com.example.data.PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
+    } else {
+        com.example.data.PanelPreferences.MAX_TILE_WIDTH_SCALE
+    }
     return raw.coerceIn(
         com.example.data.PanelPreferences.MIN_TILE_WIDTH_SCALE,
-        com.example.data.PanelPreferences.MAX_TILE_WIDTH_SCALE
+        maxScale
     )
 }
 
@@ -1470,7 +1475,7 @@ fun applyWidthScaleToShapeWidth(
 ): Dp {
     val clamped = widthScale.coerceIn(
         com.example.data.PanelPreferences.MIN_TILE_WIDTH_SCALE,
-        com.example.data.PanelPreferences.MAX_TILE_WIDTH_SCALE
+        com.example.data.PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
     )
     return if (kotlin.math.abs(clamped - 1.0f) < 0.005f) {
         baseShapeWidth

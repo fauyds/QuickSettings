@@ -927,6 +927,7 @@ object PanelPreferences {
     const val DEFAULT_TILE_WIDTH_SCALE = 1.0f
     const val MIN_TILE_WIDTH_SCALE = 0.50f
     const val MAX_TILE_WIDTH_SCALE = 1.00f
+    const val MAX_COMPLICATION_WIDTH_SCALE = 2.00f
     const val DEFAULT_APP_WIDGET_CONTENT_PADDING_DP = 0.0f
     const val MIN_APP_WIDGET_CONTENT_PADDING_DP = -24.0f
     const val MAX_APP_WIDGET_CONTENT_PADDING_DP = 24.0f
@@ -3036,7 +3037,7 @@ object PanelPreferences {
             val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
                 entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
                     .toFloat()
-                    .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+                    .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
             } else null
             LargeTileCustomStyle(
                 preset = preset,
@@ -3070,7 +3071,7 @@ object PanelPreferences {
                 put(
                     "ws",
                     style.widthScale
-                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
                         .toDouble()
                 )
             }
@@ -3098,7 +3099,7 @@ object PanelPreferences {
                 val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
                     entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
                         .toFloat()
-                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
                 } else null
                 val style = LargeTileCustomStyle(
                     preset = preset,
@@ -3139,7 +3140,7 @@ object PanelPreferences {
                         put(
                             "ws",
                             style.widthScale
-                                .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+                                .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
                                 .toDouble()
                         )
                     }
@@ -3900,7 +3901,7 @@ object PanelPreferences {
         _complicationWidthScale.value = prefs.getFloat(
             KEY_COMPLICATION_WIDTH_SCALE,
             DEFAULT_TILE_WIDTH_SCALE
-        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
         _enableQqsComplicationsRow.value = prefs.getBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false)
         val savedQqs2x1Ids = prefs.getString(KEY_QQS_2X1_COMPLICATION_IDS, null)
         _qqs2x1ComplicationIds.value = if (!savedQqs2x1Ids.isNullOrBlank()) {
@@ -5100,7 +5101,7 @@ object PanelPreferences {
         val targetComplicationWidthScale = (
             if (isInitialized) readStyleFloat(KEY_COMPLICATION_WIDTH_SCALE, DEFAULT_TILE_WIDTH_SCALE)
             else DEFAULT_TILE_WIDTH_SCALE
-        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        ).coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
         val targetEnableQqsComplicationsRow = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false) else false
         val styleQqs2x1Raw = if (isInitialized) {
             val style2x1Key = getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style)
@@ -5919,7 +5920,7 @@ object PanelPreferences {
     }
 
     fun setComplicationWidthScale(context: Context, scale: Float) {
-        val clamped = scale.coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE)
+        val clamped = scale.coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
         _complicationWidthScale.value = clamped
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
@@ -10377,7 +10378,7 @@ object PanelPreferences {
                             .coerceIn(0f, 20f),
                         widthScale = compObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
                             .toFloat()
-                            .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE),
+                            .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE),
                         enableQqsComplicationsRow = compObj.optBoolean("enableQqsRow", false),
                         qqs2x1ComplicationIds = compQqsIds,
                         qqs2x1HorizontalLine = compObj.optBoolean("qqs2x1HorizontalLine", false),

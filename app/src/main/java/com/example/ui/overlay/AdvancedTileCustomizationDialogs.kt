@@ -2,10 +2,14 @@ package com.example.ui.overlay
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -30,6 +36,8 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BorderOuter
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -37,11 +45,17 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewQuilt
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,29 +72,36 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.ui.customizer.TwoTabColorPicker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -109,6 +130,7 @@ import com.example.ui.shape.insideShapeBorder
 import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.theme.LocalIsDarkTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Renders an authentic tile composable at its true realistic grid dimensions and scales it
@@ -151,12 +173,17 @@ internal fun ScaledRealTilePreviewBox(
     }
 }
 
-private enum class TileCustomizeTab(val id: String, val label: String, val compactLabel: String) {
-    SLIDER("slider", "Slider Style", "Slider"),
-    MEDIA_4X1("media_4x1", "Media 4×1", "Media"),
-    SHAPE("shape", "Shape & Corners", "Shape"),
-    STYLE("style", "Tile Style", "Style"),
-    INSIDE("inside", "Inside", "Inside")
+private enum class TileCustomizeTab(
+    val id: String,
+    val label: String,
+    val compactLabel: String,
+    val icon: ImageVector
+) {
+    SLIDER("slider", "Slider Style", "Slider", Icons.Default.Tune),
+    MEDIA_4X1("media_4x1", "Media 4×1", "Media", Icons.Default.PlayArrow),
+    SHAPE("shape", "Shape & Corners", "Shape", Icons.Default.Widgets),
+    STYLE("style", "Tile Style", "Style", Icons.Default.Palette),
+    INSIDE("inside", "Inside", "Inside", Icons.Default.Layers)
 }
 
 internal enum class PerTileShapeTarget(val id: String, val label: String) {
@@ -437,1174 +464,1106 @@ fun UnifiedTileCustomizePopup(
     val previewElementAccent = com.example.ui.theme.getQsTilesElementColor(isDark)
     val previewInactiveElementColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
 
-    Popup(
-        alignment = Alignment.Center,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.56f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
+    val hasCustomBatteryCorner = isBatteryWidget &&
+        kotlin.math.abs(batteryInnerCornerDp - PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP) > 0.05f
+    val hasAnyCustomXmlShape = !currentPerTileShapeId.isNullOrBlank() || !currentPerTileInactiveShapeId.isNullOrBlank()
+    val hasAnyOverride =
+        (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
+            ((isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) && !resolvedLargeStyle.isDefault) ||
+            (currentCornerStyle != null && !currentCornerStyle.isDefault) ||
+            (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
+            (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
+            (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER) ||
+            (isMedia4x1 && !currentMedia4x1Config.isDefault) ||
+            hasCustomBatteryCorner
+
+    val tileKindLabel = when {
+        isAppWidget -> "App Widget"
+        isMedia4x1 -> "Media Strip"
+        isComplicationTileAny || isComplicationSlider || isMediaWidget || isBatteryWidget || richCompKind != null -> "Complication"
+        else -> "Quick Tile"
+    }
+
+    val tabItems = remember(availableTabs, isComplicationSlider, currentBrightnessSliderStyle, isVolume2x2, currentVolume2x2Variant, isMedia4x1, currentMedia4x1Config, isSquareAspect, isBrightness2x2, isMedia2x2, isMedia4x2, richCompKind, isAppWidget, hasAnyCustomXmlShape, currentCornerStyle, isLargeTile, isComplicationTileAny, resolvedLargeStyle, hasCustomBatteryCorner, currentInsideStyle) {
+        val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
+            (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER)
+        val mediaHasOverride = isMedia4x1 && !currentMedia4x1Config.isDefault
+        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
+            (isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault)
+        val styleHasOverride = ((isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) && !resolvedLargeStyle.isDefault) ||
+            (!isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault) ||
+            hasCustomBatteryCorner
+        val insideHasOverride = currentInsideStyle != null && !currentInsideStyle.isDefault
+
+        availableTabs.map { tab ->
+            ExpressiveTabItem(
+                value = tab,
+                label = if (availableTabs.size >= 3) tab.compactLabel else tab.label,
+                icon = tab.icon,
+                hasDot = when (tab) {
+                    TileCustomizeTab.SLIDER -> sliderHasOverride
+                    TileCustomizeTab.MEDIA_4X1 -> mediaHasOverride
+                    TileCustomizeTab.SHAPE -> shapeHasOverride
+                    TileCustomizeTab.STYLE -> styleHasOverride
+                    TileCustomizeTab.INSIDE -> insideHasOverride
+                },
+                testTag = "unified_tile_tab_${tab.id}"
             )
-            val adaptivePreviewMaxHeightDp = ((maxHeight - 28.dp).coerceAtLeast(320.dp) * 0.28f).coerceIn(104.dp, 220.dp)
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = ExpressiveTheme.colors.cardSurface,
-                tonalElevation = 6.dp,
-                shadowElevation = 18.dp,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                    .fillMaxWidth()
-                    .widthIn(max = 412.dp)
-                    .pointerInput(Unit) { detectTapGestures {} }
-                    .testTag("unified_tile_customize_dialog")
+        }
+    }
+
+    val isStandardRealTile = !isComplicationSlider && !isMediaWidget && !isBatteryWidget && richCompKind == null && !isAppWidget
+    val activePresetSummary = if (isLargeTile) resolvedLargeStyle.preset else LargeTileStylePreset.DEFAULT
+    val previewStatusSubtitle = when {
+        isStandardRealTile && isLargeTile && activePresetSummary != LargeTileStylePreset.DEFAULT ->
+            "${activePresetSummary.label} style • ${colSpan}×${rowSpan}"
+        isStandardRealTile && (!isSquareAspect || usesRounded) ->
+            "Rounded (${effectiveActiveCornerDp.roundToInt()} dp) • ${colSpan}×${rowSpan}"
+        isStandardRealTile && selectedShapeItem.id != selectedInactiveShapeItem.id ->
+            "${selectedShapeItem.label} / ${selectedInactiveShapeItem.label}"
+        isStandardRealTile -> selectedShapeItem.label
+        else -> "${colSpan}×${rowSpan} live preview"
+    }
+
+    val globalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+    val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+
+    val currentTabCategories: List<ExpressiveCategoryItem> = when (selectedTab) {
+        TileCustomizeTab.SLIDER -> buildList {
+            if (isVolume2x2) {
+                add(
+                    ExpressiveCategoryItem(
+                        id = "volume_variant",
+                        label = "Layout",
+                        icon = Icons.Default.ViewQuilt,
+                        summary = currentVolume2x2Variant.label,
+                        hasOverride = currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER,
+                        testTag = "unified_tile_cat_volume_variant"
+                    ) {
+                        Volume2x2VariantSection(
+                            currentVariant = currentVolume2x2Variant,
+                            onSelectVariant = onSelectVolume2x2Variant
+                        )
+                    }
+                )
+            }
+            if (!isVolume2x2 || currentVolume2x2Variant == Volume2x2Variant.SLIDER_STEPPER) {
+                add(
+                    ExpressiveCategoryItem(
+                        id = "slider_style",
+                        label = "Slider",
+                        icon = Icons.Default.Tune,
+                        summary = currentBrightnessSliderStyle.label,
+                        hasOverride = currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3,
+                        testTag = "unified_tile_cat_slider_style"
+                    ) {
+                        BrightnessSliderStyleSection(
+                            currentStyle = currentBrightnessSliderStyle,
+                            onSelectStyle = onSelectBrightnessSliderStyle
+                        )
+                    }
+                )
+            }
+        }
+
+        TileCustomizeTab.MEDIA_4X1 -> listOf(
+            ExpressiveCategoryItem(
+                id = "media_4x1_controls",
+                label = "Controls",
+                icon = Icons.Default.MusicNote,
+                summary = if (currentMedia4x1Config.hideArtwork) "Compact" else "Artwork",
+                hasOverride = !currentMedia4x1Config.isDefault,
+                testTag = "unified_tile_cat_media_controls"
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Pinned Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "CUSTOMIZE TILE (${colSpan}×${rowSpan})",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = scheme.primary
-                            )
-                            Text(
-                                text = tile.label,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = scheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (onCopyTileStyle != null) {
-                                Surface(
-                                    onClick = onCopyTileStyle,
-                                    shape = RoundedCornerShape(percent = 50),
-                                    color = ExpressiveTheme.colors.nestedElementSurface,
-                                    modifier = Modifier
-                                        .heightIn(min = 38.dp)
-                                        .testTag("unified_tile_customize_copy_btn")
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.ContentCopy,
-                                            contentDescription = "Apply style to other tiles",
-                                            tint = scheme.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "Apply to others",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = scheme.primary,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("unified_tile_customize_close_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Close tile customizer",
-                                    tint = scheme.onSurfaceVariant
-                                )
-                            }
+                Media4x1SettingsSection(
+                    config = currentMedia4x1Config,
+                    onConfigChange = onMedia4x1ConfigChange
+                )
+            }
+        )
+
+        TileCustomizeTab.SHAPE -> listOf(
+            ExpressiveCategoryItem(
+                id = "tile_corners",
+                label = "Corners",
+                icon = Icons.Default.BorderOuter,
+                summary = if (usesRounded) "${effectiveActiveCornerDp.roundToInt()} dp" else "XML",
+                hasOverride = currentCornerStyle != null && !currentCornerStyle.isDefault,
+                testTag = "unified_tile_cat_corners"
+            ) {
+                PerTileCornerControlsContent(
+                    isSquareAspect = isSquareAspect,
+                    currentCornerStyle = currentCornerStyle,
+                    globalReplaceXmlWithRounded = globalReplaceXmlWithRounded,
+                    globalActiveCornerDp = globalActiveCornerDp,
+                    globalInactiveCornerDp = globalInactiveCornerDp,
+                    onCornerStyleChange = onCornerStyleChange,
+                    tagPrefix = "per_tile_shape"
+                )
+            },
+            ExpressiveCategoryItem(
+                id = "tile_xml_shape",
+                label = "Shapes",
+                icon = Icons.Default.Widgets,
+                summary = if (shapeTarget == PerTileShapeTarget.INACTIVE) {
+                    selectedInactiveShapeItem.label
+                } else {
+                    selectedShapeItem.label
+                },
+                hasOverride = hasAnyCustomXmlShape,
+                testTag = "unified_tile_cat_shapes"
+            ) {
+                PerTileXmlShapePickerSection(
+                    tileId = tile.id,
+                    allShapes = allShapes,
+                    shapeTarget = shapeTarget,
+                    onShapeTargetChange = { shapeTarget = it },
+                    selectedShapeItem = if (shapeTarget == PerTileShapeTarget.INACTIVE) {
+                        selectedInactiveShapeItem
+                    } else {
+                        selectedShapeItem
+                    },
+                    currentPerTileActiveShapeId = currentPerTileShapeId,
+                    currentPerTileInactiveShapeId = currentPerTileInactiveShapeId,
+                    globalActiveShapeId = globalShapeId,
+                    globalInactiveShapeId = globalInactiveShapeId,
+                    embedWithoutOuterCard = true,
+                    onSelectShapeForTarget = { target, shapeId ->
+                        when (target) {
+                            PerTileShapeTarget.BOTH -> onSelectShape(shapeId)
+                            PerTileShapeTarget.ACTIVE -> (onSelectActiveShape ?: onSelectShape)(shapeId)
+                            PerTileShapeTarget.INACTIVE -> (onSelectInactiveShape ?: onSelectShape)(shapeId)
                         }
                     }
+                )
+            }
+        )
 
-                    // Sticky Collapsible Realistic Live Preview Banner (stays pinned while scrolling controls)
-                    val isStandardRealTile = !isComplicationSlider && !isMediaWidget && !isBatteryWidget && richCompKind == null && !isAppWidget
-                    val activePresetSummary = if (isLargeTile) resolvedLargeStyle.preset else LargeTileStylePreset.DEFAULT
-                    val previewStatusSubtitle = when {
-                        isStandardRealTile && isLargeTile && activePresetSummary != LargeTileStylePreset.DEFAULT ->
-                            "${activePresetSummary.label} Style • ${colSpan}×${rowSpan}"
-                        isStandardRealTile && (!isSquareAspect || usesRounded) ->
-                            "Rounded (${effectiveActiveCornerDp.roundToInt()} dp) • ${colSpan}×${rowSpan}"
-                        isStandardRealTile && selectedShapeItem.id != selectedInactiveShapeItem.id ->
-                            "${selectedShapeItem.label} / ${selectedInactiveShapeItem.label}"
-                        isStandardRealTile -> selectedShapeItem.label
-                        else -> "${colSpan}×${rowSpan} Live Tile"
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ExpressiveTheme.colors.nestedElementSurface)
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag("tile_preview_sticky_card"),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+        TileCustomizeTab.STYLE -> buildList {
+            if (!isSquareAspect || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || richCompKind != null || isAppWidget) {
+                add(
+                    ExpressiveCategoryItem(
+                        id = "style_corners",
+                        label = "Corners",
+                        icon = Icons.Default.BorderOuter,
+                        summary = "${effectiveActiveCornerDp.roundToInt()} dp",
+                        hasOverride = currentCornerStyle != null && !currentCornerStyle.isDefault,
+                        testTag = "unified_tile_cat_style_corners"
                     ) {
-                        // Preview header bar with state toggle (for non-1x1 regular tiles) + collapse/expand button
+                        PerTileCornerControlsContent(
+                            isSquareAspect = false,
+                            currentCornerStyle = currentCornerStyle,
+                            globalReplaceXmlWithRounded = globalReplaceXmlWithRounded,
+                            globalActiveCornerDp = globalActiveCornerDp,
+                            globalInactiveCornerDp = globalInactiveCornerDp,
+                            onCornerStyleChange = onCornerStyleChange,
+                            tagPrefix = "large_tile_corner"
+                        )
+                    }
+                )
+            }
+            if (isBatteryWidget) {
+                add(
+                    ExpressiveCategoryItem(
+                        id = "battery_corners",
+                        label = "Battery",
+                        icon = Icons.Default.BatteryChargingFull,
+                        summary = "${batteryInnerCornerDp.roundToInt()} dp",
+                        hasOverride = hasCustomBatteryCorner,
+                        testTag = "unified_tile_cat_battery_corners"
+                    ) {
+                        BatteryInnerCornerControlsContent(
+                            cornerDp = batteryInnerCornerDp,
+                            onCornerDpChange = { nextCorner ->
+                                PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
+                            }
+                        )
+                    }
+                )
+            }
+            if (isAppWidget) {
+                val isRemoved = resolvedLargeStyle.removeBackground ?: globalRemoveWidgetBg
+                val effectiveWidgetPaddingDp = (resolvedLargeStyle.contentPaddingDp ?: globalWidgetPaddingDp)
+                    .coerceIn(
+                        PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                        PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                    )
+                val effectiveWidgetWidthScale = (resolvedLargeStyle.widthScale ?: globalWidgetWidthScale)
+                    .coerceIn(PanelPreferences.MIN_TILE_WIDTH_SCALE, PanelPreferences.MAX_TILE_WIDTH_SCALE)
+
+                add(
+                    ExpressiveCategoryItem(
+                        id = "widget_bg",
+                        label = "Backdrop",
+                        icon = Icons.Default.Layers,
+                        summary = if (isRemoved) "Hidden" else "Visible",
+                        hasOverride = resolvedLargeStyle.removeBackground != null,
+                        testTag = "unified_tile_cat_widget_bg"
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { isPreviewExpanded = !isPreviewExpanded }
-                                    .padding(vertical = 2.dp)
-                            ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                 Text(
-                                    text = "LIVE PREVIEW",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.7.sp,
-                                    color = scheme.primary
+                                    text = "Remove Background",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = previewStatusSubtitle,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = scheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "Render widget transparently without container background, outline or top rim",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (isStandardRealTile && isPreviewExpanded && (colSpan > 1 || rowSpan > 1)) {
-                                    Surface(
-                                        onClick = { previewRegularStateActive = !previewRegularStateActive },
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = if (previewRegularStateActive) {
-                                            ExpressiveTheme.colors.selectorSelected
-                                        } else {
-                                            ExpressiveTheme.colors.cardSurface
-                                        },
-                                        modifier = Modifier
-                                            .heightIn(min = 32.dp)
-                                            .testTag("tile_preview_state_toggle_btn")
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = if (previewRegularStateActive) "On" else "Off",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (previewRegularStateActive) scheme.onPrimary else scheme.onSurface
-                                            )
-                                        }
-                                    }
-                                }
-                                Surface(
-                                    onClick = { isPreviewExpanded = !isPreviewExpanded },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    color = ExpressiveTheme.colors.cardSurface,
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .testTag("tile_preview_collapse_toggle_btn")
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (isPreviewExpanded) {
-                                                Icons.Default.KeyboardArrowUp
-                                            } else {
-                                                Icons.Default.KeyboardArrowDown
-                                            },
-                                            contentDescription = if (isPreviewExpanded) "Collapse preview" else "Expand preview",
-                                            tint = scheme.onSurface,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            Switch(
+                                checked = isRemoved,
+                                onCheckedChange = { nextVal ->
+                                    val updated = resolvedLargeStyle.copy(removeBackground = nextVal)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier.testTag("app_widget_remove_background_switch")
+                            )
                         }
-
-                        AnimatedVisibility(visible = isPreviewExpanded) {
-                            Column(
+                    }
+                )
+                add(
+                    ExpressiveCategoryItem(
+                        id = "widget_padding",
+                        label = "Padding",
+                        icon = Icons.Default.SpaceBar,
+                        summary = "${effectiveWidgetPaddingDp.roundToInt()} dp",
+                        hasOverride = resolvedLargeStyle.contentPaddingDp != null,
+                        testTag = "unified_tile_cat_widget_padding"
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = "Around Padding",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Negative expands widget bigger; positive adds space around it",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${effectiveWidgetPaddingDp.roundToInt()} dp",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = effectiveWidgetPaddingDp,
+                                onValueChange = { nextVal ->
+                                    val snapped = nextVal.roundToInt().toFloat().coerceIn(
+                                        PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                                        PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                                    )
+                                    val nextOverride = if (
+                                        snapped == PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP &&
+                                        kotlin.math.abs(globalWidgetPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) < 0.05f
+                                    ) {
+                                        null
+                                    } else {
+                                        snapped
+                                    }
+                                    val updated = resolvedLargeStyle.copy(contentPaddingDp = nextOverride)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                },
+                                valueRange = PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP..PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("tile_preview_expanded_body"),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (isComplicationSlider) {
-                                    ScaledRealTilePreviewBox(
-                                        realWidthDp = realisticTileW,
-                                        realHeightDp = realisticTileH,
-                                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                    ) { renderW, renderH ->
-                                        if (isBrightness2x2) {
-                                            Brightness2x2ComplicationCell(
-                                                tile = tile,
-                                                brightness = previewSliderValue,
-                                                minBrightness = 1,
-                                                maxBrightness = 2047,
-                                                style = currentBrightnessSliderStyle,
-                                                cornerDp = effectiveActiveCornerDp,
-                                                accentColor = previewElementAccent,
-                                                inactiveTrackColor = previewInactiveElementColor,
-                                                isInteractive = true,
-                                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                tileWidth = renderW,
-                                                tileHeight = renderH,
-                                                shapeWidth = realisticShapeW,
-                                                shapeHeight = realisticShapeH,
-                                                onBrightnessChange = { previewSliderValue = it }
-                                            )
-                                        } else if (isVolume2x2) {
-                                            Volume2x2ComplicationCell(
-                                                tile = tile,
-                                                volume = (previewSliderValue / 1000f).coerceIn(0f, 1f),
-                                                ringerMode = previewRingerMode,
-                                                variant = currentVolume2x2Variant,
-                                                style = currentBrightnessSliderStyle,
-                                                cornerDp = effectiveActiveCornerDp,
-                                                accentColor = previewElementAccent,
-                                                inactiveTrackColor = previewInactiveElementColor,
-                                                isInteractive = true,
-                                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                tileWidth = renderW,
-                                                tileHeight = renderH,
-                                                shapeWidth = realisticShapeW,
-                                                shapeHeight = realisticShapeH,
-                                                onVolumeChange = { nextFrac ->
-                                                    previewSliderValue = (nextFrac * 1000f).roundToInt().coerceIn(0, 1000)
-                                                },
-                                                onRingerModeChange = { nextMode ->
-                                                    previewRingerMode = nextMode
-                                                }
-                                            )
-                                        } else {
-                                            BrightnessComplicationSliderCell(
-                                                tile = tile,
-                                                brightness = previewSliderValue,
-                                                minBrightness = if (isVolumeSlider) 0 else 1,
-                                                maxBrightness = if (isVolumeSlider) 1000 else 2047,
-                                                isVertical = isVerticalSlider,
-                                                style = currentBrightnessSliderStyle,
-                                                cornerDp = effectiveActiveCornerDp,
-                                                accentColor = previewElementAccent,
-                                                inactiveTrackColor = previewInactiveElementColor,
-                                                isInteractive = true,
-                                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                tileWidth = renderW,
-                                                tileHeight = renderH,
-                                                shapeWidth = realisticShapeW,
-                                                shapeHeight = realisticShapeH,
-                                                sliderKind = if (isVolumeSlider) ComplicationSliderKind.VOLUME else ComplicationSliderKind.BRIGHTNESS,
-                                                onBrightnessChange = { previewSliderValue = it }
-                                            )
-                                        }
-                                    }
-                                } else if (isMediaWidget) {
-                                    ScaledRealTilePreviewBox(
-                                        realWidthDp = realisticTileW,
-                                        realHeightDp = realisticTileH,
-                                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                    ) { renderW, renderH ->
-                                        when {
-                                            isMedia4x1 -> {
-                                                Media4x1ComplicationCell(
-                                                    tile = tile,
-                                                    mediaState = previewMediaState,
-                                                    config = currentMedia4x1Config,
-                                                    cornerDp = effectiveActiveCornerDp,
-                                                    accentColor = previewElementAccent,
-                                                    inactiveTrackColor = previewInactiveElementColor,
-                                                    isInteractive = true,
-                                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                    tileWidth = renderW,
-                                                    tileHeight = renderH,
-                                                    shapeWidth = realisticShapeW,
-                                                    shapeHeight = realisticShapeH,
-                                                    onPlayPauseClick = {
-                                                        previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
-                                                    },
-                                                    onPreviousClick = {
-                                                        previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
-                                                    },
-                                                    onNextClick = {
-                                                        previewMediaState = previewMediaState.copy(progress = 0.15f)
-                                                    },
-                                                    onSeek = { frac ->
-                                                        previewMediaState = previewMediaState.copy(
-                                                            progress = frac,
-                                                            currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
-                                                        )
-                                                    }
-                                                )
-                                            }
-                                            isMedia2x2 -> {
-                                                Media2x2ComplicationCell(
-                                                    tile = tile,
-                                                    mediaState = previewMediaState,
-                                                    cornerDp = effectiveActiveCornerDp,
-                                                    accentColor = previewElementAccent,
-                                                    inactiveTrackColor = previewInactiveElementColor,
-                                                    isInteractive = true,
-                                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                    tileWidth = renderW,
-                                                    tileHeight = renderH,
-                                                    shapeWidth = realisticShapeW,
-                                                    shapeHeight = realisticShapeH,
-                                                    onPlayPauseClick = {
-                                                        previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
-                                                    },
-                                                    onPreviousClick = {
-                                                        previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
-                                                    },
-                                                    onNextClick = {
-                                                        previewMediaState = previewMediaState.copy(progress = 0.15f)
-                                                    }
-                                                )
-                                            }
-                                            else -> {
-                                                Media4x2ComplicationCell(
-                                                    tile = tile,
-                                                    mediaState = previewMediaState,
-                                                    sessions = listOf(previewMediaState),
-                                                    selectedSessionIndex = 0,
-                                                    cornerDp = effectiveActiveCornerDp,
-                                                    accentColor = previewElementAccent,
-                                                    inactiveTrackColor = previewInactiveElementColor,
-                                                    isInteractive = true,
-                                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                    tileWidth = renderW,
-                                                    tileHeight = renderH,
-                                                    shapeWidth = realisticShapeW,
-                                                    shapeHeight = realisticShapeH
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else if (isBatteryWidget) {
-                                    ScaledRealTilePreviewBox(
-                                        realWidthDp = realisticTileW,
-                                        realHeightDp = realisticTileH,
-                                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                    ) { renderW, renderH ->
-                                        BatteryComplicationCell(
-                                            tile = tile,
-                                            isVertical = isBatteryVertical,
-                                            cornerDp = effectiveActiveCornerDp,
-                                            accentColor = previewElementAccent,
-                                            inactiveTrackColor = previewInactiveElementColor,
-                                            isInteractive = true,
-                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                            tileWidth = renderW,
-                                            tileHeight = renderH,
-                                            shapeWidth = realisticShapeW,
-                                            shapeHeight = realisticShapeH
-                                        )
-                                    }
-                                } else if (richCompKind != null) {
-                                    ScaledRealTilePreviewBox(
-                                        realWidthDp = realisticTileW,
-                                        realHeightDp = realisticTileH,
-                                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                    ) { renderW, renderH ->
-                                        RichComplicationWidgetCell(
-                                            kind = richCompKind,
-                                            tile = tile,
-                                            colSpan = colSpan,
-                                            rowSpan = rowSpan,
-                                            cornerDp = effectiveActiveCornerDp,
-                                            accentColor = previewElementAccent,
-                                            inactiveTrackColor = previewInactiveElementColor,
-                                            isInteractive = true,
-                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                            tileWidth = renderW,
-                                            tileHeight = renderH,
-                                            shapeWidth = realisticShapeW,
-                                            shapeHeight = realisticShapeH
-                                        )
-                                    }
-                                    val microType = when (richCompKind) {
-                                        RichComplicationWidgetKind.TIMER -> ComplicationMicroWindowType.TIMER
-                                        RichComplicationWidgetKind.STOPWATCH -> ComplicationMicroWindowType.STOPWATCH
-                                        RichComplicationWidgetKind.TARGET_EVENT -> ComplicationMicroWindowType.EVENT_COUNTDOWN
-                                        RichComplicationWidgetKind.CPU -> ComplicationMicroWindowType.CPU_MONITOR
-                                        RichComplicationWidgetKind.RAM -> ComplicationMicroWindowType.RAM_MONITOR
-                                        else -> null
-                                    }
-                                    if (microType != null) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                onDismiss()
-                                                ComplicationDataHub.openMicroWindow(microType)
-                                            },
-                                            shape = RoundedCornerShape(percent = 50),
-                                            modifier = Modifier
-                                                .heightIn(min = 42.dp)
-                                                .testTag("rich_comp_open_config_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Settings,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = when (richCompKind) {
-                                                    RichComplicationWidgetKind.TARGET_EVENT -> "Configure Target Event"
-                                                    RichComplicationWidgetKind.TIMER -> "Open Timer Picker"
-                                                    RichComplicationWidgetKind.STOPWATCH -> "Open Stopwatch"
-                                                    else -> "Open Monitor"
-                                                },
-                                                fontSize = 12.sp
-                                            )
-                                        }
-                                    }
-                                } else if (isAppWidget) {
-                                    val globalPreviewWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-                                    val effectivePreviewWidgetPaddingDp = (
-                                        resolvedLargeStyle.contentPaddingDp ?: globalPreviewWidgetPaddingDp
-                                    ).coerceIn(
-                                        PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
-                                        PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
-                                    )
-                                    val previewExpandPadDp = (-effectivePreviewWidgetPaddingDp).coerceAtLeast(0f).dp
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(vertical = previewExpandPadDp)
-                                    ) {
-                                        ScaledRealTilePreviewBox(
-                                            realWidthDp = realisticTileW,
-                                            realHeightDp = realisticTileH,
-                                            maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                        ) { renderW, renderH ->
-                                            AppWidgetTileCell(
-                                                tile = tile,
-                                                cornerDp = effectiveActiveCornerDp,
-                                                accentColor = previewElementAccent,
-                                                inactiveTrackColor = previewInactiveElementColor,
-                                                isInteractive = false,
-                                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
-                                                tileWidth = renderW,
-                                                tileHeight = renderH,
-                                                shapeWidth = realisticShapeW,
-                                                shapeHeight = realisticShapeH
-                                            )
-                                        }
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (appWidgetConfigurable && appWidgetId != null) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    onDismiss()
-                                                    AppWidgetPickerActivity.start(
-                                                        context = context,
-                                                        reconfigureWidgetId = appWidgetId
-                                                    )
-                                                },
-                                                shape = RoundedCornerShape(percent = 50),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 42.dp)
-                                                    .testTag("app_widget_reconfigure_btn")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Settings,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Configure", fontSize = 12.sp)
-                                            }
-                                        }
-                                        if (appWidgetId != null) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    QsAppWidgetHostManager.deleteWidgetTile(context, appWidgetId)
-                                                    onDismiss()
-                                                },
-                                                shape = RoundedCornerShape(percent = 50),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 42.dp)
-                                                    .testTag("app_widget_delete_btn")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Delete,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFFFF6B6B),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Delete", fontSize = 12.sp, color = Color(0xFFFF6B6B))
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    // Authentic live CircularQsTile preview at true realistic dimensions
-                                    val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
-                                        advancedModeEnabled = true,
-                                        colSpan = colSpan,
-                                        rowSpan = rowSpan,
-                                        storedStyle = currentLargeStyle,
-                                        globalStyle = PanelPreferences.globalTileStyle.collectAsState().value,
-                                        allow1x1TileStyle = isComplicationTileAny
-                                    )
-                                    val perTileActivePreviewShape = if (isSquareAspect) currentPerTileShapeId else null
-                                    val perTileInactivePreviewShape = if (isSquareAspect) currentPerTileInactiveShapeId else null
-                                    val showDual1x1Preview = colSpan == 1 && rowSpan == 1
-                                    if (showDual1x1Preview) {
-                                        val dualTotalW = realisticTileW * 2 + 16.dp
-                                        ScaledRealTilePreviewBox(
-                                            realWidthDp = dualTotalW,
-                                            realHeightDp = realisticTileH + 18.dp,
-                                            maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                        ) { _, _ ->
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Column(
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                                ) {
-                                                    CircularQsTile(
-                                                        tile = tile.copy(
-                                                            state = TileState.ACTIVE,
-                                                            subtitle = tile.subtitle.ifBlank { "On" }
-                                                        ),
-                                                        morphProgress = 1f,
-                                                        tileWidth = realisticTileW,
-                                                        isInteractive = false,
-                                                        columns = previewColumns,
-                                                        singleCellWidth = fallbackCellW,
-                                                        tileHeightOverride = realisticTileH,
-                                                        customShapeWidth = realisticShapeW,
-                                                        customShapeHeight = realisticShapeH,
-                                                        allowCustomShape = isSquareAspect,
-                                                        perTileCustomShapeId = perTileActivePreviewShape,
-                                                        perTileCustomInactiveShapeId = perTileInactivePreviewShape,
-                                                        largeTileStyle = effectiveLargeForPreview
-                                                    )
-                                                    Text(
-                                                        text = "On",
-                                                        fontSize = 9.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = scheme.primary
-                                                    )
-                                                }
-                                                Column(
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                                ) {
-                                                    CircularQsTile(
-                                                        tile = tile.copy(
-                                                            state = TileState.INACTIVE,
-                                                            subtitle = "Off"
-                                                        ),
-                                                        morphProgress = 1f,
-                                                        tileWidth = realisticTileW,
-                                                        isInteractive = false,
-                                                        columns = previewColumns,
-                                                        singleCellWidth = fallbackCellW,
-                                                        tileHeightOverride = realisticTileH,
-                                                        customShapeWidth = realisticShapeW,
-                                                        customShapeHeight = realisticShapeH,
-                                                        allowCustomShape = isSquareAspect,
-                                                        perTileCustomShapeId = perTileActivePreviewShape,
-                                                        perTileCustomInactiveShapeId = perTileInactivePreviewShape,
-                                                        largeTileStyle = effectiveLargeForPreview
-                                                    )
-                                                    Text(
-                                                        text = "Off",
-                                                        fontSize = 9.5.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = scheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        ScaledRealTilePreviewBox(
-                                            realWidthDp = realisticTileW,
-                                            realHeightDp = realisticTileH,
-                                            maxViewportHeightDp = adaptivePreviewMaxHeightDp
-                                        ) { renderW, renderH ->
-                                            CircularQsTile(
-                                                tile = tile.copy(
-                                                    state = if (previewRegularStateActive) TileState.ACTIVE else TileState.INACTIVE,
-                                                    subtitle = if (previewRegularStateActive) {
-                                                        tile.subtitle.ifBlank { "On" }
-                                                    } else {
-                                                        "Off"
-                                                    }
-                                                ),
-                                                morphProgress = 1f,
-                                                tileWidth = renderW,
-                                                isInteractive = false,
-                                                columns = previewColumns,
-                                                singleCellWidth = fallbackCellW,
-                                                tileHeightOverride = renderH,
-                                                customShapeWidth = realisticShapeW,
-                                                customShapeHeight = realisticShapeH,
-                                                allowCustomShape = isSquareAspect,
-                                                isCustomSizedTile = isLargeTile,
-                                                perTileCustomShapeId = perTileActivePreviewShape,
-                                                perTileCustomInactiveShapeId = perTileInactivePreviewShape,
-                                                largeTileStyle = effectiveLargeForPreview
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                                    .testTag("app_widget_content_padding_slider")
+                            )
                         }
                     }
-
-                    // Scrollable Controls Area (keeps Header, Live Preview, and Footer pinned)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                )
+                add(
+                    ExpressiveCategoryItem(
+                        id = "widget_width",
+                        label = "Width",
+                        icon = Icons.Default.SwapHoriz,
+                        summary = "${(effectiveWidgetWidthScale * 100f).roundToInt()}%",
+                        hasOverride = resolvedLargeStyle.widthScale != null,
+                        testTag = "unified_tile_cat_widget_width"
                     ) {
-                    // Dynamic Segmented Section Tabs (shown only when >1 section applies)
-                    if (availableTabs.size > 1) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("unified_tile_customize_tabs"),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            availableTabs.forEachIndexed { idx, tab ->
-                                val isSelected = selectedTab == tab
-                                val segShape = when {
-                                    isSelected -> RoundedCornerShape(percent = 50)
-                                    idx == 0 -> RoundedCornerShape(
-                                        topStart = CornerSize(50),
-                                        bottomStart = CornerSize(50),
-                                        topEnd = CornerSize(4.dp),
-                                        bottomEnd = CornerSize(4.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = "Widget Width",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    idx == availableTabs.lastIndex -> RoundedCornerShape(
-                                        topStart = CornerSize(4.dp),
-                                        bottomStart = CornerSize(4.dp),
-                                        topEnd = CornerSize(50),
-                                        bottomEnd = CornerSize(50)
+                                    Text(
+                                        text = "Scale horizontal width of this widget inside its cell",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    else -> RoundedCornerShape(4.dp)
                                 }
-                                Surface(
-                                    onClick = { selectedTab = tab },
-                                    shape = segShape,
-                                    color = if (isSelected) {
-                                        ExpressiveTheme.colors.selectorSelected
+                                Text(
+                                    text = "${(effectiveWidgetWidthScale * 100f).roundToInt()}%",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = effectiveWidgetWidthScale,
+                                onValueChange = { nextVal ->
+                                    val snapped = ((nextVal * 20f).roundToInt() / 20f).coerceIn(
+                                        PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                                        PanelPreferences.MAX_TILE_WIDTH_SCALE
+                                    )
+                                    val nextOverride = if (
+                                        kotlin.math.abs(snapped - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f &&
+                                        kotlin.math.abs(globalWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f
+                                    ) {
+                                        null
                                     } else {
-                                        ExpressiveTheme.colors.nestedElementSurface
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 42.dp)
-                                        .testTag("unified_tile_tab_${tab.id}")
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = if (availableTabs.size >= 3) tab.compactLabel else tab.label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        snapped
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    // Active Section Body
-                    when (selectedTab) {
-                        TileCustomizeTab.SLIDER -> {
-                            if (isVolume2x2) {
-                                Volume2x2VariantSection(
-                                    currentVariant = currentVolume2x2Variant,
-                                    onSelectVariant = onSelectVolume2x2Variant
-                                )
-                            }
-                            if (!isVolume2x2 || currentVolume2x2Variant == Volume2x2Variant.SLIDER_STEPPER) {
-                                BrightnessSliderStyleSection(
-                                    currentStyle = currentBrightnessSliderStyle,
-                                    onSelectStyle = onSelectBrightnessSliderStyle
-                                )
-                            }
-                        }
-
-                        TileCustomizeTab.MEDIA_4X1 -> {
-                            Media4x1SettingsSection(
-                                config = currentMedia4x1Config,
-                                onConfigChange = onMedia4x1ConfigChange
-                            )
-                        }
-
-                        TileCustomizeTab.SHAPE -> {
-                            PerTileCornerControlsSection(
-                                isSquareAspect = isSquareAspect,
-                                currentCornerStyle = currentCornerStyle,
-                                globalReplaceXmlWithRounded = globalReplaceXmlWithRounded,
-                                globalActiveCornerDp = globalActiveCornerDp,
-                                globalInactiveCornerDp = globalInactiveCornerDp,
-                                onCornerStyleChange = onCornerStyleChange,
-                                tagPrefix = "per_tile_shape"
-                            )
-                            PerTileXmlShapePickerSection(
-                                tileId = tile.id,
-                                allShapes = allShapes,
-                                shapeTarget = shapeTarget,
-                                onShapeTargetChange = { shapeTarget = it },
-                                selectedShapeItem = if (shapeTarget == PerTileShapeTarget.INACTIVE) {
-                                    selectedInactiveShapeItem
-                                } else {
-                                    selectedShapeItem
+                                    val updated = resolvedLargeStyle.copy(widthScale = nextOverride)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
                                 },
-                                currentPerTileActiveShapeId = currentPerTileShapeId,
-                                currentPerTileInactiveShapeId = currentPerTileInactiveShapeId,
-                                globalActiveShapeId = globalShapeId,
-                                globalInactiveShapeId = globalInactiveShapeId,
-                                onSelectShapeForTarget = { target, shapeId ->
-                                    when (target) {
-                                        PerTileShapeTarget.BOTH -> onSelectShape(shapeId)
-                                        PerTileShapeTarget.ACTIVE -> (onSelectActiveShape ?: onSelectShape)(shapeId)
-                                        PerTileShapeTarget.INACTIVE -> (onSelectInactiveShape ?: onSelectShape)(shapeId)
-                                    }
-                                }
-                            )
-                        }
-
-                        TileCustomizeTab.STYLE -> {
-                            // For non-square large tiles (or 2x2/4x2 complication widgets / app widgets), show corner controls here
-                            if (!isSquareAspect || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || richCompKind != null || isAppWidget) {
-                                PerTileCornerControlsSection(
-                                    isSquareAspect = false,
-                                    currentCornerStyle = currentCornerStyle,
-                                    globalReplaceXmlWithRounded = globalReplaceXmlWithRounded,
-                                    globalActiveCornerDp = globalActiveCornerDp,
-                                    globalInactiveCornerDp = globalInactiveCornerDp,
-                                    onCornerStyleChange = onCornerStyleChange,
-                                    tagPrefix = "large_tile_corner"
-                                )
-                            }
-                            if (isBatteryWidget) {
-                                BatteryInnerCornerControlsSection(
-                                    cornerDp = batteryInnerCornerDp,
-                                    onCornerDpChange = { nextCorner ->
-                                        PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
-                                    }
-                                )
-                            }
-                            if (isAppWidget) {
-                                val globalRemoveBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
-                                val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-                                val isRemoved = resolvedLargeStyle.removeBackground ?: globalRemoveBg
-                                val effectiveWidgetPaddingDp = (resolvedLargeStyle.contentPaddingDp ?: globalWidgetPaddingDp)
-                                    .coerceIn(
-                                        PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
-                                        PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
-                                    )
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = ExpressiveTheme.colors.nestedElementSurface,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Remove Background",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Render widget transparently without container background, outline or top rim",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Switch(
-                                            checked = isRemoved,
-                                            onCheckedChange = { nextVal ->
-                                                val updated = resolvedLargeStyle.copy(removeBackground = nextVal)
-                                                onLargeStyleChange(updated.takeIf { !it.isDefault })
-                                            },
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                                            ),
-                                            modifier = Modifier.testTag("app_widget_remove_background_switch")
-                                        )
-                                    }
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ExpressiveTheme.colors.nestedElementSurface)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 10.dp)
-                                        ) {
-                                            Text(
-                                                text = "Around Padding",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Negative expands widget bigger; positive adds space around it",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Text(
-                                            text = "${effectiveWidgetPaddingDp.roundToInt()} dp",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    Slider(
-                                        value = effectiveWidgetPaddingDp,
-                                        onValueChange = { nextVal ->
-                                            val snapped = nextVal.roundToInt().toFloat().coerceIn(
-                                                PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
-                                                PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
-                                            )
-                                            val nextOverride = if (
-                                                snapped == PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP &&
-                                                kotlin.math.abs(globalWidgetPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) < 0.05f
-                                            ) {
-                                                null
-                                            } else {
-                                                snapped
-                                            }
-                                            val updated = resolvedLargeStyle.copy(contentPaddingDp = nextOverride)
-                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
-                                        },
-                                        valueRange = PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP..PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP,
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("app_widget_content_padding_slider")
-                                    )
-                                }
-                                val effectiveWidgetWidthScale = (resolvedLargeStyle.widthScale ?: globalWidgetWidthScale)
-                                    .coerceIn(PanelPreferences.MIN_TILE_WIDTH_SCALE, PanelPreferences.MAX_TILE_WIDTH_SCALE)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ExpressiveTheme.colors.nestedElementSurface)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 10.dp)
-                                        ) {
-                                            Text(
-                                                text = "Widget Width",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Scale horizontal width of this widget inside its cell",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Text(
-                                            text = "${(effectiveWidgetWidthScale * 100f).roundToInt()}%",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    Slider(
-                                        value = effectiveWidgetWidthScale,
-                                        onValueChange = { nextVal ->
-                                            val snapped = ((nextVal * 20f).roundToInt() / 20f).coerceIn(
-                                                PanelPreferences.MIN_TILE_WIDTH_SCALE,
-                                                PanelPreferences.MAX_TILE_WIDTH_SCALE
-                                            )
-                                            val nextOverride = if (
-                                                kotlin.math.abs(snapped - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f &&
-                                                kotlin.math.abs(globalWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f
-                                            ) {
-                                                null
-                                            } else {
-                                                snapped
-                                            }
-                                            val updated = resolvedLargeStyle.copy(widthScale = nextOverride)
-                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
-                                        },
-                                        valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("app_widget_width_slider")
-                                    )
-                                }
-                            } else if (isComplicationTileAny) {
-                                val effectiveCompWidthScale = (resolvedLargeStyle.widthScale ?: globalComplicationWidthScale)
-                                    .coerceIn(PanelPreferences.MIN_TILE_WIDTH_SCALE, PanelPreferences.MAX_TILE_WIDTH_SCALE)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ExpressiveTheme.colors.nestedElementSurface)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 10.dp)
-                                        ) {
-                                            Text(
-                                                text = "Complication Width",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Scale horizontal width of this complication inside its cell",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Text(
-                                            text = "${(effectiveCompWidthScale * 100f).roundToInt()}%",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    Slider(
-                                        value = effectiveCompWidthScale,
-                                        onValueChange = { nextVal ->
-                                            val snapped = ((nextVal * 20f).roundToInt() / 20f).coerceIn(
-                                                PanelPreferences.MIN_TILE_WIDTH_SCALE,
-                                                PanelPreferences.MAX_TILE_WIDTH_SCALE
-                                            )
-                                            val nextOverride = if (
-                                                kotlin.math.abs(snapped - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f &&
-                                                kotlin.math.abs(globalComplicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f
-                                            ) {
-                                                null
-                                            } else {
-                                                snapped
-                                            }
-                                            val updated = resolvedLargeStyle.copy(widthScale = nextOverride)
-                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
-                                        },
-                                        valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("complication_width_slider")
-                                    )
-                                }
-                            }
-                            LargeTileAppearanceSection(
-                                resolved = resolvedLargeStyle,
-                                onStyleChange = onLargeStyleChange
-                            )
-                        }
-
-                        TileCustomizeTab.INSIDE -> {
-                            PerTileInsideStyleSection(
-                                tileId = tile.id,
-                                currentInsideStyle = currentInsideStyle,
-                                globalIconPosition = globalInsideIconPos,
-                                globalIconBgEnabled = globalIconBgEnabled,
-                                globalIconBgUseRounded = globalIconBgUseRounded,
-                                globalIconBgCornerDp = globalIconBgCornerDp,
-                                globalIconBgShapeId = globalIconBgShapeId,
-                                globalIconBgStyle = globalIconBgStyle,
-                                globalHideLabels = globalHideLabels,
-                                globalLabelsInside = globalLabelsInside,
-                                globalHideSubtitles = globalHideSubtitles,
-                                globalSubtitlesInside = globalSubtitlesInside,
-                                globalLabelPosition = globalInsideLabelPos,
-                                globalIconSizeDp = globalInsideIconSizeDp,
-                                globalLabelSizeSp = globalInsideLabelSizeSp,
-                                globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
-                                globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
-                                allShapes = allShapes,
-                                onInsideStyleChange = onInsideStyleChange
+                                valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("app_widget_width_slider")
                             )
                         }
                     }
+                )
+            } else if (isComplicationTileAny) {
+                val effectiveCompWidthScale = (resolvedLargeStyle.widthScale ?: globalComplicationWidthScale)
+                    .coerceIn(
+                        PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                        PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
+                    )
+                add(
+                    ExpressiveCategoryItem(
+                        id = "complication_width",
+                        label = "Width",
+                        icon = Icons.Default.SwapHoriz,
+                        summary = "${(effectiveCompWidthScale * 100f).roundToInt()}%",
+                        hasOverride = resolvedLargeStyle.widthScale != null,
+                        testTag = "unified_tile_cat_complication_width"
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = "Complication Width",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Scale horizontal width of this complication (up to ${(PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE * 100f).roundToInt()}%)",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${(effectiveCompWidthScale * 100f).roundToInt()}%",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = effectiveCompWidthScale,
+                                onValueChange = { nextVal ->
+                                    val snapped = ((nextVal * 20f).roundToInt() / 20f).coerceIn(
+                                        PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                                        PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
+                                    )
+                                    val nextOverride = if (
+                                        kotlin.math.abs(snapped - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f &&
+                                        kotlin.math.abs(globalComplicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) < 0.005f
+                                    ) {
+                                        null
+                                    } else {
+                                        snapped
+                                    }
+                                    val updated = resolvedLargeStyle.copy(widthScale = nextOverride)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                },
+                                valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("complication_width_slider")
+                            )
+                        }
                     }
+                )
+            }
+            add(
+                ExpressiveCategoryItem(
+                    id = "style_preset",
+                    label = "Preset",
+                    icon = Icons.Default.AutoAwesome,
+                    summary = resolvedLargeStyle.preset.label,
+                    hasOverride = resolvedLargeStyle.preset != LargeTileStylePreset.DEFAULT,
+                    testTag = "unified_tile_cat_preset"
+                ) {
+                    TileStylePresetControlsContent(
+                        resolved = resolvedLargeStyle,
+                        showOutlineAndGradientPresets = true,
+                        onStyleChange = onLargeStyleChange
+                    )
+                }
+            )
+            add(
+                ExpressiveCategoryItem(
+                    id = "style_accent",
+                    label = "Accent",
+                    icon = Icons.Default.Palette,
+                    summary = if (resolvedLargeStyle.customAccentArgb != null) "Custom" else "Theme",
+                    hasOverride = resolvedLargeStyle.customAccentArgb != null,
+                    testTag = "unified_tile_cat_accent"
+                ) {
+                    TileAccentTintControlsContent(
+                        resolved = resolvedLargeStyle,
+                        onStyleChange = onLargeStyleChange
+                    )
+                }
+            )
+            add(
+                ExpressiveCategoryItem(
+                    id = "style_top_rim",
+                    label = "Top Rim",
+                    icon = Icons.Default.Star,
+                    summary = when (resolvedLargeStyle.topRimOverride) {
+                        true -> "On"
+                        false -> "Off"
+                        null -> "Auto"
+                    },
+                    hasOverride = resolvedLargeStyle.topRimOverride != null,
+                    testTag = "unified_tile_cat_top_rim"
+                ) {
+                    TileTopRimControlsContent(
+                        resolved = resolvedLargeStyle,
+                        onStyleChange = onLargeStyleChange
+                    )
+                }
+            )
+        }
 
-                    // Footer Actions (Pinned Unified Reset + Done)
-                    val hasCustomBatteryCorner = isBatteryWidget &&
-                        kotlin.math.abs(batteryInnerCornerDp - PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP) > 0.05f
-                    val hasAnyCustomXmlShape = !currentPerTileShapeId.isNullOrBlank() || !currentPerTileInactiveShapeId.isNullOrBlank()
-                    val hasAnyOverride =
-                        (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
-                            ((isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) && !resolvedLargeStyle.isDefault) ||
-                            (currentCornerStyle != null && !currentCornerStyle.isDefault) ||
-                            (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
-                            (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
-                            (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER) ||
-                            (isMedia4x1 && !currentMedia4x1Config.isDefault) ||
-                            hasCustomBatteryCorner
+        TileCustomizeTab.INSIDE -> buildTileInsideCategoryItems(
+            tileId = tile.id,
+            currentInsideStyle = currentInsideStyle,
+            globalIconPosition = globalInsideIconPos,
+            globalIconBgEnabled = globalIconBgEnabled,
+            globalIconBgUseRounded = globalIconBgUseRounded,
+            globalIconBgCornerDp = globalIconBgCornerDp,
+            globalIconBgShapeId = globalIconBgShapeId,
+            globalIconBgStyle = globalIconBgStyle,
+            globalHideLabels = globalHideLabels,
+            globalLabelsInside = globalLabelsInside,
+            globalHideSubtitles = globalHideSubtitles,
+            globalSubtitlesInside = globalSubtitlesInside,
+            globalLabelPosition = globalInsideLabelPos,
+            globalIconSizeDp = globalInsideIconSizeDp,
+            globalLabelSizeSp = globalInsideLabelSizeSp,
+            globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
+            globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
+            allShapes = allShapes,
+            tagPrefix = "unified_tile_cat_inside",
+            onInsideStyleChange = onInsideStyleChange
+        )
+    }
 
+    ExpressiveCustomizeBottomSheetShell(
+        animationKey = tile.id,
+        tabKey = selectedTab,
+        title = tile.label,
+        subtitle = "${colSpan}×${rowSpan} • $tileKindLabel",
+        isEdited = hasAnyOverride,
+        editedBadgeTestTag = "unified_tile_customize_edited_badge",
+        sheetTestTag = "unified_tile_customize_bottom_sheet",
+        dragHandleTestTag = "unified_tile_customize_drag_handle",
+        optionsPanelTestTag = "unified_tile_customize_options_panel",
+        categoryBarTestTag = "unified_tile_customize_category_bar",
+        showReset = hasAnyOverride,
+        resetLabel = "Reset",
+        resetBtnTestTag = "unified_tile_customize_reset_btn",
+        doneBtnTestTag = "unified_tile_customize_done_btn",
+        onReset = {
+            if (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget) onSelectShape(null)
+            if (isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) onLargeStyleChange(null)
+            onCornerStyleChange(null)
+            onInsideStyleChange(null)
+            if (isComplicationSlider) {
+                onSelectBrightnessSliderStyle(BrightnessTileSliderStyle.MATERIAL_3)
+            }
+            if (isVolume2x2) {
+                onSelectVolume2x2Variant(Volume2x2Variant.SLIDER_STEPPER)
+            }
+            if (isMedia4x1) {
+                onMedia4x1ConfigChange(Media4x1Config())
+            }
+            if (isBatteryWidget) {
+                PanelPreferences.setBatteryComplicationCornerDp(
+                    context,
+                    PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
+                )
+            }
+        },
+        onDismiss = onDismiss,
+        categories = currentTabCategories,
+        headerSecondaryAction = if (onCopyTileStyle != null) {
+            {
+                Surface(
+                    onClick = onCopyTileStyle,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("unified_tile_customize_copy_btn")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = "Apply style to other tiles",
+                            tint = scheme.onTertiaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Apply to others",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onTertiaryContainer,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        } else null,
+        pinnedPreview = { adaptivePreviewMaxHeightDp ->
+            ExpressivePreviewStageCard(
+                title = "Preview",
+                subtitle = previewStatusSubtitle,
+                isExpanded = isPreviewExpanded,
+                onToggleExpanded = { isPreviewExpanded = !isPreviewExpanded },
+                cardTestTag = "tile_preview_sticky_card",
+                bodyTestTag = "tile_preview_expanded_body",
+                collapseBtnTestTag = "tile_preview_collapse_toggle_btn",
+                headerTrailingAction = {
+                    if (isStandardRealTile && isPreviewExpanded && (colSpan > 1 || rowSpan > 1)) {
+                        Surface(
+                            onClick = { previewRegularStateActive = !previewRegularStateActive },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = if (previewRegularStateActive) {
+                                ExpressiveTheme.colors.selectorSelected
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .testTag("tile_preview_state_toggle_btn")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (previewRegularStateActive) "On" else "Off",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (previewRegularStateActive) scheme.onPrimary else scheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            ) {
+                if (isComplicationSlider) {
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        if (isBrightness2x2) {
+                            Brightness2x2ComplicationCell(
+                                tile = tile,
+                                brightness = previewSliderValue,
+                                minBrightness = 1,
+                                maxBrightness = 2047,
+                                style = currentBrightnessSliderStyle,
+                                cornerDp = effectiveActiveCornerDp,
+                                accentColor = previewElementAccent,
+                                inactiveTrackColor = previewInactiveElementColor,
+                                isInteractive = true,
+                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                tileWidth = renderW,
+                                tileHeight = renderH,
+                                shapeWidth = realisticShapeW,
+                                shapeHeight = realisticShapeH,
+                                onBrightnessChange = { previewSliderValue = it }
+                            )
+                        } else if (isVolume2x2) {
+                            Volume2x2ComplicationCell(
+                                tile = tile,
+                                volume = (previewSliderValue / 1000f).coerceIn(0f, 1f),
+                                ringerMode = previewRingerMode,
+                                variant = currentVolume2x2Variant,
+                                style = currentBrightnessSliderStyle,
+                                cornerDp = effectiveActiveCornerDp,
+                                accentColor = previewElementAccent,
+                                inactiveTrackColor = previewInactiveElementColor,
+                                isInteractive = true,
+                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                tileWidth = renderW,
+                                tileHeight = renderH,
+                                shapeWidth = realisticShapeW,
+                                shapeHeight = realisticShapeH,
+                                onVolumeChange = { nextFrac ->
+                                    previewSliderValue = (nextFrac * 1000f).roundToInt().coerceIn(0, 1000)
+                                },
+                                onRingerModeChange = { nextMode ->
+                                    previewRingerMode = nextMode
+                                }
+                            )
+                        } else {
+                            BrightnessComplicationSliderCell(
+                                tile = tile,
+                                brightness = previewSliderValue,
+                                minBrightness = if (isVolumeSlider) 0 else 1,
+                                maxBrightness = if (isVolumeSlider) 1000 else 2047,
+                                isVertical = isVerticalSlider,
+                                style = currentBrightnessSliderStyle,
+                                cornerDp = effectiveActiveCornerDp,
+                                accentColor = previewElementAccent,
+                                inactiveTrackColor = previewInactiveElementColor,
+                                isInteractive = true,
+                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                tileWidth = renderW,
+                                tileHeight = renderH,
+                                shapeWidth = realisticShapeW,
+                                shapeHeight = realisticShapeH,
+                                sliderKind = if (isVolumeSlider) ComplicationSliderKind.VOLUME else ComplicationSliderKind.BRIGHTNESS,
+                                onBrightnessChange = { previewSliderValue = it }
+                            )
+                        }
+                    }
+                } else if (isMediaWidget) {
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        when {
+                            isMedia4x1 -> {
+                                Media4x1ComplicationCell(
+                                    tile = tile,
+                                    mediaState = previewMediaState,
+                                    config = currentMedia4x1Config,
+                                    cornerDp = effectiveActiveCornerDp,
+                                    accentColor = previewElementAccent,
+                                    inactiveTrackColor = previewInactiveElementColor,
+                                    isInteractive = true,
+                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    tileWidth = renderW,
+                                    tileHeight = renderH,
+                                    shapeWidth = realisticShapeW,
+                                    shapeHeight = realisticShapeH,
+                                    onPlayPauseClick = {
+                                        previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                    },
+                                    onPreviousClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                    },
+                                    onNextClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                    },
+                                    onSeek = { frac ->
+                                        previewMediaState = previewMediaState.copy(
+                                            progress = frac,
+                                            currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
+                                        )
+                                    }
+                                )
+                            }
+                            isMedia2x2 -> {
+                                Media2x2ComplicationCell(
+                                    tile = tile,
+                                    mediaState = previewMediaState,
+                                    cornerDp = effectiveActiveCornerDp,
+                                    accentColor = previewElementAccent,
+                                    inactiveTrackColor = previewInactiveElementColor,
+                                    isInteractive = true,
+                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    tileWidth = renderW,
+                                    tileHeight = renderH,
+                                    shapeWidth = realisticShapeW,
+                                    shapeHeight = realisticShapeH,
+                                    onPlayPauseClick = {
+                                        previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                    },
+                                    onPreviousClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                    },
+                                    onNextClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                    }
+                                )
+                            }
+                            else -> {
+                                Media4x2ComplicationCell(
+                                    tile = tile,
+                                    mediaState = previewMediaState,
+                                    sessions = listOf(previewMediaState),
+                                    selectedSessionIndex = 0,
+                                    cornerDp = effectiveActiveCornerDp,
+                                    accentColor = previewElementAccent,
+                                    inactiveTrackColor = previewInactiveElementColor,
+                                    isInteractive = true,
+                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    tileWidth = renderW,
+                                    tileHeight = renderH,
+                                    shapeWidth = realisticShapeW,
+                                    shapeHeight = realisticShapeH
+                                )
+                            }
+                        }
+                    }
+                } else if (isBatteryWidget) {
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        BatteryComplicationCell(
+                            tile = tile,
+                            isVertical = isBatteryVertical,
+                            cornerDp = effectiveActiveCornerDp,
+                            accentColor = previewElementAccent,
+                            inactiveTrackColor = previewInactiveElementColor,
+                            isInteractive = true,
+                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                            tileWidth = renderW,
+                            tileHeight = renderH,
+                            shapeWidth = realisticShapeW,
+                            shapeHeight = realisticShapeH
+                        )
+                    }
+                } else if (richCompKind != null) {
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        RichComplicationWidgetCell(
+                            kind = richCompKind,
+                            tile = tile,
+                            colSpan = colSpan,
+                            rowSpan = rowSpan,
+                            cornerDp = effectiveActiveCornerDp,
+                            accentColor = previewElementAccent,
+                            inactiveTrackColor = previewInactiveElementColor,
+                            isInteractive = true,
+                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                            tileWidth = renderW,
+                            tileHeight = renderH,
+                            shapeWidth = realisticShapeW,
+                            shapeHeight = realisticShapeH
+                        )
+                    }
+                    val microType = when (richCompKind) {
+                        RichComplicationWidgetKind.TIMER -> ComplicationMicroWindowType.TIMER
+                        RichComplicationWidgetKind.STOPWATCH -> ComplicationMicroWindowType.STOPWATCH
+                        RichComplicationWidgetKind.TARGET_EVENT -> ComplicationMicroWindowType.EVENT_COUNTDOWN
+                        RichComplicationWidgetKind.CPU -> ComplicationMicroWindowType.CPU_MONITOR
+                        RichComplicationWidgetKind.RAM -> ComplicationMicroWindowType.RAM_MONITOR
+                        else -> null
+                    }
+                    if (microType != null) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                ComplicationDataHub.openMicroWindow(microType)
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            modifier = Modifier
+                                .heightIn(min = 42.dp)
+                                .testTag("rich_comp_open_config_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = when (richCompKind) {
+                                    RichComplicationWidgetKind.TARGET_EVENT -> "Configure Target Event"
+                                    RichComplicationWidgetKind.TIMER -> "Open Timer Picker"
+                                    RichComplicationWidgetKind.STOPWATCH -> "Open Stopwatch"
+                                    else -> "Open Monitor"
+                                },
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                } else if (isAppWidget) {
+                    val globalPreviewWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+                    val effectivePreviewWidgetPaddingDp = (
+                        resolvedLargeStyle.contentPaddingDp ?: globalPreviewWidgetPaddingDp
+                    ).coerceIn(
+                        PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                        PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                    )
+                    val previewExpandPadDp = (-effectivePreviewWidgetPaddingDp).coerceAtLeast(0f).dp
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(vertical = previewExpandPadDp)
+                    ) {
+                        ScaledRealTilePreviewBox(
+                            realWidthDp = realisticTileW,
+                            realHeightDp = realisticTileH,
+                            maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                        ) { renderW, renderH ->
+                            AppWidgetTileCell(
+                                tile = tile,
+                                cornerDp = effectiveActiveCornerDp,
+                                accentColor = previewElementAccent,
+                                inactiveTrackColor = previewInactiveElementColor,
+                                isInteractive = false,
+                                largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                tileWidth = renderW,
+                                tileHeight = renderH,
+                                shapeWidth = realisticShapeW,
+                                shapeHeight = realisticShapeH
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (hasAnyOverride) {
+                        if (appWidgetConfigurable && appWidgetId != null) {
                             OutlinedButton(
                                 onClick = {
-                                    if (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget) onSelectShape(null)
-                                    if (isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) onLargeStyleChange(null)
-                                    onCornerStyleChange(null)
-                                    onInsideStyleChange(null)
-                                    if (isComplicationSlider) {
-                                        onSelectBrightnessSliderStyle(BrightnessTileSliderStyle.MATERIAL_3)
-                                    }
-                                    if (isVolume2x2) {
-                                        onSelectVolume2x2Variant(Volume2x2Variant.SLIDER_STEPPER)
-                                    }
-                                    if (isMedia4x1) {
-                                        onMedia4x1ConfigChange(Media4x1Config())
-                                    }
-                                    if (isBatteryWidget) {
-                                        PanelPreferences.setBatteryComplicationCornerDp(
-                                            context,
-                                            PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
-                                        )
-                                    }
+                                    onDismiss()
+                                    AppWidgetPickerActivity.start(
+                                        context = context,
+                                        reconfigureWidgetId = appWidgetId
+                                    )
                                 },
                                 shape = RoundedCornerShape(percent = 50),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("unified_tile_customize_reset_btn")
+                                    .heightIn(min = 42.dp)
+                                    .testTag("app_widget_reconfigure_btn")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Refresh,
+                                    imageVector = Icons.Default.Settings,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Reset", fontSize = 12.5.sp)
+                                Text("Configure", fontSize = 12.sp)
                             }
                         }
-                        Button(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ExpressiveTheme.colors.buttonPrimary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("unified_tile_customize_done_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                        if (appWidgetId != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    QsAppWidgetHostManager.deleteWidgetTile(context, appWidgetId)
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .testTag("app_widget_delete_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFF6B6B),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Delete", fontSize = 12.sp, color = Color(0xFFFF6B6B))
+                            }
+                        }
+                    }
+                } else {
+                    val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
+                        advancedModeEnabled = true,
+                        colSpan = colSpan,
+                        rowSpan = rowSpan,
+                        storedStyle = currentLargeStyle,
+                        globalStyle = PanelPreferences.globalTileStyle.collectAsState().value,
+                        allow1x1TileStyle = isComplicationTileAny
+                    )
+                    val perTileActivePreviewShape = if (isSquareAspect) currentPerTileShapeId else null
+                    val perTileInactivePreviewShape = if (isSquareAspect) currentPerTileInactiveShapeId else null
+                    val showDual1x1Preview = colSpan == 1 && rowSpan == 1
+                    if (showDual1x1Preview) {
+                        val dualTotalW = realisticTileW * 2 + 16.dp
+                        ScaledRealTilePreviewBox(
+                            realWidthDp = dualTotalW,
+                            realHeightDp = realisticTileH + 18.dp,
+                            maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                        ) { _, _ ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    CircularQsTile(
+                                        tile = tile.copy(
+                                            state = TileState.ACTIVE,
+                                            subtitle = tile.subtitle.ifBlank { "On" }
+                                        ),
+                                        morphProgress = 1f,
+                                        tileWidth = realisticTileW,
+                                        isInteractive = false,
+                                        columns = previewColumns,
+                                        singleCellWidth = fallbackCellW,
+                                        tileHeightOverride = realisticTileH,
+                                        customShapeWidth = realisticShapeW,
+                                        customShapeHeight = realisticShapeH,
+                                        allowCustomShape = isSquareAspect,
+                                        perTileCustomShapeId = perTileActivePreviewShape,
+                                        perTileCustomInactiveShapeId = perTileInactivePreviewShape,
+                                        largeTileStyle = effectiveLargeForPreview
+                                    )
+                                    Text(
+                                        text = "On",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.primary
+                                    )
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    CircularQsTile(
+                                        tile = tile.copy(
+                                            state = TileState.INACTIVE,
+                                            subtitle = "Off"
+                                        ),
+                                        morphProgress = 1f,
+                                        tileWidth = realisticTileW,
+                                        isInteractive = false,
+                                        columns = previewColumns,
+                                        singleCellWidth = fallbackCellW,
+                                        tileHeightOverride = realisticTileH,
+                                        customShapeWidth = realisticShapeW,
+                                        customShapeHeight = realisticShapeH,
+                                        allowCustomShape = isSquareAspect,
+                                        perTileCustomShapeId = perTileActivePreviewShape,
+                                        perTileCustomInactiveShapeId = perTileInactivePreviewShape,
+                                        largeTileStyle = effectiveLargeForPreview
+                                    )
+                                    Text(
+                                        text = "Off",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        ScaledRealTilePreviewBox(
+                            realWidthDp = realisticTileW,
+                            realHeightDp = realisticTileH,
+                            maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                        ) { renderW, renderH ->
+                            CircularQsTile(
+                                tile = tile.copy(
+                                    state = if (previewRegularStateActive) TileState.ACTIVE else TileState.INACTIVE,
+                                    subtitle = if (previewRegularStateActive) {
+                                        tile.subtitle.ifBlank { "On" }
+                                    } else {
+                                        "Off"
+                                    }
+                                ),
+                                morphProgress = 1f,
+                                tileWidth = renderW,
+                                isInteractive = false,
+                                columns = previewColumns,
+                                singleCellWidth = fallbackCellW,
+                                tileHeightOverride = renderH,
+                                customShapeWidth = realisticShapeW,
+                                customShapeHeight = realisticShapeH,
+                                allowCustomShape = isSquareAspect,
+                                isCustomSizedTile = isLargeTile,
+                                perTileCustomShapeId = perTileActivePreviewShape,
+                                perTileCustomInactiveShapeId = perTileInactivePreviewShape,
+                                largeTileStyle = effectiveLargeForPreview
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Done", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
+        },
+        pinnedTabs = {
+            if (availableTabs.size > 1) {
+                ExpressiveSegmentedTabBar(
+                    tabs = tabItems,
+                    selectedTab = selectedTab,
+                    onSelectTab = { selectedTab = it },
+                    modifier = Modifier.testTag("unified_tile_customize_tabs")
+                )
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -1616,21 +1575,10 @@ private fun BrightnessSliderStyleSection(
         val styles = BrightnessTileSliderStyle.entries
         styles.forEachIndexed { idx, style ->
             val isSelected = currentStyle == style
-            val shape = when {
-                isSelected -> RoundedCornerShape(16.dp)
-                idx == 0 -> RoundedCornerShape(
-                    topStart = 16.dp,
-                    topEnd = 16.dp,
-                    bottomStart = 4.dp,
-                    bottomEnd = 4.dp
-                )
-                idx == styles.lastIndex -> RoundedCornerShape(
-                    topStart = 4.dp,
-                    topEnd = 4.dp,
-                    bottomStart = 16.dp,
-                    bottomEnd = 16.dp
-                )
-                else -> RoundedCornerShape(4.dp)
+            val shape = if (isSelected) {
+                RoundedCornerShape(16.dp)
+            } else {
+                expressiveGroupedCardShape(idx, styles.size)
             }
             Surface(
                 onClick = { onSelectStyle(style) },
@@ -1648,7 +1596,7 @@ private fun BrightnessSliderStyleSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -1696,6 +1644,7 @@ internal fun PerTileXmlShapePickerSection(
     selectedShapeItem: QsShapeItem,
     currentPerTileShapeId: String?,
     globalShapeId: String,
+    embedWithoutOuterCard: Boolean = false,
     onSelectShape: (String?) -> Unit
 ) {
     PerTileXmlShapePickerSection(
@@ -1709,7 +1658,8 @@ internal fun PerTileXmlShapePickerSection(
         globalActiveShapeId = globalShapeId,
         globalInactiveShapeId = globalShapeId,
         onSelectShapeForTarget = { _, pickedId -> onSelectShape(pickedId) },
-        showTargetSelector = false
+        showTargetSelector = false,
+        embedWithoutOuterCard = embedWithoutOuterCard
     )
 }
 
@@ -1725,7 +1675,8 @@ internal fun PerTileXmlShapePickerSection(
     globalActiveShapeId: String,
     globalInactiveShapeId: String,
     onSelectShapeForTarget: (PerTileShapeTarget, String?) -> Unit,
-    showTargetSelector: Boolean = true
+    showTargetSelector: Boolean = true,
+    embedWithoutOuterCard: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val builtInShapes = remember(allShapes) { allShapes.filter { !it.isCustom } }
@@ -1739,60 +1690,16 @@ internal fun PerTileXmlShapePickerSection(
     val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
     val isPickerExp = expandedSections.getOrDefault("per_tile_shape_picker", true)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(ExpressiveTheme.colors.nestedElementSurface)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { expandedSections["per_tile_shape_picker"] = !isPickerExp }
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f, fill = false)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Widgets,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "XML SHAPE PICKER",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp,
-                    color = scheme.primary
-                )
-            }
-            Icon(
-                imageVector = if (isPickerExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isPickerExp) "Collapse" else "Expand",
-                tint = scheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        AnimatedVisibility(visible = isPickerExp) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Expressive 3-way State Target Selector (Both / On / Off)
-                if (showTargetSelector) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    @Composable
+    fun PickerBodyContent() {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Expressive 3-way State Target Selector (Both / On / Off)
+            if (showTargetSelector) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
-                        text = "APPLY SHAPE TO",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp,
+                        text = "Apply shape to",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurfaceVariant
                     )
                     Row(
@@ -1826,7 +1733,7 @@ internal fun PerTileXmlShapePickerSection(
                                 color = if (isSelected) {
                                     ExpressiveTheme.colors.selectorSelected
                                 } else {
-                                    ExpressiveTheme.colors.cardSurface
+                                    ExpressiveTheme.colors.nestedElementSurface
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -1847,129 +1754,153 @@ internal fun PerTileXmlShapePickerSection(
                         }
                     }
                 }
-                }
+            }
 
-                // Segmented Category Selector (Built-In / Custom XML)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val tabs = listOf(
-                        "builtin" to "Built-In (${builtInShapes.size})",
-                        "custom" to "Custom XML (${customShapes.size})"
-                    )
-                    tabs.forEachIndexed { idx, (tabId, tabLabel) ->
-                        val isSelected = activeTab == tabId
-                        val segShape = when {
-                            isSelected -> RoundedCornerShape(percent = 50)
-                            idx == 0 -> RoundedCornerShape(
-                                topStart = CornerSize(50),
-                                bottomStart = CornerSize(50),
-                                topEnd = CornerSize(4.dp),
-                                bottomEnd = CornerSize(4.dp)
-                            )
-                            else -> RoundedCornerShape(
-                                topStart = CornerSize(4.dp),
-                                bottomStart = CornerSize(4.dp),
-                                topEnd = CornerSize(50),
-                                bottomEnd = CornerSize(50)
-                            )
-                        }
-                        Surface(
-                            onClick = { activeTab = tabId },
-                            shape = segShape,
-                            color = if (isSelected) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.cardSurface
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 42.dp)
-                                .testTag("per_tile_shape_tab_$tabId")
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
-                                Text(
-                                    text = tabLabel,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (displayedShapes.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(110.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ExpressiveTheme.colors.cardSurface)
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No custom XML shapes imported yet. Import XML shapes in Tile Customization.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
+            // Segmented Category Selector (Built-In / Custom XML)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val tabs = listOf(
+                    "builtin" to "Built-In (${builtInShapes.size})",
+                    "custom" to "Custom XML (${customShapes.size})"
+                )
+                tabs.forEachIndexed { idx, (tabId, tabLabel) ->
+                    val isSelected = activeTab == tabId
+                    val segShape = when {
+                        isSelected -> RoundedCornerShape(percent = 50)
+                        idx == 0 -> RoundedCornerShape(
+                            topStart = CornerSize(50),
+                            bottomStart = CornerSize(50),
+                            topEnd = CornerSize(4.dp),
+                            bottomEnd = CornerSize(4.dp)
+                        )
+                        else -> RoundedCornerShape(
+                            topStart = CornerSize(4.dp),
+                            bottomStart = CornerSize(4.dp),
+                            topEnd = CornerSize(50),
+                            bottomEnd = CornerSize(50)
                         )
                     }
-                } else {
-                    val effectiveActiveId = currentPerTileActiveShapeId?.takeIf { it.isNotBlank() } ?: globalActiveShapeId
-                    val effectiveInactiveId = currentPerTileInactiveShapeId?.takeIf { it.isNotBlank() } ?: globalInactiveShapeId
-                    val shapeRows = remember(displayedShapes) { displayedShapes.chunked(3) }
-                    LazyColumn(
+                    Surface(
+                        onClick = { activeTab = tabId },
+                        shape = segShape,
+                        color = if (isSelected) {
+                            ExpressiveTheme.colors.selectorSelected
+                        } else {
+                            ExpressiveTheme.colors.nestedElementSurface
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 240.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .testTag("per_tile_shape_tab_$tabId")
                     ) {
-                        items(shapeRows) { rowShapes ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowShapes.forEach { shapeItem ->
-                                    val isChosen = when (shapeTarget) {
-                                        PerTileShapeTarget.BOTH ->
-                                            effectiveActiveId == shapeItem.id && effectiveInactiveId == shapeItem.id
-                                        PerTileShapeTarget.ACTIVE ->
-                                            effectiveActiveId == shapeItem.id
-                                        PerTileShapeTarget.INACTIVE ->
-                                            effectiveInactiveId == shapeItem.id
-                                    }
-                                    val isExplicitOverride = when (shapeTarget) {
-                                        PerTileShapeTarget.BOTH ->
-                                            currentPerTileActiveShapeId == shapeItem.id && currentPerTileInactiveShapeId == shapeItem.id
-                                        PerTileShapeTarget.ACTIVE ->
-                                            currentPerTileActiveShapeId == shapeItem.id
-                                        PerTileShapeTarget.INACTIVE ->
-                                            currentPerTileInactiveShapeId == shapeItem.id
-                                    }
-                                    ShapeGridOptionItem(
-                                        shapeItem = shapeItem,
-                                        isSelected = isChosen,
-                                        isPerTileExplicit = isExplicitOverride,
-                                        onClick = { onSelectShapeForTarget(shapeTarget, shapeItem.id) },
-                                        modifier = Modifier.weight(1f)
-                                    )
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
+                            Text(
+                                text = tabLabel,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (displayedShapes.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(ExpressiveTheme.colors.nestedElementSurface)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No custom XML shapes imported yet. Import XML shapes in Tile Customization.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                val effectiveActiveId = currentPerTileActiveShapeId?.takeIf { it.isNotBlank() } ?: globalActiveShapeId
+                val effectiveInactiveId = currentPerTileInactiveShapeId?.takeIf { it.isNotBlank() } ?: globalInactiveShapeId
+                val shapeRows = remember(displayedShapes) { displayedShapes.chunked(3) }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(shapeRows) { rowShapes ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowShapes.forEach { shapeItem ->
+                                val isChosen = when (shapeTarget) {
+                                    PerTileShapeTarget.BOTH ->
+                                        effectiveActiveId == shapeItem.id && effectiveInactiveId == shapeItem.id
+                                    PerTileShapeTarget.ACTIVE ->
+                                        effectiveActiveId == shapeItem.id
+                                    PerTileShapeTarget.INACTIVE ->
+                                        effectiveInactiveId == shapeItem.id
                                 }
-                                repeat(3 - rowShapes.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                val isExplicitOverride = when (shapeTarget) {
+                                    PerTileShapeTarget.BOTH ->
+                                        currentPerTileActiveShapeId == shapeItem.id && currentPerTileInactiveShapeId == shapeItem.id
+                                    PerTileShapeTarget.ACTIVE ->
+                                        currentPerTileActiveShapeId == shapeItem.id
+                                    PerTileShapeTarget.INACTIVE ->
+                                        currentPerTileInactiveShapeId == shapeItem.id
                                 }
+                                ShapeGridOptionItem(
+                                    shapeItem = shapeItem,
+                                    isSelected = isChosen,
+                                    isPerTileExplicit = isExplicitOverride,
+                                    onClick = { onSelectShapeForTarget(shapeTarget, shapeItem.id) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(3 - rowShapes.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (embedWithoutOuterCard) {
+        PickerBodyContent()
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.Widgets,
+                title = "Tile Shape",
+                summaryValue = selectedShapeItem.label,
+                isExpanded = isPickerExp,
+                onClick = { expandedSections["per_tile_shape_picker"] = !isPickerExp }
+            )
+
+            AnimatedVisibility(visible = isPickerExp) {
+                PickerBodyContent()
             }
         }
     }
@@ -2079,6 +2010,379 @@ fun TileAccentColorPickerDialog(
 }
 
 @Composable
+internal fun TileStylePresetControlsContent(
+    resolved: LargeTileCustomStyle,
+    showOutlineAndGradientPresets: Boolean = true,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val visiblePresets = remember(showOutlineAndGradientPresets) {
+            if (showOutlineAndGradientPresets) {
+                LargeTileStylePreset.entries
+            } else {
+                LargeTileStylePreset.entries.filter {
+                    it != LargeTileStylePreset.OUTLINE && it != LargeTileStylePreset.GRADIENT
+                }
+            }
+        }
+        val presetRows = remember(visiblePresets) { visiblePresets.chunked(2) }
+        presetRows.forEachIndexed { rowIdx, rowPresets ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                rowPresets.forEachIndexed { colIdx, preset ->
+                    val isSelected = resolved.preset == preset
+                    val topStart = if (rowIdx == 0 && colIdx == 0) 16.dp else 4.dp
+                    val topEnd = if (rowIdx == 0 && colIdx == 1) 16.dp else 4.dp
+                    val bottomStart = if (rowIdx == presetRows.lastIndex && colIdx == 0) 16.dp else 4.dp
+                    val bottomEnd = if (rowIdx == presetRows.lastIndex && colIdx == 1) 16.dp else 4.dp
+                    val cardShape = if (isSelected) {
+                        RoundedCornerShape(14.dp)
+                    } else {
+                        RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)
+                    }
+                    Surface(
+                        onClick = {
+                            val updated = resolved.copy(preset = preset)
+                            onStyleChange(updated.takeIf { !it.isDefault })
+                        },
+                        shape = cardShape,
+                        color = if (isSelected) {
+                            ExpressiveTheme.colors.selectorSelected
+                        } else {
+                            ExpressiveTheme.colors.nestedElementSurface
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("large_tile_preset_${preset.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = preset.label,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TileAccentTintControlsContent(
+    resolved: LargeTileCustomStyle,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    var showCustomColorPicker by remember { mutableStateOf(false) }
+    val swatchOptions = remember {
+        listOf(
+            AccentSwatchOption("Theme", null),
+            AccentSwatchOption("Ocean", Color(0xFF0EA5E9).toArgb()),
+            AccentSwatchOption("Emerald", Color(0xFF10B981).toArgb()),
+            AccentSwatchOption("Amber", Color(0xFFF59E0B).toArgb()),
+            AccentSwatchOption("Coral", Color(0xFFEF4444).toArgb()),
+            AccentSwatchOption("Violet", Color(0xFF8B5CF6).toArgb()),
+            AccentSwatchOption("Rose", Color(0xFFEC4899).toArgb())
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            swatchOptions.forEachIndexed { idx, opt ->
+                val isChosen = resolved.customAccentArgb == opt.argb
+                val dotColor = opt.argb?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isChosen) dotColor.copy(alpha = 0.22f)
+                            else Color.Transparent
+                        )
+                        .clickable {
+                            val updated = resolved.copy(customAccentArgb = opt.argb)
+                            onStyleChange(updated.takeIf { !it.isDefault })
+                        }
+                        .testTag("large_tile_accent_$idx"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                            .border(
+                                width = if (isChosen) 2.dp else 1.dp,
+                                color = if (isChosen) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.35f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (opt.argb == null) {
+                            Text(
+                                text = "A",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else if (isChosen) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = opt.label,
+                                tint = if (dotColor.luminance() > 0.5f) Color.Black else Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            val isCustomChosen = resolved.customAccentArgb != null &&
+                swatchOptions.none { it.argb == resolved.customAccentArgb }
+            val customDotColor = if (isCustomChosen) Color(resolved.customAccentArgb!!) else MaterialTheme.colorScheme.primary
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isCustomChosen) customDotColor.copy(alpha = 0.22f)
+                        else Color.Transparent
+                    )
+                    .clickable {
+                        showCustomColorPicker = !showCustomColorPicker
+                    }
+                    .testTag("large_tile_accent_custom_color_picker"),
+                contentAlignment = Alignment.Center
+            ) {
+                val dotBgModifier = if (isCustomChosen) {
+                    Modifier.background(customDotColor)
+                } else {
+                    Modifier.background(
+                        Brush.sweepGradient(
+                            listOf(
+                                Color(0xFFEF4444),
+                                Color(0xFFF59E0B),
+                                Color(0xFF10B981),
+                                Color(0xFF0EA5E9),
+                                Color(0xFF8B5CF6),
+                                Color(0xFFEC4899),
+                                Color(0xFFEF4444)
+                            )
+                        )
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .then(dotBgModifier)
+                        .border(
+                            width = if (isCustomChosen) 2.dp else 1.dp,
+                            color = if (isCustomChosen) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.35f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isCustomChosen) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Custom Accent",
+                            tint = if (customDotColor.luminance() > 0.5f) Color.Black else Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = "Pick Custom Color",
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = showCustomColorPicker) {
+            val primaryArgb = MaterialTheme.colorScheme.primary.toArgb()
+            var pendingColor by remember(showCustomColorPicker, resolved.customAccentArgb) {
+                mutableIntStateOf(resolved.customAccentArgb ?: primaryArgb)
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = ExpressiveTheme.colors.nestedElementSurface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Custom Accent Tint",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        IconButton(
+                            onClick = { showCustomColorPicker = false },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("tile_accent_picker_close_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close color picker",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    TwoTabColorPicker(
+                        selectedColor = pendingColor,
+                        onColorSelected = { pendingColor = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { showCustomColorPicker = false },
+                            shape = RoundedCornerShape(percent = 50),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tile_accent_picker_cancel_btn")
+                        ) {
+                            Text("Cancel", fontSize = 12.5.sp)
+                        }
+                        Button(
+                            onClick = {
+                                val updated = resolved.copy(customAccentArgb = pendingColor)
+                                onStyleChange(updated.takeIf { !it.isDefault })
+                                showCustomColorPicker = false
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ExpressiveTheme.colors.buttonPrimary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tile_accent_picker_confirm_btn")
+                        ) {
+                            Text("Apply", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TileTopRimControlsContent(
+    resolved: LargeTileCustomStyle,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        val rimOptions = listOf(
+            Triple(null, "Auto", "auto"),
+            Triple(true, "On", "on"),
+            Triple(false, "Off", "off")
+        )
+        rimOptions.forEachIndexed { idx, (value, label, tagSuffix) ->
+            val isSelected = resolved.topRimOverride == value
+            val shape = when {
+                isSelected -> RoundedCornerShape(percent = 50)
+                idx == 0 -> RoundedCornerShape(
+                    topStart = CornerSize(50),
+                    bottomStart = CornerSize(50),
+                    topEnd = CornerSize(4.dp),
+                    bottomEnd = CornerSize(4.dp)
+                )
+                idx == rimOptions.lastIndex -> RoundedCornerShape(
+                    topStart = CornerSize(4.dp),
+                    bottomStart = CornerSize(4.dp),
+                    topEnd = CornerSize(50),
+                    bottomEnd = CornerSize(50)
+                )
+                else -> RoundedCornerShape(4.dp)
+            }
+            Surface(
+                onClick = {
+                    val updated = resolved.copy(topRimOverride = value)
+                    onStyleChange(updated.takeIf { !it.isDefault })
+                },
+                shape = shape,
+                color = if (isSelected) {
+                    ExpressiveTheme.colors.selectorSelected
+                } else {
+                    ExpressiveTheme.colors.nestedElementSurface
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .testTag("large_tile_rim_$tagSuffix")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun LargeTileAppearanceSection(
     resolved: LargeTileCustomStyle,
     showOutlineAndGradientPresets: Boolean = true,
@@ -2102,52 +2406,24 @@ internal fun LargeTileAppearanceSection(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Visual Preset Section
         val isPresetExp = isSecExp("visual_preset")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ExpressiveTheme.colors.nestedElementSurface.copy(alpha = 0.5f))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { toggleSec("visual_preset") }
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "VISUAL PRESET",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Icon(
-                    imageVector = if (isPresetExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isPresetExp) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.Tune,
+                title = "Visual Preset",
+                summaryValue = resolved.preset.label,
+                isExpanded = isPresetExp,
+                onClick = { toggleSec("visual_preset") }
+            )
 
             AnimatedVisibility(visible = isPresetExp) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2231,49 +2507,24 @@ internal fun LargeTileAppearanceSection(
 
         // Tile Accent Tint Section
         val isTintExp = isSecExp("accent_tint")
+        val selectedSwatchLabel = remember(resolved.customAccentArgb, swatchOptions) {
+            swatchOptions.firstOrNull { it.argb == resolved.customAccentArgb }?.label ?: "Custom"
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ExpressiveTheme.colors.nestedElementSurface.copy(alpha = 0.5f))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(ExpressiveTheme.colors.cardSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { toggleSec("accent_tint") }
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "TILE ACCENT TINT",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Icon(
-                    imageVector = if (isTintExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isTintExp) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            ExpressiveSectionHeaderRow(
+                icon = Icons.Default.Palette,
+                title = "Accent Tint",
+                summaryValue = selectedSwatchLabel,
+                isExpanded = isTintExp,
+                onClick = { toggleSec("accent_tint") }
+            )
 
             AnimatedVisibility(visible = isTintExp) {
                 Row(
@@ -2404,8 +2655,7 @@ internal fun LargeTileAppearanceSection(
                 }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = ExpressiveTheme.colors.cardSurface,
-                    tonalElevation = 2.dp,
+                    color = ExpressiveTheme.colors.nestedElementSurface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -2485,49 +2735,26 @@ internal fun LargeTileAppearanceSection(
         // Top Rim Highlight Section
         if (showTopRimControl) {
             val isRimExp = isSecExp("top_rim")
+            val rimSummary = when (resolved.topRimOverride) {
+                true -> "On"
+                false -> "Off"
+                null -> "Auto"
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ExpressiveTheme.colors.nestedElementSurface.copy(alpha = 0.5f))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ExpressiveTheme.colors.cardSurface)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { toggleSec("top_rim") }
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "TOP RIM HIGHLIGHT",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Icon(
-                        imageVector = if (isRimExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (isRimExp) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                ExpressiveSectionHeaderRow(
+                    icon = Icons.Default.Star,
+                    title = "Top Rim Highlight",
+                    summaryValue = rimSummary,
+                    isExpanded = isRimExp,
+                    onClick = { toggleSec("top_rim") }
+                )
 
                 AnimatedVisibility(visible = isRimExp) {
                     Row(
@@ -2622,9 +2849,9 @@ private fun ShapeGridOptionItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
         ) {
             Box(
                 modifier = Modifier
@@ -2711,45 +2938,17 @@ fun PerTileCornerControlsSection(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(ExpressiveTheme.colors.nestedElementSurface)
-            .padding(12.dp),
+            .background(ExpressiveTheme.colors.cardSurface)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { expandedSections["per_tile_corner"] = !isCornerExp }
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f, fill = false)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.BorderOuter,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "ROUNDED SHAPE & CORNERS",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp,
-                    color = scheme.primary
-                )
-            }
-            Icon(
-                imageVector = if (isCornerExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isCornerExp) "Collapse" else "Expand",
-                tint = scheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        ExpressiveSectionHeaderRow(
+            icon = Icons.Default.BorderOuter,
+            title = "Rounded Shape & Corners",
+            summaryValue = if (resolvedReplaceRounded) "${activeCornerDp.roundToInt()} dp" else "Off",
+            isExpanded = isCornerExp,
+            onClick = { expandedSections["per_tile_corner"] = !isCornerExp }
+        )
 
         AnimatedVisibility(visible = isCornerExp) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2873,6 +3072,207 @@ fun PerTileCornerControlsSection(
 }
 
 @Composable
+internal fun PerTileCornerControlsContent(
+    isSquareAspect: Boolean,
+    currentCornerStyle: TileCornerStyle?,
+    globalReplaceXmlWithRounded: Boolean,
+    globalActiveCornerDp: Float,
+    globalInactiveCornerDp: Float,
+    onCornerStyleChange: (TileCornerStyle?) -> Unit,
+    tagPrefix: String
+) {
+    val activeCornerDp = resolveEffectiveTileCornerDp(
+        isActive = true,
+        perTileCornerStyle = currentCornerStyle,
+        globalActiveCornerDp = globalActiveCornerDp,
+        globalInactiveCornerDp = globalInactiveCornerDp
+    )
+    val inactiveCornerDp = resolveEffectiveTileCornerDp(
+        isActive = false,
+        perTileCornerStyle = currentCornerStyle,
+        globalActiveCornerDp = globalActiveCornerDp,
+        globalInactiveCornerDp = globalInactiveCornerDp
+    )
+    val resolvedReplaceRounded = resolveTileUsesRoundedShape(
+        allowCustomShapeByAspect = isSquareAspect,
+        globalReplaceXmlWithRounded = globalReplaceXmlWithRounded,
+        perTileReplaceXmlWithRounded = currentCornerStyle?.replaceXmlWithRounded
+    )
+    val baseStyle = currentCornerStyle ?: TileCornerStyle(
+        activeCornerDp = globalActiveCornerDp,
+        inactiveCornerDp = globalInactiveCornerDp,
+        replaceXmlWithRounded = null
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (isSquareAspect) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Rounded Shape (Replace XML)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (globalReplaceXmlWithRounded && currentCornerStyle?.replaceXmlWithRounded == null) {
+                            "Following global rounded mode"
+                        } else {
+                            "Use adjustable rounded corners instead of XML"
+                        },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = resolvedReplaceRounded,
+                    onCheckedChange = { checked ->
+                        val nextOverride: Boolean? = if (checked == globalReplaceXmlWithRounded) null else checked
+                        val updated = baseStyle.copy(replaceXmlWithRounded = nextOverride)
+                        onCornerStyleChange(updated.takeIf { !it.isDefault })
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.testTag("${tagPrefix}_rounded_toggle")
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Active Corner Radius",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${activeCornerDp.roundToInt()} dp",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Slider(
+                value = activeCornerDp,
+                onValueChange = { nextVal ->
+                    val updated = baseStyle.copy(activeCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                    onCornerStyleChange(updated.takeIf { !it.isDefault })
+                },
+                valueRange = 0f..48f,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("${tagPrefix}_active_corner_slider")
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Inactive Corner Radius",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${inactiveCornerDp.roundToInt()} dp",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Slider(
+                value = inactiveCornerDp,
+                onValueChange = { nextVal ->
+                    val updated = baseStyle.copy(inactiveCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                    onCornerStyleChange(updated.takeIf { !it.isDefault })
+                },
+                valueRange = 0f..48f,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("${tagPrefix}_inactive_corner_slider")
+            )
+        }
+    }
+}
+
+@Composable
+private fun BatteryInnerCornerControlsContent(
+    cornerDp: Float,
+    onCornerDpChange: (Float) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(
+                    text = "Battery Icon Corners",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Adjust corner roundness of the inner battery",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "${cornerDp.roundToInt()} dp",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Slider(
+            value = cornerDp.coerceIn(0f, 20f),
+            onValueChange = { nextVal ->
+                onCornerDpChange(nextVal.roundToInt().toFloat().coerceIn(0f, 20f))
+            },
+            valueRange = 0f..20f,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("battery_inner_corner_slider")
+        )
+    }
+}
+
+@Composable
 private fun BatteryInnerCornerControlsSection(
     cornerDp: Float,
     onCornerDpChange: (Float) -> Unit
@@ -2881,8 +3281,8 @@ private fun BatteryInnerCornerControlsSection(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(ExpressiveTheme.colors.nestedElementSurface)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .background(ExpressiveTheme.colors.cardSurface)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
@@ -2938,67 +3338,63 @@ private fun Volume2x2VariantSection(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("volume_2x2_variant_section"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = "2×2 VOLUME LAYOUT VARIANT",
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.7.sp,
-            color = scheme.onSurfaceVariant
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp)
         )
-        Volume2x2Variant.entries.forEachIndexed { idx, variant ->
+        val entries = Volume2x2Variant.entries
+        entries.forEachIndexed { idx, variant ->
             val selected = variant == currentVariant
-            val bg by animateColorAsState(
-                targetValue = if (selected) scheme.primary.copy(alpha = 0.16f) else ExpressiveTheme.colors.nestedElementSurface,
-                label = "vol2x2VariantBg_${variant.id}"
-            )
-            val borderColor by animateColorAsState(
-                targetValue = if (selected) scheme.primary else Color.Transparent,
-                label = "vol2x2VariantBorder_${variant.id}"
-            )
-            Row(
+            val cardShape = if (selected) {
+                RoundedCornerShape(16.dp)
+            } else {
+                expressiveGroupedCardShape(idx, entries.size)
+            }
+            Surface(
+                onClick = { onSelectVariant(variant) },
+                shape = cardShape,
+                color = if (selected) {
+                    ExpressiveTheme.colors.selectorSelected
+                } else {
+                    ExpressiveTheme.colors.nestedElementSurface
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(bg)
-                    .border(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = borderColor,
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    .clickable { onSelectVariant(variant) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .testTag("volume_2x2_variant_${variant.id}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .heightIn(min = 56.dp)
+                    .testTag("volume_2x2_variant_${variant.id}")
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Variant ${idx + 1} • ${variant.label}",
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (selected) scheme.primary else scheme.onSurface
-                    )
-                    Text(
-                        text = variant.description,
-                        fontSize = 11.sp,
-                        color = scheme.onSurfaceVariant
-                    )
-                }
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(scheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Variant ${idx + 1} • ${variant.label}",
+                            fontSize = 13.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (selected) scheme.onPrimary else scheme.onSurface
+                        )
+                        Text(
+                            text = variant.description,
+                            fontSize = 11.5.sp,
+                            color = if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.onSurfaceVariant
+                        )
+                    }
+                    if (selected) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Selected",
                             tint = scheme.onPrimary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -3016,19 +3412,9 @@ private fun Media4x1SettingsSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(ExpressiveTheme.colors.nestedElementSurface)
-            .padding(12.dp)
             .testTag("media_4x1_settings_section"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = "4×1 MEDIA STRIP OPTIONS",
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.7.sp,
-            color = scheme.onSurfaceVariant
-        )
 
         // Hide Artwork toggle
         Row(
