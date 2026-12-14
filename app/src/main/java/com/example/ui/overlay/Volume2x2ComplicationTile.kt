@@ -251,7 +251,11 @@ fun Volume2x2ComplicationTile(
                         maxBrightness = 1000,
                         isVertical = true,
                         style = style,
-                        cornerDp = innerCorner,
+                        cornerDp = if (style == BrightnessTileSliderStyle.SPLIT_CAPSULE) {
+                            cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP)
+                        } else {
+                            innerCorner
+                        },
                         accentColor = accentColor,
                         inactiveTrackColor = innerSliderTrackBg,
                         isInteractive = isInteractive,
@@ -580,7 +584,8 @@ fun Volume2x2ComplicationCell(
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val useQqsStyling = LocalUseQqsTileStyling.current
+    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {

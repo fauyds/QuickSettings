@@ -119,10 +119,10 @@ enum class QsTweaksSubPage(
     QQS(
         id = "tweaks_sub_qqs",
         title = "QQS",
-        subtitle = "Drag handle, footer collapse, Clear All pill & FAB, carrier & empty hints",
+        subtitle = "Hide tiles, drag handle, footer collapse, Clear All pill & FAB, carrier & empty hints",
         icon = Icons.Default.ViewAgenda,
-        itemCount = 7,
-        highlights = listOf("Drag Handle", "Clear All", "Carrier")
+        itemCount = 9,
+        highlights = listOf("Hide Tiles", "Drag Handle", "Clear All")
     ),
     QS(
         id = "tweaks_sub_qs",

@@ -8,6 +8,7 @@ import com.example.model.BrightnessTileSliderStyle
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
 import com.example.model.PresetComplicationSection
+import com.example.model.PresetQqsSection
 import com.example.model.PresetTileStyleSection
 import com.example.model.PresetWidgetPositionsSection
 import com.example.model.PresetWidgetSizesSection
@@ -902,6 +903,11 @@ object PanelPreferences {
     private const val KEY_GLOBAL_TILE_INACTIVE_CORNER_DP = "global_tile_inactive_corner_dp"
     private const val KEY_TILE_CORNER_STYLES = "tile_corner_styles"
     private const val KEY_TILE_INSIDE_STYLES = "tile_inside_styles"
+    private const val KEY_QQS_LARGE_TILE_STYLES = "qqs_large_tile_styles"
+    private const val KEY_QQS_TILE_CUSTOM_SHAPES = "qqs_tile_custom_shapes"
+    private const val KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES = "qqs_tile_custom_inactive_shapes"
+    private const val KEY_QQS_TILE_CORNER_STYLES = "qqs_tile_corner_styles"
+    private const val KEY_QQS_TILE_INSIDE_STYLES = "qqs_tile_inside_styles"
     private const val KEY_TILE_INSIDE_ICON_POSITION = "tile_inside_icon_position"
     private const val KEY_TILE_ICON_BG_ENABLED = "tile_icon_bg_enabled"
     private const val KEY_TILE_ICON_BG_USE_ROUNDED = "tile_icon_bg_use_rounded"
@@ -1014,6 +1020,7 @@ object PanelPreferences {
     private const val KEY_TILE_OUTLINE_THICKNESS = "tile_outline_thickness"
     private const val KEY_COMPLICATION_OUTLINE_ENABLED = "complication_outline_enabled"
     private const val KEY_HIDE_QQS_DRAG_HANDLE = "hide_qqs_drag_handle"
+    private const val KEY_HIDE_QQS_TILES = "hide_qqs_tiles"
     private const val KEY_HIDE_QQS_EMPTY_NOTIF_LABELS = "hide_qqs_empty_notif_labels"
     private const val KEY_SHOW_CARRIER = "show_carrier"
     private const val KEY_SHOW_CARRIER_DIVIDER = "show_carrier_divider"
@@ -3074,40 +3081,76 @@ object PanelPreferences {
     private val _tileCustomInactiveShapes = MutableStateFlow<Map<String, String>>(emptyMap())
     val tileCustomInactiveShapes: StateFlow<Map<String, String>> = _tileCustomInactiveShapes.asStateFlow()
 
-    private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {
-        if (raw.isNullOrBlank()) return LargeTileCustomStyle()
-        return try {
-            val entry = org.json.JSONObject(raw)
-            val preset = LargeTileStylePreset.fromId(entry.optString("p", "default"))
-            val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
-            val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
-            val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
-            val contentPad = if (entry.has("cp") && !entry.isNull("cp")) {
-                entry.optDouble("cp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
-                    .toFloat()
-                    .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
-            } else null
-            val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
-                entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
-                    .toFloat()
-                    .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
-            } else null
-            LargeTileCustomStyle(
-                preset = preset,
-                customAccentArgb = accent,
-                topRimOverride = rim,
-                removeBackground = noBg,
-                contentPaddingDp = contentPad,
-                widthScale = widthScale
-            )
-        } catch (_: Exception) {
-            LargeTileCustomStyle()
+    private val _qqsLargeTileStyles = MutableStateFlow<Map<String, LargeTileCustomStyle>>(emptyMap())
+    val qqsLargeTileStyles: StateFlow<Map<String, LargeTileCustomStyle>> = _qqsLargeTileStyles.asStateFlow()
+
+    private val _qqsTileCustomShapes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val qqsTileCustomShapes: StateFlow<Map<String, String>> = _qqsTileCustomShapes.asStateFlow()
+
+    private val _qqsTileCustomInactiveShapes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val qqsTileCustomInactiveShapes: StateFlow<Map<String, String>> = _qqsTileCustomInactiveShapes.asStateFlow()
+
+    private fun parseComplicationSizeStylesObj(entry: org.json.JSONObject): Map<String, String> {
+        val cssObj = entry.optJSONObject("css") ?: return emptyMap()
+        val map = linkedMapOf<String, String>()
+        val keys = cssObj.keys()
+        while (keys.hasNext()) {
+            val bucketId = keys.next().trim()
+            val styleId = cssObj.optString(bucketId, "").trim()
+            if (bucketId.isNotEmpty() && styleId.isNotEmpty()) {
+                map[bucketId] = styleId
+            }
         }
+        return map
     }
 
-    private fun serializeSingleLargeTileStyleJson(style: LargeTileCustomStyle): String {
-        if (style.isDefault) return "{}"
-        return org.json.JSONObject().apply {
+    private fun parseLargeTileStyleEntry(entry: org.json.JSONObject): LargeTileCustomStyle {
+        val preset = LargeTileStylePreset.fromId(entry.optString("p", "default"))
+        val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
+        val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
+        val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
+        val contentPad = if (entry.has("cp") && !entry.isNull("cp")) {
+            entry.optDouble("cp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
+                .toFloat()
+                .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
+        } else null
+        val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
+            entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                .toFloat()
+                .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
+        } else null
+        val useQqsRow2x1 = if (entry.has("qr") && !entry.isNull("qr")) entry.optBoolean("qr") else null
+        val qqsRow2x1HorizLine = if (entry.has("qhl") && !entry.isNull("qhl")) entry.optBoolean("qhl") else null
+        val qqsRow2x1Perimeter = if (entry.has("qpp") && !entry.isNull("qpp")) entry.optBoolean("qpp") else null
+        val compSizeStyles = parseComplicationSizeStylesObj(entry)
+        val visStyleId = if (entry.has("vs") && !entry.isNull("vs")) {
+            entry.optString("vs", "").trim().takeIf { it.isNotEmpty() }
+        } else null
+        val visDensity = if (entry.has("vd") && !entry.isNull("vd")) entry.optInt("vd").coerceIn(0, 2) else null
+        val visEnergy = if (entry.has("ve") && !entry.isNull("ve")) entry.optInt("ve").coerceIn(0, 2) else null
+        val visRoundedCaps = if (entry.has("vr") && !entry.isNull("vr")) entry.optBoolean("vr") else null
+        val visShowTrack = if (entry.has("vt") && !entry.isNull("vt")) entry.optBoolean("vt") else null
+        return LargeTileCustomStyle(
+            preset = preset,
+            customAccentArgb = accent,
+            topRimOverride = rim,
+            removeBackground = noBg,
+            contentPaddingDp = contentPad,
+            widthScale = widthScale,
+            useQqsRow2x1Style = useQqsRow2x1,
+            qqsRow2x1HorizontalLine = qqsRow2x1HorizLine,
+            qqsRow2x1PerimeterProgress = qqsRow2x1Perimeter,
+            complicationSizeStyles = compSizeStyles,
+            visualizerStyleId = visStyleId,
+            visualizerDensity = visDensity,
+            visualizerEnergy = visEnergy,
+            visualizerRoundedCaps = visRoundedCaps,
+            visualizerShowTrackInfo = visShowTrack
+        )
+    }
+
+    private fun serializeLargeTileStyleEntry(style: LargeTileCustomStyle): org.json.JSONObject =
+        org.json.JSONObject().apply {
             put("p", style.preset.id)
             if (style.customAccentArgb != null) put("a", style.customAccentArgb)
             if (style.topRimOverride != null) put("r", style.topRimOverride)
@@ -3128,7 +3171,37 @@ object PanelPreferences {
                         .toDouble()
                 )
             }
-        }.toString()
+            if (style.useQqsRow2x1Style != null) put("qr", style.useQqsRow2x1Style)
+            if (style.qqsRow2x1HorizontalLine != null) put("qhl", style.qqsRow2x1HorizontalLine)
+            if (style.qqsRow2x1PerimeterProgress != null) put("qpp", style.qqsRow2x1PerimeterProgress)
+            if (style.complicationSizeStyles.isNotEmpty()) {
+                val cssObj = org.json.JSONObject()
+                style.complicationSizeStyles.forEach { (bucketId, styleId) ->
+                    if (bucketId.isNotBlank() && styleId.isNotBlank()) {
+                        cssObj.put(bucketId, styleId)
+                    }
+                }
+                if (cssObj.length() > 0) put("css", cssObj)
+            }
+            if (!style.visualizerStyleId.isNullOrBlank()) put("vs", style.visualizerStyleId)
+            if (style.visualizerDensity != null) put("vd", style.visualizerDensity.coerceIn(0, 2))
+            if (style.visualizerEnergy != null) put("ve", style.visualizerEnergy.coerceIn(0, 2))
+            if (style.visualizerRoundedCaps != null) put("vr", style.visualizerRoundedCaps)
+            if (style.visualizerShowTrackInfo != null) put("vt", style.visualizerShowTrackInfo)
+        }
+
+    private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {
+        if (raw.isNullOrBlank()) return LargeTileCustomStyle()
+        return try {
+            parseLargeTileStyleEntry(org.json.JSONObject(raw))
+        } catch (_: Exception) {
+            LargeTileCustomStyle()
+        }
+    }
+
+    private fun serializeSingleLargeTileStyleJson(style: LargeTileCustomStyle): String {
+        if (style.isDefault) return "{}"
+        return serializeLargeTileStyleEntry(style).toString()
     }
 
     private fun parseLargeTileStylesJson(raw: String?): Map<String, LargeTileCustomStyle> {
@@ -3140,28 +3213,7 @@ object PanelPreferences {
             while (keys.hasNext()) {
                 val tileId = keys.next()
                 val entry = obj.optJSONObject(tileId) ?: continue
-                val preset = LargeTileStylePreset.fromId(entry.optString("p", "default"))
-                val accent = if (entry.has("a") && !entry.isNull("a")) entry.optInt("a") else null
-                val rim = if (entry.has("r") && !entry.isNull("r")) entry.optBoolean("r") else null
-                val noBg = if (entry.has("nb") && !entry.isNull("nb")) entry.optBoolean("nb") else null
-                val contentPad = if (entry.has("cp") && !entry.isNull("cp")) {
-                    entry.optDouble("cp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
-                        .toFloat()
-                        .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
-                } else null
-                val widthScale = if (entry.has("ws") && !entry.isNull("ws")) {
-                    entry.optDouble("ws", DEFAULT_TILE_WIDTH_SCALE.toDouble())
-                        .toFloat()
-                        .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
-                } else null
-                val style = LargeTileCustomStyle(
-                    preset = preset,
-                    customAccentArgb = accent,
-                    topRimOverride = rim,
-                    removeBackground = noBg,
-                    contentPaddingDp = contentPad,
-                    widthScale = widthScale
-                )
+                val style = parseLargeTileStyleEntry(entry)
                 if (!style.isDefault) {
                     result[tileId] = style
                 }
@@ -3176,28 +3228,7 @@ object PanelPreferences {
         val obj = org.json.JSONObject()
         map.forEach { (tileId, style) ->
             if (!style.isDefault) {
-                obj.put(tileId, org.json.JSONObject().apply {
-                    put("p", style.preset.id)
-                    if (style.customAccentArgb != null) put("a", style.customAccentArgb)
-                    if (style.topRimOverride != null) put("r", style.topRimOverride)
-                    if (style.removeBackground != null) put("nb", style.removeBackground)
-                    if (style.contentPaddingDp != null) {
-                        put(
-                            "cp",
-                            style.contentPaddingDp
-                                .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP)
-                                .toDouble()
-                        )
-                    }
-                    if (style.widthScale != null) {
-                        put(
-                            "ws",
-                            style.widthScale
-                                .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE)
-                                .toDouble()
-                        )
-                    }
-                })
+                obj.put(tileId, serializeLargeTileStyleEntry(style))
             }
         }
         return obj.toString()
@@ -3247,6 +3278,12 @@ object PanelPreferences {
 
     private val _tileInsideStyles = MutableStateFlow<Map<String, com.example.model.TileInsideStyle>>(emptyMap())
     val tileInsideStyles: StateFlow<Map<String, com.example.model.TileInsideStyle>> = _tileInsideStyles.asStateFlow()
+
+    private val _qqsTileCornerStyles = MutableStateFlow<Map<String, com.example.model.TileCornerStyle>>(emptyMap())
+    val qqsTileCornerStyles: StateFlow<Map<String, com.example.model.TileCornerStyle>> = _qqsTileCornerStyles.asStateFlow()
+
+    private val _qqsTileInsideStyles = MutableStateFlow<Map<String, com.example.model.TileInsideStyle>>(emptyMap())
+    val qqsTileInsideStyles: StateFlow<Map<String, com.example.model.TileInsideStyle>> = _qqsTileInsideStyles.asStateFlow()
 
     private val _tileInsideIconPosition = MutableStateFlow(TileInsideIconPosition.CENTER)
     val tileInsideIconPosition: StateFlow<TileInsideIconPosition> = _tileInsideIconPosition.asStateFlow()
@@ -3700,6 +3737,9 @@ object PanelPreferences {
     private val _hideQqsDragHandle = MutableStateFlow(false)
     val hideQqsDragHandle: StateFlow<Boolean> = _hideQqsDragHandle.asStateFlow()
 
+    private val _hideQqsTiles = MutableStateFlow(false)
+    val hideQqsTiles: StateFlow<Boolean> = _hideQqsTiles.asStateFlow()
+
     private val _hideQqsEmptyNotifLabels = MutableStateFlow(false)
     val hideQqsEmptyNotifLabels: StateFlow<Boolean> = _hideQqsEmptyNotifLabels.asStateFlow()
 
@@ -3910,6 +3950,11 @@ object PanelPreferences {
         _globalTileInactiveCornerDp.value = prefs.getFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, 22.0f).coerceIn(0f, MAX_TILE_CORNER_DP)
         _tileCornerStyles.value = parseTileCornerStylesJson(getSafeString(prefs, KEY_TILE_CORNER_STYLES, null))
         _tileInsideStyles.value = parseTileInsideStylesJson(getSafeString(prefs, KEY_TILE_INSIDE_STYLES, null))
+        _qqsLargeTileStyles.value = parseLargeTileStylesJson(getSafeString(prefs, KEY_QQS_LARGE_TILE_STYLES, null))
+        _qqsTileCustomShapes.value = parseTileCustomShapesJson(getSafeString(prefs, KEY_QQS_TILE_CUSTOM_SHAPES, null))
+        _qqsTileCustomInactiveShapes.value = parseTileCustomShapesJson(getSafeString(prefs, KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, null))
+        _qqsTileCornerStyles.value = parseTileCornerStylesJson(getSafeString(prefs, KEY_QQS_TILE_CORNER_STYLES, null))
+        _qqsTileInsideStyles.value = parseTileInsideStylesJson(getSafeString(prefs, KEY_QQS_TILE_INSIDE_STYLES, null))
         _tileInsideIconPosition.value = TileInsideIconPosition.fromId(getSafeString(prefs, KEY_TILE_INSIDE_ICON_POSITION, null))
         _tileIconBgEnabled.value = prefs.getBoolean(KEY_TILE_ICON_BG_ENABLED, false)
         _tileIconBgUseRounded.value = prefs.getBoolean(KEY_TILE_ICON_BG_USE_ROUNDED, true)
@@ -4117,6 +4162,7 @@ object PanelPreferences {
         _tileOutlineThicknessDp.value = prefs.getFloat(KEY_TILE_OUTLINE_THICKNESS, 1.2f).coerceIn(0.5f, 6.0f)
         _complicationOutlineEnabled.value = prefs.getBoolean(KEY_COMPLICATION_OUTLINE_ENABLED, false)
         _hideQqsDragHandle.value = prefs.getBoolean(KEY_HIDE_QQS_DRAG_HANDLE, false)
+        _hideQqsTiles.value = prefs.getBoolean(KEY_HIDE_QQS_TILES, false)
         _hideQqsEmptyNotifLabels.value = prefs.getBoolean(KEY_HIDE_QQS_EMPTY_NOTIF_LABELS, false)
         _dragHandleVerticalOffset.value = prefs.getFloat(KEY_DRAG_HANDLE_VERTICAL_OFFSET, 4f)
         _dragHandleLength.value = prefs.getFloat(KEY_DRAG_HANDLE_LENGTH, 36f)
@@ -4799,6 +4845,11 @@ object PanelPreferences {
             putFloat(getStyleKey(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, style), _globalTileInactiveCornerDp.value)
             putString(getStyleKey(KEY_TILE_CORNER_STYLES, style), serializeTileCornerStylesJson(_tileCornerStyles.value))
             putString(getStyleKey(KEY_TILE_INSIDE_STYLES, style), serializeTileInsideStylesJson(_tileInsideStyles.value))
+            putString(getStyleKey(KEY_QQS_LARGE_TILE_STYLES, style), serializeLargeTileStylesJson(_qqsLargeTileStyles.value))
+            putString(getStyleKey(KEY_QQS_TILE_CUSTOM_SHAPES, style), serializeTileCustomShapesJson(_qqsTileCustomShapes.value))
+            putString(getStyleKey(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, style), serializeTileCustomShapesJson(_qqsTileCustomInactiveShapes.value))
+            putString(getStyleKey(KEY_QQS_TILE_CORNER_STYLES, style), serializeTileCornerStylesJson(_qqsTileCornerStyles.value))
+            putString(getStyleKey(KEY_QQS_TILE_INSIDE_STYLES, style), serializeTileInsideStylesJson(_qqsTileInsideStyles.value))
             putString(getStyleKey(KEY_TILE_INSIDE_ICON_POSITION, style), _tileInsideIconPosition.value.id)
             putBoolean(getStyleKey(KEY_TILE_ICON_BG_ENABLED, style), _tileIconBgEnabled.value)
             putBoolean(getStyleKey(KEY_TILE_ICON_BG_USE_ROUNDED, style), _tileIconBgUseRounded.value)
@@ -5080,6 +5131,11 @@ object PanelPreferences {
         val targetGlobalTileInactiveCornerDp = if (isInitialized) readStyleFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, 22.0f).coerceIn(0f, MAX_TILE_CORNER_DP) else 22.0f
         val targetTileCornerStyles = parseTileCornerStylesJson(if (isInitialized) readStyleString(KEY_TILE_CORNER_STYLES, "{}") else "{}")
         val targetTileInsideStyles = parseTileInsideStylesJson(if (isInitialized) readStyleString(KEY_TILE_INSIDE_STYLES, "{}") else "{}")
+        val targetQqsLargeTileStyles = parseLargeTileStylesJson(if (isInitialized) readStyleString(KEY_QQS_LARGE_TILE_STYLES, "{}") else "{}")
+        val targetQqsTileCustomShapes = parseTileCustomShapesJson(if (isInitialized) readStyleString(KEY_QQS_TILE_CUSTOM_SHAPES, "{}") else "{}")
+        val targetQqsTileCustomInactiveShapes = parseTileCustomShapesJson(if (isInitialized) readStyleString(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, "{}") else "{}")
+        val targetQqsTileCornerStyles = parseTileCornerStylesJson(if (isInitialized) readStyleString(KEY_QQS_TILE_CORNER_STYLES, "{}") else "{}")
+        val targetQqsTileInsideStyles = parseTileInsideStylesJson(if (isInitialized) readStyleString(KEY_QQS_TILE_INSIDE_STYLES, "{}") else "{}")
         val targetTileInsideIconPosition = TileInsideIconPosition.fromId(
             if (isInitialized) readStyleString(KEY_TILE_INSIDE_ICON_POSITION, TileInsideIconPosition.CENTER.id)
             else TileInsideIconPosition.CENTER.id
@@ -5362,6 +5418,11 @@ object PanelPreferences {
         _globalTileInactiveCornerDp.value = targetGlobalTileInactiveCornerDp
         _tileCornerStyles.value = targetTileCornerStyles
         _tileInsideStyles.value = targetTileInsideStyles
+        _qqsLargeTileStyles.value = targetQqsLargeTileStyles
+        _qqsTileCustomShapes.value = targetQqsTileCustomShapes
+        _qqsTileCustomInactiveShapes.value = targetQqsTileCustomInactiveShapes
+        _qqsTileCornerStyles.value = targetQqsTileCornerStyles
+        _qqsTileInsideStyles.value = targetQqsTileInsideStyles
         _tileInsideIconPosition.value = targetTileInsideIconPosition
         _tileIconBgEnabled.value = targetTileIconBgEnabled
         _tileIconBgUseRounded.value = targetTileIconBgUseRounded
@@ -5497,6 +5558,11 @@ object PanelPreferences {
             putFloat(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, targetGlobalTileInactiveCornerDp)
             putString(KEY_TILE_CORNER_STYLES, serializeTileCornerStylesJson(targetTileCornerStyles))
             putString(KEY_TILE_INSIDE_STYLES, serializeTileInsideStylesJson(targetTileInsideStyles))
+            putString(KEY_QQS_LARGE_TILE_STYLES, serializeLargeTileStylesJson(targetQqsLargeTileStyles))
+            putString(KEY_QQS_TILE_CUSTOM_SHAPES, serializeTileCustomShapesJson(targetQqsTileCustomShapes))
+            putString(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, serializeTileCustomShapesJson(targetQqsTileCustomInactiveShapes))
+            putString(KEY_QQS_TILE_CORNER_STYLES, serializeTileCornerStylesJson(targetQqsTileCornerStyles))
+            putString(KEY_QQS_TILE_INSIDE_STYLES, serializeTileInsideStylesJson(targetQqsTileInsideStyles))
             putString(KEY_TILE_INSIDE_ICON_POSITION, targetTileInsideIconPosition.id)
             putBoolean(KEY_TILE_ICON_BG_ENABLED, targetTileIconBgEnabled)
             putBoolean(KEY_TILE_ICON_BG_USE_ROUNDED, targetTileIconBgUseRounded)
@@ -5901,6 +5967,20 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setQqsPageRowHeightsBatch(context: Context, heights: Map<String, Float>) {
+        val sanitized = heights.mapValues { (_, v) ->
+            v.coerceIn(MIN_ADVANCED_TILE_HEIGHT_DP, MAX_ADVANCED_TILE_HEIGHT_DP)
+        }
+        _qqsPageRowHeights.value = sanitized
+        val serialized = serializeAdvancedPageRowHeightsJson(sanitized)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_PAGE_ROW_HEIGHTS, serialized)
+            .putString(getStyleKey(KEY_QQS_PAGE_ROW_HEIGHTS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
     fun resetQqsPageRowHeights(context: Context) {
         _qqsPageRowHeights.value = emptyMap()
         val serialized = serializeAdvancedPageRowHeightsJson(emptyMap())
@@ -5919,6 +5999,11 @@ object PanelPreferences {
         _qqsAdvancedTilePositions.value = emptyMap()
         _qqsRowCount.value = DEFAULT_QQS_ROW_COUNT
         _qqsPageRowHeights.value = emptyMap()
+        _qqsLargeTileStyles.value = emptyMap()
+        _qqsTileCustomShapes.value = emptyMap()
+        _qqsTileCustomInactiveShapes.value = emptyMap()
+        _qqsTileCornerStyles.value = emptyMap()
+        _qqsTileInsideStyles.value = emptyMap()
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_QQS_CUSTOM_TILE_IDS, "")
@@ -5933,6 +6018,16 @@ object PanelPreferences {
             .putInt(getStyleKey(KEY_QQS_ROW_COUNT), DEFAULT_QQS_ROW_COUNT)
             .putString(KEY_QQS_PAGE_ROW_HEIGHTS, "{}")
             .putString(getStyleKey(KEY_QQS_PAGE_ROW_HEIGHTS), "{}")
+            .putString(KEY_QQS_LARGE_TILE_STYLES, "{}")
+            .putString(getStyleKey(KEY_QQS_LARGE_TILE_STYLES), "{}")
+            .putString(KEY_QQS_TILE_CUSTOM_SHAPES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_CUSTOM_SHAPES), "{}")
+            .putString(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES), "{}")
+            .putString(KEY_QQS_TILE_CORNER_STYLES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_CORNER_STYLES), "{}")
+            .putString(KEY_QQS_TILE_INSIDE_STYLES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_INSIDE_STYLES), "{}")
             .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             .apply()
     }
@@ -6491,6 +6586,170 @@ object PanelPreferences {
             "comp_battery", "complication_battery" -> {
                 setBatteryComplicationCornerDp(context, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
             }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Separate QQS Per-Tile / Widget / Complication Styling Setters & Resetters
+    // -------------------------------------------------------------------------
+
+    fun setQqsLargeTileCustomStyle(context: Context, tileId: String, style: LargeTileCustomStyle?) {
+        val updated = _qqsLargeTileStyles.value.toMutableMap()
+        if (style == null || style.isDefault) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = style
+        }
+        val snapshot = updated.toMap()
+        _qqsLargeTileStyles.value = snapshot
+        val serialized = serializeLargeTileStylesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_LARGE_TILE_STYLES, serialized)
+            .putString(getStyleKey(KEY_QQS_LARGE_TILE_STYLES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqsTileCustomActiveShapeId(context: Context, tileId: String, shapeId: String?) {
+        val updated = _qqsTileCustomShapes.value.toMutableMap()
+        val trimmed = shapeId?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = trimmed
+        }
+        val snapshot = updated.toMap()
+        _qqsTileCustomShapes.value = snapshot
+        val serialized = serializeTileCustomShapesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_TILE_CUSTOM_SHAPES, serialized)
+            .putString(getStyleKey(KEY_QQS_TILE_CUSTOM_SHAPES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqsTileCustomInactiveShapeId(context: Context, tileId: String, shapeId: String?) {
+        val updated = _qqsTileCustomInactiveShapes.value.toMutableMap()
+        val trimmed = shapeId?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = trimmed
+        }
+        val snapshot = updated.toMap()
+        _qqsTileCustomInactiveShapes.value = snapshot
+        val serialized = serializeTileCustomShapesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, serialized)
+            .putString(getStyleKey(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqsTileCustomShapeId(context: Context, tileId: String, shapeId: String?) {
+        setQqsTileCustomActiveShapeId(context, tileId, shapeId)
+        setQqsTileCustomInactiveShapeId(context, tileId, shapeId)
+    }
+
+    fun setQqsTileCornerStyle(context: Context, tileId: String, style: com.example.model.TileCornerStyle?) {
+        val updated = _qqsTileCornerStyles.value.toMutableMap()
+        if (style == null || style.isDefault) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = style.copy(
+                activeCornerDp = style.activeCornerDp.coerceIn(0f, MAX_TILE_CORNER_DP),
+                inactiveCornerDp = style.inactiveCornerDp.coerceIn(0f, MAX_TILE_CORNER_DP)
+            )
+        }
+        val snapshot = updated.toMap()
+        _qqsTileCornerStyles.value = snapshot
+        val serialized = serializeTileCornerStylesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_TILE_CORNER_STYLES, serialized)
+            .putString(getStyleKey(KEY_QQS_TILE_CORNER_STYLES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqsTileInsideStyle(context: Context, tileId: String, style: com.example.model.TileInsideStyle?) {
+        val updated = _qqsTileInsideStyles.value.toMutableMap()
+        if (style == null || style.isDefault) {
+            updated.remove(tileId)
+        } else {
+            updated[tileId] = style.copy(
+                iconBgCornerDp = style.iconBgCornerDp?.coerceIn(0f, 28f),
+                iconBgShapeId = style.iconBgShapeId?.takeIf { it.isNotBlank() },
+                iconSizeDp = style.iconSizeDp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP,
+                    com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP
+                ),
+                labelSizeSp = style.labelSizeSp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP,
+                    com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP
+                ),
+                iconOffsetPaddingDp = style.iconOffsetPaddingDp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+                    com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+                ),
+                labelOffsetPaddingDp = style.labelOffsetPaddingDp?.coerceIn(
+                    com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+                    com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+                )
+            )
+        }
+        val snapshot = updated.toMap()
+        _qqsTileInsideStyles.value = snapshot
+        val serialized = serializeTileInsideStylesJson(snapshot)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_TILE_INSIDE_STYLES, serialized)
+            .putString(getStyleKey(KEY_QQS_TILE_INSIDE_STYLES), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAllQqsTileStyles(context: Context) {
+        _qqsLargeTileStyles.value = emptyMap()
+        _qqsTileCustomShapes.value = emptyMap()
+        _qqsTileCustomInactiveShapes.value = emptyMap()
+        _qqsTileCornerStyles.value = emptyMap()
+        _qqsTileInsideStyles.value = emptyMap()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_LARGE_TILE_STYLES, "{}")
+            .putString(getStyleKey(KEY_QQS_LARGE_TILE_STYLES), "{}")
+            .putString(KEY_QQS_TILE_CUSTOM_SHAPES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_CUSTOM_SHAPES), "{}")
+            .putString(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES), "{}")
+            .putString(KEY_QQS_TILE_CORNER_STYLES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_CORNER_STYLES), "{}")
+            .putString(KEY_QQS_TILE_INSIDE_STYLES, "{}")
+            .putString(getStyleKey(KEY_QQS_TILE_INSIDE_STYLES), "{}")
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    /**
+     * Resets QQS-only per-tile styling, shape, corner, inside-layout, span, and position for [tileId]
+     * without affecting Full QS styling.
+     */
+    fun resetQqsTileStylingOptions(context: Context, tileId: String) {
+        val trimmedId = tileId.trim()
+        if (trimmedId.isEmpty()) return
+
+        setQqsTileCustomShapeId(context, trimmedId, null)
+        setQqsLargeTileCustomStyle(context, trimmedId, null)
+        setQqsTileCornerStyle(context, trimmedId, null)
+        setQqsTileInsideStyle(context, trimmedId, null)
+        setQqsTileCellSpan(context, trimmedId, 1, 1)
+
+        if (_qqsAdvancedTilePositions.value.containsKey(trimmedId)) {
+            setQqsAdvancedTilePositions(context, _qqsAdvancedTilePositions.value - trimmedId)
         }
     }
 
@@ -7382,6 +7641,12 @@ object PanelPreferences {
         _hideQqsDragHandle.value = hide
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_HIDE_QQS_DRAG_HANDLE, hide).apply()
+    }
+
+    fun setHideQqsTiles(context: Context, hide: Boolean) {
+        _hideQqsTiles.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_HIDE_QQS_TILES, hide).apply()
     }
 
     fun setHideQqsEmptyNotifLabels(context: Context, hide: Boolean) {
@@ -9575,6 +9840,11 @@ object PanelPreferences {
         KEY_GLOBAL_TILE_INACTIVE_CORNER_DP,
         KEY_TILE_CORNER_STYLES,
         KEY_TILE_INSIDE_STYLES,
+        KEY_QQS_LARGE_TILE_STYLES,
+        KEY_QQS_TILE_CUSTOM_SHAPES,
+        KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES,
+        KEY_QQS_TILE_CORNER_STYLES,
+        KEY_QQS_TILE_INSIDE_STYLES,
         KEY_TILE_INSIDE_ICON_POSITION,
         KEY_TILE_ICON_BG_ENABLED,
         KEY_TILE_ICON_BG_USE_ROUNDED,
@@ -9805,6 +10075,7 @@ object PanelPreferences {
         KEY_INDICATOR_ICONS_POSITION,
         "settings_icon_location",
         KEY_HIDE_QQS_DRAG_HANDLE,
+        KEY_HIDE_QQS_TILES,
         KEY_HIDE_QQS_EMPTY_NOTIF_LABELS,
         KEY_DRAG_HANDLE_VERTICAL_OFFSET,
         KEY_DRAG_HANDLE_LENGTH,
@@ -9942,6 +10213,11 @@ object PanelPreferences {
         settingsJson.put(KEY_GLOBAL_TILE_INACTIVE_CORNER_DP, _globalTileInactiveCornerDp.value.toDouble())
         settingsJson.put(KEY_TILE_CORNER_STYLES, serializeTileCornerStylesJson(_tileCornerStyles.value))
         settingsJson.put(KEY_TILE_INSIDE_STYLES, serializeTileInsideStylesJson(_tileInsideStyles.value))
+        settingsJson.put(KEY_QQS_LARGE_TILE_STYLES, serializeLargeTileStylesJson(_qqsLargeTileStyles.value))
+        settingsJson.put(KEY_QQS_TILE_CUSTOM_SHAPES, serializeTileCustomShapesJson(_qqsTileCustomShapes.value))
+        settingsJson.put(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, serializeTileCustomShapesJson(_qqsTileCustomInactiveShapes.value))
+        settingsJson.put(KEY_QQS_TILE_CORNER_STYLES, serializeTileCornerStylesJson(_qqsTileCornerStyles.value))
+        settingsJson.put(KEY_QQS_TILE_INSIDE_STYLES, serializeTileInsideStylesJson(_qqsTileInsideStyles.value))
         settingsJson.put(KEY_TILE_INSIDE_ICON_POSITION, _tileInsideIconPosition.value.id)
         settingsJson.put(KEY_TILE_ICON_BG_ENABLED, _tileIconBgEnabled.value)
         settingsJson.put(KEY_TILE_ICON_BG_USE_ROUNDED, _tileIconBgUseRounded.value)
@@ -10184,6 +10460,7 @@ object PanelPreferences {
         settingsJson.put(KEY_INDICATOR_ICONS_POSITION, _indicatorIconsPosition.value.id)
         settingsJson.put("settings_icon_location", _settingsIconLocation.value.id)
         settingsJson.put(KEY_HIDE_QQS_DRAG_HANDLE, _hideQqsDragHandle.value)
+        settingsJson.put(KEY_HIDE_QQS_TILES, _hideQqsTiles.value)
         settingsJson.put(KEY_HIDE_QQS_EMPTY_NOTIF_LABELS, _hideQqsEmptyNotifLabels.value)
         settingsJson.put(KEY_DRAG_HANDLE_VERTICAL_OFFSET, _dragHandleVerticalOffset.value.toDouble())
         settingsJson.put(KEY_DRAG_HANDLE_LENGTH, _dragHandleLength.value.toDouble())
@@ -10578,7 +10855,21 @@ object PanelPreferences {
         KEY_APP_WIDGET_REMOVE_BACKGROUND,
         KEY_APP_WIDGET_CONTENT_PADDING_DP,
         KEY_APP_WIDGET_WIDTH_SCALE,
-        KEY_APP_WIDGET_HIDE_SUBTITLES
+        KEY_APP_WIDGET_HIDE_SUBTITLES,
+        // Handled by bucket 6 (QQS Layout, Per-Category Styling, Rows, Tile Size, Icons/Row)
+        KEY_QQS_CUSTOM_TILE_IDS,
+        KEY_QQS_CUSTOM_LAYOUT_ENABLED,
+        KEY_QQS_TILE_CELL_SPANS,
+        KEY_QQS_ADVANCED_TILE_POSITIONS,
+        KEY_QQS_ROW_COUNT,
+        KEY_QQS_PAGE_ROW_HEIGHTS,
+        KEY_QQS_TILE_SIZE,
+        KEY_QQS_TILE_COUNT,
+        KEY_QQS_LARGE_TILE_STYLES,
+        KEY_QQS_TILE_CUSTOM_SHAPES,
+        KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES,
+        KEY_QQS_TILE_CORNER_STYLES,
+        KEY_QQS_TILE_INSIDE_STYLES
     )
 
     private fun isExcludedFromPresetGlobalJson(key: String): Boolean {
@@ -10684,6 +10975,23 @@ object PanelPreferences {
                     put("hideSubtitles", wSizes.hideSubtitles)
                     put("perWidgetStyling", serializePresetStyleSectionJson(wSizes.perWidgetStyling))
                 })
+                // 6. QQS layout, styling (icon/widget/complication), rows, tile size, icons/row
+                val qqs = preset.qqsSection
+                if (qqs.isPresent) {
+                    put("qqsSection", org.json.JSONObject().apply {
+                        put("customLayoutEnabled", qqs.customLayoutEnabled)
+                        put("activeTileIds", org.json.JSONArray(qqs.activeTileIds))
+                        put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(qqs.tilePositions)))
+                        put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(qqs.tileSpans)))
+                        put("pageRowHeights", org.json.JSONObject(serializeAdvancedPageRowHeightsJson(qqs.pageRowHeights)))
+                        put("iconStyling", serializePresetStyleSectionJson(qqs.iconStyling))
+                        put("widgetStyling", serializePresetStyleSectionJson(qqs.widgetStyling))
+                        put("complicationStyling", serializePresetStyleSectionJson(qqs.complicationStyling))
+                        put("rowCount", qqs.rowCount)
+                        put("tileSizeDp", qqs.tileSizeDp)
+                        put("iconsPerRow", qqs.iconsPerRow)
+                    })
+                }
             })
         }
         return arr.toString()
@@ -10791,6 +11099,37 @@ object PanelPreferences {
                 } else {
                     PresetWidgetSizesSection()
                 }
+                val qqsObj = obj.optJSONObject("qqsSection")
+                val qqsSection = if (qqsObj != null) {
+                    val qqsIdsArr = qqsObj.optJSONArray("activeTileIds")
+                    val qqsIds = buildList {
+                        if (qqsIdsArr != null) {
+                            for (j in 0 until qqsIdsArr.length()) {
+                                val tid = qqsIdsArr.optString(j, "").trim()
+                                if (tid.isNotEmpty()) add(tid)
+                            }
+                        }
+                    }
+                    val parsedQqsPositions = parseAdvancedTilePositionsJson(
+                        qqsObj.optJSONObject("tilePositions")?.toString()
+                    ).mapValues { (_, pos) -> if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0) }
+                    PresetQqsSection(
+                        isPresent = true,
+                        customLayoutEnabled = qqsObj.optBoolean("customLayoutEnabled", false),
+                        activeTileIds = qqsIds,
+                        tilePositions = parsedQqsPositions,
+                        tileSpans = parseTileCellSpansJson(qqsObj.optJSONObject("tileSpans")?.toString()),
+                        pageRowHeights = parseAdvancedPageRowHeightsJson(qqsObj.optJSONObject("pageRowHeights")?.toString()),
+                        iconStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("iconStyling")),
+                        widgetStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("widgetStyling")),
+                        complicationStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("complicationStyling")),
+                        rowCount = qqsObj.optInt("rowCount", DEFAULT_QQS_ROW_COUNT).coerceIn(MIN_QQS_ROW_COUNT, MAX_QQS_ROW_COUNT),
+                        tileSizeDp = qqsObj.optInt("tileSizeDp", 48).coerceIn(32, 72),
+                        iconsPerRow = qqsObj.optInt("iconsPerRow", 6).coerceIn(2, 10)
+                    )
+                } else {
+                    PresetQqsSection(isPresent = false)
+                }
                 result.add(
                     SavedLayoutPreset(
                         id = id,
@@ -10804,7 +11143,8 @@ object PanelPreferences {
                         tileStyling = tileStyling,
                         complicationStyling = complicationStyling,
                         widgetPositions = widgetPositions,
-                        widgetSizes = widgetSizes
+                        widgetSizes = widgetSizes,
+                        qqsSection = qqsSection
                     )
                 )
             }
@@ -10827,7 +11167,10 @@ object PanelPreferences {
         createdAtMs: Long = System.currentTimeMillis(),
         activeTiles: List<QsTileModel>? = null,
         tileSpansOverride: Map<String, TileGridSpan>? = null,
-        tilePositionsOverride: Map<String, TileGridPosition>? = null
+        tilePositionsOverride: Map<String, TileGridPosition>? = null,
+        qqsActiveTiles: List<QsTileModel>? = null,
+        qqsTileSpansOverride: Map<String, TileGridSpan>? = null,
+        qqsTilePositionsOverride: Map<String, TileGridPosition>? = null
     ): SavedLayoutPreset {
         val appCtx = context.applicationContext
         val fullGlobalObj = org.json.JSONObject()
@@ -10850,6 +11193,21 @@ object PanelPreferences {
         val cornerStyles = _tileCornerStyles.value
         val largeStyles = _largeTileStyles.value
         val insideStyles = _tileInsideStyles.value
+
+        val qqsActiveShapes = _qqsTileCustomShapes.value
+        val qqsInactiveShapes = _qqsTileCustomInactiveShapes.value
+        val qqsCornerStyles = _qqsTileCornerStyles.value
+        val qqsLargeStyles = _qqsLargeTileStyles.value
+        val qqsInsideStyles = _qqsTileInsideStyles.value
+
+        val effectiveQqsActiveIds = if (_qqsCustomLayoutEnabled.value) {
+            qqsActiveTiles?.map { it.id } ?: _qqsCustomTileIds.value
+        } else {
+            _qqsCustomTileIds.value.ifEmpty { qqsActiveTiles?.map { it.id }.orEmpty() }
+        }
+        val effectiveQqsSpans = qqsTileSpansOverride ?: _qqsTileCellSpans.value
+        val effectiveQqsPositions = (qqsTilePositionsOverride ?: _qqsAdvancedTilePositions.value)
+            .mapValues { (_, pos) -> if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0) }
 
         val widgetOrderIndices = buildMap {
             effectiveActiveIds.forEachIndexed { idx, tileId ->
@@ -10922,6 +11280,41 @@ object PanelPreferences {
                     insideStyles = insideStyles,
                     predicate = { isPresetWidgetTileId(it) }
                 )
+            ),
+            qqsSection = PresetQqsSection(
+                isPresent = true,
+                customLayoutEnabled = _qqsCustomLayoutEnabled.value,
+                activeTileIds = effectiveQqsActiveIds,
+                tilePositions = effectiveQqsPositions,
+                tileSpans = effectiveQqsSpans,
+                pageRowHeights = _qqsPageRowHeights.value,
+                iconStyling = buildPresetStyleSection(
+                    activeShapes = qqsActiveShapes,
+                    inactiveShapes = qqsInactiveShapes,
+                    cornerStyles = qqsCornerStyles,
+                    largeStyles = qqsLargeStyles,
+                    insideStyles = qqsInsideStyles,
+                    predicate = { !isPresetWidgetTileId(it) && !isPresetComplicationTileId(it) }
+                ),
+                widgetStyling = buildPresetStyleSection(
+                    activeShapes = qqsActiveShapes,
+                    inactiveShapes = qqsInactiveShapes,
+                    cornerStyles = qqsCornerStyles,
+                    largeStyles = qqsLargeStyles,
+                    insideStyles = qqsInsideStyles,
+                    predicate = { isPresetWidgetTileId(it) }
+                ),
+                complicationStyling = buildPresetStyleSection(
+                    activeShapes = qqsActiveShapes,
+                    inactiveShapes = qqsInactiveShapes,
+                    cornerStyles = qqsCornerStyles,
+                    largeStyles = qqsLargeStyles,
+                    insideStyles = qqsInsideStyles,
+                    predicate = { isPresetComplicationTileId(it) }
+                ),
+                rowCount = _qqsRowCount.value,
+                tileSizeDp = _qqsTileSize.value,
+                iconsPerRow = _qqsTileCount.value
             )
         )
     }
@@ -10931,7 +11324,10 @@ object PanelPreferences {
         name: String,
         activeTiles: List<QsTileModel>? = null,
         tileSpansOverride: Map<String, TileGridSpan>? = null,
-        tilePositionsOverride: Map<String, TileGridPosition>? = null
+        tilePositionsOverride: Map<String, TileGridPosition>? = null,
+        qqsActiveTiles: List<QsTileModel>? = null,
+        qqsTileSpansOverride: Map<String, TileGridSpan>? = null,
+        qqsTilePositionsOverride: Map<String, TileGridPosition>? = null
     ): SavedLayoutPreset {
         val cleanName = name.trim().ifEmpty { "Layout Preset ${_savedLayoutPresets.value.size + 1}" }
         val captured = captureCustomLayoutPreset(
@@ -10939,7 +11335,10 @@ object PanelPreferences {
             name = cleanName,
             activeTiles = activeTiles,
             tileSpansOverride = tileSpansOverride,
-            tilePositionsOverride = tilePositionsOverride
+            tilePositionsOverride = tilePositionsOverride,
+            qqsActiveTiles = qqsActiveTiles,
+            qqsTileSpansOverride = qqsTileSpansOverride,
+            qqsTilePositionsOverride = qqsTilePositionsOverride
         )
         val updated = listOf(captured) + _savedLayoutPresets.value.filterNot { it.id == captured.id }
         persistSavedLayoutPresets(context, updated)
@@ -10951,7 +11350,10 @@ object PanelPreferences {
         presetId: String,
         activeTiles: List<QsTileModel>? = null,
         tileSpansOverride: Map<String, TileGridSpan>? = null,
-        tilePositionsOverride: Map<String, TileGridPosition>? = null
+        tilePositionsOverride: Map<String, TileGridPosition>? = null,
+        qqsActiveTiles: List<QsTileModel>? = null,
+        qqsTileSpansOverride: Map<String, TileGridSpan>? = null,
+        qqsTilePositionsOverride: Map<String, TileGridPosition>? = null
     ): SavedLayoutPreset? {
         val existing = _savedLayoutPresets.value.firstOrNull { it.id == presetId } ?: return null
         val updatedPreset = captureCustomLayoutPreset(
@@ -10961,7 +11363,10 @@ object PanelPreferences {
             createdAtMs = existing.createdAtMs,
             activeTiles = activeTiles,
             tileSpansOverride = tileSpansOverride,
-            tilePositionsOverride = tilePositionsOverride
+            tilePositionsOverride = tilePositionsOverride,
+            qqsActiveTiles = qqsActiveTiles,
+            qqsTileSpansOverride = qqsTileSpansOverride,
+            qqsTilePositionsOverride = qqsTilePositionsOverride
         )
         val updatedList = _savedLayoutPresets.value.map { if (it.id == presetId) updatedPreset else it }
         persistSavedLayoutPresets(context, updatedList)
@@ -11021,6 +11426,49 @@ object PanelPreferences {
             putString(getStyleKey(KEY_LARGE_TILE_STYLES), serLarge)
             putString(KEY_TILE_INSIDE_STYLES, serInside)
             putString(getStyleKey(KEY_TILE_INSIDE_STYLES), serInside)
+            putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            apply()
+        }
+    }
+
+    private fun setAllQqsPerTileStyleSections(
+        context: Context,
+        activeShapes: Map<String, String>,
+        inactiveShapes: Map<String, String>,
+        cornerStyles: Map<String, com.example.model.TileCornerStyle>,
+        largeStyles: Map<String, LargeTileCustomStyle>,
+        insideStyles: Map<String, com.example.model.TileInsideStyle>
+    ) {
+        val cleanActiveShapes = activeShapes.filterValues { it.isNotBlank() }
+        val cleanInactiveShapes = inactiveShapes.filterValues { it.isNotBlank() }
+        val cleanCorners = cornerStyles.filterValues { !it.isDefault }
+        val cleanLarge = largeStyles.filterValues { !it.isDefault }
+        val cleanInside = insideStyles.filterValues { !it.isDefault }
+
+        _qqsTileCustomShapes.value = cleanActiveShapes
+        _qqsTileCustomInactiveShapes.value = cleanInactiveShapes
+        _qqsTileCornerStyles.value = cleanCorners
+        _qqsLargeTileStyles.value = cleanLarge
+        _qqsTileInsideStyles.value = cleanInside
+
+        val serActive = serializeTileCustomShapesJson(cleanActiveShapes)
+        val serInactive = serializeTileCustomShapesJson(cleanInactiveShapes)
+        val serCorners = serializeTileCornerStylesJson(cleanCorners)
+        val serLarge = serializeLargeTileStylesJson(cleanLarge)
+        val serInside = serializeTileInsideStylesJson(cleanInside)
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            putString(KEY_QQS_TILE_CUSTOM_SHAPES, serActive)
+            putString(getStyleKey(KEY_QQS_TILE_CUSTOM_SHAPES), serActive)
+            putString(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES, serInactive)
+            putString(getStyleKey(KEY_QQS_TILE_CUSTOM_INACTIVE_SHAPES), serInactive)
+            putString(KEY_QQS_TILE_CORNER_STYLES, serCorners)
+            putString(getStyleKey(KEY_QQS_TILE_CORNER_STYLES), serCorners)
+            putString(KEY_QQS_LARGE_TILE_STYLES, serLarge)
+            putString(getStyleKey(KEY_QQS_LARGE_TILE_STYLES), serLarge)
+            putString(KEY_QQS_TILE_INSIDE_STYLES, serInside)
+            putString(getStyleKey(KEY_QQS_TILE_INSIDE_STYLES), serInside)
             putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
             apply()
         }
@@ -11132,8 +11580,8 @@ object PanelPreferences {
 
         // Restore active tile list + order (including widget ordering)
         val allKnownTiles = (currentActiveTiles + currentInactiveTiles).distinctBy { it.id }
+        val byId = allKnownTiles.associateBy { it.id }
         val (restoredActive, restoredInactive) = if (allKnownTiles.isNotEmpty() && preset.activeTileIds.isNotEmpty()) {
-            val byId = allKnownTiles.associateBy { it.id }
             val activeOrdered = mutableListOf<QsTileModel>()
             val usedIds = mutableSetOf<String>()
             for (tileId in preset.activeTileIds) {
@@ -11168,11 +11616,76 @@ object PanelPreferences {
             saveActiveTileIds(appCtx, preset.activeTileIds)
         }
 
+        // 6. Restore QQS layout, icon/widget/complication styling, rows, tile size, and icons/row
+        val qqs = preset.qqsSection
+        var restoredQqsActive: List<QsTileModel> = emptyList()
+        var restoredQqsSpans: Map<String, TileGridSpan> = _qqsTileCellSpans.value
+        var restoredQqsPositions: Map<String, TileGridPosition> = _qqsAdvancedTilePositions.value
+        if (qqs.isPresent) {
+            val normalizedQqsPositions = qqs.tilePositions.mapValues { (_, pos) ->
+                if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0)
+            }
+            setQqsCustomTileIds(appCtx, qqs.activeTileIds, markCustomEnabled = false)
+            setQqsCustomLayoutEnabled(appCtx, qqs.customLayoutEnabled)
+            setQqsTileCellSpansBatch(appCtx, qqs.tileSpans)
+            setQqsAdvancedTilePositions(appCtx, normalizedQqsPositions)
+            setQqsPageRowHeightsBatch(appCtx, qqs.pageRowHeights)
+            setQqsRowCount(appCtx, qqs.rowCount)
+            setQqsTileSize(appCtx, qqs.tileSizeDp)
+            setQqsTileCount(appCtx, qqs.iconsPerRow)
+
+            val mergedQqsActiveShapes = buildMap {
+                putAll(qqs.iconStyling.customActiveShapes)
+                putAll(qqs.widgetStyling.customActiveShapes)
+                putAll(qqs.complicationStyling.customActiveShapes)
+            }
+            val mergedQqsInactiveShapes = buildMap {
+                putAll(qqs.iconStyling.customInactiveShapes)
+                putAll(qqs.widgetStyling.customInactiveShapes)
+                putAll(qqs.complicationStyling.customInactiveShapes)
+            }
+            val mergedQqsCorners = buildMap {
+                putAll(qqs.iconStyling.cornerStyles)
+                putAll(qqs.widgetStyling.cornerStyles)
+                putAll(qqs.complicationStyling.cornerStyles)
+            }
+            val mergedQqsLarge = buildMap {
+                putAll(qqs.iconStyling.largeStyles)
+                putAll(qqs.widgetStyling.largeStyles)
+                putAll(qqs.complicationStyling.largeStyles)
+            }
+            val mergedQqsInside = buildMap {
+                putAll(qqs.iconStyling.insideStyles)
+                putAll(qqs.widgetStyling.insideStyles)
+                putAll(qqs.complicationStyling.insideStyles)
+            }
+            setAllQqsPerTileStyleSections(
+                context = appCtx,
+                activeShapes = mergedQqsActiveShapes,
+                inactiveShapes = mergedQqsInactiveShapes,
+                cornerStyles = mergedQqsCorners,
+                largeStyles = mergedQqsLarge,
+                insideStyles = mergedQqsInside
+            )
+
+            restoredQqsSpans = qqs.tileSpans
+            restoredQqsPositions = normalizedQqsPositions
+            if (byId.isNotEmpty() && qqs.activeTileIds.isNotEmpty()) {
+                val seen = mutableSetOf<String>()
+                restoredQqsActive = qqs.activeTileIds.mapNotNull { tid ->
+                    if (seen.add(tid)) byId[tid]?.copy(isVisible = true) else null
+                }
+            }
+        }
+
         return AppliedLayoutPresetResult(
             activeTiles = restoredActive,
             inactiveTiles = restoredInactive,
             tileSpans = mergedSpans,
-            tilePositions = mergedPositions
+            tilePositions = mergedPositions,
+            qqsActiveTiles = restoredQqsActive,
+            qqsTileSpans = restoredQqsSpans,
+            qqsTilePositions = restoredQqsPositions
         )
     }
 }

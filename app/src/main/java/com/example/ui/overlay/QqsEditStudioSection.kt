@@ -1,6 +1,7 @@
 package com.example.ui.overlay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.PanelPreferences
@@ -181,8 +183,8 @@ internal fun resolveSegmentedItemShape(
 }
 
 /**
- * Compact QQS-specific toolbar card combining Rows and Icons / Row side-by-side above the
- * shared 2D tile grid editor when the `QQS` tab is selected in [EditModeTileStudio].
+ * Compact QQS-specific toolbar card combining Rows, Icon Size, and Icons / Row side-by-side
+ * above the shared 2D tile grid editor when the `QQS` tab is selected in [EditModeTileStudio].
  */
 @Composable
 fun QqsGridControlsStrip(
@@ -194,7 +196,9 @@ fun QqsGridControlsStrip(
     val haptic = LocalHapticFeedback.current
 
     val qqsTileCount by PanelPreferences.qqsTileCount.collectAsState()
+    val qqsTileSize by PanelPreferences.qqsTileSize.collectAsState()
     val safeCols = qqsTileCount.coerceIn(2, 6)
+    val safeSize = qqsTileSize.coerceIn(36, 64)
 
     val cardBg = ExpressiveTheme.colors.cardSurface
     val nestedBg = ExpressiveTheme.colors.nestedElementSurface
@@ -206,13 +210,13 @@ fun QqsGridControlsStrip(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 5.dp)
             .testTag("edit_studio_qqs_controls_strip"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         QqsCompactStepperCell(
             label = "Rows",
-            value = qqsRowCount,
+            value = "$qqsRowCount",
             canDecrease = qqsRowCount > PanelPreferences.MIN_QQS_ROW_COUNT,
             canIncrease = qqsRowCount < PanelPreferences.MAX_QQS_ROW_COUNT,
             decreaseDesc = "Decrease QQS rows",
@@ -247,14 +251,50 @@ fun QqsGridControlsStrip(
 
         Box(
             modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .size(width = 1.dp, height = 38.dp)
+                .padding(horizontal = 3.dp)
+                .size(width = 1.dp, height = 34.dp)
+                .background(dividerColor)
+        )
+
+        QqsCompactStepperCell(
+            label = "Icon Size",
+            value = "$safeSize",
+            canDecrease = safeSize > 36,
+            canIncrease = safeSize < 64,
+            decreaseDesc = "Decrease QQS icon size",
+            increaseDesc = "Increase QQS icon size",
+            decreaseTag = "qqs_editor_size_dec",
+            valueTag = "qqs_editor_size_value",
+            increaseTag = "qqs_editor_size_inc",
+            buttonBg = nestedBg,
+            valueColor = primaryColor,
+            onDecrease = {
+                val next = (safeSize - 2).coerceIn(36, 64)
+                if (next != safeSize) {
+                    PanelPreferences.setQqsTileSize(context, next)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            },
+            onIncrease = {
+                val next = (safeSize + 2).coerceIn(36, 64)
+                if (next != safeSize) {
+                    PanelPreferences.setQqsTileSize(context, next)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 3.dp)
+                .size(width = 1.dp, height = 34.dp)
                 .background(dividerColor)
         )
 
         QqsCompactStepperCell(
             label = "Icons / Row",
-            value = safeCols,
+            value = "$safeCols",
             canDecrease = safeCols > 2,
             canIncrease = safeCols < 6,
             decreaseDesc = "Decrease QQS icons per row",
@@ -286,7 +326,7 @@ fun QqsGridControlsStrip(
 @Composable
 private fun QqsCompactStepperCell(
     label: String,
-    value: Int,
+    value: String,
     canDecrease: Boolean,
     canIncrease: Boolean,
     decreaseDesc: String,
@@ -302,28 +342,37 @@ private fun QqsCompactStepperCell(
 ) {
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Surface(
-                onClick = onDecrease,
-                enabled = canDecrease,
-                shape = CircleShape,
-                color = buttonBg,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(32.dp)
+                    .heightIn(min = 40.dp)
+                    .widthIn(min = 32.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canDecrease, onClick = onDecrease)
                     .testTag(decreaseTag)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(buttonBg)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Remove,
                         contentDescription = decreaseDesc,
@@ -332,33 +381,41 @@ private fun QqsCompactStepperCell(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                         },
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .padding(horizontal = 8.dp)
+                    .widthIn(min = 24.dp)
+                    .padding(horizontal = 2.dp)
                     .testTag(valueTag)
             ) {
                 Text(
-                    text = "$value",
-                    fontSize = 14.sp,
+                    text = value,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = valueColor
+                    color = valueColor,
+                    maxLines = 1
                 )
             }
-            Surface(
-                onClick = onIncrease,
-                enabled = canIncrease,
-                shape = CircleShape,
-                color = buttonBg,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(32.dp)
+                    .heightIn(min = 40.dp)
+                    .widthIn(min = 32.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canIncrease, onClick = onIncrease)
                     .testTag(increaseTag)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(buttonBg)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = increaseDesc,
@@ -367,7 +424,7 @@ private fun QqsCompactStepperCell(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                         },
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }

@@ -323,6 +323,14 @@ enum class FavoriteFeature(
         icon = Icons.Default.DragHandle,
         keywords = "drag handle pill qqs hide"
     ),
+    TWEAKS_HIDE_QQS_TILES(
+        id = "tweaks_hide_qqs_tiles",
+        title = "Hide QQS Tiles",
+        category = CustomizeCategory.QS_TWEAKS,
+        description = "Completely hide quick tiles in the collapsed Quick-Quick Settings view",
+        icon = Icons.Default.VisibilityOff,
+        keywords = "hide qqs tiles quick settings collapsed row grid remove"
+    ),
     TWEAKS_HIDE_QQS_EMPTY_NOTIF(
         id = "tweaks_hide_qqs_empty_notif",
         title = "Hide Empty Notification Hint",

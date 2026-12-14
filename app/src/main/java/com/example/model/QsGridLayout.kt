@@ -71,7 +71,16 @@ data class LargeTileCustomStyle(
     val topRimOverride: Boolean? = null,
     val removeBackground: Boolean? = null,
     val contentPaddingDp: Float? = null,
-    val widthScale: Float? = null
+    val widthScale: Float? = null,
+    val useQqsRow2x1Style: Boolean? = null,
+    val qqsRow2x1HorizontalLine: Boolean? = null,
+    val qqsRow2x1PerimeterProgress: Boolean? = null,
+    val complicationSizeStyles: Map<String, String> = emptyMap(),
+    val visualizerStyleId: String? = null,
+    val visualizerDensity: Int? = null,
+    val visualizerEnergy: Int? = null,
+    val visualizerRoundedCaps: Boolean? = null,
+    val visualizerShowTrackInfo: Boolean? = null
 ) {
     val isDefault: Boolean
         get() = preset == LargeTileStylePreset.DEFAULT &&
@@ -79,7 +88,16 @@ data class LargeTileCustomStyle(
             topRimOverride == null &&
             removeBackground == null &&
             contentPaddingDp == null &&
-            widthScale == null
+            widthScale == null &&
+            useQqsRow2x1Style == null &&
+            qqsRow2x1HorizontalLine == null &&
+            qqsRow2x1PerimeterProgress == null &&
+            complicationSizeStyles.isEmpty() &&
+            visualizerStyleId == null &&
+            visualizerDensity == null &&
+            visualizerEnergy == null &&
+            visualizerRoundedCaps == null &&
+            visualizerShowTrackInfo == null
 }
 
 data class TileCornerStyle(
@@ -296,6 +314,28 @@ data class PresetWidgetSizesSection(
     val perWidgetStyling: PresetTileStyleSection = PresetTileStyleSection()
 )
 
+data class PresetQqsSection(
+    val isPresent: Boolean = false,
+    // 1. QQS layout
+    val customLayoutEnabled: Boolean = false,
+    val activeTileIds: List<String> = emptyList(),
+    val tilePositions: Map<String, TileGridPosition> = emptyMap(),
+    val tileSpans: Map<String, TileGridSpan> = emptyMap(),
+    val pageRowHeights: Map<String, Float> = emptyMap(),
+    // 2. QQS icon styling (regular tiles)
+    val iconStyling: PresetTileStyleSection = PresetTileStyleSection(),
+    // 3. QQS widget styling
+    val widgetStyling: PresetTileStyleSection = PresetTileStyleSection(),
+    // 4. QQS complication styling
+    val complicationStyling: PresetTileStyleSection = PresetTileStyleSection(),
+    // 5. QQS rows
+    val rowCount: Int = 1,
+    // 6. QQS tile size (dp)
+    val tileSizeDp: Int = 48,
+    // 7. QQS icons/row
+    val iconsPerRow: Int = 6
+)
+
 data class SavedLayoutPreset(
     val id: String,
     val name: String,
@@ -314,14 +354,19 @@ data class SavedLayoutPreset(
     // 4. Widget positions
     val widgetPositions: PresetWidgetPositionsSection = PresetWidgetPositionsSection(),
     // 5. Widget sizes
-    val widgetSizes: PresetWidgetSizesSection = PresetWidgetSizesSection()
+    val widgetSizes: PresetWidgetSizesSection = PresetWidgetSizesSection(),
+    // 6. QQS layout, per-category styling, rows, tile size, and icons/row
+    val qqsSection: PresetQqsSection = PresetQqsSection()
 )
 
 data class AppliedLayoutPresetResult(
     val activeTiles: List<QsTileModel>,
     val inactiveTiles: List<QsTileModel>,
     val tileSpans: Map<String, TileGridSpan>,
-    val tilePositions: Map<String, TileGridPosition>
+    val tilePositions: Map<String, TileGridPosition>,
+    val qqsActiveTiles: List<QsTileModel> = emptyList(),
+    val qqsTileSpans: Map<String, TileGridSpan> = emptyMap(),
+    val qqsTilePositions: Map<String, TileGridPosition> = emptyMap()
 )
 
 

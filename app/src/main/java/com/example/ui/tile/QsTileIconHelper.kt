@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
@@ -98,6 +99,7 @@ object QsTileIconHelper {
             "comp_download" -> Icons.Default.Download
             "comp_stopwatch" -> Icons.Default.AvTimer
             "comp_signal" -> Icons.Default.SignalCellularAlt
+            "comp_visualizer" -> Icons.Default.GraphicEq
             else -> {
                 if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
                     Icons.Default.Widgets
@@ -149,6 +151,7 @@ object QsTileIconHelper {
             "comp_storage" -> R.drawable.ic_qs_memory
             "comp_brightness" -> R.drawable.ic_qs_visibility
             "comp_volume" -> R.drawable.ic_qs_volume
+            "comp_visualizer" -> R.drawable.ic_qs_volume
             else -> R.drawable.ic_qs_wifi
         }
     }

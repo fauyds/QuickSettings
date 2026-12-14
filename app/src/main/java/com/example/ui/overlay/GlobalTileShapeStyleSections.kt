@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewQuilt
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
@@ -689,7 +690,19 @@ internal fun buildGlobalStyleCategoryItems(
         !hideWidgetSubtitles ||
         abs(appWidgetContentPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) > 0.05f ||
         abs(appWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f
+    val globalCompStyleCustomized = globalTileStyle.complicationSizeStyles.isNotEmpty() ||
+        globalTileStyle.useQqsRow2x1Style == true ||
+        globalTileStyle.qqsRow2x1HorizontalLine == true ||
+        globalTileStyle.qqsRow2x1PerimeterProgress == true ||
+        globalTileStyle.visualizerStyleId != null ||
+        globalTileStyle.visualizerDensity != null ||
+        globalTileStyle.visualizerEnergy != null ||
+        globalTileStyle.visualizerRoundedCaps != null ||
+        globalTileStyle.visualizerShowTrackInfo != null
     val complicationsCustomized = abs(complicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f
+    val customCompStyleCount = globalTileStyle.complicationSizeStyles.size +
+        (if (globalTileStyle.useQqsRow2x1Style == true && !globalTileStyle.complicationSizeStyles.containsKey("2x1")) 1 else 0) +
+        (if (globalTileStyle.visualizerStyleId != null) 1 else 0)
 
     return listOf(
         // 1. Style Preset
@@ -964,7 +977,22 @@ internal fun buildGlobalStyleCategoryItems(
             }
         },
 
-        // 7. Complications Width (up to 200%)
+        // 7. Brand-new Complication Style Category (size-specific styles + 2×1 QQS Row + Visualizer)
+        ExpressiveCategoryItem(
+            id = "global_complication_style",
+            label = "Comp Style",
+            icon = Icons.Default.ViewQuilt,
+            summary = if (customCompStyleCount > 0) "$customCompStyleCount styled" else "Default",
+            hasOverride = globalCompStyleCustomized,
+            testTag = "global_style_cat_complication_style"
+        ) {
+            GlobalComplicationStyleControlsContent(
+                globalTileStyle = globalTileStyle,
+                onGlobalTileStyleChange = onGlobalTileStyleChange
+            )
+        },
+
+        // 8. Complications Width (up to 200%)
         ExpressiveCategoryItem(
             id = "global_complications",
             label = "Complications",
@@ -977,56 +1005,61 @@ internal fun buildGlobalStyleCategoryItems(
             val globalCompWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 10.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp)
+                        ) {
+                            Text(
+                                text = "Complication Width",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Adjust horizontal width of complication tiles and widgets (up to 200%)",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
-                            text = "Complication Width",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Adjust horizontal width of complication tiles and widgets (up to 200%)",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "${(globalCompWidthScale * 100f).roundToInt()}%",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Text(
-                        text = "${(globalCompWidthScale * 100f).roundToInt()}%",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                    Slider(
+                        value = globalCompWidthScale.coerceIn(
+                            PanelPreferences.MIN_TILE_WIDTH_SCALE,
+                            PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
+                        ),
+                        onValueChange = { nextVal ->
+                            val snapped = (nextVal * 20f).roundToInt() / 20f
+                            PanelPreferences.setComplicationWidthScale(context, snapped)
+                        },
+                        valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("global_style_complication_width_slider")
                     )
                 }
-                Slider(
-                    value = globalCompWidthScale.coerceIn(
-                        PanelPreferences.MIN_TILE_WIDTH_SCALE,
-                        PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
-                    ),
-                    onValueChange = { nextVal ->
-                        val snapped = (nextVal * 20f).roundToInt() / 20f
-                        PanelPreferences.setComplicationWidthScale(context, snapped)
-                    },
-                    valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE,
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("global_style_complication_width_slider")
-                )
             }
         }
     )

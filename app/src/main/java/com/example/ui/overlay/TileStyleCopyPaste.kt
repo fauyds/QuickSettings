@@ -173,6 +173,18 @@ data class CopiedTileStyleSnapshot(
                     if (ls.removeBackground == true) add("No background")
                     ls.contentPaddingDp?.let { add("Pad ${it.roundToInt()}dp") }
                     ls.widthScale?.let { add("Width ${(it * 100f).roundToInt()}%") }
+                    if (ls.useQqsRow2x1Style == true) add("2×1 QQS Row")
+                    if (ls.qqsRow2x1HorizontalLine == true) add("Horizontal line")
+                    if (ls.qqsRow2x1PerimeterProgress == true) add("Perimeter bar")
+                    ls.complicationSizeStyles.forEach { (bucketId, styleId) ->
+                        val styleLabel = com.example.model.ComplicationLayoutStyle.fromId(styleId)?.label
+                        if (styleLabel != null && styleId != com.example.model.ComplicationLayoutStyle.QQS_ROW_2X1.id) {
+                            add("$bucketId: $styleLabel")
+                        }
+                    }
+                    ls.visualizerStyleId?.let { vid ->
+                        add("Visualizer: ${com.example.model.VisualizerComplicationStyle.fromId(vid).label}")
+                    }
                 }.joinToString(" • ")
             }
         }
@@ -223,16 +235,17 @@ data class CopiedTileStyleSnapshot(
  */
 fun captureTileStyleSnapshot(
     tileId: String,
-    tileLabel: String
+    tileLabel: String,
+    isQqs: Boolean = false
 ): CopiedTileStyleSnapshot {
     return CopiedTileStyleSnapshot(
         sourceTileId = tileId,
         sourceLabel = tileLabel,
-        activeShapeId = PanelPreferences.tileCustomShapes.value[tileId],
-        inactiveShapeId = PanelPreferences.tileCustomInactiveShapes.value[tileId],
-        cornerStyle = PanelPreferences.tileCornerStyles.value[tileId],
-        largeStyle = PanelPreferences.largeTileStyles.value[tileId],
-        insideStyle = PanelPreferences.tileInsideStyles.value[tileId]
+        activeShapeId = if (isQqs) PanelPreferences.qqsTileCustomShapes.value[tileId] else PanelPreferences.tileCustomShapes.value[tileId],
+        inactiveShapeId = if (isQqs) PanelPreferences.qqsTileCustomInactiveShapes.value[tileId] else PanelPreferences.tileCustomInactiveShapes.value[tileId],
+        cornerStyle = if (isQqs) PanelPreferences.qqsTileCornerStyles.value[tileId] else PanelPreferences.tileCornerStyles.value[tileId],
+        largeStyle = if (isQqs) PanelPreferences.qqsLargeTileStyles.value[tileId] else PanelPreferences.largeTileStyles.value[tileId],
+        insideStyle = if (isQqs) PanelPreferences.qqsTileInsideStyles.value[tileId] else PanelPreferences.tileInsideStyles.value[tileId]
     )
 }
 
@@ -277,7 +290,8 @@ fun applyCopiedTileStyleToTargets(
     context: Context,
     snapshot: CopiedTileStyleSnapshot,
     targetTileIds: Collection<String>,
-    selectedParameters: Set<TileStyleCopyParameter>
+    selectedParameters: Set<TileStyleCopyParameter>,
+    isQqs: Boolean = false
 ) {
     if (targetTileIds.isEmpty() || selectedParameters.isEmpty()) return
 
@@ -291,32 +305,47 @@ fun applyCopiedTileStyleToTargets(
         if (targetId == snapshot.sourceTileId) continue
 
         if (copyShape) {
-            PanelPreferences.setTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
-            PanelPreferences.setTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+            if (isQqs) {
+                PanelPreferences.setQqsTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
+                PanelPreferences.setQqsTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+            } else {
+                PanelPreferences.setTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
+                PanelPreferences.setTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+            }
         }
         if (copyCorners) {
-            PanelPreferences.setTileCornerStyle(
-                context,
-                targetId,
-                snapshot.cornerStyle?.takeIf { !it.isDefault }
-            )
+            val cleanCorner = snapshot.cornerStyle?.takeIf { !it.isDefault }
+            if (isQqs) {
+                PanelPreferences.setQqsTileCornerStyle(context, targetId, cleanCorner)
+            } else {
+                PanelPreferences.setTileCornerStyle(context, targetId, cleanCorner)
+            }
         }
         if (copyAppearance) {
-            PanelPreferences.setLargeTileCustomStyle(
-                context,
-                targetId,
-                snapshot.largeStyle?.takeIf { !it.isDefault }
-            )
+            val cleanLarge = snapshot.largeStyle?.takeIf { !it.isDefault }
+            if (isQqs) {
+                PanelPreferences.setQqsLargeTileCustomStyle(context, targetId, cleanLarge)
+            } else {
+                PanelPreferences.setLargeTileCustomStyle(context, targetId, cleanLarge)
+            }
         }
         if (copyInsideIcon || copyInsideLabels) {
-            val existingInside = PanelPreferences.tileInsideStyles.value[targetId]
+            val existingInside = if (isQqs) {
+                PanelPreferences.qqsTileInsideStyles.value[targetId]
+            } else {
+                PanelPreferences.tileInsideStyles.value[targetId]
+            }
             val merged = mergeTileInsideStyleForPaste(
                 existing = existingInside,
                 source = snapshot.insideStyle,
                 copyIcon = copyInsideIcon,
                 copyLabels = copyInsideLabels
             )
-            PanelPreferences.setTileInsideStyle(context, targetId, merged)
+            if (isQqs) {
+                PanelPreferences.setQqsTileInsideStyle(context, targetId, merged)
+            } else {
+                PanelPreferences.setTileInsideStyle(context, targetId, merged)
+            }
         }
     }
 }

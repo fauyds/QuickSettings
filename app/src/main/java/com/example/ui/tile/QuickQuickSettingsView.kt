@@ -197,17 +197,23 @@ class QuickQuickSettingsView @JvmOverloads constructor(
         }
 
         // 3. QQS Tiles Row
+        val hideQqsTiles = com.example.data.PanelPreferences.hideQqsTiles.value
         val enableQqsHorizontalScroll = com.example.data.PanelPreferences.enableQqsHorizontalScroll.value
         val customQqsIds = com.example.data.PanelPreferences.qqsCustomTileIds.value
-        val activeTiles = com.example.ui.overlay.resolveQqsDisplayTiles(
-            allKnownTiles = tiles,
-            activeTiles = tiles.filter { it.isVisible },
-            customTileIds = customQqsIds,
-            qqsTileCount = qqsTileCount,
-            horizontalScroll = enableQqsHorizontalScroll
-        )
+        val activeTiles = if (hideQqsTiles) {
+            emptyList()
+        } else {
+            com.example.ui.overlay.resolveQqsDisplayTiles(
+                allKnownTiles = tiles,
+                activeTiles = tiles.filter { it.isVisible },
+                customTileIds = customQqsIds,
+                qqsTileCount = qqsTileCount,
+                horizontalScroll = enableQqsHorizontalScroll
+            )
+        }
         val surfaceBgColor = if (enableQqsHorizontalScroll) MonetThemeHelper.getSurfaceBackground(context, isDark) else 0
         val tilesKey = buildString {
+            append(hideQqsTiles).append('|')
             append(enableQqsHorizontalScroll).append('|')
             append(qqsTileSizeDp).append('|')
             append(isDark).append('|')
@@ -223,76 +229,86 @@ class QuickQuickSettingsView @JvmOverloads constructor(
         if (tilesChanged) {
             lastTilesLayoutKey = tilesKey
             val hsvScroll = llContainer.findViewById<HorizontalScrollView>(R.id.hsv_qqs_tiles_scroll)
-            hsvScroll?.isFillViewport = !enableQqsHorizontalScroll
-
-            llTilesRow.removeAllViews()
-            val circleSizePx = (qqsTileSizeDp * density).toInt()
-            val iconSizePx = (circleSizePx * 0.46f).toInt()
-
-            activeTiles.forEachIndexed { index, tile ->
-                val tileView = LayoutInflater.from(context).inflate(R.layout.item_qs_tile, llTilesRow, false)
-                val lp = if (enableQqsHorizontalScroll) {
-                    val marginEndPx = (16 * density).toInt()
-                    LinearLayout.LayoutParams(circleSizePx, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        gravity = android.view.Gravity.CENTER
-                        if (index < activeTiles.size - 1) {
-                            marginEnd = marginEndPx
-                        }
-                    }
-                } else {
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        gravity = android.view.Gravity.CENTER
-                    }
-                }
-                tileView.layoutParams = lp
-
-                QsTileViewHelper.bindTile(
-                    view = tileView,
-                    tile = tile,
-                    isDark = isDark,
-                    activeSquareShape = activeSquareShape,
-                    circleSizePx = circleSizePx,
-                    iconSizePx = iconSizePx,
-                    showSubtitle = false,
-                    tileIndex = index,
-                    onClick = { onTileClick?.invoke(it) },
-                    onLongClick = { onTileLongClick?.invoke(it) }
-                )
-
-                llTilesRow.addView(tileView)
-            }
-
             val vFadeLeft = llContainer.findViewById<View>(R.id.v_qqs_fade_left)
             val vFadeRight = llContainer.findViewById<View>(R.id.v_qqs_fade_right)
 
-            if (enableQqsHorizontalScroll && hsvScroll != null) {
-                val transparentBgColor = Color.TRANSPARENT
-
-                vFadeLeft?.background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(surfaceBgColor, transparentBgColor)
-                )
-                vFadeRight?.background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(transparentBgColor, surfaceBgColor)
-                )
-
-                fun updateFades() {
-                    val canScrollLeft = hsvScroll.canScrollHorizontally(-1)
-                    val canScrollRight = hsvScroll.canScrollHorizontally(1)
-                    vFadeLeft?.visibility = if (canScrollLeft) View.VISIBLE else View.GONE
-                    vFadeRight?.visibility = if (canScrollRight) View.VISIBLE else View.GONE
-                }
-
-                hsvScroll.setOnScrollChangeListener { _, _, _, _, _ ->
-                    updateFades()
-                }
-                hsvScroll.post {
-                    updateFades()
-                }
-            } else {
+            if (hideQqsTiles) {
+                llTilesRow.removeAllViews()
+                hsvScroll?.visibility = View.GONE
+                llTilesRow.visibility = View.GONE
                 vFadeLeft?.visibility = View.GONE
                 vFadeRight?.visibility = View.GONE
+            } else {
+                hsvScroll?.visibility = View.VISIBLE
+                llTilesRow.visibility = View.VISIBLE
+                hsvScroll?.isFillViewport = !enableQqsHorizontalScroll
+
+                llTilesRow.removeAllViews()
+                val circleSizePx = (qqsTileSizeDp * density).toInt()
+                val iconSizePx = (circleSizePx * 0.46f).toInt()
+
+                activeTiles.forEachIndexed { index, tile ->
+                    val tileView = LayoutInflater.from(context).inflate(R.layout.item_qs_tile, llTilesRow, false)
+                    val lp = if (enableQqsHorizontalScroll) {
+                        val marginEndPx = (16 * density).toInt()
+                        LinearLayout.LayoutParams(circleSizePx, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                            gravity = android.view.Gravity.CENTER
+                            if (index < activeTiles.size - 1) {
+                                marginEnd = marginEndPx
+                            }
+                        }
+                    } else {
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            gravity = android.view.Gravity.CENTER
+                        }
+                    }
+                    tileView.layoutParams = lp
+
+                    QsTileViewHelper.bindTile(
+                        view = tileView,
+                        tile = tile,
+                        isDark = isDark,
+                        activeSquareShape = activeSquareShape,
+                        circleSizePx = circleSizePx,
+                        iconSizePx = iconSizePx,
+                        showSubtitle = false,
+                        tileIndex = index,
+                        onClick = { onTileClick?.invoke(it) },
+                        onLongClick = { onTileLongClick?.invoke(it) }
+                    )
+
+                    llTilesRow.addView(tileView)
+                }
+
+                if (enableQqsHorizontalScroll && hsvScroll != null) {
+                    val transparentBgColor = Color.TRANSPARENT
+
+                    vFadeLeft?.background = GradientDrawable(
+                        GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(surfaceBgColor, transparentBgColor)
+                    )
+                    vFadeRight?.background = GradientDrawable(
+                        GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(transparentBgColor, surfaceBgColor)
+                    )
+
+                    fun updateFades() {
+                        val canScrollLeft = hsvScroll.canScrollHorizontally(-1)
+                        val canScrollRight = hsvScroll.canScrollHorizontally(1)
+                        vFadeLeft?.visibility = if (canScrollLeft) View.VISIBLE else View.GONE
+                        vFadeRight?.visibility = if (canScrollRight) View.VISIBLE else View.GONE
+                    }
+
+                    hsvScroll.setOnScrollChangeListener { _, _, _, _, _ ->
+                        updateFades()
+                    }
+                    hsvScroll.post {
+                        updateFades()
+                    }
+                } else {
+                    vFadeLeft?.visibility = View.GONE
+                    vFadeRight?.visibility = View.GONE
+                }
             }
         }
 

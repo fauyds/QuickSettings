@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
@@ -140,7 +141,8 @@ class TileRegistry(
             TileEntity("comp_signal", "Signal", "85%", TileCategory.COMPLICATION.name, 36, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_WIFI_SETTINGS),
             TileEntity("comp_download", "Download", "12 MB/s", TileCategory.COMPLICATION.name, 37, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_lux", "Lux Meter", "350 lx", TileCategory.COMPLICATION.name, 38, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_DISPLAY_SETTINGS),
-            TileEntity("comp_stopwatch", "Stopwatch", "00:00", TileCategory.COMPLICATION.name, 39, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_DATE_SETTINGS)
+            TileEntity("comp_stopwatch", "Stopwatch", "00:00", TileCategory.COMPLICATION.name, 39, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_DATE_SETTINGS),
+            TileEntity("comp_visualizer", "Visualizer", "Idle", TileCategory.COMPLICATION.name, 40, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SOUND_SETTINGS)
         )
 
         internal fun resolveWifiSubtitle(
@@ -293,6 +295,9 @@ class TileRegistry(
                     }
                     if (currentList.none { it.tileId == "comp_stopwatch" }) {
                         repository.insert(TileEntity("comp_stopwatch", "Stopwatch", "00:00", TileCategory.COMPLICATION.name, 39, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_DATE_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_visualizer" }) {
+                        repository.insert(TileEntity("comp_visualizer", "Visualizer", "Idle", TileCategory.COMPLICATION.name, 40, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SOUND_SETTINGS))
                     }
                 }
             }
@@ -580,6 +585,14 @@ class TileRegistry(
                         val lux = compSnap.lux
                         Triple(if (lux.hasSensor && lux.lux >= 100f) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.WbSunny, lux.detailedSubtitle)
                     }
+                    "comp_visualizer" -> {
+                        val isPlaying = activeMedia?.isPlaying == true
+                        val visSub = when {
+                            isPlaying -> activeMedia?.title?.takeIf { it.isNotBlank() } ?: "Playing"
+                            else -> "Idle"
+                        }
+                        Triple(if (isPlaying) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.GraphicEq, visSub)
+                    }
 
                     else -> Triple(if (customOn) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.Wifi, "Toggle")
                 }
@@ -854,6 +867,22 @@ class TileRegistry(
                             layoutMode = ComplicationLayoutMode.ADAPTIVE,
                             tapAction = ComplicationAction.Shortcut(shortcutId = "micro:LUX_METER"),
                             settingsAction = entity.settingsAction ?: Settings.ACTION_DISPLAY_SETTINGS
+                        )
+                    }
+                    "comp_visualizer" -> {
+                        val isPlaying = activeMedia?.isPlaying == true
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = entity.label,
+                            subline = if (isPlaying) (activeMedia?.title?.takeIf { it.isNotBlank() } ?: "Playing") else "Idle",
+                            progress = if (isPlaying) (activeMedia?.progress?.coerceIn(0f, 1f) ?: 0.5f) else 0f,
+                            icon = Icons.Default.GraphicEq,
+                            accentColor = null,
+                            isActive = isPlaying,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "open_media_session"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SOUND_SETTINGS
                         )
                     }
                     else -> null

@@ -621,8 +621,12 @@ fun ComplicationTileView(
             56.dp
         }
 
+        val resolvedBoxWidth = customBoxWidth ?: ringSize
+        val resolvedBoxHeight = customBoxHeight ?: ringSize
+        val effectiveSquareSide = minOf(resolvedBoxWidth, resolvedBoxHeight)
+
         val complicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
-        val strokeWidthDp: Dp = if (ringSize <= 48.dp) {
+        val strokeWidthDp: Dp = if (effectiveSquareSide <= 48.dp) {
             (complicationArcThicknessDp * 0.85f).coerceIn(1f, 8f).dp
         } else {
             complicationArcThicknessDp.coerceIn(1f, 8f).dp
@@ -631,14 +635,14 @@ fun ComplicationTileView(
             model.sublinePlacement == ComplicationSublinePlacement.INSIDE_RING &&
             model.subline.isNotBlank()
         val iconSize: Dp = customIconSize ?: when {
-            ringSize <= 48.dp && hasInsideSubline ->
-                (ringSize * 0.42f).coerceIn(13.dp, 17.dp)
-            ringSize <= 48.dp && !showRingBackground && !showProgressArc -> ringSize
-            ringSize <= 48.dp -> (ringSize * 0.42f).coerceIn(16.dp, 22.dp)
+            effectiveSquareSide <= 48.dp && hasInsideSubline ->
+                (effectiveSquareSide * 0.44f).coerceIn(17.dp, 22.dp)
+            effectiveSquareSide <= 48.dp && !showRingBackground && !showProgressArc -> effectiveSquareSide
+            effectiveSquareSide <= 48.dp -> (effectiveSquareSide * 0.48f).coerceIn(20.dp, 25.dp)
             hasInsideSubline ->
-                (ringSize * 0.32f).coerceIn(18.dp, 22.dp)
-            !showRingBackground && !showProgressArc -> 26.dp
-            else -> (ringSize * 0.40f).coerceIn(22.dp, 28.dp)
+                (effectiveSquareSide * 0.42f).coerceIn(22.dp, 30.dp)
+            !showRingBackground && !showProgressArc -> 28.dp
+            else -> (effectiveSquareSide * 0.46f).coerceIn(24.dp, 34.dp)
         }
 
         val showOuterGridCard = !isCompactHeader && showGridCardContainer
@@ -727,8 +731,6 @@ fun ComplicationTileView(
             val trackComposePath = remember { Path() }
             val progressComposePath = remember { Path() }
             val pathMeasure = remember { androidx.compose.ui.graphics.PathMeasure() }
-            val resolvedBoxWidth = customBoxWidth ?: ringSize
-            val resolvedBoxHeight = customBoxHeight ?: ringSize
 
             val outlineStrokeColor = if (model.isActive) animatedAccent else inactiveTileColor
             val useLargeGradient = !isTransparentInner && model.isActive && useAnyGradient
@@ -1040,7 +1042,8 @@ fun ComplicationTileView(
                     }
                     val effectiveInnerIconSize = when {
                         customIconSize != null -> customIconSize
-                        (hasInsideLabel || hasInsideSubtitle) && resolvedBoxHeight < 90.dp -> (iconSize * 0.85f).coerceIn(14.dp, 22.dp)
+                        (hasInsideLabel || hasInsideSubtitle) && resolvedBoxHeight < 90.dp ->
+                            (effectiveSquareSide * 0.36f).coerceIn(18.dp, 24.dp)
                         hasInsideSubline -> insideMetrics.iconSizeDp.dp
                         else -> iconSize
                     }
@@ -1227,11 +1230,11 @@ internal fun resolveComplicationInsideMetrics(
     val safeInnerHeight = (boxHeightDp - arcInset * 2f).coerceAtLeast(24f)
     val estimatedSublineHeight = sublineSp * 1.25f
     val verticalGap = if (minSide <= 48f) 0.5f else 1.5f
-    val maxIconForHeight = (safeInnerHeight - estimatedSublineHeight - verticalGap).coerceIn(11f, 26f)
+    val maxIconForHeight = (safeInnerHeight - estimatedSublineHeight - verticalGap).coerceIn(14f, 34f)
     val defaultIconDp = if (isCompactHeader || minSide <= 48f) {
-        (minSide * 0.34f).coerceIn(12f, 16f)
+        (minSide * 0.44f).coerceIn(17f, 22f)
     } else {
-        (minSide * 0.31f).coerceIn(15f, 20f)
+        (minSide * 0.42f).coerceIn(22f, 30f)
     }
     val resolvedIconDp = (customIconSizeDp ?: defaultIconDp).coerceAtMost(maxIconForHeight)
 

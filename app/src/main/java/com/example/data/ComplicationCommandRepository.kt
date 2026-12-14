@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SignalCellularAlt
@@ -109,6 +110,16 @@ object ComplicationCommandRepository {
             title = "Media",
             icon = Icons.Default.MusicNote,
             defaultTapDescription = "Opens the current playing session",
+            defaultLongPressDescription = "Opens Media Player menu",
+            defaultShellOn = "input keyevent 85",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SOUND_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_visualizer",
+            title = "Visualizer",
+            icon = Icons.Default.GraphicEq,
+            defaultTapDescription = "Opens the current playing media session",
             defaultLongPressDescription = "Opens Media Player menu",
             defaultShellOn = "input keyevent 85",
             defaultShellOff = "",

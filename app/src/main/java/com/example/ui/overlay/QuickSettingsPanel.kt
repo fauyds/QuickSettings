@@ -75,6 +75,7 @@ import android.provider.Settings
 import android.text.format.DateUtils
 import com.example.data.local.TileEntity
 import com.example.model.BrightnessTileSliderStyle
+import com.example.model.ComplicationLayoutStyle
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
 import com.example.model.TileCategory
@@ -6870,13 +6871,18 @@ fun EditModeTileStudio(
     val show2x1ComplicationEditor = enableQqsComplicationsRow && !isLegacyFlat
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileCellSpans by PanelPreferences.tileCellSpans.collectAsState()
-    val largeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
+    val qsLargeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
     val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
     val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-    val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
-    val tileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
-    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val qsTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+    val qsTileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
+    val qsTileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+    val qsTileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val qqsLargeTileStyles by PanelPreferences.qqsLargeTileStyles.collectAsState()
+    val qqsTileCustomShapes by PanelPreferences.qqsTileCustomShapes.collectAsState()
+    val qqsTileCustomInactiveShapes by PanelPreferences.qqsTileCustomInactiveShapes.collectAsState()
+    val qqsTileCornerStyles by PanelPreferences.qqsTileCornerStyles.collectAsState()
+    val qqsTileInsideStyles by PanelPreferences.qqsTileInsideStyles.collectAsState()
     val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
     val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
     val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
@@ -6947,6 +6953,11 @@ fun EditModeTileStudio(
     val isOverlapPlacementMode = isAdvancedEditEnabled && advancedAllowOverlapEditing
     var isQqsEditorMode by remember { mutableStateOf(false) }
     val isEditingQqs = isAdvancedEditEnabled && isQqsEditorMode
+    val largeTileStyles = if (isEditingQqs) qqsLargeTileStyles else qsLargeTileStyles
+    val tileCustomShapes = if (isEditingQqs) qqsTileCustomShapes else qsTileCustomShapes
+    val tileCustomInactiveShapes = if (isEditingQqs) qqsTileCustomInactiveShapes else qsTileCustomInactiveShapes
+    val tileCornerStyles = if (isEditingQqs) qqsTileCornerStyles else qsTileCornerStyles
+    val tileInsideStyles = if (isEditingQqs) qqsTileInsideStyles else qsTileInsideStyles
     var customizeTileId by remember { mutableStateOf<String?>(null) }
     var showGlobalInsideStylePopup by remember { mutableStateOf(false) }
     var showEditActionsMenu by remember { mutableStateOf(false) }
@@ -8617,7 +8628,10 @@ fun EditModeTileStudio(
                                 )
                             }
 
-                            CompositionLocalProvider(LocalForceHideTileOutsideLabels provides isEditingQqs) {
+                            CompositionLocalProvider(
+                                LocalForceHideTileOutsideLabels provides isEditingQqs,
+                                LocalUseQqsTileStyling provides isEditingQqs
+                            ) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth()
@@ -9230,6 +9244,7 @@ fun EditModeTileStudio(
                                                                                     localQqsTilePositions = localQqsTilePositions - moved.id
                                                                                     localQqsTileSpans = localQqsTileSpans - moved.id
                                                                                     if (customizeTileId == moved.id) customizeTileId = null
+                                                                                    PanelPreferences.resetQqsTileStylingOptions(context, moved.id)
                                                                                     if (!currentIsOverlapMode) {
                                                                                         PanelPreferences.removeQqsCustomTileId(context, moved.id)
                                                                                         PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
@@ -9352,6 +9367,27 @@ fun EditModeTileStudio(
                                                             globalStyle = globalTileStyle,
                                                             allow1x1TileStyle = true
                                                         )
+                                                        val liveQqsRow2x1Config = resolveQqsRow2x1ComplicationConfig(
+                                                            tile = tile,
+                                                            colSpan = snappedPreviewSpan.colSpan,
+                                                            rowSpan = snappedPreviewSpan.rowSpan,
+                                                            perTileLargeStyle = largeTileStyles[tile.id],
+                                                            globalLargeStyle = globalTileStyle
+                                                        )
+                                                        val liveCompLayoutStyle = resolveEffectiveComplicationLayoutStyle(
+                                                            tile = tile,
+                                                            colSpan = snappedPreviewSpan.colSpan,
+                                                            rowSpan = snappedPreviewSpan.rowSpan,
+                                                            perTileLargeStyle = largeTileStyles[tile.id],
+                                                            globalLargeStyle = globalTileStyle
+                                                        )
+                                                        val isLiveVisualizerComp = isVisualizerComplicationId(tile.id)
+                                                        val liveVisualizerConfig = if (isLiveVisualizerComp) {
+                                                            resolveVisualizerConfig(
+                                                                perTileLargeStyle = largeTileStyles[tile.id],
+                                                                globalLargeStyle = globalTileStyle
+                                                            )
+                                                        } else null
                                                         val tileWidthScale = resolveEffectiveTileWidthScale(
                                                             tile = tile,
                                                             perTileLargeStyle = effectiveLargeStyle,
@@ -9385,7 +9421,85 @@ fun EditModeTileStudio(
                                                                         .background(hoverSlotBg)
                                                                 )
                                                             }
-                                                            if (isLiveBrightness2x2) {
+                                                            if (isLiveVisualizerComp && liveVisualizerConfig != null) {
+                                                                val visCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                VisualizerComplicationGridCell(
+                                                                    tile = tile,
+                                                                    config = liveVisualizerConfig,
+                                                                    cornerDp = visCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
+                                                                )
+                                                            } else if (liveQqsRow2x1Config.enabled) {
+                                                                val qqsRowCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                val (liveProgOverride, liveSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                                                    tileId = tile.id,
+                                                                    brightness = currentDeviceBrightness,
+                                                                    minBrightness = minBrightness,
+                                                                    maxBrightness = maxBrightness,
+                                                                    volumeFraction = currentDeviceVolume
+                                                                )
+                                                                QqsRow2x1ComplicationGridCell(
+                                                                    tile = tile,
+                                                                    config = liveQqsRow2x1Config,
+                                                                    cornerDp = qqsRowCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    progressOverride = liveProgOverride,
+                                                                    sublineOverride = liveSubOverride
+                                                                )
+                                                            } else if (liveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT) {
+                                                                val sizedCompCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                val (liveProgOverride, liveSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                                                    tileId = tile.id,
+                                                                    brightness = currentDeviceBrightness,
+                                                                    minBrightness = minBrightness,
+                                                                    maxBrightness = maxBrightness,
+                                                                    volumeFraction = currentDeviceVolume
+                                                                )
+                                                                SizedComplicationStyleGridCell(
+                                                                    tile = tile,
+                                                                    style = liveCompLayoutStyle,
+                                                                    cornerDp = sizedCompCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    progressOverride = liveProgOverride,
+                                                                    sublineOverride = liveSubOverride
+                                                                )
+                                                            } else if (isLiveBrightness2x2) {
                                                                 val brightnessCornerDp = resolveEffectiveTileCornerDp(
                                                                     isActive = true,
                                                                     perTileCornerStyle = tileCornerStyles[tile.id],
@@ -9857,6 +9971,7 @@ fun EditModeTileStudio(
                                                                                         localQqsTilePositions = localQqsTilePositions - moved.id
                                                                                         localQqsTileSpans = localQqsTileSpans - moved.id
                                                                                         if (customizeTileId == moved.id) customizeTileId = null
+                                                                                        PanelPreferences.resetQqsTileStylingOptions(context, moved.id)
                                                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                                         if (!currentIsOverlapMode) {
                                                                                             PanelPreferences.removeQqsCustomTileId(context, moved.id)
@@ -11041,6 +11156,7 @@ fun EditModeTileStudio(
                                                         }
                                                         localQqsTilePositions = localQqsTilePositions - tile.id
                                                         localQqsTileSpans = localQqsTileSpans - tile.id
+                                                        PanelPreferences.resetQqsTileStylingOptions(context, tile.id)
                                                         PanelPreferences.removeQqsCustomTileId(context, tile.id)
                                                         if (customizeTileId == tile.id) customizeTileId = null
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -11539,6 +11655,10 @@ fun EditModeTileStudio(
                     val tileHalfW = with(density) { (dragW / 2f).toPx() }
                     val tileHalfH = with(density) { (dragH / 2f).toPx() }
 
+                    CompositionLocalProvider(
+                        LocalForceHideTileOutsideLabels provides isEditingQqs,
+                        LocalUseQqsTileStyling provides isEditingQqs
+                    ) {
                     Box(
                         modifier = Modifier
                             .offset {
@@ -11559,8 +11679,107 @@ fun EditModeTileStudio(
                     ) {
                         val dragPerTileShapeId = if (dragCustomAllowed) tileCustomShapes[draggedTile.id] else null
                         val dragPerTileInactiveShapeId = if (dragCustomAllowed) tileCustomInactiveShapes[draggedTile.id] else null
+                        val dragQqsRow2x1Config = resolveQqsRow2x1ComplicationConfig(
+                            tile = draggedTile,
+                            colSpan = cSpan,
+                            rowSpan = rSpan,
+                            perTileLargeStyle = largeTileStyles[draggedTile.id],
+                            globalLargeStyle = globalTileStyle
+                        )
+                        val dragCompLayoutStyle = resolveEffectiveComplicationLayoutStyle(
+                            tile = draggedTile,
+                            colSpan = cSpan,
+                            rowSpan = rSpan,
+                            perTileLargeStyle = largeTileStyles[draggedTile.id],
+                            globalLargeStyle = globalTileStyle
+                        )
+                        val isDragVisualizerComp = isVisualizerComplicationId(draggedTile.id)
+                        val dragVisualizerConfig = if (isDragVisualizerComp) {
+                            resolveVisualizerConfig(
+                                perTileLargeStyle = largeTileStyles[draggedTile.id],
+                                globalLargeStyle = globalTileStyle
+                            )
+                        } else null
 
-                        if (isBrightness2x2Tile(draggedTile.id, cSpan, rSpan)) {
+                        if (isDragVisualizerComp && dragVisualizerConfig != null) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            VisualizerComplicationGridCell(
+                                tile = draggedTile,
+                                config = dragVisualizerConfig,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
+                            )
+                        } else if (dragQqsRow2x1Config.enabled) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            val (dragProgOverride, dragSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                tileId = draggedTile.id,
+                                brightness = currentDeviceBrightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                volumeFraction = currentDeviceVolume
+                            )
+                            QqsRow2x1ComplicationGridCell(
+                                tile = draggedTile,
+                                config = dragQqsRow2x1Config,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                progressOverride = dragProgOverride,
+                                sublineOverride = dragSubOverride
+                            )
+                        } else if (dragCompLayoutStyle != ComplicationLayoutStyle.DEFAULT) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            val (dragProgOverride, dragSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                tileId = draggedTile.id,
+                                brightness = currentDeviceBrightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                volumeFraction = currentDeviceVolume
+                            )
+                            SizedComplicationStyleGridCell(
+                                tile = draggedTile,
+                                style = dragCompLayoutStyle,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                progressOverride = dragProgOverride,
+                                sublineOverride = dragSubOverride
+                            )
+                        } else if (isBrightness2x2Tile(draggedTile.id, cSpan, rSpan)) {
                             val dragCornerDp = resolveEffectiveTileCornerDp(
                                 isActive = true,
                                 perTileCornerStyle = tileCornerStyles[draggedTile.id],
@@ -11810,6 +12029,7 @@ fun EditModeTileStudio(
                             )
                         }
                     }
+                    }
                 } else {
                     val tileHalfW = with(density) { (targetTileWidth / 2f).toPx() }
                     val tileHalfH = with(density) { 43.dp.toPx() }
@@ -11949,82 +12169,115 @@ fun EditModeTileStudio(
                 hasCustomTileHeight = targetHasCustomRowHeight,
                 reserveSubtitleSpace = targetHasOutsideSubtitle
             )
-            UnifiedTileCustomizePopup(
-                tile = targetTile,
-                colSpan = cSpan,
-                rowSpan = rSpan,
-                currentPerTileShapeId = tileCustomShapes[targetTile.id],
-                globalShapeId = globalActiveShapeForTile,
-                currentPerTileInactiveShapeId = tileCustomInactiveShapes[targetTile.id],
-                globalInactiveShapeId = globalInactiveShapeForTile,
-                currentLargeStyle = largeTileStyles[targetTile.id],
-                currentCornerStyle = tileCornerStyles[targetTile.id],
-                currentInsideStyle = tileInsideStyles[targetTile.id],
-                currentBrightnessSliderStyle = if (isTargetVolumeSlider || isTargetVolume2x2) volumeTileSliderStyle else brightnessTileSliderStyle,
-                currentVolume2x2Variant = volume2x2Variant,
-                currentMedia4x1Config = media4x1Config,
-                globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
-                globalActiveCornerDp = globalTileActiveCornerDp,
-                globalInactiveCornerDp = globalTileInactiveCornerDp,
-                hasCustomRowHeight = targetHasCustomRowHeight,
-                previewSingleCellWidthDp = advancedCellWidthDp,
-                previewTileWidthDp = targetPreviewTileW,
-                previewTileHeightDp = targetPreviewTileH,
-                previewShapeWidthDp = targetPreviewShapeW,
-                previewShapeHeightDp = targetPreviewShapeH,
-                previewColumns = advancedColumns,
-                onCopyTileStyle = {
-                    copiedStyleSnapshot = captureTileStyleSnapshot(targetTile.id, targetTile.label)
-                    selectedCopyTargetIds = emptySet()
-                    showBatchPasteParametersDialog = false
-                    isRowHeightResizeMode = false
-                    resizingRowPageIndex = null
-                    resizingRowIndices = emptySet()
-                    customizeTileId = null
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onSelectShape = { selectedId ->
-                    PanelPreferences.setTileCustomShapeId(context, targetTile.id, selectedId)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onSelectActiveShape = { selectedId ->
-                    PanelPreferences.setTileCustomActiveShapeId(context, targetTile.id, selectedId)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onSelectInactiveShape = { selectedId ->
-                    PanelPreferences.setTileCustomInactiveShapeId(context, targetTile.id, selectedId)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onLargeStyleChange = { updatedStyle ->
-                    PanelPreferences.setLargeTileCustomStyle(context, targetTile.id, updatedStyle)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onCornerStyleChange = { updatedCornerStyle ->
-                    PanelPreferences.setTileCornerStyle(context, targetTile.id, updatedCornerStyle)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onInsideStyleChange = { updatedInsideStyle ->
-                    PanelPreferences.setTileInsideStyle(context, targetTile.id, updatedInsideStyle)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onSelectBrightnessSliderStyle = { selectedStyle ->
-                    if (isTargetVolumeSlider || isTargetVolume2x2) {
-                        PanelPreferences.setVolumeTileSliderStyle(context, selectedStyle)
-                    } else {
-                        PanelPreferences.setBrightnessTileSliderStyle(context, selectedStyle)
-                    }
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onSelectVolume2x2Variant = { selectedVariant ->
-                    PanelPreferences.setVolume2x2Variant(context, selectedVariant)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onMedia4x1ConfigChange = { updatedConfig ->
-                    PanelPreferences.setMedia4x1Config(context, updatedConfig)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                onDismiss = { customizeTileId = null }
-            )
+            CompositionLocalProvider(
+                LocalForceHideTileOutsideLabels provides isEditingQqs,
+                LocalUseQqsTileStyling provides isEditingQqs
+            ) {
+                UnifiedTileCustomizePopup(
+                    tile = targetTile,
+                    colSpan = cSpan,
+                    rowSpan = rSpan,
+                    currentPerTileShapeId = tileCustomShapes[targetTile.id],
+                    globalShapeId = globalActiveShapeForTile,
+                    currentPerTileInactiveShapeId = tileCustomInactiveShapes[targetTile.id],
+                    globalInactiveShapeId = globalInactiveShapeForTile,
+                    currentLargeStyle = largeTileStyles[targetTile.id],
+                    currentCornerStyle = tileCornerStyles[targetTile.id],
+                    currentInsideStyle = tileInsideStyles[targetTile.id],
+                    currentBrightnessSliderStyle = if (isTargetVolumeSlider || isTargetVolume2x2) volumeTileSliderStyle else brightnessTileSliderStyle,
+                    currentVolume2x2Variant = volume2x2Variant,
+                    currentMedia4x1Config = media4x1Config,
+                    globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
+                    globalActiveCornerDp = globalTileActiveCornerDp,
+                    globalInactiveCornerDp = globalTileInactiveCornerDp,
+                    hasCustomRowHeight = targetHasCustomRowHeight,
+                    previewSingleCellWidthDp = advancedCellWidthDp,
+                    previewTileWidthDp = targetPreviewTileW,
+                    previewTileHeightDp = targetPreviewTileH,
+                    previewShapeWidthDp = targetPreviewShapeW,
+                    previewShapeHeightDp = targetPreviewShapeH,
+                    previewColumns = advancedColumns,
+                    onCopyTileStyle = {
+                        copiedStyleSnapshot = captureTileStyleSnapshot(
+                            tileId = targetTile.id,
+                            tileLabel = targetTile.label,
+                            isQqs = isEditingQqs
+                        )
+                        selectedCopyTargetIds = emptySet()
+                        showBatchPasteParametersDialog = false
+                        isRowHeightResizeMode = false
+                        resizingRowPageIndex = null
+                        resizingRowIndices = emptySet()
+                        customizeTileId = null
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onSelectShape = { selectedId ->
+                        if (isEditingQqs) {
+                            PanelPreferences.setQqsTileCustomShapeId(context, targetTile.id, selectedId)
+                        } else {
+                            PanelPreferences.setTileCustomShapeId(context, targetTile.id, selectedId)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onSelectActiveShape = { selectedId ->
+                        if (isEditingQqs) {
+                            PanelPreferences.setQqsTileCustomActiveShapeId(context, targetTile.id, selectedId)
+                        } else {
+                            PanelPreferences.setTileCustomActiveShapeId(context, targetTile.id, selectedId)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onSelectInactiveShape = { selectedId ->
+                        if (isEditingQqs) {
+                            PanelPreferences.setQqsTileCustomInactiveShapeId(context, targetTile.id, selectedId)
+                        } else {
+                            PanelPreferences.setTileCustomInactiveShapeId(context, targetTile.id, selectedId)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onLargeStyleChange = { updatedStyle ->
+                        if (isEditingQqs) {
+                            PanelPreferences.setQqsLargeTileCustomStyle(context, targetTile.id, updatedStyle)
+                        } else {
+                            PanelPreferences.setLargeTileCustomStyle(context, targetTile.id, updatedStyle)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onCornerStyleChange = { updatedCornerStyle ->
+                        if (isEditingQqs) {
+                            PanelPreferences.setQqsTileCornerStyle(context, targetTile.id, updatedCornerStyle)
+                        } else {
+                            PanelPreferences.setTileCornerStyle(context, targetTile.id, updatedCornerStyle)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onInsideStyleChange = { updatedInsideStyle ->
+                        if (isEditingQqs) {
+                            PanelPreferences.setQqsTileInsideStyle(context, targetTile.id, updatedInsideStyle)
+                        } else {
+                            PanelPreferences.setTileInsideStyle(context, targetTile.id, updatedInsideStyle)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onSelectBrightnessSliderStyle = { selectedStyle ->
+                        if (isTargetVolumeSlider || isTargetVolume2x2) {
+                            PanelPreferences.setVolumeTileSliderStyle(context, selectedStyle)
+                        } else {
+                            PanelPreferences.setBrightnessTileSliderStyle(context, selectedStyle)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onSelectVolume2x2Variant = { selectedVariant ->
+                        PanelPreferences.setVolume2x2Variant(context, selectedVariant)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onMedia4x1ConfigChange = { updatedConfig ->
+                        PanelPreferences.setMedia4x1Config(context, updatedConfig)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onDismiss = { customizeTileId = null }
+                )
+            }
         }
 
         val batchDialogSnapshot = copiedStyleSnapshot
@@ -12037,7 +12290,8 @@ fun EditModeTileStudio(
                         context = context,
                         snapshot = batchDialogSnapshot,
                         targetTileIds = selectedCopyTargetIds,
-                        selectedParameters = chosenParameters
+                        selectedParameters = chosenParameters,
+                        isQqs = isEditingQqs
                     )
                     showBatchPasteParametersDialog = false
                     copiedStyleSnapshot = null
@@ -12062,10 +12316,13 @@ fun EditModeTileStudio(
 
         if (isAdvancedEditEnabled && showLayoutPresetsDialog) {
             LayoutPresetsDialog(
-                currentActiveTiles = editorActive,
-                currentInactiveTiles = editorInactive,
-                currentTileSpans = if (isEditingQqs) localQqsTileSpans else localTileSpans,
-                currentTilePositions = if (isEditingQqs) localQqsTilePositions else localTilePositions,
+                currentActiveTiles = localActive,
+                currentInactiveTiles = localInactive,
+                currentTileSpans = localTileSpans,
+                currentTilePositions = localTilePositions,
+                currentQqsActiveTiles = localQqsActive,
+                currentQqsTileSpans = localQqsTileSpans,
+                currentQqsTilePositions = localQqsTilePositions,
                 onPresetApplied = { applied ->
                     isRowHeightResizeMode = false
                     resizingRowPageIndex = null
@@ -12079,32 +12336,31 @@ fun EditModeTileStudio(
                     selectedCopyTargetIds = emptySet()
                     showBatchPasteParametersDialog = false
 
-                    if (isEditingQqs) {
-                        if (applied.activeTiles.isNotEmpty() || applied.inactiveTiles.isNotEmpty()) {
-                            localQqsActive = applied.activeTiles
-                            PanelPreferences.setQqsCustomTileIds(
-                                context = context,
-                                ids = applied.activeTiles.map { it.id },
-                                markCustomEnabled = true
-                            )
-                        }
-                        val normalizedQqsPositions = applied.tilePositions.mapValues { (_, pos) ->
-                            if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0)
-                        }
-                        localQqsTileSpans = applied.tileSpans
-                        localQqsTilePositions = normalizedQqsPositions
-                        PanelPreferences.setQqsTileCellSpansBatch(context, applied.tileSpans)
-                        PanelPreferences.setQqsAdvancedTilePositions(context, normalizedQqsPositions)
-                    } else {
-                        if (applied.activeTiles.isNotEmpty() || applied.inactiveTiles.isNotEmpty()) {
-                            localActive = applied.activeTiles
-                            localInactive = applied.inactiveTiles
-                            onTilesUpdated(applied.activeTiles, applied.inactiveTiles)
-                        }
-                        localTileSpans = applied.tileSpans
-                        localTilePositions = applied.tilePositions
-                        extraBlankPages = 0
+                    if (applied.activeTiles.isNotEmpty() || applied.inactiveTiles.isNotEmpty()) {
+                        localActive = applied.activeTiles
+                        localInactive = applied.inactiveTiles
+                        onTilesUpdated(applied.activeTiles, applied.inactiveTiles)
                     }
+                    localTileSpans = applied.tileSpans
+                    localTilePositions = applied.tilePositions
+                    extraBlankPages = 0
+
+                    if (applied.qqsActiveTiles.isNotEmpty()) {
+                        localQqsActive = applied.qqsActiveTiles
+                    } else {
+                        val updatedAllKnown = (applied.activeTiles + applied.inactiveTiles).distinctBy { it.id }
+                            .ifEmpty { allKnownEditTiles }
+                        localQqsActive = resolveQqsGridTiles(
+                            allKnownTiles = updatedAllKnown,
+                            activeTiles = localActive,
+                            customTileIds = PanelPreferences.qqsCustomTileIds.value,
+                            customLayoutEnabled = PanelPreferences.qqsCustomLayoutEnabled.value,
+                            qqsTileCount = PanelPreferences.qqsTileCount.value,
+                            horizontalScroll = PanelPreferences.enableQqsHorizontalScroll.value
+                        )
+                    }
+                    localQqsTileSpans = applied.qqsTileSpans
+                    localQqsTilePositions = applied.qqsTilePositions
                 },
                 onDismiss = { showLayoutPresetsDialog = false }
             )
@@ -12143,6 +12399,7 @@ fun EditModeTileStudio(
                             PanelPreferences.resetAllQqsTileCellSpans(context)
                             PanelPreferences.resetQqsAdvancedTilePositions(context)
                             PanelPreferences.resetQqsPageRowHeights(context)
+                            PanelPreferences.resetAllQqsTileStyles(context)
                             PanelPreferences.setQqsRowCount(context, PanelPreferences.DEFAULT_QQS_ROW_COUNT)
                         }
                     } else {
@@ -12390,6 +12647,7 @@ fun UnifiedQsPanel(
     val isDark = LocalIsDarkTheme.current
     val qqsTileSizeValue by PanelPreferences.qqsTileSize.collectAsState()
     val hideQqsDragHandle by PanelPreferences.hideQqsDragHandle.collectAsState()
+    val hideQqsTiles by PanelPreferences.hideQqsTiles.collectAsState()
     val dragHandleLength by PanelPreferences.dragHandleLength.collectAsState()
     val showCarrier by PanelPreferences.showCarrier.collectAsState()
     val showCarrierDivider by PanelPreferences.showCarrierDivider.collectAsState()
@@ -12497,9 +12755,9 @@ fun UnifiedQsPanel(
     val qqsAdvancedTilePositions by PanelPreferences.qqsAdvancedTilePositions.collectAsState()
     val qqsRowCount by PanelPreferences.qqsRowCount.collectAsState()
     val qqsPageRowHeights by PanelPreferences.qqsPageRowHeights.collectAsState()
-    val qqsTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
-    val qqsTileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
-    val qqsLargeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
+    val qqsTileCustomShapes by PanelPreferences.qqsTileCustomShapes.collectAsState()
+    val qqsTileCustomInactiveShapes by PanelPreferences.qqsTileCustomInactiveShapes.collectAsState()
+    val qqsLargeTileStyles by PanelPreferences.qqsLargeTileStyles.collectAsState()
     val qqsTiles = remember(
         availableRawTiles,
         liveActiveTiles,
@@ -13643,90 +13901,96 @@ fun UnifiedQsPanel(
                         val oQqsScrollState = rememberScrollState()
                         val qqsFadeBgColor = solidOreoBg
 
-                        if (use2dQqsGrid) {
-                            CollapsedQqsAdvancedGridSection(
-                                qqsPlacedTiles = qqsSinglePageTiles,
-                                columns = qqsColumns,
-                                qqsRows = qqsEffectiveDisplayRows,
-                                qqsTileSizeDp = qqsTileSizeValue.coerceIn(36, 64).dp,
-                                qqsPageRowHeightsMap = qqsPageRowHeights,
-                                useSeparateRowHeights = qqsUseSeparateRowHeights,
-                                disablePanelAnimations = disablePanelAnimations,
-                                maxViewportHeightDp = maxQqsPagerViewportHeightDp,
-                                placeholderTile = placeholderTile,
-                                brightness = brightness,
-                                onBrightnessChange = onBrightnessChange,
-                                onTileClick = onTileClick,
-                                onTileLongClick = onTileLongClick
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                            ) {
-                                Row(
+                        if (!hideQqsTiles) {
+                            if (use2dQqsGrid) {
+                                CollapsedQqsAdvancedGridSection(
+                                    qqsPlacedTiles = qqsSinglePageTiles,
+                                    columns = qqsColumns,
+                                    qqsRows = qqsEffectiveDisplayRows,
+                                    qqsTileSizeDp = qqsTileSizeValue.coerceIn(36, 64).dp,
+                                    qqsPageRowHeightsMap = qqsPageRowHeights,
+                                    useSeparateRowHeights = qqsUseSeparateRowHeights,
+                                    disablePanelAnimations = disablePanelAnimations,
+                                    maxViewportHeightDp = maxQqsPagerViewportHeightDp,
+                                    placeholderTile = placeholderTile,
+                                    brightness = brightness,
+                                    onBrightnessChange = onBrightnessChange,
+                                    onTileClick = onTileClick,
+                                    onTileLongClick = onTileLongClick
+                                )
+                            } else {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .then(
-                                            if (enableQqsHorizontalScroll) {
-                                                Modifier.horizontalScroll(oQqsScrollState)
-                                            } else Modifier
-                                        )
-                                        .offset(y = (-4).dp)
-                                        .padding(vertical = 4.dp),
-                                    horizontalArrangement = if (enableQqsHorizontalScroll) Arrangement.spacedBy(16.dp) else Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .height(IntrinsicSize.Min)
                                 ) {
-                                    qqsTiles.forEach { tile ->
-                                        key(tile.id) {
-                                            CircularQsTile(
-                                                tile = tile,
-                                                morphProgress = 0f,
-                                                tileWidth = qqsTileSizeValue.dp,
-                                                perTileCustomShapeId = if (experimentalAdvancedEditMode) qqsTileCustomShapes[tile.id] else null,
-                                                perTileCustomInactiveShapeId = if (experimentalAdvancedEditMode) qqsTileCustomInactiveShapes[tile.id] else null,
-                                                largeTileStyle = if (experimentalAdvancedEditMode) qqsLargeTileStyles[tile.id] else null,
-                                                onClick = { onTileClick(tile) },
-                                                onLongClick = { onTileLongClick(tile) }
-                                            )
+                                    CompositionLocalProvider(LocalUseQqsTileStyling provides true) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (enableQqsHorizontalScroll) {
+                                                        Modifier.horizontalScroll(oQqsScrollState)
+                                                    } else Modifier
+                                                )
+                                                .offset(y = (-4).dp)
+                                                .padding(vertical = 4.dp),
+                                            horizontalArrangement = if (enableQqsHorizontalScroll) Arrangement.spacedBy(16.dp) else Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            qqsTiles.forEach { tile ->
+                                                key(tile.id) {
+                                                    CircularQsTile(
+                                                        tile = tile,
+                                                        morphProgress = 0f,
+                                                        tileWidth = qqsTileSizeValue.dp,
+                                                        perTileCustomShapeId = if (experimentalAdvancedEditMode) qqsTileCustomShapes[tile.id] else null,
+                                                        perTileCustomInactiveShapeId = if (experimentalAdvancedEditMode) qqsTileCustomInactiveShapes[tile.id] else null,
+                                                        largeTileStyle = if (experimentalAdvancedEditMode) qqsLargeTileStyles[tile.id] else null,
+                                                        onClick = { onTileClick(tile) },
+                                                        onLongClick = { onTileLongClick(tile) }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                }
 
-                                if (enableQqsHorizontalScroll) {
-                                    if (oQqsScrollState.canScrollBackward) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterStart)
-                                                .width(28.dp)
-                                                .fillMaxHeight()
-                                                .background(
-                                                    Brush.horizontalGradient(
-                                                        colors = listOf(qqsFadeBgColor, Color.Transparent)
+                                    if (enableQqsHorizontalScroll) {
+                                        if (oQqsScrollState.canScrollBackward) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterStart)
+                                                    .width(28.dp)
+                                                    .fillMaxHeight()
+                                                    .background(
+                                                        Brush.horizontalGradient(
+                                                            colors = listOf(qqsFadeBgColor, Color.Transparent)
+                                                        )
                                                     )
-                                                )
-                                        )
-                                    }
-                                    if (oQqsScrollState.canScrollForward) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterEnd)
-                                                .width(28.dp)
-                                                .fillMaxHeight()
-                                                .background(
-                                                    Brush.horizontalGradient(
-                                                        colors = listOf(Color.Transparent, qqsFadeBgColor)
+                                            )
+                                        }
+                                        if (oQqsScrollState.canScrollForward) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .width(28.dp)
+                                                    .fillMaxHeight()
+                                                    .background(
+                                                        Brush.horizontalGradient(
+                                                            colors = listOf(Color.Transparent, qqsFadeBgColor)
+                                                        )
                                                     )
-                                                )
-                                        )
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
                         if (enableQqsComplicationsRow && qqs2x1Tiles.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(6.dp))
+                            if (!hideQqsTiles) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
                             Qqs2x1ComplicationsRow(
                                 complications = qqs2x1Tiles,
                                 isDark = isDark,
@@ -14530,8 +14794,12 @@ fun UnifiedQsPanel(
                             )
                         }
 
+                        val showQqsComplications = enableQqsComplicationsRow && qqs2x1Tiles.isNotEmpty()
+                        val showCollapsedQqsBody = !hideQqsTiles || showQqsComplications
                         val spacerHeight = if (isSplitCarrier) 3.dp else 6.dp
-                        Spacer(modifier = Modifier.height(spacerHeight))
+                        if (!(morphProgress < 0.5f && !isLandscape && !showCollapsedQqsBody)) {
+                            Spacer(modifier = Modifier.height(spacerHeight))
+                        }
 
                         // 2. Quick Toggles Grid & Horizontal Pager (Morphing container)
                         Box(
@@ -14540,117 +14808,123 @@ fun UnifiedQsPanel(
                                 .then(if (isSplitCarrier) Modifier.offset(y = (-3).dp) else Modifier)
                         ) {
                             if (morphProgress < 0.5f && !isLandscape) {
-                                // Pure QQS Single Row
-                                val qqsAlpha = ((0.5f - morphProgress) / 0.5f).coerceIn(0f, 1f)
-                                val qqsScale = 1f - (morphProgress * 0.08f)
-                                val dQqsScrollState = rememberScrollState()
-                                val enableQqsBlur = PanelPreferences.enableContainerBlur.collectAsState().value && isAndroid16FrostedGlassSupported()
-                                val qqsBlurTransparency = PanelPreferences.qsTransparency.collectAsState().value
-                                val qqsFadeBgColor = frostedContainerColor(
-                                    com.example.ui.theme.getQsPanelBackgroundColor(isDark),
-                                    enableQqsBlur,
-                                    isDark,
-                                    qqsBlurTransparency
-                                )
+                                if (showCollapsedQqsBody) {
+                                    // Pure QQS Single Row / Advanced QQS Grid
+                                    val qqsAlpha = ((0.5f - morphProgress) / 0.5f).coerceIn(0f, 1f)
+                                    val qqsScale = 1f - (morphProgress * 0.08f)
+                                    val dQqsScrollState = rememberScrollState()
+                                    val enableQqsBlur = PanelPreferences.enableContainerBlur.collectAsState().value && isAndroid16FrostedGlassSupported()
+                                    val qqsBlurTransparency = PanelPreferences.qsTransparency.collectAsState().value
+                                    val qqsFadeBgColor = frostedContainerColor(
+                                        com.example.ui.theme.getQsPanelBackgroundColor(isDark),
+                                        enableQqsBlur,
+                                        isDark,
+                                        qqsBlurTransparency
+                                    )
 
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            alpha = qqsAlpha
-                                            scaleX = qqsScale
-                                            scaleY = qqsScale
-                                        },
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    if (use2dQqsGrid) {
-                                        CollapsedQqsAdvancedGridSection(
-                                            qqsPlacedTiles = qqsSinglePageTiles,
-                                            columns = qqsColumns,
-                                            qqsRows = qqsEffectiveDisplayRows,
-                                            qqsTileSizeDp = qqsTileSizeValue.coerceIn(36, 64).dp,
-                                            qqsPageRowHeightsMap = qqsPageRowHeights,
-                                            useSeparateRowHeights = qqsUseSeparateRowHeights,
-                                            disablePanelAnimations = disablePanelAnimations,
-                                            maxViewportHeightDp = maxQqsPagerViewportHeightDp,
-                                            placeholderTile = placeholderTile,
-                                            brightness = brightness,
-                                            onBrightnessChange = onBrightnessChange,
-                                            onTileClick = onTileClick,
-                                            onTileLongClick = onTileLongClick
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(IntrinsicSize.Min)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .then(
-                                                        if (enableQqsHorizontalScroll) {
-                                                            Modifier.horizontalScroll(dQqsScrollState)
-                                                        } else Modifier
-                                                    ),
-                                                horizontalArrangement = if (enableQqsHorizontalScroll) Arrangement.spacedBy(16.dp) else Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                qqsTiles.forEach { tile ->
-                                                    key(tile.id) {
-                                                        CircularQsTile(
-                                                            tile = tile,
-                                                            morphProgress = morphProgress * 2f,
-                                                            tileWidth = qqsTileSizeValue.dp,
-                                                            perTileCustomShapeId = if (experimentalAdvancedEditMode) qqsTileCustomShapes[tile.id] else null,
-                                                            perTileCustomInactiveShapeId = if (experimentalAdvancedEditMode) qqsTileCustomInactiveShapes[tile.id] else null,
-                                                            largeTileStyle = if (experimentalAdvancedEditMode) qqsLargeTileStyles[tile.id] else null,
-                                                            onClick = { onTileClick(tile) },
-                                                            onLongClick = { onTileLongClick(tile) }
-                                                        )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .graphicsLayer {
+                                                alpha = qqsAlpha
+                                                scaleX = qqsScale
+                                                scaleY = qqsScale
+                                            },
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (!hideQqsTiles) {
+                                            if (use2dQqsGrid) {
+                                                CollapsedQqsAdvancedGridSection(
+                                                    qqsPlacedTiles = qqsSinglePageTiles,
+                                                    columns = qqsColumns,
+                                                    qqsRows = qqsEffectiveDisplayRows,
+                                                    qqsTileSizeDp = qqsTileSizeValue.coerceIn(36, 64).dp,
+                                                    qqsPageRowHeightsMap = qqsPageRowHeights,
+                                                    useSeparateRowHeights = qqsUseSeparateRowHeights,
+                                                    disablePanelAnimations = disablePanelAnimations,
+                                                    maxViewportHeightDp = maxQqsPagerViewportHeightDp,
+                                                    placeholderTile = placeholderTile,
+                                                    brightness = brightness,
+                                                    onBrightnessChange = onBrightnessChange,
+                                                    onTileClick = onTileClick,
+                                                    onTileLongClick = onTileLongClick
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(IntrinsicSize.Min)
+                                                ) {
+                                                    CompositionLocalProvider(LocalUseQqsTileStyling provides true) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .then(
+                                                                    if (enableQqsHorizontalScroll) {
+                                                                        Modifier.horizontalScroll(dQqsScrollState)
+                                                                    } else Modifier
+                                                                ),
+                                                            horizontalArrangement = if (enableQqsHorizontalScroll) Arrangement.spacedBy(16.dp) else Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            qqsTiles.forEach { tile ->
+                                                                key(tile.id) {
+                                                                    CircularQsTile(
+                                                                        tile = tile,
+                                                                        morphProgress = morphProgress * 2f,
+                                                                        tileWidth = qqsTileSizeValue.dp,
+                                                                        perTileCustomShapeId = if (experimentalAdvancedEditMode) qqsTileCustomShapes[tile.id] else null,
+                                                                        perTileCustomInactiveShapeId = if (experimentalAdvancedEditMode) qqsTileCustomInactiveShapes[tile.id] else null,
+                                                                        largeTileStyle = if (experimentalAdvancedEditMode) qqsLargeTileStyles[tile.id] else null,
+                                                                        onClick = { onTileClick(tile) },
+                                                                        onLongClick = { onTileLongClick(tile) }
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    if (enableQqsHorizontalScroll) {
+                                                        if (dQqsScrollState.canScrollBackward) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.CenterStart)
+                                                                    .width(28.dp)
+                                                                    .fillMaxHeight()
+                                                                    .background(
+                                                                        Brush.horizontalGradient(
+                                                                            colors = listOf(qqsFadeBgColor, Color.Transparent)
+                                                                        )
+                                                                    )
+                                                            )
+                                                        }
+                                                        if (dQqsScrollState.canScrollForward) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.CenterEnd)
+                                                                    .width(28.dp)
+                                                                    .fillMaxHeight()
+                                                                    .background(
+                                                                        Brush.horizontalGradient(
+                                                                            colors = listOf(Color.Transparent, qqsFadeBgColor)
+                                                                        )
+                                                                    )
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
-
-                                            if (enableQqsHorizontalScroll) {
-                                                if (dQqsScrollState.canScrollBackward) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.CenterStart)
-                                                            .width(28.dp)
-                                                            .fillMaxHeight()
-                                                            .background(
-                                                                Brush.horizontalGradient(
-                                                                    colors = listOf(qqsFadeBgColor, Color.Transparent)
-                                                                )
-                                                            )
-                                                    )
-                                                }
-                                                if (dQqsScrollState.canScrollForward) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.CenterEnd)
-                                                            .width(28.dp)
-                                                            .fillMaxHeight()
-                                                            .background(
-                                                                Brush.horizontalGradient(
-                                                                    colors = listOf(Color.Transparent, qqsFadeBgColor)
-                                                                )
-                                                            )
-                                                    )
-                                                }
-                                            }
                                         }
-                                    }
 
-                                    if (enableQqsComplicationsRow && qqs2x1Tiles.isNotEmpty()) {
-                                        Qqs2x1ComplicationsRow(
-                                            complications = qqs2x1Tiles,
-                                            isDark = isDark,
-                                            fadeBgColor = qqsFadeBgColor,
-                                            onTileClick = onTileClick,
-                                            onTileLongClick = onTileLongClick
-                                        )
+                                        if (showQqsComplications) {
+                                            Qqs2x1ComplicationsRow(
+                                                complications = qqs2x1Tiles,
+                                                isDark = isDark,
+                                                fadeBgColor = qqsFadeBgColor,
+                                                onTileClick = onTileClick,
+                                                onTileLongClick = onTileLongClick
+                                            )
+                                        }
                                     }
                                 }
                             } else {
@@ -15597,7 +15871,10 @@ private fun CollapsedQqsAdvancedGridSection(
         }
     }
 
-    CompositionLocalProvider(LocalForceHideTileOutsideLabels provides true) {
+    CompositionLocalProvider(
+        LocalForceHideTileOutsideLabels provides true,
+        LocalUseQqsTileStyling provides true
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -15854,13 +16131,14 @@ private fun TilePageGrid(
         val density = LocalDensity.current
         val context = LocalContext.current
         val isDark = LocalIsDarkTheme.current
-        val largeTileStyles by PanelPreferences.largeTileStyles.collectAsState()
+        val useQqsStyling = isQqsCompactLayout || LocalUseQqsTileStyling.current
+        val largeTileStyles by (if (useQqsStyling) PanelPreferences.qqsLargeTileStyles else PanelPreferences.largeTileStyles).collectAsState()
         val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
         val appWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-        val tileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
-        val tileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
-        val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
-        val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+        val tileCustomShapes by (if (useQqsStyling) PanelPreferences.qqsTileCustomShapes else PanelPreferences.tileCustomShapes).collectAsState()
+        val tileCustomInactiveShapes by (if (useQqsStyling) PanelPreferences.qqsTileCustomInactiveShapes else PanelPreferences.tileCustomInactiveShapes).collectAsState()
+        val tileCornerStyles by (if (useQqsStyling) PanelPreferences.qqsTileCornerStyles else PanelPreferences.tileCornerStyles).collectAsState()
+        val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
         val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
         val hideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
         val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
@@ -16034,6 +16312,28 @@ private fun TilePageGrid(
                         ((effectiveLargeStyle?.contentPaddingDp ?: appWidgetContentPaddingDp) < 0f)
                     val isOutOfBoundsWideComplication = tileWidthScale > 1.005f
 
+                    val qqsRow2x1Config = resolveQqsRow2x1ComplicationConfig(
+                        tile = placed.tile,
+                        colSpan = placed.colSpan,
+                        rowSpan = placed.rowSpan,
+                        perTileLargeStyle = largeTileStyles[placed.tile.id],
+                        globalLargeStyle = globalTileStyle
+                    )
+                    val compLayoutStyle = resolveEffectiveComplicationLayoutStyle(
+                        tile = placed.tile,
+                        colSpan = placed.colSpan,
+                        rowSpan = placed.rowSpan,
+                        perTileLargeStyle = largeTileStyles[placed.tile.id],
+                        globalLargeStyle = globalTileStyle
+                    )
+                    val isVisualizerComp = isVisualizerComplicationId(placed.tile.id)
+                    val visualizerConfig = if (isVisualizerComp) {
+                        resolveVisualizerConfig(
+                            perTileLargeStyle = largeTileStyles[placed.tile.id],
+                            globalLargeStyle = globalTileStyle
+                        )
+                    } else null
+
                     Box(
                         modifier = Modifier
                             .offset {
@@ -16046,7 +16346,91 @@ private fun TilePageGrid(
                             .then(if (isOutOfBoundsAppWidget || isOutOfBoundsWideComplication) Modifier.zIndex(2f) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isBrightness2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
+                        if (isVisualizerComp && visualizerConfig != null) {
+                            val visCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            VisualizerComplicationGridCell(
+                                tile = placed.tile,
+                                config = visualizerConfig,
+                                cornerDp = visCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else if (qqsRow2x1Config.enabled) {
+                            val qqsRowCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            val (liveProgOverride, liveSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                tileId = placed.tile.id,
+                                brightness = brightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                volumeFraction = liveMediaVolume
+                            )
+                            QqsRow2x1ComplicationGridCell(
+                                tile = placed.tile,
+                                config = qqsRow2x1Config,
+                                cornerDp = qqsRowCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                progressOverride = liveProgOverride,
+                                sublineOverride = liveSubOverride,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else if (compLayoutStyle != ComplicationLayoutStyle.DEFAULT) {
+                            val sizedCompCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            val (liveProgOverride, liveSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                tileId = placed.tile.id,
+                                brightness = brightness,
+                                minBrightness = minBrightness,
+                                maxBrightness = maxBrightness,
+                                volumeFraction = liveMediaVolume
+                            )
+                            SizedComplicationStyleGridCell(
+                                tile = placed.tile,
+                                style = compLayoutStyle,
+                                cornerDp = sizedCompCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                progressOverride = liveProgOverride,
+                                sublineOverride = liveSubOverride,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else if (isBrightness2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
                             val sliderCornerDp = resolveEffectiveTileCornerDp(
                                 isActive = true,
                                 perTileCornerStyle = tileCornerStyles[placed.tile.id],
@@ -18002,9 +18386,10 @@ fun CircularQsTile(
     val enabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
     val disabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
     val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val useQqsStyling = LocalUseQqsTileStyling.current
     val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
     val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
-    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+    val tileCornerStyles by (if (useQqsStyling) PanelPreferences.qqsTileCornerStyles else PanelPreferences.tileCornerStyles).collectAsState()
     val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
     val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
@@ -18058,7 +18443,7 @@ fun CircularQsTile(
         }
     }
 
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
@@ -18188,6 +18573,7 @@ fun CircularQsTile(
     } else {
         baseQqsSize
     }
+    val allowQqsPerTileInsideIcon = useQqsStyling && perTileInside != null
     val iconSize = if (isExpanded) {
         if (hasCustomInsideIconSize) {
             effectiveInsideIconSizeDp.dp
@@ -18199,6 +18585,8 @@ fun CircularQsTile(
                 else -> 26.dp
             }
         }
+    } else if (allowQqsPerTileInsideIcon && perTileInside?.iconSizeDp != null) {
+        effectiveInsideIconSizeDp.dp
     } else {
         baseQqsSize * 0.46f
     }
@@ -18552,7 +18940,7 @@ fun CircularQsTile(
                     showRingBackground = renderShapeBg,
                     showInsideSubline = true,
                     customRingSize = effectiveRingSize,
-                    customIconSize = if (isExpanded && hasCustomInsideIconSize) effectiveInsideIconSizeDp.dp else null,
+                    customIconSize = if ((isExpanded && hasCustomInsideIconSize) || (allowQqsPerTileInsideIcon && perTileInside?.iconSizeDp != null)) effectiveInsideIconSizeDp.dp else null,
                     customBoxWidth = resolvedCompCustomBoxW,
                     customBoxHeight = resolvedCompCustomBoxH,
                     forceRoundedRectShape = useRoundedShape,
@@ -18560,8 +18948,8 @@ fun CircularQsTile(
                     customShapeIdOverride = if (!useRoundedShape) perTileCustomShapeId else null,
                     customInactiveShapeIdOverride = if (!useRoundedShape) perTileCustomInactiveShapeId else null,
                     largeTileStyle = activeLargeStyle,
-                    insideIconPosition = if (isExpanded) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER,
-                    iconBgEnabled = isExpanded && effectiveTileIconBgEnabled,
+                    insideIconPosition = if (isExpanded || allowQqsPerTileInsideIcon) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER,
+                    iconBgEnabled = (isExpanded || allowQqsPerTileInsideIcon) && effectiveTileIconBgEnabled,
                     iconBgUseRounded = effectiveTileIconBgUseRounded,
                     iconBgCornerDp = effectiveTileIconBgCornerDp,
                     iconBgShapeId = effectiveTileIconBgShapeId,
@@ -18633,9 +19021,9 @@ fun CircularQsTile(
                 contentAlignment = Alignment.Center
             ) {
                 val isThirdParty = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                val effectiveInsideIconPos = if (isExpanded) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER
-                val effectiveIconBgEnabled = isExpanded && effectiveTileIconBgEnabled
-                val useInsideStylingLayout = isExpanded && (
+                val effectiveInsideIconPos = if (isExpanded || allowQqsPerTileInsideIcon) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER
+                val effectiveIconBgEnabled = (isExpanded || allowQqsPerTileInsideIcon) && effectiveTileIconBgEnabled
+                val useInsideStylingLayout = (isExpanded || allowQqsPerTileInsideIcon) && (
                     effectiveInsideIconPos != TileInsideIconPosition.CENTER ||
                         effectiveIconBgEnabled ||
                         showInsideLabels ||
@@ -19385,7 +19773,8 @@ fun InactiveTileItem(
     val isThisDragging = draggedTileId == tile.id
     val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val useQqsStyling = LocalUseQqsTileStyling.current
+    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
     val squareSide = if (forceSquareShape) {
         val noOutsideLabels = isTileOutsideLabelHidden(
             tileId = tile.id,
@@ -19577,7 +19966,8 @@ private fun MarshmallowTileItem(
     val replaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
     val globalTileActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
     val globalTileInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
-    val tileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+    val useQqsStyling = LocalUseQqsTileStyling.current
+    val tileCornerStyles by (if (useQqsStyling) PanelPreferences.qqsTileCornerStyles else PanelPreferences.tileCornerStyles).collectAsState()
     val enableLegacyTileShapes by PanelPreferences.enableLegacyTileShapes.collectAsState()
     val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
     val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()

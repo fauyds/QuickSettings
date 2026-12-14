@@ -198,6 +198,7 @@ object HiddenFeatureCatalog {
         "hide_date_in_expanded_card" to CardMeta("Hide Date in Expanded QS", CustomizeCategory.QS_TWEAKS, Icons.Default.EventBusy, FavoriteFeature.TWEAKS_HIDE_DATE.id),
         "disable_labels_in_expanded_card" to CardMeta("Disable Labels in Expanded QS", CustomizeCategory.QS_TWEAKS, Icons.Default.VisibilityOff, FavoriteFeature.TWEAKS_DISABLE_LABELS.id),
         "hide_qqs_drag_handle_card" to CardMeta("Hide QQS Drag Handle", CustomizeCategory.QS_TWEAKS, Icons.Default.DragHandle, FavoriteFeature.TWEAKS_HIDE_QQS_DRAG.id),
+        "hide_qqs_tiles_card" to CardMeta("Hide QQS Tiles", CustomizeCategory.QS_TWEAKS, Icons.Default.VisibilityOff, FavoriteFeature.TWEAKS_HIDE_QQS_TILES.id),
         "hide_qqs_empty_notif_labels_card" to CardMeta("Hide Empty Notification Hint", CustomizeCategory.QS_TWEAKS, Icons.Default.VisibilityOff, FavoriteFeature.TWEAKS_HIDE_QQS_EMPTY_NOTIF.id),
         "hide_brightness_slider_card" to CardMeta("Hide Brightness Slider", CustomizeCategory.QS_TWEAKS, Icons.Default.VisibilityOff, FavoriteFeature.TWEAKS_HIDE_BRIGHTNESS_SLIDER.id),
         "move_brightness_bottom_card" to CardMeta("Move Brightness to Bottom", CustomizeCategory.QS_TWEAKS, Icons.Default.Tune, FavoriteFeature.DESIGN_BRIGHTNESS_BOTTOM.id),

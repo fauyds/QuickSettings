@@ -1740,7 +1740,8 @@ object ComplicationDataHub {
             "comp_volume",
             "comp_battery",
             "comp_storage",
-            "comp_bt_battery"
+            "comp_bt_battery",
+            "comp_visualizer"
         )
     }
 
@@ -1761,6 +1762,7 @@ object ComplicationDataHub {
             "comp_battery" -> ComplicationMicroWindowType.BATTERY_INFO
             "comp_storage" -> ComplicationMicroWindowType.STORAGE_INFO
             "comp_bt_battery" -> ComplicationMicroWindowType.BLUETOOTH_DEVICE
+            "comp_visualizer" -> ComplicationMicroWindowType.MEDIA_PROGRESS
             else -> null
         } ?: return false
         _activeMicroWindow.value = type

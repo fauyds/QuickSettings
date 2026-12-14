@@ -2052,6 +2052,17 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
             )
         }
 
+        FavoriteFeature.TWEAKS_HIDE_QQS_TILES -> {
+            val hideQqsTiles by PanelPreferences.hideQqsTiles.collectAsState()
+            FeatureSwitchRow(
+                label = "Hide QQS Tiles",
+                checked = hideQqsTiles,
+                onCheckedChange = { PanelPreferences.setHideQqsTiles(context, it) },
+                modifier = modifier,
+                switchTestTag = "feature_hide_qqs_tiles_switch"
+            )
+        }
+
         FavoriteFeature.TWEAKS_HIDE_QQS_EMPTY_NOTIF -> {
             val hideEmpty by PanelPreferences.hideQqsEmptyNotifLabels.collectAsState()
             FeatureSwitchRow(

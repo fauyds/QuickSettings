@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -340,6 +341,8 @@ fun resolveComplicationCellShapeDimensions(
     return finalWidth to resolvedHeight
 }
 
+val LocalUseQqsTileStyling = compositionLocalOf { false }
+
 @Composable
 fun ComplicationWidgetGridCellWrapper(
     tile: QsTileModel,
@@ -356,8 +359,9 @@ fun ComplicationWidgetGridCellWrapper(
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
     val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
+    val useQqsStyling = LocalUseQqsTileStyling.current
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {

@@ -1437,6 +1437,12 @@ fun extractAppWidgetId(tileId: String?): Int? =
         ?.removePrefix(APP_WIDGET_TILE_PREFIX)
         ?.toIntOrNull()
 
+const val VISUALIZER_COMPLICATION_TILE_ID = "comp_visualizer"
+const val VISUALIZER_COMPLICATION_ALT_TILE_ID = "complication_visualizer"
+
+fun isVisualizerComplicationId(tileId: String?): Boolean =
+    tileId == VISUALIZER_COMPLICATION_TILE_ID || tileId == VISUALIZER_COMPLICATION_ALT_TILE_ID
+
 fun isComplicationTileId(tileId: String?): Boolean {
     if (tileId.isNullOrBlank()) return false
     return tileId.startsWith("comp_") ||
@@ -1446,6 +1452,163 @@ fun isComplicationTileId(tileId: String?): Boolean {
 
 fun isComplicationAnyTile(tile: QsTileModel): Boolean =
     tile.isComplicationTile || tile.complicationSpec != null || isComplicationTileId(tile.id)
+
+fun isComplication2x1Span(colSpan: Int, rowSpan: Int): Boolean =
+    colSpan == 2 && rowSpan == 1
+
+fun isQqsRow2x1ComplicationStyleEligible(
+    tile: QsTileModel,
+    colSpan: Int,
+    rowSpan: Int
+): Boolean =
+    isComplication2x1Span(colSpan, rowSpan) &&
+        !isAppWidgetTileId(tile.id) &&
+        !isVisualizerComplicationId(tile.id) &&
+        isComplicationAnyTile(tile)
+
+data class ResolvedQqsRow2x1ComplicationConfig(
+    val enabled: Boolean = false,
+    val useHorizontalLine: Boolean = false,
+    val usePerimeterProgress: Boolean = false
+)
+
+/**
+ * Resolves the active size-specific [com.example.model.ComplicationLayoutStyle] for any complication tile
+ * at `(colSpan, rowSpan)`, falling back from per-tile override -> global override -> DEFAULT.
+ * Guarantees that only styles belonging to the tile's current [com.example.model.ComplicationSizeBucket]
+ * are returned.
+ */
+fun resolveEffectiveComplicationLayoutStyle(
+    tile: QsTileModel,
+    colSpan: Int,
+    rowSpan: Int,
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
+): com.example.model.ComplicationLayoutStyle {
+    if (isAppWidgetTileId(tile.id) || isVisualizerComplicationId(tile.id) || !isComplicationAnyTile(tile)) {
+        return com.example.model.ComplicationLayoutStyle.DEFAULT
+    }
+    val bucket = com.example.model.ComplicationSizeBucket.fromSpan(colSpan, rowSpan)
+    return resolveComplicationStyleForBucket(
+        bucket = bucket,
+        perTileLargeStyle = perTileLargeStyle,
+        globalLargeStyle = globalLargeStyle
+    )
+}
+
+fun resolveComplicationStyleForBucket(
+    bucket: com.example.model.ComplicationSizeBucket,
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
+): com.example.model.ComplicationLayoutStyle {
+    fun lookupIn(style: com.example.model.LargeTileCustomStyle?): com.example.model.ComplicationLayoutStyle? {
+        if (style == null) return null
+        val explicitId = style.complicationSizeStyles[bucket.id]
+        if (explicitId != null) {
+            val parsed = com.example.model.ComplicationLayoutStyle.fromId(explicitId)
+            if (parsed != null && (parsed.bucket == null || parsed.bucket == bucket)) {
+                return parsed
+            }
+        }
+        if (bucket == com.example.model.ComplicationSizeBucket.WIDE_2X1 && style.useQqsRow2x1Style != null) {
+            return if (style.useQqsRow2x1Style) {
+                com.example.model.ComplicationLayoutStyle.QQS_ROW_2X1
+            } else {
+                com.example.model.ComplicationLayoutStyle.DEFAULT
+            }
+        }
+        return null
+    }
+    return lookupIn(perTileLargeStyle)
+        ?: lookupIn(globalLargeStyle)
+        ?: com.example.model.ComplicationLayoutStyle.DEFAULT
+}
+
+/**
+ * Produces an updated [com.example.model.LargeTileCustomStyle] with [selectedStyle] applied for [bucket],
+ * keeping [com.example.model.LargeTileCustomStyle.useQqsRow2x1Style] synchronized for `2x1` tiles and
+ * omitting redundant overrides that already match [globalStyle].
+ */
+fun updateComplicationStyleForBucket(
+    current: com.example.model.LargeTileCustomStyle,
+    bucket: com.example.model.ComplicationSizeBucket,
+    selectedStyle: com.example.model.ComplicationLayoutStyle,
+    globalStyle: com.example.model.LargeTileCustomStyle? = null
+): com.example.model.LargeTileCustomStyle {
+    val globalForBucket = resolveComplicationStyleForBucket(bucket, globalStyle, null)
+    val nextMap = current.complicationSizeStyles.toMutableMap()
+    if (globalStyle != null && selectedStyle == globalForBucket) {
+        nextMap.remove(bucket.id)
+    } else if (globalStyle == null && selectedStyle == com.example.model.ComplicationLayoutStyle.DEFAULT) {
+        nextMap.remove(bucket.id)
+    } else {
+        nextMap[bucket.id] = selectedStyle.id
+    }
+    val nextQqsFlag = if (bucket == com.example.model.ComplicationSizeBucket.WIDE_2X1) {
+        val isQqsRow = selectedStyle == com.example.model.ComplicationLayoutStyle.QQS_ROW_2X1
+        if (globalStyle != null) {
+            val globalIsQqsRow = globalForBucket == com.example.model.ComplicationLayoutStyle.QQS_ROW_2X1
+            if (isQqsRow == globalIsQqsRow) null else isQqsRow
+        } else {
+            if (isQqsRow) true else null
+        }
+    } else {
+        current.useQqsRow2x1Style
+    }
+    return current.copy(
+        complicationSizeStyles = nextMap,
+        useQqsRow2x1Style = nextQqsFlag
+    )
+}
+
+fun resolveQqsRow2x1ComplicationConfig(
+    tile: QsTileModel,
+    colSpan: Int,
+    rowSpan: Int,
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
+): ResolvedQqsRow2x1ComplicationConfig {
+    if (!isQqsRow2x1ComplicationStyleEligible(tile, colSpan, rowSpan)) {
+        return ResolvedQqsRow2x1ComplicationConfig()
+    }
+    val effectiveStyle = resolveEffectiveComplicationLayoutStyle(
+        tile = tile,
+        colSpan = colSpan,
+        rowSpan = rowSpan,
+        perTileLargeStyle = perTileLargeStyle,
+        globalLargeStyle = globalLargeStyle
+    )
+    val enabled = effectiveStyle == com.example.model.ComplicationLayoutStyle.QQS_ROW_2X1
+    val horizontalLine = perTileLargeStyle?.qqsRow2x1HorizontalLine
+        ?: globalLargeStyle?.qqsRow2x1HorizontalLine
+        ?: false
+    val perimeterProgress = perTileLargeStyle?.qqsRow2x1PerimeterProgress
+        ?: globalLargeStyle?.qqsRow2x1PerimeterProgress
+        ?: false
+    return ResolvedQqsRow2x1ComplicationConfig(
+        enabled = enabled,
+        useHorizontalLine = horizontalLine,
+        usePerimeterProgress = perimeterProgress
+    )
+}
+
+fun resolveVisualizerConfig(
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
+): com.example.model.ResolvedVisualizerConfig {
+    val styleId = perTileLargeStyle?.visualizerStyleId ?: globalLargeStyle?.visualizerStyleId
+    val densityVal = perTileLargeStyle?.visualizerDensity ?: globalLargeStyle?.visualizerDensity
+    val energyVal = perTileLargeStyle?.visualizerEnergy ?: globalLargeStyle?.visualizerEnergy
+    val rounded = perTileLargeStyle?.visualizerRoundedCaps ?: globalLargeStyle?.visualizerRoundedCaps ?: true
+    val showTrack = perTileLargeStyle?.visualizerShowTrackInfo ?: globalLargeStyle?.visualizerShowTrackInfo ?: false
+    return com.example.model.ResolvedVisualizerConfig(
+        style = com.example.model.VisualizerComplicationStyle.fromId(styleId),
+        density = com.example.model.VisualizerDensityLevel.fromValue(densityVal),
+        energy = com.example.model.VisualizerEnergyLevel.fromValue(energyVal),
+        roundedCaps = rounded,
+        showTrackInfo = showTrack
+    )
+}
 
 fun resolveEffectiveTileWidthScale(
     tile: QsTileModel,

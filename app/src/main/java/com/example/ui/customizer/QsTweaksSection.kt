@@ -129,6 +129,7 @@ fun QsTweaksSection(
     val indicatorIconsPosition by PanelPreferences.indicatorIconsPosition.collectAsState()
     val settingsIconLocation by PanelPreferences.settingsIconLocation.collectAsState()
     val hideQqsDragHandle by PanelPreferences.hideQqsDragHandle.collectAsState()
+    val hideQqsTiles by PanelPreferences.hideQqsTiles.collectAsState()
     val hideQqsEmptyNotifLabels by PanelPreferences.hideQqsEmptyNotifLabels.collectAsState()
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
@@ -1281,6 +1282,62 @@ fun QsTweaksSection(
         }
     }
 }
+
+    val hideQqsTilesCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("hide_qqs_tiles_card", CustomizeCategory.QS_TWEAKS) {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("hide_qqs_tiles_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.VisibilityOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = "Hide QQS Tiles",
+                            description = "Completely hide the quick tiles row/grid in the collapsed Quick-Quick Settings panel.",
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    Switch(
+                        checked = hideQqsTiles,
+                        onCheckedChange = { PanelPreferences.setHideQqsTiles(context, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.testTag("hide_qqs_tiles_toggle")
+                    )
+                }
+            }
+        }
+    }
 
     val hideQqsEmptyNotifLabelsCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("hide_qqs_empty_notif_labels_card", CustomizeCategory.QS_TWEAKS) {
@@ -2699,6 +2756,7 @@ fun QsTweaksSection(
         "qqs_carrier_expand_size_card" to qqsCarrierExpandSizeCard,
         "show_carrier_card" to showCarrierCard,
         "carrier_divider_card" to carrierDividerCard,
+        "hide_qqs_tiles_card" to hideQqsTilesCard,
         "hide_qqs_empty_notif_labels_card" to hideQqsEmptyNotifLabelsCard,
         "enable_qqs_horizontal_scroll_card" to enableQqsHorizontalScrollCard,
         "experimental_advanced_edit_mode_card" to experimentalAdvancedEditModeCard,
@@ -2756,6 +2814,7 @@ fun QsTweaksSection(
             "show_carrier_card",
             "carrier_divider_card",
             "qqs_carrier_expand_size_card",
+            "hide_qqs_tiles_card",
             "hide_qqs_empty_notif_labels_card" -> QsTweaksSubPage.QQS
 
             "enable_qqs_horizontal_scroll_card",
@@ -2792,6 +2851,7 @@ fun QsTweaksSection(
         if (isVisibleUnpinned("show_carrier_card")) add(showCarrierCard)
         if (isVisibleUnpinned("carrier_divider_card")) add(carrierDividerCard)
         if (isVisibleUnpinned("qqs_carrier_expand_size_card")) add(qqsCarrierExpandSizeCard)
+        if (isVisibleUnpinned("hide_qqs_tiles_card")) add(hideQqsTilesCard)
         if (isVisibleUnpinned("hide_qqs_empty_notif_labels_card")) add(hideQqsEmptyNotifLabelsCard)
     }
 

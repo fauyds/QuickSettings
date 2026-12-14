@@ -229,11 +229,11 @@ fun BrightnessComplicationSliderTile(
     }
 
     val maxCorner = com.example.data.PanelPreferences.MAX_TILE_CORNER_DP
-    val effectiveCorner = when (style) {
-        BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL -> cornerDp.coerceIn(14f, maxCorner)
-        BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(18f, maxCorner)
-        else -> cornerDp.coerceIn(0f, maxCorner)
-    }
+    val effectiveCorner = resolveBrightnessSliderEffectiveCornerDp(
+        style = style,
+        cornerDp = cornerDp,
+        maxCornerDp = maxCorner
+    )
     val outerShape = RoundedCornerShape(effectiveCorner.dp)
 
     val pct = (targetFraction * 100f).roundToInt().coerceIn(0, 100)
@@ -1005,7 +1005,11 @@ fun BrightnessComplicationSliderTile(
                     val handlePx = handleThicknessDp.toPx()
                     val gapPx = splitGapDp.toPx()
                     val edgePadPx = edgePadDp.toPx()
-                    val innerCornerPx = (if (hasOutsideLabel) 4.5.dp else 4.dp).toPx()
+                    val innerCornerPx = resolveSplitCapsuleInnerCornerDp(
+                        outerCornerDp = effectiveCorner,
+                        hasOutsideLabel = hasOutsideLabel
+                    ).dp.toPx()
+                    val handleCornerPx = minOf(handlePx * 0.5f, effectiveCorner.dp.toPx())
                     val strokePx = outlineWidth.toPx()
                     val inactiveStrokeColor = outlineColor ?: onTrackContentColor.copy(alpha = 0.42f)
 
@@ -1015,7 +1019,7 @@ fun BrightnessComplicationSliderTile(
                         val bodyW = (bodyRight - bodyLeft).coerceAtLeast(1f)
                         val handleLeft = handleInsetPx
                         val handleW = (size.width - handleInsetPx * 2f).coerceAtLeast(bodyW)
-                        val targetOuterR = effectiveCorner.dp.toPx().coerceAtMost(bodyW * 0.48f)
+                        val targetOuterR = effectiveCorner.dp.toPx().coerceAtMost(bodyW * 0.5f)
 
                         val minCenterY = handlePx * 0.5f + edgePadPx
                         val maxCenterY = (size.height - handlePx * 0.5f - edgePadPx).coerceAtLeast(minCenterY)
@@ -1099,14 +1103,14 @@ fun BrightnessComplicationSliderTile(
                                 brush = handleGradBrush,
                                 topLeft = Offset(handleLeft, handleTop),
                                 size = Size(handleW, handlePx),
-                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                                cornerRadius = CornerRadius(handleCornerPx, handleCornerPx)
                             )
                         } else {
                             drawRoundRect(
                                 color = splitActiveSolidColor,
                                 topLeft = Offset(handleLeft, handleTop),
                                 size = Size(handleW, handlePx),
-                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                                cornerRadius = CornerRadius(handleCornerPx, handleCornerPx)
                             )
                         }
                     } else {
@@ -1115,7 +1119,7 @@ fun BrightnessComplicationSliderTile(
                         val bodyH = (bodyBottom - bodyTop).coerceAtLeast(1f)
                         val handleTop = handleInsetPx
                         val handleH = (size.height - handleInsetPx * 2f).coerceAtLeast(bodyH)
-                        val targetOuterR = effectiveCorner.dp.toPx().coerceAtMost(bodyH * 0.48f)
+                        val targetOuterR = effectiveCorner.dp.toPx().coerceAtMost(bodyH * 0.5f)
 
                         val minCenterX = handlePx * 0.5f + edgePadPx
                         val maxCenterX = (size.width - handlePx * 0.5f - edgePadPx).coerceAtLeast(minCenterX)
@@ -1199,14 +1203,14 @@ fun BrightnessComplicationSliderTile(
                                 brush = handleGradBrush,
                                 topLeft = Offset(handleLeft, handleTop),
                                 size = Size(handlePx, handleH),
-                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                                cornerRadius = CornerRadius(handleCornerPx, handleCornerPx)
                             )
                         } else {
                             drawRoundRect(
                                 color = splitActiveSolidColor,
                                 topLeft = Offset(handleLeft, handleTop),
                                 size = Size(handlePx, handleH),
-                                cornerRadius = CornerRadius(handlePx * 0.5f, handlePx * 0.5f)
+                                cornerRadius = CornerRadius(handleCornerPx, handleCornerPx)
                             )
                         }
                     }
@@ -1341,7 +1345,8 @@ fun BrightnessComplicationSliderCell(
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val useQqsStyling = LocalUseQqsTileStyling.current
+    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
@@ -1535,6 +1540,24 @@ fun VolumeComplicationSliderCell(
         },
         modifier = modifier
     )
+}
+
+internal fun resolveBrightnessSliderEffectiveCornerDp(
+    style: BrightnessTileSliderStyle,
+    cornerDp: Float,
+    maxCornerDp: Float = com.example.data.PanelPreferences.MAX_TILE_CORNER_DP
+): Float = when (style) {
+    BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL -> cornerDp.coerceIn(14f, maxCornerDp)
+    BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(0f, maxCornerDp)
+    else -> cornerDp.coerceIn(0f, maxCornerDp)
+}
+
+internal fun resolveSplitCapsuleInnerCornerDp(
+    outerCornerDp: Float,
+    hasOutsideLabel: Boolean
+): Float {
+    val maxInner = if (hasOutsideLabel) 4.5f else 4f
+    return outerCornerDp.coerceIn(0f, maxInner)
 }
 
 private val DARK_ON_COMPLICATION_FILL = Color(0xFF111827)

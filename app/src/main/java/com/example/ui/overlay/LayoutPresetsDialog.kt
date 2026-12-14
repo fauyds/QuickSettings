@@ -78,6 +78,9 @@ fun LayoutPresetsDialog(
     currentInactiveTiles: List<QsTileModel>,
     currentTileSpans: Map<String, TileGridSpan>,
     currentTilePositions: Map<String, TileGridPosition>,
+    currentQqsActiveTiles: List<QsTileModel>? = null,
+    currentQqsTileSpans: Map<String, TileGridSpan>? = null,
+    currentQqsTilePositions: Map<String, TileGridPosition>? = null,
     onPresetApplied: (AppliedLayoutPresetResult) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -226,7 +229,7 @@ fun LayoutPresetsDialog(
                                     .testTag("layout_presets_name_input")
                             )
                             Text(
-                                text = "Includes Global settings, Tile positions & sizes, Tile styling, Complication styling, Widget positions, and Widget sizes.",
+                                text = "Includes Global settings, QS & QQS layouts, icon/widget/complication styling, QQS rows, tile size, and icons/row.",
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
                                 color = scheme.onSurfaceVariant
@@ -238,7 +241,10 @@ fun LayoutPresetsDialog(
                                         name = presetNameInput,
                                         activeTiles = currentActiveTiles,
                                         tileSpansOverride = currentTileSpans,
-                                        tilePositionsOverride = currentTilePositions
+                                        tilePositionsOverride = currentTilePositions,
+                                        qqsActiveTiles = currentQqsActiveTiles,
+                                        qqsTileSpansOverride = currentQqsTileSpans,
+                                        qqsTilePositionsOverride = currentQqsTilePositions
                                     )
                                     presetNameInput = ""
                                     statusBannerText = "Saved preset \"${saved.name}\""
@@ -374,7 +380,10 @@ fun LayoutPresetsDialog(
                                                 presetId = preset.id,
                                                 activeTiles = currentActiveTiles,
                                                 tileSpansOverride = currentTileSpans,
-                                                tilePositionsOverride = currentTilePositions
+                                                tilePositionsOverride = currentTilePositions,
+                                                qqsActiveTiles = currentQqsActiveTiles,
+                                                qqsTileSpansOverride = currentQqsTileSpans,
+                                                qqsTilePositionsOverride = currentQqsTilePositions
                                             )
                                             if (updated != null) {
                                                 statusBannerText = "Updated \"${updated.name}\""
@@ -578,6 +587,29 @@ private fun SavedLayoutPresetCard(
                 PresetScopeChip("Complications ($compStyledCount)")
                 PresetScopeChip("Widget Pos (${preset.widgetPositions.positions.size})")
                 PresetScopeChip("Widget Size (${preset.widgetSizes.spans.size})")
+                if (preset.qqsSection.isPresent) {
+                    val qqsStyledCount = (
+                        preset.qqsSection.iconStyling.customActiveShapes.keys +
+                            preset.qqsSection.iconStyling.customInactiveShapes.keys +
+                            preset.qqsSection.iconStyling.cornerStyles.keys +
+                            preset.qqsSection.iconStyling.largeStyles.keys +
+                            preset.qqsSection.iconStyling.insideStyles.keys +
+                            preset.qqsSection.widgetStyling.customActiveShapes.keys +
+                            preset.qqsSection.widgetStyling.customInactiveShapes.keys +
+                            preset.qqsSection.widgetStyling.cornerStyles.keys +
+                            preset.qqsSection.widgetStyling.largeStyles.keys +
+                            preset.qqsSection.widgetStyling.insideStyles.keys +
+                            preset.qqsSection.complicationStyling.customActiveShapes.keys +
+                            preset.qqsSection.complicationStyling.customInactiveShapes.keys +
+                            preset.qqsSection.complicationStyling.cornerStyles.keys +
+                            preset.qqsSection.complicationStyling.largeStyles.keys +
+                            preset.qqsSection.complicationStyling.insideStyles.keys
+                        ).size
+                    PresetScopeChip("QQS ${preset.qqsSection.rowCount}×${preset.qqsSection.iconsPerRow} • ${preset.qqsSection.tileSizeDp}dp")
+                    if (qqsStyledCount > 0) {
+                        PresetScopeChip("QQS Styles ($qqsStyledCount)")
+                    }
+                }
             }
 
             Row(
