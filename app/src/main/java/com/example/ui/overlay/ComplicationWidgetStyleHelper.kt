@@ -179,9 +179,9 @@ fun rememberComplicationWidgetPalette(
     }
 
     val avgGradLuminance = (primaryFill.luminance() + scheme.tertiary.luminance()) * 0.5f
-    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
+    val onGradientFg = if (avgGradLuminance > 0.33f) Color(0xFF101318) else Color.White
     val onGradientBtnContent = if (onGradientFg == Color.White) {
-        if (primaryFill.luminance() < 0.45f) primaryFill else Color(0xFF101318)
+        if (!com.example.ui.theme.isLightTileAccentColor(primaryFill)) primaryFill else Color(0xFF101318)
     } else {
         Color.White
     }
@@ -212,7 +212,7 @@ fun rememberComplicationWidgetPalette(
     }
     val onFillColor = when {
         isSolidGradient -> onGradientBtnContent
-        primaryFill.luminance() > 0.48f -> Color(0xFF101318)
+        com.example.ui.theme.isLightTileAccentColor(primaryFill) -> Color(0xFF101318)
         else -> Color.White
     }
 
@@ -247,7 +247,7 @@ fun ComplicationWidgetCardSurface(
     content: @Composable BoxWithConstraintsScope.() -> Unit
 ) {
     val view = LocalView.current
-    val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, 36f).dp)
+    val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp)
     val interactionSource = remember { MutableInteractionSource() }
 
     val clickModifier = if (isInteractive) {
@@ -314,6 +314,8 @@ fun computeComplicationOutsideLabelReserveDp(
     return (spacerDp + labelHeightDp + subtitleHeightDp + 3f).dp
 }
 
+val LocalForceHideTileOutsideLabels = androidx.compose.runtime.compositionLocalOf { false }
+
 fun resolveComplicationCellShapeDimensions(
     tileWidth: Dp,
     tileHeight: Dp,
@@ -329,7 +331,13 @@ fun resolveComplicationCellShapeDimensions(
     } else {
         shapeHeight.coerceAtMost(tileHeight)
     }
-    return resolvedWidth to resolvedHeight
+    val isInputSquare = kotlin.math.abs(shapeWidth.value - shapeHeight.value) <= 0.5f
+    val finalWidth = if (isInputSquare && resolvedHeight < resolvedWidth) {
+        resolvedHeight.coerceAtLeast(24.dp)
+    } else {
+        resolvedWidth
+    }
+    return finalWidth to resolvedHeight
 }
 
 @Composable
@@ -347,6 +355,7 @@ fun ComplicationWidgetGridCellWrapper(
 ) {
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
+    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
@@ -365,7 +374,7 @@ fun ComplicationWidgetGridCellWrapper(
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
     val isAppWidgetTile = isAppWidgetTileId(tile.id)
-    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveHideLabels = forceHideOutsideLabels || (perTileInside?.hideLabel ?: disableLabelsInExpanded)
     val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {
@@ -390,7 +399,7 @@ fun ComplicationWidgetGridCellWrapper(
         false
     }
     val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
-    val showInsideLabel = !effectiveHideLabels && effectiveLabelsInside
+    val showInsideLabel = !forceHideOutsideLabels && !effectiveHideLabels && effectiveLabelsInside
     val effectiveLabel = tile.label.ifBlank { fallbackLabel }
     val effectiveSubtitle = subtitleOverride?.takeIf { it.isNotBlank() }
         ?: tile.complicationSpec?.subline?.takeIf { it.isNotBlank() }

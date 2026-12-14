@@ -198,12 +198,14 @@ class QuickQuickSettingsView @JvmOverloads constructor(
 
         // 3. QQS Tiles Row
         val enableQqsHorizontalScroll = com.example.data.PanelPreferences.enableQqsHorizontalScroll.value
-        val displayCount = qqsTileCount.coerceIn(2, 6)
-        val activeTiles = if (enableQqsHorizontalScroll) {
-            tiles.filter { it.isVisible }
-        } else {
-            tiles.filter { it.isVisible }.take(displayCount)
-        }
+        val customQqsIds = com.example.data.PanelPreferences.qqsCustomTileIds.value
+        val activeTiles = com.example.ui.overlay.resolveQqsDisplayTiles(
+            allKnownTiles = tiles,
+            activeTiles = tiles.filter { it.isVisible },
+            customTileIds = customQqsIds,
+            qqsTileCount = qqsTileCount,
+            horizontalScroll = enableQqsHorizontalScroll
+        )
         val surfaceBgColor = if (enableQqsHorizontalScroll) MonetThemeHelper.getSurfaceBackground(context, isDark) else 0
         val tilesKey = buildString {
             append(enableQqsHorizontalScroll).append('|')

@@ -1195,7 +1195,7 @@ fun resolveEffectiveTileCornerDp(
     } else {
         perTileCornerStyle?.inactiveCornerDp ?: globalInactiveCornerDp
     }
-    return raw.coerceIn(0f, 48f)
+    return raw.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP)
 }
 
 const val BRIGHTNESS_COMPLICATION_TILE_ID = "comp_brightness"

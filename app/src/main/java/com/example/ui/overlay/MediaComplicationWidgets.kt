@@ -192,7 +192,7 @@ private fun rememberMediaWidgetPalette(
         }
     }
     val onAccent = remember(accent) {
-        if (accent.luminance() > 0.5f) Color(0xFF111827) else Color.White
+        com.example.ui.theme.resolveOnTileAccentColor(accent)
     }
     val isContrast = preset == LargeTileStylePreset.CONTRAST
     val isSolidGradient = !isEffectiveOutline && useAnyGradient
@@ -235,9 +235,9 @@ private fun rememberMediaWidgetPalette(
     }
 
     val avgGradLuminance = (accent.luminance() + scheme.tertiary.luminance()) * 0.5f
-    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
+    val onGradientFg = if (avgGradLuminance > 0.33f) Color(0xFF101318) else Color.White
     val onGradientBtnContent = if (onGradientFg == Color.White) {
-        if (accent.luminance() < 0.45f) accent else Color(0xFF101318)
+        if (!com.example.ui.theme.isLightTileAccentColor(accent)) accent else Color(0xFF101318)
     } else {
         Color.White
     }
@@ -819,6 +819,7 @@ fun Media2x2ComplicationTile(
 
 @Composable
 private fun rememberShowMediaOutsideLabel(tileId: String): Boolean {
+    if (LocalForceHideTileOutsideLabels.current) return false
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {

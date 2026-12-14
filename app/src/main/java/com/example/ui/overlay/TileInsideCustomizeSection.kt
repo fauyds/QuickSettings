@@ -113,10 +113,10 @@ internal fun resolveTileIconBgForegroundTint(
     if (!iconBgEnabled) return baseFgColor
     if (!isActive) return baseFgColor
     return when (iconBgStyle) {
-        TileIconBgStyle.FILLED -> if (baseFgColor.luminance() > 0.5f) Color(0xFF111827) else Color.White
+        TileIconBgStyle.FILLED -> com.example.ui.theme.resolveOnTileAccentColor(baseFgColor)
         TileIconBgStyle.GRADIENT -> {
             val avgLum = (gradientStart.luminance() + gradientEnd.luminance()) * 0.5f
-            if (avgLum > 0.5f) Color(0xFF111827) else Color.White
+            if (avgLum > 0.33f) Color(0xFF111827) else Color.White
         }
         else -> baseFgColor
     }
@@ -176,7 +176,7 @@ internal fun resolveTileIconBackdropGradientStops(
                 Color.Black.copy(alpha = 0.05f)
             )
             else -> {
-                val isLightFg = fgColor.luminance() > 0.5f
+                val isLightFg = com.example.ui.theme.isLightTileAccentColor(fgColor)
                 val topCol = if (isLightFg) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
                 val botCol = if (isLightFg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
                 listOf(topCol, botCol)
@@ -262,7 +262,7 @@ internal fun Modifier.tileIconBackdropModifier(
             val borderCol = when {
                 useDarkDisabledBackdrop -> Color.White.copy(alpha = 0.14f)
                 useLightDisabledBackdrop -> Color.Black.copy(alpha = 0.12f)
-                fgColor.luminance() > 0.5f -> Color.White.copy(alpha = 0.42f)
+                com.example.ui.theme.isLightTileAccentColor(fgColor) -> Color.White.copy(alpha = 0.42f)
                 else -> Color.Black.copy(alpha = 0.22f)
             }
             sized

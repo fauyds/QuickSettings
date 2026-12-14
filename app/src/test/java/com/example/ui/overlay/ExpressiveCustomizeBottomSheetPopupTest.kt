@@ -108,7 +108,17 @@ class ExpressiveCustomizeBottomSheetPopupTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("global_tile_inside_style_bottom_sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("global_tile_customize_category_bar").assertIsDisplayed()
+        val barNode = composeRule.onNodeWithTag("global_tile_customize_category_bar").assertIsDisplayed()
+        val middleCategoryNode = composeRule.onNodeWithTag("global_shape_cat_corners").assertIsDisplayed()
+        val barBounds = barNode.fetchSemanticsNode().boundsInRoot
+        val middleBounds = middleCategoryNode.fetchSemanticsNode().boundsInRoot
+        val barCenterX = (barBounds.left + barBounds.right) / 2f
+        val middleCenterX = (middleBounds.left + middleBounds.right) / 2f
+        assertTrue(
+            "Middle category icon center ($middleCenterX) should match bar center ($barCenterX)",
+            kotlin.math.abs(barCenterX - middleCenterX) <= 2f
+        )
+
         composeRule.onNodeWithTag("global_shape_cat_layout").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()

@@ -364,7 +364,8 @@ fun Brightness2x2ComplicationCell(
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
-    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
+    val effectiveHideLabels = forceHideOutsideLabels || (perTileInside?.hideLabel ?: disableLabelsInExpanded)
     val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {

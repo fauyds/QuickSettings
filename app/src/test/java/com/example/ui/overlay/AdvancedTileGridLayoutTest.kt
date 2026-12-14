@@ -350,9 +350,9 @@ class AdvancedTileGridLayoutTest {
             )
         )
 
-        // Out-of-range values clamp safely within 0dp..48dp
-        val outOfRange = TileCornerStyle(activeCornerDp = 99f, inactiveCornerDp = -5f)
-        assertEquals(48f, resolveEffectiveTileCornerDp(true, outOfRange, 22f, 22f))
+        // Out-of-range values clamp safely within 0dp..100dp
+        val outOfRange = TileCornerStyle(activeCornerDp = 150f, inactiveCornerDp = -5f)
+        assertEquals(100f, resolveEffectiveTileCornerDp(true, outOfRange, 22f, 22f))
         assertEquals(0f, resolveEffectiveTileCornerDp(false, outOfRange, 22f, 22f))
     }
 

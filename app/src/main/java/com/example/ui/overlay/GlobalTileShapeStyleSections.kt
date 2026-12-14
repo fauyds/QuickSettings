@@ -643,11 +643,11 @@ private fun GlobalCornerSliderRow(
             )
         }
         Slider(
-            value = valueDp.coerceIn(0f, 48f),
+            value = valueDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP),
             onValueChange = { nextVal ->
-                onValueChange(nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                onValueChange(nextVal.roundToInt().toFloat().coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP))
             },
-            valueRange = 0f..48f,
+            valueRange = 0f..PanelPreferences.MAX_TILE_CORNER_DP,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,

@@ -477,6 +477,70 @@ fun ComplicationTileView(
         label = "complication_fill_${model.id}"
     )
 
+    val activeOnTileColor = com.example.ui.theme.getQsTilesOnElementColor(isDark)
+    val inactiveOnTileColor = com.example.ui.theme.getInactiveTilesOnElementColor(isDark)
+    val foregroundColors = resolveComplicationForegroundColors(
+        isDark = isDark,
+        isActive = model.isActive,
+        isTransparentInner = isTransparentInner,
+        isInactiveTilesCustomized = isInactiveTilesCustomized,
+        animatedAccent = animatedAccent,
+        inactiveTileColor = inactiveTileColor,
+        activeOnTileColor = activeOnTileColor,
+        inactiveOnTileColor = inactiveOnTileColor,
+        onSurfaceColor = colorScheme.onSurface,
+        onSurfaceVariantColor = colorScheme.onSurfaceVariant,
+        inactiveIconTintOverride = inactiveIconTintOverride
+    )
+    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val useAnyGradient = (model.layoutMode == ComplicationLayoutMode.GRID_TILE && showQsTileGradient) ||
+        activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GRADIENT
+    val avgCompGradientLum = (animatedAccent.luminance() + colorScheme.tertiary.luminance()) * 0.5f
+    val isLightCompGradientFill = useAnyGradient && (
+        avgCompGradientLum > 0.33f ||
+            (com.example.ui.theme.isLightTileAccentColor(animatedAccent) && colorScheme.tertiary.luminance() > 0.20f)
+        )
+    val tonalOrGlassActiveCompFg = when {
+        isDark -> Color.White
+        com.example.ui.theme.isLightTileAccentColor(animatedAccent) -> Color(0xFF111827)
+        else -> animatedAccent
+    }
+    val styledFgOverride: Color? = if (!isTransparentInner) {
+        when {
+            activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.TONAL ->
+                if (model.isActive) tonalOrGlassActiveCompFg else null
+            activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GLASS -> if (model.isActive) {
+                tonalOrGlassActiveCompFg
+            } else {
+                if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF1E293B)
+            }
+            activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.CONTRAST -> if (model.isActive) {
+                if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
+            } else {
+                if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)
+            }
+            model.isActive && useAnyGradient ->
+                if (isLightCompGradientFill) Color(0xFF111827) else Color.White
+            model.isActive && activeLargeStyle != null && (
+                activeLargeStyle.customAccentArgb != null ||
+                    activeLargeStyle.preset == com.example.model.LargeTileStylePreset.SECONDARY ||
+                    activeLargeStyle.preset == com.example.model.LargeTileStylePreset.TERTIARY
+                ) -> com.example.ui.theme.resolveOnTileAccentColor(animatedAccent)
+            else -> null
+        }
+    } else null
+    val iconTint = styledFgOverride ?: foregroundColors.iconTint
+    val insideSublineColor = styledFgOverride ?: foregroundColors.insideSublineColor
+    val belowSublineColor = foregroundColors.belowSublineColor
+
+    val isLightActiveRingFill = !isTransparentInner && model.isActive && (
+        (activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.CONTRAST && isDark) ||
+            (styledFgOverride == Color(0xFF111827)) ||
+            (styledFgOverride == null && com.example.ui.theme.isLightTileAccentColor(animatedAccent) &&
+                activeLargeStyle?.preset != com.example.model.LargeTileStylePreset.TONAL &&
+                activeLargeStyle?.preset != com.example.model.LargeTileStylePreset.GLASS &&
+                activeLargeStyle?.preset != com.example.model.LargeTileStylePreset.CONTRAST)
+        )
     val defaultTrackColor = if (isTransparentInner) {
         if (model.isActive) {
             animatedAccent.copy(alpha = 0.22f)
@@ -484,7 +548,7 @@ fun ComplicationTileView(
             if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
         }
     } else if (model.isActive) {
-        if (activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.CONTRAST && isDark) {
+        if (isLightActiveRingFill) {
             Color.Black.copy(alpha = 0.18f)
         } else {
             Color.White.copy(alpha = 0.28f)
@@ -497,7 +561,7 @@ fun ComplicationTileView(
     val defaultProgressArcColor = if (isTransparentInner) {
         animatedAccent
     } else if (model.isActive) {
-        if (activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.CONTRAST && isDark) {
+        if (isLightActiveRingFill) {
             Color(0xFF111827)
         } else {
             Color.White
@@ -514,48 +578,6 @@ fun ComplicationTileView(
         animationSpec = tween(durationMillis = 250),
         label = "complication_arc_${model.id}"
     )
-
-    val activeOnTileColor = com.example.ui.theme.getQsTilesOnElementColor(isDark)
-    val inactiveOnTileColor = com.example.ui.theme.getInactiveTilesOnElementColor(isDark)
-    val foregroundColors = resolveComplicationForegroundColors(
-        isDark = isDark,
-        isActive = model.isActive,
-        isTransparentInner = isTransparentInner,
-        isInactiveTilesCustomized = isInactiveTilesCustomized,
-        animatedAccent = animatedAccent,
-        inactiveTileColor = inactiveTileColor,
-        activeOnTileColor = activeOnTileColor,
-        inactiveOnTileColor = inactiveOnTileColor,
-        onSurfaceColor = colorScheme.onSurface,
-        onSurfaceVariantColor = colorScheme.onSurfaceVariant,
-        inactiveIconTintOverride = inactiveIconTintOverride
-    )
-    val styledFgOverride: Color? = if (!isTransparentInner && activeLargeStyle != null) {
-        when (activeLargeStyle.preset) {
-            com.example.model.LargeTileStylePreset.TONAL -> if (model.isActive) {
-                if (isDark) Color.White else animatedAccent
-            } else null
-            com.example.model.LargeTileStylePreset.GLASS -> if (model.isActive) {
-                if (isDark) Color.White else animatedAccent
-            } else {
-                if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF1E293B)
-            }
-            com.example.model.LargeTileStylePreset.CONTRAST -> if (model.isActive) {
-                if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
-            } else {
-                if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)
-            }
-            else -> if (model.isActive && (activeLargeStyle.customAccentArgb != null ||
-                    activeLargeStyle.preset == com.example.model.LargeTileStylePreset.SECONDARY ||
-                    activeLargeStyle.preset == com.example.model.LargeTileStylePreset.TERTIARY)
-            ) {
-                if (animatedAccent.luminance() > 0.5f) Color(0xFF111827) else Color.White
-            } else null
-        }
-    } else null
-    val iconTint = styledFgOverride ?: foregroundColors.iconTint
-    val insideSublineColor = styledFgOverride ?: foregroundColors.insideSublineColor
-    val belowSublineColor = foregroundColors.belowSublineColor
 
     val handleTap = {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -708,10 +730,7 @@ fun ComplicationTileView(
             val resolvedBoxWidth = customBoxWidth ?: ringSize
             val resolvedBoxHeight = customBoxHeight ?: ringSize
 
-            val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
             val outlineStrokeColor = if (model.isActive) animatedAccent else inactiveTileColor
-            val useAnyGradient = (model.layoutMode == ComplicationLayoutMode.GRID_TILE && showQsTileGradient) ||
-                activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GRADIENT
             val useLargeGradient = !isTransparentInner && model.isActive && useAnyGradient
             val largeGradientBrush = remember(animatedAccent, colorScheme.tertiary) {
                 Brush.linearGradient(

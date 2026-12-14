@@ -337,8 +337,8 @@ data class QsOverlaySurfaceConfig(
                     enabledTileShapeId = enabledShape,
                     disabledTileShapeId = disabledShape,
                     replaceCustomXmlWithRoundedShape = json.optBoolean("replace_xml_with_rounded_shape", false),
-                    globalTileActiveCornerDp = json.optDouble("global_tile_active_corner_dp", 22.0).toFloat().coerceIn(0f, 48f),
-                    globalTileInactiveCornerDp = json.optDouble("global_tile_inactive_corner_dp", 22.0).toFloat().coerceIn(0f, 48f),
+                    globalTileActiveCornerDp = json.optDouble("global_tile_active_corner_dp", 22.0).toFloat().coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP),
+                    globalTileInactiveCornerDp = json.optDouble("global_tile_inactive_corner_dp", 22.0).toFloat().coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP),
                     tileOutlineEnabled = json.optBoolean("tile_outline_enabled", false),
                     tileOutlineThicknessDp = json.optDouble("tile_outline_thickness", 1.2).toFloat().coerceIn(0.5f, 6.0f),
                     showQsTileGradient = json.optBoolean("show_qs_tile_gradient", false),
@@ -518,12 +518,12 @@ fun QsOverlaySurface(
     }
 
     val enabledTileShape = if (config.replaceCustomXmlWithRoundedShape) {
-        RoundedCornerShape(config.globalTileActiveCornerDp.coerceIn(0f, 48f).dp)
+        RoundedCornerShape(config.globalTileActiveCornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp)
     } else {
         QsShapeManager.getComposeShape(config.enabledTileShapeId)
     }
     val disabledTileShape = if (config.replaceCustomXmlWithRoundedShape) {
-        RoundedCornerShape(config.globalTileInactiveCornerDp.coerceIn(0f, 48f).dp)
+        RoundedCornerShape(config.globalTileInactiveCornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp)
     } else {
         QsShapeManager.getComposeShape(config.disabledTileShapeId)
     }

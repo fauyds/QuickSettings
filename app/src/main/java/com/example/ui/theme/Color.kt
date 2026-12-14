@@ -244,11 +244,19 @@ fun getQsTilesOnElementColor(isDark: Boolean): Color {
     val useCustom = PanelPreferences.getQsTilesUseCustom(isDark).collectAsState().value
     if (useCustom) {
         val customInt = PanelPreferences.getQsTilesCustomColor(isDark).collectAsState().value
-        return if (androidx.core.graphics.ColorUtils.calculateLuminance(customInt) > 0.45) {
+        return if (androidx.core.graphics.ColorUtils.calculateLuminance(customInt) > 0.33) {
             Color(0xFF1A1A1A)
         } else {
             Color.White
         }
+    }
+    val hue = PanelPreferences.getQsTilesHue(isDark).collectAsState().value
+    val sat = PanelPreferences.getQsTilesSat(isDark).collectAsState().value
+    val valFactor = PanelPreferences.getQsTilesVal(isDark).collectAsState().value
+    val isHsvAdjusted = hue != 0f || sat != 1f || valFactor != 1f
+    if (isHsvAdjusted) {
+        val resolvedBg = getQsTilesElementColor(isDark)
+        return computeContrastForegroundForColor(resolvedBg)
     }
     val mode = PanelPreferences.getQsTilesColorMode(isDark).collectAsState().value
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
@@ -292,8 +300,17 @@ fun getInactiveTilesElementColor(isDark: Boolean): Color {
     return applyHsvAdjustments(baseColor, hue, sat, valFactor)
 }
 
+fun isLightTileAccentColor(color: Color): Boolean =
+    androidx.core.graphics.ColorUtils.calculateLuminance(color.toArgb()) > 0.33
+
+fun resolveOnTileAccentColor(
+    accentColor: Color,
+    darkForeground: Color = Color(0xFF111827),
+    lightForeground: Color = Color.White
+): Color = if (isLightTileAccentColor(accentColor)) darkForeground else lightForeground
+
 fun computeContrastForegroundForColor(bgColor: Color): Color {
-    return if (androidx.core.graphics.ColorUtils.calculateLuminance(bgColor.toArgb()) > 0.45) {
+    return if (isLightTileAccentColor(bgColor)) {
         Color(0xFF1A1A1A)
     } else {
         Color.White

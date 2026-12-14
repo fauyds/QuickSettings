@@ -228,10 +228,11 @@ fun BrightnessComplicationSliderTile(
         else -> containerBg
     }
 
+    val maxCorner = com.example.data.PanelPreferences.MAX_TILE_CORNER_DP
     val effectiveCorner = when (style) {
-        BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL -> cornerDp.coerceIn(14f, 36f)
-        BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(18f, 36f)
-        else -> cornerDp.coerceIn(0f, 36f)
+        BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL -> cornerDp.coerceIn(14f, maxCorner)
+        BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(18f, maxCorner)
+        else -> cornerDp.coerceIn(0f, maxCorner)
     }
     val outerShape = RoundedCornerShape(effectiveCorner.dp)
 
@@ -1355,7 +1356,8 @@ fun BrightnessComplicationSliderCell(
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
-    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
+    val effectiveHideLabels = forceHideOutsideLabels || (perTileInside?.hideLabel ?: disableLabelsInExpanded)
     val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {

@@ -160,7 +160,7 @@ internal fun nextExpandedCategoryId(
  * raising bottom sheet controls even higher above navigation bars or gesture handles.
  */
 @Composable
-internal fun rememberSafeNavigationBarBottomPadding(extraElevationDp: Dp = 10.dp): Dp {
+internal fun rememberSafeNavigationBarBottomPadding(extraElevationDp: Dp = 0.dp): Dp {
     return com.example.system.rememberSafeNavigationBarBottomPadding(extraElevationDp = extraElevationDp)
 }
 
@@ -665,14 +665,14 @@ internal fun ExpressiveCustomizeBottomSheetShell(
                         }
                     }
 
-                    // 4. Fixed, Horizontally Scrollable Bottom Row of Morphing Circular <-> 12dp Square Icon Buttons
+                    // 4. Fixed, Horizontally Scrollable Bottom Row of Morphing Circular <-> 11dp Square Icon Buttons
                     Surface(
                         color = ExpressiveTheme.colors.cardSurface,
-                        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp)
+                            .padding(top = 4.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -688,13 +688,6 @@ internal fun ExpressiveCustomizeBottomSheetShell(
                                 },
                                 barTestTag = categoryBarTestTag
                             )
-                            // Solid surface bottom seal ensuring zero dark line or gap at the very bottom
-                            Spacer(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .background(ExpressiveTheme.colors.cardSurface)
-                            )
                         }
                     }
                 }
@@ -706,7 +699,7 @@ internal fun ExpressiveCustomizeBottomSheetShell(
 
 /**
  * Fixed bottom row of category icon buttons with horizontal scrolling on overflow
- * and smooth shape morphing between Circle (collapsed) and 12dp Rounded Square (expanded).
+ * and smooth shape morphing between Circle (collapsed) and 11dp Rounded Square (expanded).
  */
 @Composable
 internal fun ExpressiveBottomCategoryIconBar(
@@ -718,24 +711,23 @@ internal fun ExpressiveBottomCategoryIconBar(
     safeBottomPadding: Dp = rememberSafeNavigationBarBottomPadding()
 ) {
     val scrollState = rememberScrollState()
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .testTag(barTestTag)
+            .testTag(barTestTag),
+        contentAlignment = Alignment.Center
     ) {
-        val availableWidth = maxWidth
         Row(
             modifier = Modifier
                 .horizontalScroll(scrollState)
-                .widthIn(min = availableWidth)
                 .padding(
                     start = 10.dp,
                     end = 10.dp,
-                    top = 10.dp,
+                    top = 8.dp,
                     bottom = safeBottomPadding
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             categories.forEach { category ->
                 val isExpanded = expandedCategoryId == category.id
@@ -757,9 +749,9 @@ internal fun ExpressiveMorphingCategoryIconButton(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val buttonSize = 48.dp
+    val buttonSize = 44.dp
 
-    // Smooth shape morph: Circle (24.dp radius on 48.dp box) <-> 12.dp Rounded Square
+    // Smooth shape morph: Circle (22.dp radius on 44.dp box) <-> 11.dp Rounded Square
     val cornerRadius by animateDpAsState(
         targetValue = resolveCategoryButtonCornerRadiusDp(isExpanded = isExpanded, buttonSizeDp = buttonSize),
         animationSpec = spring(dampingRatio = 0.70f, stiffness = 420f),
@@ -801,9 +793,9 @@ internal fun ExpressiveMorphingCategoryIconButton(
     val morphShape = RoundedCornerShape(cornerRadius)
 
     Column(
-        modifier = modifier.width(58.dp),
+        modifier = modifier.width(56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             Surface(
@@ -824,7 +816,7 @@ internal fun ExpressiveMorphingCategoryIconButton(
                         imageVector = item.icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -841,7 +833,7 @@ internal fun ExpressiveMorphingCategoryIconButton(
         }
         Text(
             text = item.label,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = if (isExpanded) FontWeight.Bold else FontWeight.SemiBold,
             color = labelColor,
             maxLines = 1,

@@ -154,7 +154,10 @@ private fun rememberAndroid16BatteryPalette(
     val monetOnFill = remember(monetBaseFill, batteryPct, isCharging, isBatterySaver, largeTileStyle, scheme) {
         when {
             largeTileStyle?.customAccentArgb != null ->
-                if (monetBaseFill.luminance() > 0.48f) Color(0xFF101318) else Color.White
+                com.example.ui.theme.resolveOnTileAccentColor(
+                    accentColor = monetBaseFill,
+                    darkForeground = Color(0xFF101318)
+                )
             preset == LargeTileStylePreset.SECONDARY -> scheme.onSecondary
             preset == LargeTileStylePreset.TERTIARY -> scheme.onTertiary
             batteryPct <= 15 && !isCharging -> scheme.onError
@@ -229,9 +232,9 @@ private fun rememberAndroid16BatteryPalette(
     }
 
     val avgGradLuminance = (containerAccent.luminance() + scheme.tertiary.luminance()) * 0.5f
-    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
+    val onGradientFg = if (avgGradLuminance > 0.33f) Color(0xFF101318) else Color.White
     val onGradientFillContent = if (onGradientFg == Color.White) {
-        if (containerAccent.luminance() < 0.45f) containerAccent else Color(0xFF101318)
+        if (!com.example.ui.theme.isLightTileAccentColor(containerAccent)) containerAccent else Color(0xFF101318)
     } else {
         Color.White
     }
@@ -306,7 +309,7 @@ fun Android16BatteryComplicationTile(
         isDark = isDark
     )
 
-    val outerCorner = cornerDp.coerceIn(0f, 36f)
+    val outerCorner = cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP)
     val outerShape = RoundedCornerShape(outerCorner.dp)
     val clampedBatteryCorner = batteryCornerDp.coerceIn(0f, 20f)
     val batteryBodyShape = RoundedCornerShape(clampedBatteryCorner.dp)
@@ -737,7 +740,8 @@ fun BatteryComplicationCell(
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
     val batteryInnerCornerDp by PanelPreferences.batteryComplicationCornerDp.collectAsState()
 
-    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
+    val effectiveHideLabels = forceHideOutsideLabels || (perTileInside?.hideLabel ?: disableLabelsInExpanded)
     val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {

@@ -347,7 +347,7 @@ fun UnifiedTileCustomizePopup(
     )
     val resolvedLargeStyle = currentLargeStyle ?: LargeTileCustomStyle()
 
-    val availableTabs = remember(isComplicationSlider, isMedia4x1, isMediaWidget, isBatteryWidget, richCompKind, isAppWidget, isComplicationTileAny, isSquareAspect, isLargeTile) {
+    val availableTabs = remember(isComplicationSlider, isMedia4x1, isMediaWidget, isBatteryWidget, richCompKind, isAppWidget, isSquareAspect) {
         buildList {
             if (isComplicationSlider) {
                 add(TileCustomizeTab.SLIDER)
@@ -357,11 +357,9 @@ fun UnifiedTileCustomizePopup(
                 add(TileCustomizeTab.STYLE)
             } else if (isMediaWidget || isBatteryWidget || richCompKind != null || isAppWidget) {
                 add(TileCustomizeTab.STYLE)
-            } else if (isSquareAspect && (isLargeTile || isComplicationTileAny)) {
-                add(TileCustomizeTab.SHAPE)
-                add(TileCustomizeTab.STYLE)
             } else if (isSquareAspect) {
                 add(TileCustomizeTab.SHAPE)
+                add(TileCustomizeTab.STYLE)
             } else {
                 add(TileCustomizeTab.STYLE)
             }
@@ -469,7 +467,7 @@ fun UnifiedTileCustomizePopup(
     val hasAnyCustomXmlShape = !currentPerTileShapeId.isNullOrBlank() || !currentPerTileInactiveShapeId.isNullOrBlank()
     val hasAnyOverride =
         (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
-            ((isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) && !resolvedLargeStyle.isDefault) ||
+            !resolvedLargeStyle.isDefault ||
             (currentCornerStyle != null && !currentCornerStyle.isDefault) ||
             (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
             (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
@@ -484,13 +482,13 @@ fun UnifiedTileCustomizePopup(
         else -> "Quick Tile"
     }
 
-    val tabItems = remember(availableTabs, isComplicationSlider, currentBrightnessSliderStyle, isVolume2x2, currentVolume2x2Variant, isMedia4x1, currentMedia4x1Config, isSquareAspect, isBrightness2x2, isMedia2x2, isMedia4x2, richCompKind, isAppWidget, hasAnyCustomXmlShape, currentCornerStyle, isLargeTile, isComplicationTileAny, resolvedLargeStyle, hasCustomBatteryCorner, currentInsideStyle) {
+    val tabItems = remember(availableTabs, isComplicationSlider, currentBrightnessSliderStyle, isVolume2x2, currentVolume2x2Variant, isMedia4x1, currentMedia4x1Config, isSquareAspect, isBrightness2x2, isMedia2x2, isMedia4x2, richCompKind, isAppWidget, hasAnyCustomXmlShape, currentCornerStyle, resolvedLargeStyle, hasCustomBatteryCorner, currentInsideStyle) {
         val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
             (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER)
         val mediaHasOverride = isMedia4x1 && !currentMedia4x1Config.isDefault
         val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
             (isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault)
-        val styleHasOverride = ((isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) && !resolvedLargeStyle.isDefault) ||
+        val styleHasOverride = !resolvedLargeStyle.isDefault ||
             (!isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault) ||
             hasCustomBatteryCorner
         val insideHasOverride = currentInsideStyle != null && !currentInsideStyle.isDefault
@@ -513,9 +511,9 @@ fun UnifiedTileCustomizePopup(
     }
 
     val isStandardRealTile = !isComplicationSlider && !isMediaWidget && !isBatteryWidget && richCompKind == null && !isAppWidget
-    val activePresetSummary = if (isLargeTile) resolvedLargeStyle.preset else LargeTileStylePreset.DEFAULT
+    val activePresetSummary = resolvedLargeStyle.preset
     val previewStatusSubtitle = when {
-        isStandardRealTile && isLargeTile && activePresetSummary != LargeTileStylePreset.DEFAULT ->
+        isStandardRealTile && activePresetSummary != LargeTileStylePreset.DEFAULT ->
             "${activePresetSummary.label} style • ${colSpan}×${rowSpan}"
         isStandardRealTile && (!isSquareAspect || usesRounded) ->
             "Rounded (${effectiveActiveCornerDp.roundToInt()} dp) • ${colSpan}×${rowSpan}"
@@ -1031,7 +1029,7 @@ fun UnifiedTileCustomizePopup(
         doneBtnTestTag = "unified_tile_customize_done_btn",
         onReset = {
             if (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget) onSelectShape(null)
-            if (isLargeTile || richCompKind != null || isAppWidget || isComplicationTileAny) onLargeStyleChange(null)
+            onLargeStyleChange(null)
             onCornerStyleChange(null)
             onInsideStyleChange(null)
             if (isComplicationSlider) {
@@ -1443,7 +1441,7 @@ fun UnifiedTileCustomizePopup(
                         rowSpan = rowSpan,
                         storedStyle = currentLargeStyle,
                         globalStyle = PanelPreferences.globalTileStyle.collectAsState().value,
-                        allow1x1TileStyle = isComplicationTileAny
+                        allow1x1TileStyle = true
                     )
                     val perTileActivePreviewShape = if (isSquareAspect) currentPerTileShapeId else null
                     val perTileInactivePreviewShape = if (isSquareAspect) currentPerTileInactiveShapeId else null
@@ -2158,7 +2156,7 @@ internal fun TileAccentTintControlsContent(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = opt.label,
-                                tint = if (dotColor.luminance() > 0.5f) Color.Black else Color.White,
+                                tint = if (com.example.ui.theme.isLightTileAccentColor(dotColor)) Color.Black else Color.White,
                                 modifier = Modifier.size(13.dp)
                             )
                         }
@@ -2217,7 +2215,7 @@ internal fun TileAccentTintControlsContent(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Custom Accent",
-                            tint = if (customDotColor.luminance() > 0.5f) Color.Black else Color.White,
+                            tint = if (com.example.ui.theme.isLightTileAccentColor(customDotColor)) Color.Black else Color.White,
                             modifier = Modifier.size(13.dp)
                         )
                     } else {
@@ -2573,7 +2571,7 @@ internal fun LargeTileAppearanceSection(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = opt.label,
-                                        tint = if (dotColor.luminance() > 0.5f) Color.Black else Color.White,
+                                        tint = if (com.example.ui.theme.isLightTileAccentColor(dotColor)) Color.Black else Color.White,
                                         modifier = Modifier.size(13.dp)
                                     )
                                 }
@@ -2632,7 +2630,7 @@ internal fun LargeTileAppearanceSection(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = "Custom Accent",
-                                    tint = if (customDotColor.luminance() > 0.5f) Color.Black else Color.White,
+                                    tint = if (com.example.ui.theme.isLightTileAccentColor(customDotColor)) Color.Black else Color.White,
                                     modifier = Modifier.size(13.dp)
                                 )
                             } else {
@@ -3012,12 +3010,12 @@ fun PerTileCornerControlsSection(
                 )
             }
             Slider(
-                value = activeCornerDp,
+                value = activeCornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP),
                 onValueChange = { nextVal ->
-                    val updated = baseStyle.copy(activeCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                    val updated = baseStyle.copy(activeCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP))
                     onCornerStyleChange(updated.takeIf { !it.isDefault })
                 },
-                valueRange = 0f..48f,
+                valueRange = 0f..PanelPreferences.MAX_TILE_CORNER_DP,
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -3050,12 +3048,12 @@ fun PerTileCornerControlsSection(
                 )
             }
             Slider(
-                value = inactiveCornerDp,
+                value = inactiveCornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP),
                 onValueChange = { nextVal ->
-                    val updated = baseStyle.copy(inactiveCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                    val updated = baseStyle.copy(inactiveCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP))
                     onCornerStyleChange(updated.takeIf { !it.isDefault })
                 },
-                valueRange = 0f..48f,
+                valueRange = 0f..PanelPreferences.MAX_TILE_CORNER_DP,
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -3164,12 +3162,12 @@ internal fun PerTileCornerControlsContent(
                 )
             }
             Slider(
-                value = activeCornerDp,
+                value = activeCornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP),
                 onValueChange = { nextVal ->
-                    val updated = baseStyle.copy(activeCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                    val updated = baseStyle.copy(activeCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP))
                     onCornerStyleChange(updated.takeIf { !it.isDefault })
                 },
-                valueRange = 0f..48f,
+                valueRange = 0f..PanelPreferences.MAX_TILE_CORNER_DP,
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -3201,12 +3199,12 @@ internal fun PerTileCornerControlsContent(
                 )
             }
             Slider(
-                value = inactiveCornerDp,
+                value = inactiveCornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP),
                 onValueChange = { nextVal ->
-                    val updated = baseStyle.copy(inactiveCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, 48f))
+                    val updated = baseStyle.copy(inactiveCornerDp = nextVal.roundToInt().toFloat().coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP))
                     onCornerStyleChange(updated.takeIf { !it.isDefault })
                 },
-                valueRange = 0f..48f,
+                valueRange = 0f..PanelPreferences.MAX_TILE_CORNER_DP,
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,

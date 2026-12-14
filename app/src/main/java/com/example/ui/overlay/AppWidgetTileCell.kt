@@ -127,7 +127,7 @@ fun AppWidgetTileCell(
             )
         val isOutOfBounds = widgetPaddingDp < 0f
         val shouldDrawRim = palette.topRimEnabled && !isRemoveBg
-        val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, 36f).dp)
+        val outerShape = RoundedCornerShape(cornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP).dp)
         val widthDpInt = (cardW.value - widgetPaddingDp * 2f).roundToInt().coerceAtLeast(24)
         val heightDpInt = (cardH.value - widgetPaddingDp * 2f).roundToInt().coerceAtLeast(24)
 

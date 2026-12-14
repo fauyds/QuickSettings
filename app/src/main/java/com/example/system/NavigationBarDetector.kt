@@ -66,10 +66,10 @@ object NavigationBarDetector {
     private const val TWO_BUTTON_MODE_SETTING_VAL = 1
     private const val THREE_BUTTON_MODE_SETTING_VAL = 0
 
-    // Calibrated clearances (in DP) for comfortable category container thickness and safe gesture breathing room
-    const val MIN_GESTURE_CLEARANCE_DP = 26f
+    // Calibrated clearances (in DP) for a sleek category container and safe gesture breathing room
+    const val MIN_GESTURE_CLEARANCE_DP = 20f
     const val MIN_THREE_BUTTON_CLEARANCE_DP = 48f
-    const val MIN_DEFAULT_CLEARANCE_DP = 28f
+    const val MIN_DEFAULT_CLEARANCE_DP = 24f
     const val ELEVATION_BUFFER_DP = 8f
 
     /**
@@ -263,6 +263,6 @@ fun rememberNavigationBarInfo(): NavigationBarInfo {
 fun rememberSafeNavigationBarBottomPadding(extraElevationDp: Dp = 0.dp): Dp {
     val info = rememberNavigationBarInfo()
     return remember(info, extraElevationDp) {
-        (info.recommendedClearanceDp.dp + extraElevationDp).coerceAtLeast(30.dp)
+        (info.recommendedClearanceDp.dp + extraElevationDp).coerceAtLeast(24.dp)
     }
 }
