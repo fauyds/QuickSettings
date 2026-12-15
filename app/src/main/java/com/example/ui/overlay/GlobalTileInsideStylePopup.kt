@@ -93,6 +93,7 @@ fun GlobalTileInsideStylePopup(
     activePageCount: Int = 2,
     initialIsQqs: Boolean = false,
     embeddedInSplitPane: Boolean = false,
+    openTrigger: Int = 0,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1101,7 +1102,15 @@ fun GlobalTileInsideStylePopup(
         onDismiss = onDismiss,
         categories = currentTabCategories,
         topNotice = combinedNotice,
+        tabs = tabItems,
+        selectedTab = selectedTab,
+        onSelectTab = { tab ->
+            selectedTab = tab
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        },
+        tabBarTestTag = "global_tile_customize_tabs",
         embeddedInSplitPane = embeddedInSplitPane,
+        openTrigger = openTrigger,
         landscapePreviewCategory = ExpressiveCategoryItem(
             id = "preview",
             label = "Preview",
@@ -1150,27 +1159,13 @@ fun GlobalTileInsideStylePopup(
             }
         },
         pinnedTabs = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (!isDeviceLandscape) {
-                    GlobalScopeSegmentedSelector(
-                        isQqsScope = isQqsScope,
-                        onSelectScope = { qqs ->
-                            isQqsScope = qqs
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    )
-                }
-                ExpressiveSegmentedTabBar(
-                    tabs = tabItems,
-                    selectedTab = selectedTab,
-                    onSelectTab = { tab ->
-                        selectedTab = tab
+            if (!isDeviceLandscape) {
+                GlobalScopeSegmentedSelector(
+                    isQqsScope = isQqsScope,
+                    onSelectScope = { qqs ->
+                        isQqsScope = qqs
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    },
-                    modifier = Modifier.testTag("global_tile_customize_tabs")
+                    }
                 )
             }
         }

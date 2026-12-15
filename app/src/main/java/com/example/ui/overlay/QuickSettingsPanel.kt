@@ -1081,23 +1081,25 @@ fun QuickSettingsPanel(
             } else {
             val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
             val isFlatLegacyStyle = isAndroidOreoStyle || isAndroidMarshmallowStyle || isAndroidKitKatStyle
+            val experimentalAdvancedForSplit by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+            val isLandscapeSplitEditing = isEditingTiles && isLandscape && !isAndroidKitKatStyle && !isAndroidMarshmallowStyle && experimentalAdvancedForSplit
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
                     .padding(
-                        horizontal = if (isAndroidOreoStyle) {
+                        horizontal = if (isAndroidOreoStyle && !isLandscapeSplitEditing) {
                             0.dp
                         } else if (isLandscape) {
                             if (isEditingTiles) 8.dp else 24.dp
                         } else {
                             12.dp
                         },
-                        vertical = if (isFlatLegacyStyle) 0.dp else 6.dp
+                        vertical = if (isFlatLegacyStyle && !isLandscapeSplitEditing) 0.dp else 6.dp
                     )
                     .then(
-                        if (isAndroidOreoStyle) Modifier.fillMaxWidth()
+                        if (isAndroidOreoStyle && !isLandscapeSplitEditing) Modifier.fillMaxWidth()
                         else Modifier.widthIn(
                             max = if (isLandscape) {
                                 if (isEditingTiles) 1280.dp else 920.dp
@@ -1235,8 +1237,6 @@ fun QuickSettingsPanel(
                     }
 
                     QsExpansionStage.QQS, QsExpansionStage.FULL_QS -> {
-                        val experimentalAdvancedForSplit by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-                        val isLandscapeSplitEditing = isEditingTiles && isLandscape && !isFlatLegacyStyle && experimentalAdvancedForSplit
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -6868,7 +6868,8 @@ fun EditModeTileStudio(
     editScrollState: ScrollState,
     onDragStateChange: (Boolean) -> Unit = {},
     onTilesUpdated: (List<QsTileModel>, List<QsTileModel>) -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    landscapeLeftContainer: (@Composable (modifier: Modifier, content: @Composable () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -7110,6 +7111,7 @@ fun EditModeTileStudio(
     }
     var customizeTileId by remember { mutableStateOf<String?>(null) }
     var showGlobalInsideStylePopup by remember { mutableStateOf(false) }
+    var globalOpenTrigger by remember { mutableIntStateOf(0) }
     var showEditActionsMenu by remember { mutableStateOf(false) }
     var isRowHeightResizeMode by remember { mutableStateOf(false) }
     var resizingRowPageIndex by remember { mutableStateOf<Int?>(null) }
@@ -8276,6 +8278,7 @@ fun EditModeTileStudio(
                                         if (useLandscapeSplitLayout) {
                                             customizeTileId = null
                                             showGlobalInsideStylePopup = false
+                                            globalOpenTrigger++
                                         } else {
                                             showGlobalInsideStylePopup = true
                                         }
@@ -12187,34 +12190,69 @@ fun EditModeTileStudio(
         if (useLandscapeSplitLayout) {
             val paneHeightModifier = if (hasBoundedStudioHeight) Modifier.fillMaxHeight() else Modifier
             val rightPaneFallbackHeight = (maxWidth * 0.44f).coerceIn(320.dp, 420.dp)
+            val rightContainerCorner = panelOuterCorner.dp.coerceAtLeast(18.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(paneHeightModifier)
                     .testTag("landscape_edit_split_container"),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(0.52f)
-                        .then(
-                            if (hasBoundedStudioHeight) {
-                                Modifier
-                                    .fillMaxHeight()
-                                    .verticalScroll(
-                                        state = editScrollState,
-                                        enabled = draggedTileId == null && resizingTileId == null && resizingRowPageIndex == null
-                                    )
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .testTag("landscape_edit_left_pane")
-                ) {
-                    renderEditorLeftContent()
+                val leftContainerModifier = Modifier
+                    .weight(0.52f)
+                    .then(paneHeightModifier)
+                    .testTag("landscape_edit_left_container")
+                val leftInnerContent: @Composable () -> Unit = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (hasBoundedStudioHeight) {
+                                    Modifier
+                                        .fillMaxHeight()
+                                        .verticalScroll(
+                                            state = editScrollState,
+                                            enabled = draggedTileId == null && resizingTileId == null && resizingRowPageIndex == null
+                                        )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .testTag("landscape_edit_left_pane")
+                    ) {
+                        renderEditorLeftContent()
+                    }
                 }
-                Box(
+                if (landscapeLeftContainer != null) {
+                    landscapeLeftContainer(leftContainerModifier, leftInnerContent)
+                } else {
+                    ContainerCard(
+                        shape = RoundedCornerShape(panelOuterCorner.dp),
+                        containerColor = com.example.ui.theme.getQsPanelBackgroundColor(isDark),
+                        enableBottomAccentLine = true,
+                        modifier = leftContainerModifier
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(paneHeightModifier)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            leftInnerContent()
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(rightContainerCorner),
+                    color = ExpressiveTheme.colors.appBackground,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.36f)
+                    ),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .weight(0.48f)
                         .then(
@@ -12224,25 +12262,32 @@ fun EditModeTileStudio(
                                 Modifier.height(rightPaneFallbackHeight)
                             }
                         )
-                        .testTag("landscape_edit_right_pane")
+                        .testTag("landscape_edit_right_container")
                 ) {
-                    CompositionLocalProvider(
-                        LocalForceHideTileOutsideLabels provides false,
-                        LocalUseQqsTileStyling provides false,
-                        LocalTileStylingScope provides TileStylingScope.LANDSCAPE_QS
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("landscape_edit_right_pane")
                     ) {
-                        if (activeCustomizeTarget != null) {
-                            renderTileCustomizePopup(activeCustomizeTarget, true)
-                        } else {
-                            val activeEditPageCount = remember(advancedPlacedPages) {
-                                advancedPlacedPages.size.coerceAtLeast(2)
+                        CompositionLocalProvider(
+                            LocalForceHideTileOutsideLabels provides false,
+                            LocalUseQqsTileStyling provides false,
+                            LocalTileStylingScope provides TileStylingScope.LANDSCAPE_QS
+                        ) {
+                            if (activeCustomizeTarget != null) {
+                                renderTileCustomizePopup(activeCustomizeTarget, true)
+                            } else {
+                                val activeEditPageCount = remember(advancedPlacedPages) {
+                                    advancedPlacedPages.size.coerceAtLeast(2)
+                                }
+                                GlobalTileInsideStylePopup(
+                                    activePageCount = activeEditPageCount,
+                                    initialIsQqs = false,
+                                    embeddedInSplitPane = true,
+                                    openTrigger = globalOpenTrigger,
+                                    onDismiss = commitAndExitEditMode
+                                )
                             }
-                            GlobalTileInsideStylePopup(
-                                activePageCount = activeEditPageCount,
-                                initialIsQqs = false,
-                                embeddedInSplitPane = true,
-                                onDismiss = commitAndExitEditMode
-                            )
                         }
                     }
                 }
@@ -13668,7 +13713,7 @@ fun UnifiedQsPanel(
     val isSplitCarrierConfigured = isCarrierVisible && showCarrierDivider && !carrierDividerAsLine && !isLandscape && !isEditingTiles
     val isSplitCarrier = isSplitCarrierConfigured && morphProgress < 0.5f
     val isInlineLineCarrier = isCarrierVisible && showCarrierDivider && carrierDividerAsLine && !isLandscape && !isEditingTiles && morphProgress < 0.5f
-    val showSplitCarrierCard = !isAndroidOreoStyle && !isAndroidMarshmallowStyle && isSplitCarrierConfigured && (expansionStage == QsExpansionStage.QQS || isDraggingMorph || morphProgress < 0.99f)
+    val showSplitCarrierCard = !isEditingTiles && !isAndroidOreoStyle && !isAndroidMarshmallowStyle && isSplitCarrierConfigured && (expansionStage == QsExpansionStage.QQS || isDraggingMorph || morphProgress < 0.99f)
 
     val placeholderTile = remember {
         QsTileModel(
@@ -14523,77 +14568,110 @@ fun UnifiedQsPanel(
             val customHeaderImageOpacity by PanelPreferences.customHeaderImageOpacity.collectAsState()
 
             val useLandscapeSplitOreo = isEditingTiles && isLandscape && experimentalAdvancedEditMode
-            ContainerCard(
-                shape = RoundedCornerShape(0.dp),
-                containerColor = solidOreoBg,
-                enableBottomAccentLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (useLandscapeSplitOreo) Modifier.fillMaxHeight() else Modifier.wrapContentHeight())
-                    .reportQsCardBlurBounds(topCornerRadiusDp = 0f, bottomCornerRadiusDp = 0f)
-                    .then(shadeDragModifier)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (useLandscapeSplitOreo) Modifier.fillMaxHeight() else Modifier.wrapContentHeight())
+            val renderOreoPanelCard: @Composable (Modifier, @Composable () -> Unit) -> Unit = { cardModifier, bodyContent ->
+                ContainerCard(
+                    shape = RoundedCornerShape(if (useLandscapeSplitOreo) 16.dp else 0.dp),
+                    containerColor = solidOreoBg,
+                    enableBottomAccentLine = true,
+                    modifier = cardModifier
+                        .reportQsCardBlurBounds(
+                            topCornerRadiusDp = if (useLandscapeSplitOreo) 16f else 0f,
+                            bottomCornerRadiusDp = if (useLandscapeSplitOreo) 16f else 0f
+                        )
+                        .then(shadeDragModifier)
                 ) {
-                    if (showCustomHeaderImage) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(customHeaderImageHeight.dp)
-                        ) {
-                            if (customHeaderImageUri.isNotBlank()) {
-                                coil.compose.AsyncImage(
-                                    model = customHeaderImageUri,
-                                    contentDescription = "Custom Header Image",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer(alpha = customHeaderImageOpacity),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    com.example.ui.theme.getMiscElementColor(isDark).copy(alpha = 0.85f),
-                                                    androidx.compose.material3.MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f),
-                                                    androidx.compose.material3.MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)
-                                                )
-                                            )
-                                        )
-                                )
-                            }
-                        }
-                    }
-
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(if (useLandscapeSplitOreo) Modifier.weight(1f) else Modifier.wrapContentHeight())
-                            .padding(
-                                start = 14.dp,
-                                end = 14.dp,
-                                top = if (showCustomHeaderImage) 8.dp else 10.dp,
-                                bottom = 0.dp
-                            )
+                            .then(if (useLandscapeSplitOreo) Modifier.fillMaxHeight() else Modifier.wrapContentHeight())
                     ) {
-                        val oreoBatteryInfo = rememberQqsBatteryState()
-                        OreoTopStatusBar(
-                            carrierName = carrierName.ifBlank { "simyo" },
-                            batteryPercent = oreoBatteryInfo.percentage,
-                            isBatteryCharging = oreoBatteryInfo.isCharging,
-                            isDark = isDark,
-                            tiles = activeTiles
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        if (showCustomHeaderImage) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(customHeaderImageHeight.dp)
+                            ) {
+                                if (customHeaderImageUri.isNotBlank()) {
+                                    coil.compose.AsyncImage(
+                                        model = customHeaderImageUri,
+                                        contentDescription = "Custom Header Image",
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer(alpha = customHeaderImageOpacity),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        com.example.ui.theme.getMiscElementColor(isDark).copy(alpha = 0.85f),
+                                                        androidx.compose.material3.MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f),
+                                                        androidx.compose.material3.MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)
+                                                    )
+                                                )
+                                            )
+                                    )
+                                }
+                            }
+                        }
 
-                        val brightnessAtBottom by PanelPreferences.brightnessAtBottom.collectAsState()
-                        val brightnessInQqs by PanelPreferences.brightnessInQqs.collectAsState()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (useLandscapeSplitOreo) Modifier.weight(1f) else Modifier.wrapContentHeight())
+                                .padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    top = if (showCustomHeaderImage) 8.dp else 10.dp,
+                                    bottom = if (useLandscapeSplitOreo) 10.dp else 0.dp
+                                )
+                        ) {
+                            val oreoBatteryInfo = rememberQqsBatteryState()
+                            OreoTopStatusBar(
+                                carrierName = carrierName.ifBlank { "simyo" },
+                                batteryPercent = oreoBatteryInfo.percentage,
+                                isBatteryCharging = oreoBatteryInfo.isCharging,
+                                isDark = isDark,
+                                tiles = activeTiles
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            bodyContent()
+                        }
+                    }
+                }
+            }
+
+            if (useLandscapeSplitOreo) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .then(shadeDragModifier)
+                ) {
+                    EditModeTileStudio(
+                        activeTiles = activeTiles,
+                        inactiveTiles = inactiveTiles,
+                        gridLayout = gridLayout,
+                        editScrollState = editScrollState ?: rememberScrollState(),
+                        onDragStateChange = onTileDragStateChange,
+                        onTilesUpdated = onTilesReordered,
+                        onDone = onToggleEditMode,
+                        landscapeLeftContainer = { leftModifier, leftContent ->
+                            renderOreoPanelCard(leftModifier, leftContent)
+                        }
+                    )
+                }
+            } else {
+                renderOreoPanelCard(
+                    Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight()
+                ) {
+                    val brightnessAtBottom by PanelPreferences.brightnessAtBottom.collectAsState()
+                    val brightnessInQqs by PanelPreferences.brightnessInQqs.collectAsState()
 
                     if (isEditingTiles) {
                         EditModeTileStudio(
@@ -15199,8 +15277,7 @@ fun UnifiedQsPanel(
                     }
                 }
             }
-        }
-    } else {
+        } else {
             // UNIFIED QS CARD (Morphs between QQS and Full QS, or displays Edit Mode Studio)
             val useLandscapeSplitModern = isEditingTiles && isLandscape && experimentalAdvancedEditMode
             Column(
@@ -15225,81 +15302,109 @@ fun UnifiedQsPanel(
 
             val isQqsOnly = !isLandscape && (expansionStage == QsExpansionStage.QQS || morphProgress < 0.5f)
             val qqsContainerYOffset = 0.dp
+            val isQqsMode = morphProgress < 0.5f
+            val isBottomSliderInQqs = !hideBrightnessSlider && brightnessInQqs && brightnessAtBottom
+            val shouldReduceQqsContainer = isQqsMode && hideQqsDragHandle && !moveCollapseToQqsFooter && !isInlineLineCarrier && (
+                !isSplitCarrier || isBottomSliderInQqs
+            )
+            val inlineFooterScale = if (moveCollapseToQqsFooter) maxOf(qqsCarrierSizeScale, qqsExpandButtonSizeScale) else qqsCarrierSizeScale
 
-            ContainerCard(
-                shape = if (isSplitCarrier) {
-                    RoundedCornerShape(
-                        topStart = effectiveOuterCorner,
-                        topEnd = effectiveOuterCorner,
-                        bottomStart = effectiveInnerCorner,
-                        bottomEnd = effectiveInnerCorner
-                    )
-                } else {
-                    RoundedCornerShape(effectiveOuterCorner)
-                },
-                containerColor = com.example.ui.theme.getQsPanelBackgroundColor(isDark),
-                enableBottomAccentLine = !isSplitCarrier,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (useLandscapeSplitModern) Modifier.weight(1f) else Modifier.wrapContentHeight())
-                    .offset(y = qqsContainerYOffset)
-                    .reportQsCardBlurBounds(
-                        topCornerRadiusDp = effectiveOuterCorner.value,
-                        bottomCornerRadiusDp = if (isSplitCarrier) effectiveInnerCorner.value else effectiveOuterCorner.value
-                    )
-            ) {
-                val isQqsMode = morphProgress < 0.5f
-                val isBottomSliderInQqs = !hideBrightnessSlider && brightnessInQqs && brightnessAtBottom
-                val shouldReduceQqsContainer = isQqsMode && hideQqsDragHandle && !moveCollapseToQqsFooter && !isInlineLineCarrier && (
-                    !isSplitCarrier || isBottomSliderInQqs
-                )
+            val renderModernPanelCard: @Composable (Modifier, @Composable () -> Unit) -> Unit = { cardModifier, bodyContent ->
+                ContainerCard(
+                    shape = if (isSplitCarrier && !useLandscapeSplitModern) {
+                        RoundedCornerShape(
+                            topStart = effectiveOuterCorner,
+                            topEnd = effectiveOuterCorner,
+                            bottomStart = effectiveInnerCorner,
+                            bottomEnd = effectiveInnerCorner
+                        )
+                    } else {
+                        RoundedCornerShape(effectiveOuterCorner)
+                    },
+                    containerColor = com.example.ui.theme.getQsPanelBackgroundColor(isDark),
+                    enableBottomAccentLine = !isSplitCarrier || useLandscapeSplitModern,
+                    modifier = cardModifier
+                        .offset(y = qqsContainerYOffset)
+                        .reportQsCardBlurBounds(
+                            topCornerRadiusDp = effectiveOuterCorner.value,
+                            bottomCornerRadiusDp = if (isSplitCarrier && !useLandscapeSplitModern) effectiveInnerCorner.value else effectiveOuterCorner.value
+                        )
+                ) {
+                    val topPadding = if (isSplitCarrier && !useLandscapeSplitModern) 16.dp else 12.dp
+                    val baseBottomPadding = if (isSplitCarrier && !useLandscapeSplitModern) {
+                        if (shouldReduceQqsContainer) 14.dp else 16.dp
+                    } else {
+                        when {
+                            isInlineLineCarrier -> (12f * inlineFooterScale).dp
+                            shouldReduceQqsContainer -> 10.dp
+                            else -> 12.dp
+                        }
+                    }
+                    val extraHeightForStraightOrWavy = if (isQqsOnly && isStraightOrWavyBrightness && !isInlineLineCarrier) {
+                        if (isBottomSliderInQqs) (-16).dp else 0.dp
+                    } else 0.dp
+                    val rawBottomPadding = baseBottomPadding + extraHeightForStraightOrWavy
+                    val bottomPadding = rawBottomPadding.coerceAtLeast(0.dp)
+                    val overflowCropDp = if (rawBottomPadding < 0.dp) -rawBottomPadding else 0.dp
 
-                val inlineFooterScale = if (moveCollapseToQqsFooter) maxOf(qqsCarrierSizeScale, qqsExpandButtonSizeScale) else qqsCarrierSizeScale
-                val topPadding = if (isSplitCarrier) 16.dp else 12.dp
-                val baseBottomPadding = if (isSplitCarrier) {
-                    if (shouldReduceQqsContainer) 14.dp else 16.dp
-                } else {
-                    when {
-                        isInlineLineCarrier -> (12f * inlineFooterScale).dp
-                        shouldReduceQqsContainer -> 10.dp
-                        else -> 12.dp
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (useLandscapeSplitModern) Modifier.fillMaxHeight() else Modifier.wrapContentHeight())
+                            .animateContentSize(
+                                animationSpec = if (isViewPagerDragging || disablePanelAnimations || useLandscapeSplitModern || (useSeparateRowHeights && isFullQs && morphProgress >= 0.99f)) {
+                                    androidx.compose.animation.core.snap()
+                                } else {
+                                    spring(
+                                        dampingRatio = 0.80f,
+                                        stiffness = 380f
+                                    )
+                                }
+                            )
+                            .then(
+                                if (overflowCropDp > 0.dp) {
+                                    Modifier.layout { measurable, constraints ->
+                                        val placeable = measurable.measure(constraints)
+                                        val cropPx = overflowCropDp.roundToPx()
+                                        val newHeight = (placeable.height - cropPx).coerceAtLeast(0)
+                                        layout(placeable.width, newHeight) {
+                                            placeable.placeRelative(0, 0)
+                                        }
+                                    }
+                                } else Modifier
+                            )
+                            .padding(start = 14.dp, end = 14.dp, top = topPadding, bottom = bottomPadding)
+                    ) {
+                        bodyContent()
                     }
                 }
-                val extraHeightForStraightOrWavy = if (isQqsOnly && isStraightOrWavyBrightness && !isInlineLineCarrier) {
-                    if (isBottomSliderInQqs) (-16).dp else 0.dp
-                } else 0.dp
-                val rawBottomPadding = baseBottomPadding + extraHeightForStraightOrWavy
-                val bottomPadding = rawBottomPadding.coerceAtLeast(0.dp)
-                val overflowCropDp = if (rawBottomPadding < 0.dp) -rawBottomPadding else 0.dp
+            }
 
-                Column(
+            if (useLandscapeSplitModern) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (useLandscapeSplitModern) Modifier.fillMaxHeight() else Modifier.wrapContentHeight())
-                        .animateContentSize(
-                            animationSpec = if (isViewPagerDragging || disablePanelAnimations || useLandscapeSplitModern || (useSeparateRowHeights && isFullQs && morphProgress >= 0.99f)) {
-                                androidx.compose.animation.core.snap()
-                            } else {
-                                spring(
-                                    dampingRatio = 0.80f,
-                                    stiffness = 380f
-                                )
-                            }
-                        )
-                        .then(
-                            if (overflowCropDp > 0.dp) {
-                                Modifier.layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints)
-                                    val cropPx = overflowCropDp.roundToPx()
-                                    val newHeight = (placeable.height - cropPx).coerceAtLeast(0)
-                                    layout(placeable.width, newHeight) {
-                                        placeable.placeRelative(0, 0)
-                                    }
-                                }
-                            } else Modifier
-                        )
-                        .padding(start = 14.dp, end = 14.dp, top = topPadding, bottom = bottomPadding)
+                        .weight(1f)
                 ) {
+                    EditModeTileStudio(
+                        activeTiles = activeTiles,
+                        inactiveTiles = inactiveTiles,
+                        gridLayout = gridLayout,
+                        editScrollState = editScrollState ?: rememberScrollState(),
+                        onDragStateChange = onTileDragStateChange,
+                        onTilesUpdated = onTilesReordered,
+                        onDone = onToggleEditMode,
+                        landscapeLeftContainer = { leftModifier, leftContent ->
+                            renderModernPanelCard(leftModifier, leftContent)
+                        }
+                    )
+                }
+            } else {
+            renderModernPanelCard(
+                Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+            ) {
                     if (isEditingTiles) {
                         EditModeTileStudio(
                             activeTiles = activeTiles,

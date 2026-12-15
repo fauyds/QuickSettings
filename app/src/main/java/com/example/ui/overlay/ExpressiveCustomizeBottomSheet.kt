@@ -204,7 +204,7 @@ internal fun expressiveGroupedCardShape(
  * 5. Fixed, horizontally scrollable Bottom Row of morphing Circular <-> 12dp Rounded Square Category Icon Buttons
  */
 @Composable
-internal fun ExpressiveCustomizeBottomSheetShell(
+internal fun <T> ExpressiveCustomizeBottomSheetShell(
     animationKey: Any,
     tabKey: Any,
     title: String,
@@ -226,8 +226,13 @@ internal fun ExpressiveCustomizeBottomSheetShell(
     topNotice: (@Composable () -> Unit)? = null,
     pinnedPreview: @Composable (adaptivePreviewMaxHeightDp: Dp) -> Unit,
     pinnedTabs: @Composable () -> Unit = {},
+    tabs: List<ExpressiveTabItem<T>> = emptyList(),
+    selectedTab: T? = null,
+    onSelectTab: ((T) -> Unit)? = null,
+    tabBarTestTag: String = "",
     embeddedInSplitPane: Boolean = false,
-    landscapePreviewCategory: ExpressiveCategoryItem? = null
+    landscapePreviewCategory: ExpressiveCategoryItem? = null,
+    openTrigger: Int = 0
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -245,12 +250,25 @@ internal fun ExpressiveCustomizeBottomSheetShell(
         }
     }
 
-    var expandedCategoryId by remember(animationKey, tabKey) { mutableStateOf<String?>(null) }
+    val defaultSplitCategoryId = remember(effectiveCategories) {
+        effectiveCategories.firstOrNull { it.id != "preview" }?.id
+            ?: effectiveCategories.firstOrNull()?.id
+    }
+
+    var expandedCategoryId by remember(animationKey, tabKey, embeddedInSplitPane) {
+        mutableStateOf(if (embeddedInSplitPane) defaultSplitCategoryId else null)
+    }
+
+    LaunchedEffect(openTrigger, embeddedInSplitPane) {
+        if (embeddedInSplitPane && openTrigger > 0) {
+            expandedCategoryId = defaultSplitCategoryId
+        }
+    }
 
     // Clear active category if the category list changes and no longer contains it
     LaunchedEffect(effectiveCategories) {
         if (expandedCategoryId != null && effectiveCategories.none { it.id == expandedCategoryId }) {
-            expandedCategoryId = null
+            expandedCategoryId = if (embeddedInSplitPane) defaultSplitCategoryId else null
         }
     }
 
@@ -293,7 +311,10 @@ internal fun ExpressiveCustomizeBottomSheetShell(
             },
             headerSecondaryAction = headerSecondaryAction,
             topNotice = topNotice,
-            pinnedTabs = pinnedTabs
+            tabs = tabs,
+            selectedTab = selectedTab,
+            onSelectTab = onSelectTab,
+            tabBarTestTag = tabBarTestTag
         )
         return
     }
@@ -586,6 +607,16 @@ internal fun ExpressiveCustomizeBottomSheetShell(
                     ) {
                         pinnedPreview(adaptivePreviewMaxHeightDp)
                         pinnedTabs()
+                        if (tabs.isNotEmpty() && selectedTab != null && onSelectTab != null) {
+                            ExpressiveSegmentedTabBar(
+                                tabs = tabs,
+                                selectedTab = selectedTab,
+                                onSelectTab = onSelectTab,
+                                modifier = if (tabBarTestTag.isNotEmpty()) {
+                                    Modifier.testTag(tabBarTestTag)
+                                } else Modifier
+                            )
+                        }
                         topNotice?.invoke()
 
                         // 3. Single-Open Expandable Options Panel (directly above the bottom icon dock)
@@ -753,7 +784,7 @@ internal fun ExpressiveCustomizeBottomSheetShell(
  *   (including the Tile Preview trigger replacing the top pinned preview stage card).
  */
 @Composable
-private fun ExpressiveLandscapeSplitCustomizerContent(
+private fun <T> ExpressiveLandscapeSplitCustomizerContent(
     animationKey: Any,
     tabKey: Any,
     title: String,
@@ -775,7 +806,10 @@ private fun ExpressiveLandscapeSplitCustomizerContent(
     onSelectCategory: (String?) -> Unit,
     headerSecondaryAction: (@Composable RowScope.() -> Unit)?,
     topNotice: (@Composable () -> Unit)?,
-    pinnedTabs: @Composable () -> Unit
+    tabs: List<ExpressiveTabItem<T>> = emptyList(),
+    selectedTab: T? = null,
+    onSelectTab: ((T) -> Unit)? = null,
+    tabBarTestTag: String = ""
 ) {
     val scheme = MaterialTheme.colorScheme
     val tightInsetTextStyle = LocalTextStyle.current.copy(
@@ -792,12 +826,10 @@ private fun ExpressiveLandscapeSplitCustomizerContent(
         cachedActiveCategory = activeCategory
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = ExpressiveTheme.colors.appBackground,
-        shadowElevation = 0.dp,
+    Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(ExpressiveTheme.colors.appBackground)
             .clipToBounds()
             .testTag(sheetTestTag)
     ) {
@@ -940,14 +972,15 @@ private fun ExpressiveLandscapeSplitCustomizerContent(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        pinnedTabs()
-                        topNotice?.invoke()
+                    if (topNotice != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            topNotice.invoke()
+                        }
                     }
 
                     Box(
@@ -1111,25 +1144,56 @@ private fun ExpressiveLandscapeSplitCustomizerContent(
                     }
                 }
 
-                // Far-right vertical category rail
+                // Right-side vertical icon rails (Category icons + Far-right Tab icons for Shape, Style, Inside, etc.)
+                val hasRightTabIcons = tabs.isNotEmpty() && selectedTab != null && onSelectTab != null
                 Surface(
                     color = ExpressiveTheme.colors.cardSurface,
                     shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
                     shadowElevation = 0.dp,
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(64.dp)
-                        .testTag("landscape_category_rail")
+                        .testTag("landscape_right_side_rails")
                 ) {
-                    ExpressiveVerticalCategoryIconRail(
-                        categories = categories,
-                        expandedCategoryId = expandedCategoryId,
-                        onCategoryClick = { tappedId ->
-                            onSelectCategory(nextExpandedCategoryId(expandedCategoryId, tappedId))
-                        },
-                        barTestTag = categoryBarTestTag,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ExpressiveVerticalCategoryIconRail(
+                            categories = categories,
+                            expandedCategoryId = expandedCategoryId,
+                            onCategoryClick = { tappedId ->
+                                onSelectCategory(nextExpandedCategoryId(expandedCategoryId, tappedId))
+                            },
+                            barTestTag = categoryBarTestTag,
+                            showLabels = false,
+                            modifier = Modifier
+                                .width(46.dp)
+                                .fillMaxHeight()
+                                .testTag("landscape_category_rail")
+                        )
+
+                        if (hasRightTabIcons && selectedTab != null && onSelectTab != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(vertical = 12.dp)
+                                    .width(1.dp)
+                                    .background(scheme.outlineVariant.copy(alpha = 0.25f))
+                            )
+                            ExpressiveVerticalTabIconRail(
+                                tabs = tabs,
+                                selectedTab = selectedTab,
+                                onSelectTab = onSelectTab,
+                                barTestTag = tabBarTestTag,
+                                modifier = Modifier
+                                    .width(44.dp)
+                                    .fillMaxHeight()
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1137,7 +1201,7 @@ private fun ExpressiveLandscapeSplitCustomizerContent(
 }
 
 /**
- * Vertical rail of morphing category icon buttons pinned along the far-right edge in landscape mode.
+ * Vertical rail of morphing category icon buttons pinned along the right side in landscape mode.
  */
 @Composable
 internal fun ExpressiveVerticalCategoryIconRail(
@@ -1145,6 +1209,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
     expandedCategoryId: String?,
     onCategoryClick: (String) -> Unit,
     barTestTag: String,
+    showLabels: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -1158,8 +1223,8 @@ internal fun ExpressiveVerticalCategoryIconRail(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(scrollState)
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
+                .padding(vertical = 8.dp, horizontal = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             categories.forEach { category ->
@@ -1167,8 +1232,93 @@ internal fun ExpressiveVerticalCategoryIconRail(
                 ExpressiveMorphingCategoryIconButton(
                     item = category,
                     isExpanded = isExpanded,
+                    showLabel = showLabels,
+                    buttonSize = if (showLabels) 44.dp else 40.dp,
                     onClick = { onCategoryClick(category.id) }
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Vertical segmented icon-only rail on the far-right edge for top-level tabs
+ * (Shape, Style, Inside, Slider, Media).
+ */
+@Composable
+internal fun <T> ExpressiveVerticalTabIconRail(
+    tabs: List<ExpressiveTabItem<T>>,
+    selectedTab: T,
+    onSelectTab: (T) -> Unit,
+    barTestTag: String,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val scrollState = rememberScrollState()
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .verticalScroll(scrollState)
+            .padding(vertical = 8.dp, horizontal = 2.dp)
+            .let { base -> if (barTestTag.isNotEmpty()) base.testTag(barTestTag) else base },
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        tabs.forEachIndexed { idx, tab ->
+            val isSelected = selectedTab == tab.value
+            val segShape = when {
+                isSelected -> RoundedCornerShape(percent = 50)
+                tabs.size == 1 -> RoundedCornerShape(percent = 50)
+                idx == 0 -> RoundedCornerShape(
+                    topStart = CornerSize(50),
+                    topEnd = CornerSize(50),
+                    bottomStart = CornerSize(4.dp),
+                    bottomEnd = CornerSize(4.dp)
+                )
+                idx == tabs.lastIndex -> RoundedCornerShape(
+                    topStart = CornerSize(4.dp),
+                    topEnd = CornerSize(4.dp),
+                    bottomStart = CornerSize(50),
+                    bottomEnd = CornerSize(50)
+                )
+                else -> RoundedCornerShape(4.dp)
+            }
+            Box(contentAlignment = Alignment.TopEnd) {
+                Surface(
+                    onClick = { onSelectTab(tab.value) },
+                    shape = segShape,
+                    color = if (isSelected) {
+                        ExpressiveTheme.colors.selectorSelected
+                    } else {
+                        ExpressiveTheme.colors.nestedElementSurface
+                    },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .semantics {
+                            selected = isSelected
+                            contentDescription = tab.label
+                        }
+                        .testTag(tab.testTag)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+                if (tab.hasDot && !isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 2.dp, end = 2.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(scheme.primary)
+                            .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)
+                    )
+                }
             }
         }
     }
@@ -1223,12 +1373,13 @@ internal fun ExpressiveMorphingCategoryIconButton(
     item: ExpressiveCategoryItem,
     isExpanded: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
+    buttonSize: Dp = 44.dp
 ) {
     val scheme = MaterialTheme.colorScheme
-    val buttonSize = 44.dp
 
-    // Smooth shape morph: Circle (22.dp radius on 44.dp box) <-> 11.dp Rounded Square
+    // Smooth shape morph: Circle <-> 11/12dp Rounded Square
     val cornerRadius by animateDpAsState(
         targetValue = resolveCategoryButtonCornerRadiusDp(isExpanded = isExpanded, buttonSizeDp = buttonSize),
         animationSpec = spring(dampingRatio = 0.70f, stiffness = 420f),
@@ -1270,7 +1421,7 @@ internal fun ExpressiveMorphingCategoryIconButton(
     val morphShape = RoundedCornerShape(cornerRadius)
 
     Column(
-        modifier = modifier.width(56.dp),
+        modifier = modifier.let { base -> if (showLabel) base.width(56.dp) else base },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -1293,7 +1444,7 @@ internal fun ExpressiveMorphingCategoryIconButton(
                         imageVector = item.icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(if (showLabel) 20.dp else 19.dp)
                     )
                 }
             }
@@ -1308,15 +1459,17 @@ internal fun ExpressiveMorphingCategoryIconButton(
                 )
             }
         }
-        Text(
-            text = item.label,
-            fontSize = 10.sp,
-            fontWeight = if (isExpanded) FontWeight.Bold else FontWeight.SemiBold,
-            color = labelColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
+        if (showLabel) {
+            Text(
+                text = item.label,
+                fontSize = 10.sp,
+                fontWeight = if (isExpanded) FontWeight.Bold else FontWeight.SemiBold,
+                color = labelColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

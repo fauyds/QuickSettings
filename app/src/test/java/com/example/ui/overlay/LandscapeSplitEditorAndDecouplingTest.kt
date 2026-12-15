@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -21,6 +22,7 @@ import com.example.model.BrightnessTileSliderStyle
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
 import com.example.model.Media4x1Config
+import com.example.model.NotificationItem
 import com.example.model.QsGridLayout
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
@@ -33,6 +35,7 @@ import com.example.model.TileInsideLabelPosition
 import com.example.model.TileInsideStyle
 import com.example.model.TileState
 import com.example.model.Volume2x2Variant
+import com.example.ui.theme.QuickPanelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,6 +91,7 @@ class LandscapeSplitEditorAndDecouplingTest {
         context = ApplicationProvider.getApplicationContext()
         PanelPreferences.init(context, forceRefresh = true)
         PanelPreferences.setExperimentalAdvancedEditMode(context, true)
+        PanelPreferences.setAndroidOreoStyle(context, false)
         PanelPreferences.resetQsLandscapeLayout(context)
         PanelPreferences.setGlobalTileStyle(context, LargeTileCustomStyle())
         PanelPreferences.setGlobalTileActiveCornerDp(context, 22f)
@@ -214,11 +218,11 @@ class LandscapeSplitEditorAndDecouplingTest {
     }
 
     @Test
-    fun landscapeEditStudioSplitsLeftGridAndRightVerticalRailCustomizerWithoutOverlap() {
+    fun landscapeEditStudioUsesTwoSeparateContainersRightSideIconTabsAndOpensGlobalQs() {
         PanelPreferences.setQsLandscapeActiveTileIds(context, listOf("wifi", "bluetooth"))
 
         composeTestRule.setContent {
-            MaterialTheme {
+            QuickPanelTheme(darkTheme = false) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     EditModeTileStudio(
                         activeTiles = listOf(wifiTile, btTile),
@@ -233,47 +237,67 @@ class LandscapeSplitEditorAndDecouplingTest {
         }
         composeTestRule.waitForIdle()
 
-        // Split container renders left and right panes side-by-side without overlapping
+        // 1. Two distinct containers side-by-side with clear spacing between them
+        val leftContainerNode = composeTestRule.onNodeWithTag("landscape_edit_left_container")
+        val rightContainerNode = composeTestRule.onNodeWithTag("landscape_edit_right_container")
+        leftContainerNode.assertIsDisplayed()
+        rightContainerNode.assertIsDisplayed()
+
+        val leftContainerBounds = leftContainerNode.fetchSemanticsNode().boundsInRoot
+        val rightContainerBounds = rightContainerNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expected left container (${leftContainerBounds.right}) to have visible spacing before right container (${rightContainerBounds.left})",
+            leftContainerBounds.right <= rightContainerBounds.left - 8f
+        )
+
         val leftPaneNode = composeTestRule.onNodeWithTag("landscape_edit_left_pane")
         val rightPaneNode = composeTestRule.onNodeWithTag("landscape_edit_right_pane")
         leftPaneNode.assertIsDisplayed()
         rightPaneNode.assertIsDisplayed()
-
         val leftBounds = leftPaneNode.fetchSemanticsNode().boundsInRoot
         val rightBounds = rightPaneNode.fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "Expected left pane (${leftBounds.right}) to sit strictly left of right pane (${rightBounds.left})",
-            leftBounds.right <= rightBounds.left + 1f
-        )
 
-        // Default right-pane view is Global QS with far-right vertical category rail & NO sticky top preview
+        // 2. Global QS settings open immediately on the right side (no empty placeholder)
         composeTestRule.onNodeWithTag("global_tile_inside_style_bottom_sheet").assertIsDisplayed()
-        val railNode = composeTestRule.onNodeWithTag("landscape_category_rail")
-        railNode.assertIsDisplayed()
+        val initialGlobalPanel = composeTestRule.onNodeWithTag("global_tile_customize_options_panel")
+        initialGlobalPanel.assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel_body_global_layout").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("landscape_customizer_empty_hint").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("global_preview_sticky_card").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("global_scope_selector").fetchSemanticsNodes().size)
 
-        val railBounds = railNode.fetchSemanticsNode().boundsInRoot
+        // 3. Shape, Style, Inside tabs are icon-only vertical buttons on the right side (no horizontal text tabs on top)
+        val catRailNode = composeTestRule.onNodeWithTag("landscape_category_rail")
+        val tabRailNode = composeTestRule.onNodeWithTag("global_tile_customize_tabs")
+        catRailNode.assertIsDisplayed()
+        tabRailNode.assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_tab_shape").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_tab_style").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_tab_inside").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("Shape").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithText("Inside").fetchSemanticsNodes().size)
+
+        val catRailBounds = catRailNode.fetchSemanticsNode().boundsInRoot
+        val tabRailBounds = tabRailNode.fetchSemanticsNode().boundsInRoot
+        val initialPanelBounds = initialGlobalPanel.fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Expected category rail (${railBounds.left}) on the right side inside right pane (${rightBounds.left}..${rightBounds.right})",
-            railBounds.left >= rightBounds.left && railBounds.right <= rightBounds.right + 1f
+            "Expected Shape/Style/Inside icon rail (${tabRailBounds.left}) on the right side next to category rail (${catRailBounds.right}) inside right pane (${rightBounds.right})",
+            tabRailBounds.left >= catRailBounds.right - 1f && tabRailBounds.right <= rightBounds.right + 1f
+        )
+        assertTrue(
+            "Expected options drawer (${initialPanelBounds.right}) to sit left of the category rail (${catRailBounds.left})",
+            initialPanelBounds.right <= catRailBounds.left + 1f
         )
 
-        // Clicking Tile Preview category in Global QS opens the horizontal preview drawer inside right pane without covering left pane
-        composeTestRule.onNodeWithTag("global_tile_cat_preview").assertIsDisplayed().performClick()
+        // Switching to Style and Inside tabs keeps Global QS options open on the right side
+        composeTestRule.onNodeWithTag("global_tile_tab_style").performClick()
         composeTestRule.waitForIdle()
-        val globalPanel = composeTestRule.onNodeWithTag("global_tile_customize_options_panel")
-        globalPanel.assertIsDisplayed()
-        composeTestRule.onNodeWithTag("global_tile_customize_options_panel_body_preview").assertIsDisplayed()
-        val globalPanelBounds = globalPanel.fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "Expected expanded global preview (${globalPanelBounds.left}) to stay inside right pane without overlapping left pane (${leftBounds.right})",
-            globalPanelBounds.left >= leftBounds.right - 1f
-        )
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel_body_global_preset").assertIsDisplayed()
 
-        // Opening Inside Labels in Global QS mutates Landscape QS only, not Portrait QS
         composeTestRule.onNodeWithTag("global_tile_tab_inside").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("global_inside_cat_labels").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("per_tile_labels_inside_toggle").performClick()
@@ -281,10 +305,26 @@ class LandscapeSplitEditorAndDecouplingTest {
         assertTrue(PanelPreferences.qsLandscapeLayout.value.globalSettings.labelsInside)
         assertFalse(PanelPreferences.tileLabelsInside.value)
 
-        // Selecting a tile switches right pane to per-tile customizer & highlights selected tile
+        // Clicking Tile Preview category in Global QS shows live preview inside right container without overlapping left container
+        composeTestRule.onNodeWithTag("global_tile_cat_preview").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        val globalPreviewPanel = composeTestRule.onNodeWithTag("global_tile_customize_options_panel")
+        globalPreviewPanel.assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel_body_preview").assertIsDisplayed()
+        assertTrue(
+            "Expected expanded global preview (${globalPreviewPanel.fetchSemanticsNode().boundsInRoot.left}) inside right container",
+            globalPreviewPanel.fetchSemanticsNode().boundsInRoot.left >= leftBounds.right - 1f
+        )
+
+        // Selecting a tile switches right container to per-tile customizer with right-side Shape/Style/Inside icons & auto-opened options
         composeTestRule.onNodeWithTag("tile_customize_button_wifi").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("unified_tile_customize_bottom_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unified_tile_customize_tabs").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unified_tile_tab_shape").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unified_tile_tab_style").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unified_tile_customize_options_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tile_selected_highlight_wifi").assertExists()
         assertEquals(0, composeTestRule.onAllNodesWithTag("tile_preview_sticky_card").fetchSemanticsNodes().size)
 
@@ -310,12 +350,119 @@ class LandscapeSplitEditorAndDecouplingTest {
         assertTrue(PanelPreferences.qsLandscapeLayout.value.tileInsideStyles["wifi"]?.hideLabel == true)
         assertNull(PanelPreferences.tileInsideStyles.value["wifi"])
 
-        // Tapping Global (QS) from '+' menu switches right pane back to Global QS
+        // Tapping Global (QS) from '+' menu switches right container back to Global QS and opens its panel immediately
         composeTestRule.onNodeWithTag("edit_studio_plus_menu_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("edit_studio_menu_global_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("global_tile_inside_style_bottom_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
         assertEquals(0, composeTestRule.onAllNodesWithTag("unified_tile_customize_bottom_sheet").fetchSemanticsNodes().size)
+
+        // Collapsing options and re-tapping Global (QS) from '+' menu re-opens the Global QS options panel
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel_collapse_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("landscape_customizer_empty_hint").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("edit_studio_plus_menu_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("edit_studio_menu_global_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+    }
+
+    @Test
+    fun unifiedQsPanelRendersTwoDistinctContainersInModernAndOreoLandscapeEditModes() {
+        PanelPreferences.setQsLandscapeActiveTileIds(context, listOf("wifi", "bluetooth"))
+
+        // Verify Modern style split uses two distinct containers and auto-opens Global QS
+        PanelPreferences.setAndroidOreoStyle(context, false)
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    UnifiedQsPanel(
+                        expansionStage = QsExpansionStage.FULL_QS,
+                        isEditingTiles = true,
+                        editScrollState = rememberScrollState(),
+                        tiles = listOf(wifiTile, btTile, flashTile),
+                        editActiveTiles = listOf(wifiTile, btTile),
+                        editInactiveTiles = listOf(flashTile),
+                        gridLayout = QsGridLayout.GRID_4X2,
+                        brightness = 128,
+                        onBrightnessChange = {},
+                        onTileClick = {},
+                        onTileLongClick = {},
+                        onExpandFull = {},
+                        onCollapseToQqs = {},
+                        onClosePanel = {},
+                        notifications = emptyList(),
+                        isNotificationPermissionGranted = true,
+                        onNotificationClick = {},
+                        onNotificationDismiss = {},
+                        onNotificationActionClick = {},
+                        onDismissAllNotifications = {},
+                        onRequestNotificationAccess = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val modernLeft = composeTestRule.onNodeWithTag("landscape_edit_left_container").fetchSemanticsNode().boundsInRoot
+        val modernRight = composeTestRule.onNodeWithTag("landscape_edit_right_container").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expected separate Modern QS left (${modernLeft.right}) and right (${modernRight.left}) containers",
+            modernLeft.right <= modernRight.left - 8f
+        )
+        composeTestRule.onNodeWithTag("global_tile_inside_style_bottom_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_tabs").assertIsDisplayed()
+    }
+
+    @Test
+    fun unifiedQsPanelOreoRendersTwoDistinctContainersAndGlobalQsInLandscapeEditMode() {
+        PanelPreferences.setQsLandscapeActiveTileIds(context, listOf("wifi", "bluetooth"))
+        PanelPreferences.setAndroidOreoStyle(context, true)
+        PanelPreferences.setExperimentalAdvancedEditMode(context, true)
+
+        composeTestRule.setContent {
+            QuickPanelTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    UnifiedQsPanel(
+                        expansionStage = QsExpansionStage.FULL_QS,
+                        isEditingTiles = true,
+                        editScrollState = rememberScrollState(),
+                        tiles = listOf(wifiTile, btTile, flashTile),
+                        editActiveTiles = listOf(wifiTile, btTile),
+                        editInactiveTiles = listOf(flashTile),
+                        gridLayout = QsGridLayout.GRID_4X2,
+                        brightness = 128,
+                        onBrightnessChange = {},
+                        onTileClick = {},
+                        onTileLongClick = {},
+                        onExpandFull = {},
+                        onCollapseToQqs = {},
+                        onClosePanel = {},
+                        notifications = emptyList(),
+                        isNotificationPermissionGranted = true,
+                        onNotificationClick = {},
+                        onNotificationDismiss = {},
+                        onNotificationActionClick = {},
+                        onDismissAllNotifications = {},
+                        onRequestNotificationAccess = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val oreoLeft = composeTestRule.onNodeWithTag("landscape_edit_left_container").fetchSemanticsNode().boundsInRoot
+        val oreoRight = composeTestRule.onNodeWithTag("landscape_edit_right_container").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expected separate Oreo QS left (${oreoLeft.right}) and right (${oreoRight.left}) containers",
+            oreoLeft.right <= oreoRight.left - 8f
+        )
+        composeTestRule.onNodeWithTag("global_tile_inside_style_bottom_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("global_tile_customize_tabs").assertIsDisplayed()
     }
 }

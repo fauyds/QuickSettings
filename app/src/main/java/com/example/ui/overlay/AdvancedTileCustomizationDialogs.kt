@@ -1389,6 +1389,12 @@ fun UnifiedTileCustomizePopup(
                 }
             }
         } else null,
+        tabs = if (availableTabs.size > 1) tabItems else emptyList(),
+        selectedTab = selectedTab,
+        onSelectTab = { tab ->
+            selectedTab = tab
+        },
+        tabBarTestTag = "unified_tile_customize_tabs",
         embeddedInSplitPane = embeddedInSplitPane,
         landscapePreviewCategory = run {
             val renderActionChip: @Composable (Boolean) -> Unit = { forceVisible ->
@@ -2475,16 +2481,6 @@ fun UnifiedTileCustomizePopup(
                     }
                 }
             }
-            }
-        },
-        pinnedTabs = {
-            if (availableTabs.size > 1) {
-                ExpressiveSegmentedTabBar(
-                    tabs = tabItems,
-                    selectedTab = selectedTab,
-                    onSelectTab = { selectedTab = it },
-                    modifier = Modifier.testTag("unified_tile_customize_tabs")
-                )
             }
         }
     )
