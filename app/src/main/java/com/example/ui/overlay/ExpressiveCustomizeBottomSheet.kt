@@ -16,6 +16,11 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1189,7 +1194,7 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                 onSelectTab = onSelectTab,
                                 barTestTag = tabBarTestTag,
                                 modifier = Modifier
-                                    .width(44.dp)
+                                    .width(28.dp)
                                     .fillMaxHeight()
                             )
                         }
@@ -1245,6 +1250,53 @@ internal fun ExpressiveVerticalCategoryIconRail(
  * Vertical segmented icon-only rail on the far-right edge for top-level tabs
  * (Shape, Style, Inside, Slider, Media).
  */
+/**
+ * Vertical rotated text that flows top-to-bottom for thin vertical tab buttons.
+ */
+@Composable
+internal fun VerticalRotatedText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = 1
+) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        letterSpacing = letterSpacing,
+        maxLines = maxLines,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(
+                    Constraints(
+                        minWidth = 0,
+                        maxWidth = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity,
+                        minHeight = 0,
+                        maxHeight = if (constraints.hasBoundedWidth) constraints.maxWidth else Constraints.Infinity
+                    )
+                )
+                layout(placeable.height, placeable.width) {
+                    placeable.placeRelativeWithLayer(x = placeable.height, y = 0) {
+                        rotationZ = 90f
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
+                }
+            }
+    )
+}
+
+/**
+ * Vertical segmented rail on the far-right edge for top-level tabs
+ * (Shape, Style, Inside, Slider, Media).
+ * Tabs are thin, span full height, and show their label vertically when chosen.
+ */
 @Composable
 internal fun <T> ExpressiveVerticalTabIconRail(
     tabs: List<ExpressiveTabItem<T>>,
@@ -1254,14 +1306,12 @@ internal fun <T> ExpressiveVerticalTabIconRail(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .verticalScroll(scrollState)
-            .padding(vertical = 8.dp, horizontal = 2.dp)
+            .padding(vertical = 4.dp, horizontal = 1.dp)
             .let { base -> if (barTestTag.isNotEmpty()) base.testTag(barTestTag) else base },
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         tabs.forEachIndexed { idx, tab ->
@@ -1283,7 +1333,12 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                 )
                 else -> RoundedCornerShape(4.dp)
             }
-            Box(contentAlignment = Alignment.TopEnd) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopEnd
+            ) {
                 Surface(
                     onClick = { onSelectTab(tab.value) },
                     shape = segShape,
@@ -1293,27 +1348,43 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                         ExpressiveTheme.colors.nestedElementSurface
                     },
                     modifier = Modifier
-                        .size(40.dp)
+                        .fillMaxSize()
                         .semantics {
                             selected = isSelected
                             contentDescription = tab.label
                         }
                         .testTag(tab.testTag)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = null,
                             tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(16.dp)
                         )
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            VerticalRotatedText(
+                                text = tab.label,
+                                color = scheme.onPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp
+                            )
+                        }
                     }
                 }
                 if (tab.hasDot && !isSelected) {
                     Box(
                         modifier = Modifier
-                            .padding(top = 2.dp, end = 2.dp)
-                            .size(6.dp)
+                            .padding(top = 4.dp, end = 3.dp)
+                            .size(5.dp)
                             .clip(CircleShape)
                             .background(scheme.primary)
                             .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)

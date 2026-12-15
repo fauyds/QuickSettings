@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.PanelPreferences
@@ -266,7 +267,7 @@ class LandscapeSplitEditorAndDecouplingTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("global_preview_sticky_card").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("global_scope_selector").fetchSemanticsNodes().size)
 
-        // 3. Shape, Style, Inside tabs are icon-only vertical buttons on the right side (no horizontal text tabs on top)
+        // 3. Shape, Style, Inside tabs are vertical buttons on the right side: thinner rail, full height buttons, and vertical label when chosen
         val catRailNode = composeTestRule.onNodeWithTag("landscape_category_rail")
         val tabRailNode = composeTestRule.onNodeWithTag("global_tile_customize_tabs")
         catRailNode.assertIsDisplayed()
@@ -274,12 +275,24 @@ class LandscapeSplitEditorAndDecouplingTest {
         composeTestRule.onNodeWithTag("global_tile_tab_shape").assertIsDisplayed()
         composeTestRule.onNodeWithTag("global_tile_tab_style").assertIsDisplayed()
         composeTestRule.onNodeWithTag("global_tile_tab_inside").assertIsDisplayed()
-        assertEquals(0, composeTestRule.onAllNodesWithText("Shape").fetchSemanticsNodes().size)
+        // Chosen tab (Shape) displays its label vertically; unselected tabs do not display text labels
+        composeTestRule.onNodeWithText("Shape").assertIsDisplayed()
         assertEquals(0, composeTestRule.onAllNodesWithText("Inside").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithText("Style").fetchSemanticsNodes().size)
 
         val catRailBounds = catRailNode.fetchSemanticsNode().boundsInRoot
         val tabRailBounds = tabRailNode.fetchSemanticsNode().boundsInRoot
+        val shapeTabBounds = composeTestRule.onNodeWithTag("global_tile_tab_shape").fetchSemanticsNode().boundsInRoot
         val initialPanelBounds = initialGlobalPanel.fetchSemanticsNode().boundsInRoot
+        val density = context.resources.displayMetrics.density
+        assertTrue(
+            "Expected thinner tab rail width (${tabRailBounds.width}) <= 32dp (${32f * density})",
+            tabRailBounds.width <= 32f * density
+        )
+        assertTrue(
+            "Expected full height tab button (${shapeTabBounds.height}) >= 50dp (${50f * density})",
+            shapeTabBounds.height >= 50f * density
+        )
         assertTrue(
             "Expected Shape/Style/Inside icon rail (${tabRailBounds.left}) on the right side next to category rail (${catRailBounds.right}) inside right pane (${rightBounds.right})",
             tabRailBounds.left >= catRailBounds.right - 1f && tabRailBounds.right <= rightBounds.right + 1f
@@ -294,10 +307,14 @@ class LandscapeSplitEditorAndDecouplingTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("global_tile_customize_options_panel_body_global_preset").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Style").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("Shape").fetchSemanticsNodes().size)
 
         composeTestRule.onNodeWithTag("global_tile_tab_inside").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("global_tile_customize_options_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Inside").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("Shape").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("global_inside_cat_labels").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("per_tile_labels_inside_toggle").performClick()
@@ -324,6 +341,8 @@ class LandscapeSplitEditorAndDecouplingTest {
         composeTestRule.onNodeWithTag("unified_tile_tab_shape").assertIsDisplayed()
         composeTestRule.onNodeWithTag("unified_tile_tab_style").assertIsDisplayed()
         composeTestRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Shape").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("Inside").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("unified_tile_customize_options_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tile_selected_highlight_wifi").assertExists()
         assertEquals(0, composeTestRule.onAllNodesWithTag("tile_preview_sticky_card").fetchSemanticsNodes().size)
@@ -343,6 +362,8 @@ class LandscapeSplitEditorAndDecouplingTest {
         // Changing per-tile Inside Hide Label updates Landscape QS per-tile map without touching Portrait QS
         composeTestRule.onNodeWithTag("unified_tile_tab_inside").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Inside").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("Shape").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("unified_tile_cat_inside_labels").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("per_tile_hide_labels_toggle").performClick()
