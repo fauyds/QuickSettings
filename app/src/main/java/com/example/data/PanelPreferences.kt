@@ -6432,6 +6432,288 @@ object PanelPreferences {
         setQsLandscapeLayout(context, QsLandscapeLayoutConfig())
     }
 
+    fun updateQsLandscapeLayout(
+        context: Context,
+        transform: (QsLandscapeLayoutConfig) -> QsLandscapeLayoutConfig
+    ) {
+        setQsLandscapeLayout(context, transform(_qsLandscapeLayout.value))
+    }
+
+    fun updateQsLandscapeGlobalSettings(
+        context: Context,
+        transform: (QqsGlobalTileSettings) -> QqsGlobalTileSettings
+    ) {
+        val cur = _qsLandscapeLayout.value
+        setQsLandscapeLayout(context, cur.copy(globalSettings = transform(cur.globalSettings)))
+    }
+
+    fun resetQsLandscapeGlobalShapeSettings(context: Context) {
+        updateQsLandscapeLayout(context) { cur ->
+            cur.copy(
+                globalSettings = cur.globalSettings.resetShapeForDefaultSpacing(
+                    com.example.model.DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP
+                ),
+                complicationTileShapeId = "circle",
+                inactiveComplicationTileShapeId = "circle"
+            )
+        }
+    }
+
+    fun resetQsLandscapeGlobalStyleSettings(context: Context) {
+        updateQsLandscapeLayout(context) { cur ->
+            cur.copy(
+                globalSettings = cur.globalSettings.resetStyle(),
+                complicationOutlineEnabled = false,
+                complicationArcThicknessDp = 4.0f
+            )
+        }
+    }
+
+    fun resetQsLandscapeGlobalInsideSettings(context: Context) {
+        updateQsLandscapeGlobalSettings(context) { it.resetInside() }
+    }
+
+    fun resetAllQsLandscapeGlobalSettings(context: Context) {
+        updateQsLandscapeLayout(context) { cur ->
+            cur.copy(
+                globalSettings = com.example.model.defaultLandscapeGlobalTileSettings(),
+                complicationTileShapeId = "circle",
+                inactiveComplicationTileShapeId = "circle",
+                complicationOutlineEnabled = false,
+                complicationArcThicknessDp = 4.0f
+            )
+        }
+    }
+
+    fun setQsLandscapeComplicationTileShapeId(context: Context, shapeId: String) {
+        val clean = shapeId.trim().ifBlank { "circle" }
+        updateQsLandscapeLayout(context) { it.copy(complicationTileShapeId = clean) }
+    }
+
+    fun setQsLandscapeInactiveComplicationTileShapeId(context: Context, shapeId: String) {
+        val clean = shapeId.trim().ifBlank { "circle" }
+        updateQsLandscapeLayout(context) { it.copy(inactiveComplicationTileShapeId = clean) }
+    }
+
+    fun setQsLandscapeComplicationOutlineEnabled(context: Context, enabled: Boolean) {
+        updateQsLandscapeLayout(context) { it.copy(complicationOutlineEnabled = enabled) }
+    }
+
+    fun setQsLandscapeComplicationArcThicknessDp(context: Context, thicknessDp: Float) {
+        val clamped = thicknessDp.coerceIn(1.0f, 8.0f)
+        updateQsLandscapeLayout(context) { it.copy(complicationArcThicknessDp = clamped) }
+    }
+
+    fun setQsLandscapeLargeTileCustomStyle(
+        context: Context,
+        tileId: String,
+        style: LargeTileCustomStyle?
+    ) {
+        updateQsLandscapeLayout(context) { cur ->
+            val updated = cur.largeTileStyles.toMutableMap()
+            if (style == null || style.isDefault) {
+                updated.remove(tileId)
+            } else {
+                updated[tileId] = style
+            }
+            cur.copy(largeTileStyles = updated.toMap())
+        }
+    }
+
+    fun setQsLandscapeTileCustomActiveShapeId(context: Context, tileId: String, shapeId: String?) {
+        val trimmed = shapeId?.trim().orEmpty()
+        updateQsLandscapeLayout(context) { cur ->
+            val updated = cur.tileCustomShapes.toMutableMap()
+            if (trimmed.isEmpty()) updated.remove(tileId) else updated[tileId] = trimmed
+            cur.copy(tileCustomShapes = updated.toMap())
+        }
+    }
+
+    fun setQsLandscapeTileCustomInactiveShapeId(context: Context, tileId: String, shapeId: String?) {
+        val trimmed = shapeId?.trim().orEmpty()
+        updateQsLandscapeLayout(context) { cur ->
+            val updated = cur.tileCustomInactiveShapes.toMutableMap()
+            if (trimmed.isEmpty()) updated.remove(tileId) else updated[tileId] = trimmed
+            cur.copy(tileCustomInactiveShapes = updated.toMap())
+        }
+    }
+
+    fun setQsLandscapeTileCustomShapeId(context: Context, tileId: String, shapeId: String?) {
+        val trimmed = shapeId?.trim().orEmpty()
+        updateQsLandscapeLayout(context) { cur ->
+            val active = cur.tileCustomShapes.toMutableMap()
+            val inactive = cur.tileCustomInactiveShapes.toMutableMap()
+            if (trimmed.isEmpty()) {
+                active.remove(tileId)
+                inactive.remove(tileId)
+            } else {
+                active[tileId] = trimmed
+                inactive[tileId] = trimmed
+            }
+            cur.copy(
+                tileCustomShapes = active.toMap(),
+                tileCustomInactiveShapes = inactive.toMap()
+            )
+        }
+    }
+
+    fun setQsLandscapeTileCornerStyle(
+        context: Context,
+        tileId: String,
+        style: com.example.model.TileCornerStyle?
+    ) {
+        updateQsLandscapeLayout(context) { cur ->
+            val updated = cur.tileCornerStyles.toMutableMap()
+            if (style == null || style.isDefault) {
+                updated.remove(tileId)
+            } else {
+                updated[tileId] = style.copy(
+                    activeCornerDp = style.activeCornerDp.coerceIn(0f, MAX_TILE_CORNER_DP),
+                    inactiveCornerDp = style.inactiveCornerDp.coerceIn(0f, MAX_TILE_CORNER_DP)
+                )
+            }
+            cur.copy(tileCornerStyles = updated.toMap())
+        }
+    }
+
+    fun setQsLandscapeTileInsideStyle(
+        context: Context,
+        tileId: String,
+        style: com.example.model.TileInsideStyle?
+    ) {
+        updateQsLandscapeLayout(context) { cur ->
+            val updated = cur.tileInsideStyles.toMutableMap()
+            if (style == null || style.isDefault) {
+                updated.remove(tileId)
+            } else {
+                updated[tileId] = style.copy(
+                    iconBgCornerDp = style.iconBgCornerDp?.coerceIn(0f, 28f),
+                    iconBgShapeId = style.iconBgShapeId?.takeIf { it.isNotBlank() },
+                    iconSizeDp = style.iconSizeDp?.coerceIn(
+                        com.example.model.TileInsideStyle.MIN_ICON_SIZE_DP,
+                        com.example.model.TileInsideStyle.MAX_ICON_SIZE_DP
+                    ),
+                    labelSizeSp = style.labelSizeSp?.coerceIn(
+                        com.example.model.TileInsideStyle.MIN_LABEL_SIZE_SP,
+                        com.example.model.TileInsideStyle.MAX_LABEL_SIZE_SP
+                    ),
+                    iconOffsetPaddingDp = style.iconOffsetPaddingDp?.coerceIn(
+                        com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+                        com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+                    ),
+                    labelOffsetPaddingDp = style.labelOffsetPaddingDp?.coerceIn(
+                        com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP,
+                        com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP
+                    )
+                )
+            }
+            cur.copy(tileInsideStyles = updated.toMap())
+        }
+    }
+
+    fun resetAllQsLandscapeTileCustomShapes(context: Context) {
+        updateQsLandscapeLayout(context) {
+            it.copy(tileCustomShapes = emptyMap(), tileCustomInactiveShapes = emptyMap())
+        }
+    }
+
+    fun resetAllQsLandscapeTileCornerStyles(context: Context) {
+        updateQsLandscapeLayout(context) { it.copy(tileCornerStyles = emptyMap()) }
+    }
+
+    fun resetAllQsLandscapeLargeTileStyles(context: Context) {
+        updateQsLandscapeLayout(context) { it.copy(largeTileStyles = emptyMap()) }
+    }
+
+    fun resetAllQsLandscapeTileInsideStyles(context: Context) {
+        updateQsLandscapeLayout(context) { it.copy(tileInsideStyles = emptyMap()) }
+    }
+
+    fun resetAllQsLandscapeTileStyles(context: Context) {
+        updateQsLandscapeLayout(context) {
+            it.copy(
+                tileCustomShapes = emptyMap(),
+                tileCustomInactiveShapes = emptyMap(),
+                tileCornerStyles = emptyMap(),
+                largeTileStyles = emptyMap(),
+                tileInsideStyles = emptyMap()
+            )
+        }
+    }
+
+    fun setQsLandscapeBrightnessTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
+        updateQsLandscapeLayout(context) { it.copy(brightnessTileSliderStyle = style) }
+    }
+
+    fun setQsLandscapeVolumeTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
+        updateQsLandscapeLayout(context) { it.copy(volumeTileSliderStyle = style) }
+    }
+
+    fun setQsLandscapeVolume2x2Variant(context: Context, variant: Volume2x2Variant) {
+        updateQsLandscapeLayout(context) { it.copy(volume2x2Variant = variant) }
+    }
+
+    fun setQsLandscapeMedia4x1Config(context: Context, config: Media4x1Config) {
+        updateQsLandscapeLayout(context) { it.copy(media4x1Config = config) }
+    }
+
+    fun setQsLandscapeBatteryComplicationCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0f, 20f)
+        updateQsLandscapeLayout(context) { it.copy(batteryComplicationCornerDp = clamped) }
+    }
+
+    fun resetQsLandscapeTileStylingOptions(context: Context, tileId: String) {
+        val trimmedId = tileId.trim()
+        if (trimmedId.isEmpty()) return
+        updateQsLandscapeLayout(context) { cur ->
+            val nextSpans = cur.tileCellSpans - trimmedId
+            val nextPositions = cur.advancedTilePositions - trimmedId
+            var next = cur.copy(
+                tileCustomShapes = cur.tileCustomShapes - trimmedId,
+                tileCustomInactiveShapes = cur.tileCustomInactiveShapes - trimmedId,
+                tileCornerStyles = cur.tileCornerStyles - trimmedId,
+                largeTileStyles = cur.largeTileStyles - trimmedId,
+                tileInsideStyles = cur.tileInsideStyles - trimmedId,
+                tileCellSpans = nextSpans,
+                advancedTilePositions = nextPositions
+            )
+            next = when (trimmedId) {
+                "comp_brightness", "complication_brightness" ->
+                    next.copy(brightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3)
+                "comp_volume", "complication_volume" ->
+                    next.copy(
+                        volumeTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+                        volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER
+                    )
+                "comp_media_progress", "complication_media_progress", "comp_media" ->
+                    next.copy(media4x1Config = Media4x1Config())
+                "comp_battery", "complication_battery" ->
+                    next.copy(batteryComplicationCornerDp = DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
+                else -> next
+            }
+            next
+        }
+    }
+
+    fun setAllQsLandscapePerTileStyleSections(
+        context: Context,
+        activeShapes: Map<String, String>,
+        inactiveShapes: Map<String, String>,
+        cornerStyles: Map<String, com.example.model.TileCornerStyle>,
+        largeStyles: Map<String, LargeTileCustomStyle>,
+        insideStyles: Map<String, com.example.model.TileInsideStyle>
+    ) {
+        updateQsLandscapeLayout(context) { cur ->
+            cur.copy(
+                tileCustomShapes = activeShapes.filterValues { it.isNotBlank() },
+                tileCustomInactiveShapes = inactiveShapes.filterValues { it.isNotBlank() },
+                tileCornerStyles = cornerStyles.filterValues { !it.isDefault },
+                largeTileStyles = largeStyles.filterValues { !it.isDefault },
+                tileInsideStyles = insideStyles.filterValues { !it.isDefault }
+            )
+        }
+    }
+
     fun setEditButtonPosition(context: Context, position: EditButtonPosition) {
         _editButtonPosition.value = position
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -436,15 +436,29 @@ fun ComplicationTileView(
     val inactiveArcOverride = com.example.ui.theme.resolveInactiveComplicationArcOverride(isDark)
     val trackOverride = com.example.ui.theme.resolveComplicationArcTrackOverride(isDark)
 
-    val isQqsContext = com.example.ui.overlay.LocalUseQqsTileStyling.current
-    val useQqsStyling = isQqsContext
+    val scope = com.example.ui.overlay.currentEffectiveTileStylingScope()
+    val useQqsStyling = scope == com.example.ui.overlay.TileStylingScope.QQS
+    val isLandscapeQs = scope == com.example.ui.overlay.TileStylingScope.LANDSCAPE_QS
     val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
     val qsComplicationOutlineEnabled by PanelPreferences.complicationOutlineEnabled.collectAsState()
     val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val qsTileTopRimPref by PanelPreferences.enableTileTopRim.collectAsState()
-    val complicationOutlineEnabled = if (useQqsStyling) qqsGlobal.tileOutlineEnabled else qsComplicationOutlineEnabled
-    val tileOutlineThicknessDp = if (useQqsStyling) qqsGlobal.tileOutlineThicknessDp else qsTileOutlineThicknessDp
-    val tileTopRimPref = if (useQqsStyling) qqsGlobal.enableTileTopRim else qsTileTopRimPref
+    val complicationOutlineEnabled = when {
+        useQqsStyling -> qqsGlobal.tileOutlineEnabled
+        isLandscapeQs -> qsLandscapeLayout.complicationOutlineEnabled
+        else -> qsComplicationOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when {
+        useQqsStyling -> qqsGlobal.tileOutlineThicknessDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        else -> qsTileOutlineThicknessDp
+    }
+    val tileTopRimPref = when {
+        useQqsStyling -> qqsGlobal.enableTileTopRim
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.enableTileTopRim
+        else -> qsTileTopRimPref
+    }
     val effectiveTopRim = activeLargeStyle?.topRimOverride ?: enableTopRim ?: tileTopRimPref
     val isOutlinePreset = activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.OUTLINE
     val isOutlineMode = showRingBackground && (complicationOutlineEnabled || isOutlinePreset)
@@ -499,7 +513,11 @@ fun ComplicationTileView(
         inactiveIconTintOverride = inactiveIconTintOverride
     )
     val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val showQsTileGradient = if (useQqsStyling) qqsGlobal.showTileGradient else qsShowQsTileGradient
+    val showQsTileGradient = when {
+        useQqsStyling -> qqsGlobal.showTileGradient
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.showTileGradient
+        else -> qsShowQsTileGradient
+    }
     val useAnyGradient = (model.layoutMode == ComplicationLayoutMode.GRID_TILE && showQsTileGradient) ||
         activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GRADIENT
     val avgCompGradientLum = (animatedAccent.luminance() + colorScheme.tertiary.luminance()) * 0.5f
@@ -636,7 +654,12 @@ fun ComplicationTileView(
             com.example.ui.overlay.resolveComplicationElementsConfig(largeTileStyle, null)
         }
         val effectiveShowProgressArc = showProgressArc && compElements.showIndicator
-        val complicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
+        val qsComplicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
+        val complicationArcThicknessDp = if (isLandscapeQs) {
+            qsLandscapeLayout.complicationArcThicknessDp
+        } else {
+            qsComplicationArcThicknessDp
+        }
         val strokeWidthDp: Dp = if (effectiveSquareSide <= 48.dp) {
             (complicationArcThicknessDp * 0.85f * compElements.indicatorThickness.strokeMultiplier).coerceIn(1f, 9f).dp
         } else {
@@ -717,8 +740,18 @@ fun ComplicationTileView(
             verticalArrangement = Arrangement.Center
         ) {
             // Complication Container clipped to selected Complication Shape (active vs inactive, or per-tile 1:1 override)
-            val activeComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
-            val inactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
+            val qsActiveComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
+            val qsInactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
+            val activeComplicationShapeId = if (isLandscapeQs) {
+                qsLandscapeLayout.complicationTileShapeId
+            } else {
+                qsActiveComplicationShapeId
+            }
+            val inactiveComplicationShapeId = if (isLandscapeQs) {
+                qsLandscapeLayout.inactiveComplicationTileShapeId
+            } else {
+                qsInactiveComplicationShapeId
+            }
             val complicationShapeId = com.example.ui.overlay.resolvePerTileCustomShapeIdForState(
                 isActive = model.isActive,
                 perTileActiveShapeId = customShapeIdOverride,

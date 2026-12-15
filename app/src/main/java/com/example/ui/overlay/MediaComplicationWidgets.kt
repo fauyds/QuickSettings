@@ -819,17 +819,23 @@ fun Media2x2ComplicationTile(
 
 @Composable
 private fun rememberShowMediaOutsideLabel(tileId: String): Boolean {
-    val useQqsStyling = LocalUseQqsTileStyling.current
+    val scope = currentEffectiveTileStylingScope()
+    val useQqsStyling = scope == TileStylingScope.QQS
     if (LocalForceHideTileOutsideLabels.current || useQqsStyling) return false
+    val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val portraitInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val tileInsideStyles = if (isLandscapeQs) qsLandscapeLayout.tileInsideStyles else portraitInsideStyles
     val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tileId]?.takeIf { !it.isDefault }
     } else {
         null
     }
-    val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
-    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val qsDisableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val qsTileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val disableLabelsInExpanded = if (isLandscapeQs) qsLandscapeLayout.globalSettings.hideLabels else qsDisableLabelsInExpanded
+    val tileLabelsInside = if (isLandscapeQs) qsLandscapeLayout.globalSettings.labelsInside else qsTileLabelsInside
 
     val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
     val effectiveLabelsInside = if (experimentalAdvancedEditMode) {

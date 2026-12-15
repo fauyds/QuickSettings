@@ -27,12 +27,14 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.data.PanelPreferences
+import com.example.model.DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
 import com.example.model.TileIconBgStyle
@@ -89,6 +92,7 @@ private enum class GlobalTileCustomizeTab(
 fun GlobalTileInsideStylePopup(
     activePageCount: Int = 2,
     initialIsQqs: Boolean = false,
+    embeddedInSplitPane: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -97,57 +101,101 @@ fun GlobalTileInsideStylePopup(
     val allShapes by QsShapeManager.allShapes.collectAsState()
 
     var isQqsScope by remember(initialIsQqs, isDeviceLandscape) { mutableStateOf(initialIsQqs && !isDeviceLandscape) }
+    val currentLocalScope = LocalTileStylingScope.current
+    val isLandscapeQsScope = !isQqsScope && (currentLocalScope == TileStylingScope.LANDSCAPE_QS || isDeviceLandscape)
     var selectedTab by remember { mutableStateOf(GlobalTileCustomizeTab.SHAPE) }
     var shapeTarget by remember { mutableStateOf(GlobalShapeTarget.BOTH) }
 
-    // --- QS Global State ---
+    // --- QS Global State (Portrait QS + Landscape QS) ---
     val gridLayout by PanelPreferences.gridLayout.collectAsState()
     val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
-    val qsEnabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
-    val qsDisabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
-    val qsReplaceXmlWithRounded by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
-    val qsGlobalActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
-    val qsGlobalInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
-    val qsTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
-    val qsTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
+    val portraitQsEnabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
+    val portraitQsDisabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
+    val portraitQsReplaceXmlWithRounded by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val portraitQsGlobalActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+    val portraitQsGlobalInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+    val portraitQsTileSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
+    val portraitQsTileHeightDp by PanelPreferences.advancedTileHeightDp.collectAsState()
     val portraitQsAdditionalRows by PanelPreferences.advancedAdditionalRows.collectAsState()
-    val qsAdditionalRows = if (isDeviceLandscape) qsLandscapeLayout.additionalRows else portraitQsAdditionalRows
-    val qsSeparateRowHeight by PanelPreferences.advancedSeparateRowHeight.collectAsState()
+    val portraitQsSeparateRowHeight by PanelPreferences.advancedSeparateRowHeight.collectAsState()
     val portraitQsPageRowHeights by PanelPreferences.advancedPageRowHeights.collectAsState()
-    val qsPageRowHeights = if (isDeviceLandscape) qsLandscapeLayout.pageRowHeights else portraitQsPageRowHeights
-    val qsAllowOverlapEditing by PanelPreferences.advancedAllowOverlapEditing.collectAsState()
-    val qsPerTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
-    val qsPerTileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
-    val qsPerTileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+    val portraitQsAllowOverlapEditing by PanelPreferences.advancedAllowOverlapEditing.collectAsState()
+    val portraitQsPerTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+    val portraitQsPerTileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
+    val portraitQsPerTileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
 
-    val qsGlobalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
-    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val qsShowTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
-    val qsPerTileLargeStyles by PanelPreferences.largeTileStyles.collectAsState()
-    val qsAppWidgetRemoveBackground by PanelPreferences.appWidgetRemoveBackground.collectAsState()
-    val qsHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
-    val qsAppWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-    val qsAppWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
-    val qsComplicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
+    val portraitQsGlobalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+    val portraitQsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val portraitQsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val portraitQsShowTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val portraitQsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val portraitQsPerTileLargeStyles by PanelPreferences.largeTileStyles.collectAsState()
+    val portraitQsAppWidgetRemoveBackground by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+    val portraitQsHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
+    val portraitQsAppWidgetContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+    val portraitQsAppWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
+    val portraitQsComplicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
 
-    val qsIconPosition by PanelPreferences.tileInsideIconPosition.collectAsState()
-    val qsIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
-    val qsIconBgUseRounded by PanelPreferences.tileIconBgUseRounded.collectAsState()
-    val qsIconBgCornerDp by PanelPreferences.tileIconBgCornerDp.collectAsState()
-    val qsIconBgShapeId by PanelPreferences.tileIconBgShapeId.collectAsState()
-    val qsIconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
-    val qsHideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
-    val qsLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val qsHideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
-    val qsSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
-    val qsLabelPosition by PanelPreferences.tileInsideLabelPosition.collectAsState()
-    val qsIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
-    val qsLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
-    val qsIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
-    val qsLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
-    val qsPerTileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val portraitQsIconPosition by PanelPreferences.tileInsideIconPosition.collectAsState()
+    val portraitQsIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
+    val portraitQsIconBgUseRounded by PanelPreferences.tileIconBgUseRounded.collectAsState()
+    val portraitQsIconBgCornerDp by PanelPreferences.tileIconBgCornerDp.collectAsState()
+    val portraitQsIconBgShapeId by PanelPreferences.tileIconBgShapeId.collectAsState()
+    val portraitQsIconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
+    val portraitQsHideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val portraitQsLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val portraitQsHideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val portraitQsSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val portraitQsLabelPosition by PanelPreferences.tileInsideLabelPosition.collectAsState()
+    val portraitQsIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
+    val portraitQsLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
+    val portraitQsIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
+    val portraitQsLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
+    val portraitQsPerTileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+
+    val qsEnabledTileShapeId = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.enabledTileShapeId else portraitQsEnabledTileShapeId
+    val qsDisabledTileShapeId = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.disabledTileShapeId else portraitQsDisabledTileShapeId
+    val qsReplaceXmlWithRounded = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.replaceCustomXmlWithRoundedShape else portraitQsReplaceXmlWithRounded
+    val qsGlobalActiveCornerDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.activeCornerDp else portraitQsGlobalActiveCornerDp
+    val qsGlobalInactiveCornerDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.inactiveCornerDp else portraitQsGlobalInactiveCornerDp
+    val qsTileSpacingDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.tileSpacingDp else portraitQsTileSpacingDp
+    val qsTileHeightDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.tileHeightDp else portraitQsTileHeightDp
+    val qsAdditionalRows = if (isLandscapeQsScope) qsLandscapeLayout.additionalRows else portraitQsAdditionalRows
+    val qsSeparateRowHeight = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.separateRowHeight else portraitQsSeparateRowHeight
+    val qsPageRowHeights = if (isLandscapeQsScope) qsLandscapeLayout.pageRowHeights else portraitQsPageRowHeights
+    val qsAllowOverlapEditing = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.allowOverlapEditing else portraitQsAllowOverlapEditing
+    val qsPerTileCustomShapes = if (isLandscapeQsScope) qsLandscapeLayout.tileCustomShapes else portraitQsPerTileCustomShapes
+    val qsPerTileCustomInactiveShapes = if (isLandscapeQsScope) qsLandscapeLayout.tileCustomInactiveShapes else portraitQsPerTileCustomInactiveShapes
+    val qsPerTileCornerStyles = if (isLandscapeQsScope) qsLandscapeLayout.tileCornerStyles else portraitQsPerTileCornerStyles
+
+    val qsGlobalTileStyle = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.globalTileStyle else portraitQsGlobalTileStyle
+    val qsTileOutlineEnabled = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.tileOutlineEnabled else portraitQsTileOutlineEnabled
+    val qsTileOutlineThicknessDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.tileOutlineThicknessDp else portraitQsTileOutlineThicknessDp
+    val qsShowTileGradient = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.showTileGradient else portraitQsShowTileGradient
+    val qsEnableTileTopRim = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.enableTileTopRim else portraitQsEnableTileTopRim
+    val qsPerTileLargeStyles = if (isLandscapeQsScope) qsLandscapeLayout.largeTileStyles else portraitQsPerTileLargeStyles
+    val qsAppWidgetRemoveBackground = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.appWidgetRemoveBackground else portraitQsAppWidgetRemoveBackground
+    val qsHideWidgetSubtitles = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.hideWidgetSubtitles else portraitQsHideWidgetSubtitles
+    val qsAppWidgetContentPaddingDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.appWidgetContentPaddingDp else portraitQsAppWidgetContentPaddingDp
+    val qsAppWidgetWidthScale = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.appWidgetWidthScale else portraitQsAppWidgetWidthScale
+    val qsComplicationWidthScale = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.complicationWidthScale else portraitQsComplicationWidthScale
+
+    val qsIconPosition = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconPosition else portraitQsIconPosition
+    val qsIconBgEnabled = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconBgEnabled else portraitQsIconBgEnabled
+    val qsIconBgUseRounded = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconBgUseRounded else portraitQsIconBgUseRounded
+    val qsIconBgCornerDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconBgCornerDp else portraitQsIconBgCornerDp
+    val qsIconBgShapeId = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconBgShapeId else portraitQsIconBgShapeId
+    val qsIconBgStyle = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconBgStyle else portraitQsIconBgStyle
+    val qsHideLabels = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.hideLabels else portraitQsHideLabels
+    val qsLabelsInside = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.labelsInside else portraitQsLabelsInside
+    val qsHideSubtitles = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.hideSubtitles else portraitQsHideSubtitles
+    val qsSubtitlesInside = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.subtitlesInside else portraitQsSubtitlesInside
+    val qsLabelPosition = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.labelPosition else portraitQsLabelPosition
+    val qsIconSizeDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconSizeDp else portraitQsIconSizeDp
+    val qsLabelSizeSp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.labelSizeSp else portraitQsLabelSizeSp
+    val qsIconOffsetPaddingDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.iconOffsetPaddingDp else portraitQsIconOffsetPaddingDp
+    val qsLabelOffsetPaddingDp = if (isLandscapeQsScope) qsLandscapeLayout.globalSettings.labelOffsetPaddingDp else portraitQsLabelOffsetPaddingDp
+    val qsPerTileInsideStyles = if (isLandscapeQsScope) qsLandscapeLayout.tileInsideStyles else portraitQsPerTileInsideStyles
 
     // --- QQS Global State ---
     val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
@@ -256,58 +304,69 @@ fun GlobalTileInsideStylePopup(
         (perTileCustomShapes.keys + perTileCustomInactiveShapes.keys + perTileCornerStyles.keys).size
     }
 
-    val isShapeCustomized = if (isQqsScope) {
-        qqsGlobal.hasCustomShape || perTileShapeOverrideCount > 0
-    } else {
-        replaceXmlWithRounded ||
-            abs(globalActiveCornerDp - 22f) > 0.05f ||
-            abs(globalInactiveCornerDp - 22f) > 0.05f ||
-            abs(advancedTileSpacingDp - PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP) > 0.05f ||
-            advancedTileHeightDp > 0.5f ||
-            advancedAdditionalRows > 0 ||
-            separateRowHeight ||
-            (!isQqsScope && pageRowHeights.isNotEmpty()) ||
-            advancedAllowOverlapEditing ||
-            enabledTileShapeId != "circle" ||
-            disabledTileShapeId != "circle" ||
-            perTileShapeOverrideCount > 0
+    val isShapeCustomized = when {
+        isQqsScope -> qqsGlobal.hasCustomShape || perTileShapeOverrideCount > 0
+        isLandscapeQsScope -> {
+            qsLandscapeLayout.globalSettings.hasCustomShapeForDefaultSpacing(DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP) ||
+                qsLandscapeLayout.additionalRows > 0 ||
+                qsLandscapeLayout.pageRowHeights.isNotEmpty() ||
+                perTileShapeOverrideCount > 0
+        }
+        else -> {
+            replaceXmlWithRounded ||
+                abs(globalActiveCornerDp - 22f) > 0.05f ||
+                abs(globalInactiveCornerDp - 22f) > 0.05f ||
+                abs(advancedTileSpacingDp - PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP) > 0.05f ||
+                advancedTileHeightDp > 0.5f ||
+                advancedAdditionalRows > 0 ||
+                separateRowHeight ||
+                pageRowHeights.isNotEmpty() ||
+                advancedAllowOverlapEditing ||
+                enabledTileShapeId != "circle" ||
+                disabledTileShapeId != "circle" ||
+                perTileShapeOverrideCount > 0
+        }
     }
 
-    val isStyleCustomized = if (isQqsScope) {
-        qqsGlobal.hasCustomStyle || perTileLargeStyles.isNotEmpty()
-    } else {
-        !globalTileStyle.isDefault ||
-            tileOutlineEnabled ||
-            abs(tileOutlineThicknessDp - 2.0f) > 0.05f ||
-            showQsTileGradient ||
-            enableTileTopRim ||
-            appWidgetRemoveBackground ||
-            !hideWidgetSubtitles ||
-            abs(appWidgetContentPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) > 0.05f ||
-            abs(appWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f ||
-            abs(complicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f ||
-            perTileLargeStyles.isNotEmpty()
+    val isStyleCustomized = when {
+        isQqsScope -> qqsGlobal.hasCustomStyle || perTileLargeStyles.isNotEmpty()
+        isLandscapeQsScope -> qsLandscapeLayout.globalSettings.hasCustomStyle || perTileLargeStyles.isNotEmpty()
+        else -> {
+            !globalTileStyle.isDefault ||
+                tileOutlineEnabled ||
+                abs(tileOutlineThicknessDp - 2.0f) > 0.05f ||
+                showQsTileGradient ||
+                enableTileTopRim ||
+                appWidgetRemoveBackground ||
+                !hideWidgetSubtitles ||
+                abs(appWidgetContentPaddingDp - PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP) > 0.05f ||
+                abs(appWidgetWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f ||
+                abs(complicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f ||
+                perTileLargeStyles.isNotEmpty()
+        }
     }
 
-    val isInsideCustomized = if (isQqsScope) {
-        qqsGlobal.hasCustomInside || perTileInsideStyles.isNotEmpty()
-    } else {
-        iconPosition != TileInsideIconPosition.CENTER ||
-            iconBgEnabled ||
-            !iconBgUseRounded ||
-            abs(iconBgCornerDp - 12f) > 0.05f ||
-            iconBgShapeId != "circle" ||
-            iconBgStyle != TileIconBgStyle.SOFT_TINTED ||
-            hideLabels ||
-            labelsInside ||
-            hideSubtitles ||
-            subtitlesInside ||
-            labelPosition != TileInsideLabelPosition.BOTTOM_CENTER ||
-            abs(iconSizeDp - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f ||
-            abs(labelSizeSp - TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f ||
-            abs(iconOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
-            abs(labelOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
-            perTileInsideStyles.isNotEmpty()
+    val isInsideCustomized = when {
+        isQqsScope -> qqsGlobal.hasCustomInside || perTileInsideStyles.isNotEmpty()
+        isLandscapeQsScope -> qsLandscapeLayout.globalSettings.hasCustomInside || perTileInsideStyles.isNotEmpty()
+        else -> {
+            iconPosition != TileInsideIconPosition.CENTER ||
+                iconBgEnabled ||
+                !iconBgUseRounded ||
+                abs(iconBgCornerDp - 12f) > 0.05f ||
+                iconBgShapeId != "circle" ||
+                iconBgStyle != TileIconBgStyle.SOFT_TINTED ||
+                hideLabels ||
+                labelsInside ||
+                hideSubtitles ||
+                subtitlesInside ||
+                labelPosition != TileInsideLabelPosition.BOTTOM_CENTER ||
+                abs(iconSizeDp - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f ||
+                abs(labelSizeSp - TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f ||
+                abs(iconOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
+                abs(labelOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
+                perTileInsideStyles.isNotEmpty()
+        }
     }
 
     val showResetForTab = when (selectedTab) {
@@ -417,46 +476,48 @@ fun GlobalTileInsideStylePopup(
             enabledTileShapeId = enabledTileShapeId,
             disabledTileShapeId = disabledTileShapeId,
             onReplaceXmlChange = { replace ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(replaceCustomXmlWithRoundedShape = replace)
                     }
-                } else {
-                    PanelPreferences.setReplaceCustomXmlWithRoundedShape(context, replace)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(replaceCustomXmlWithRoundedShape = replace)
+                    }
+                    else -> PanelPreferences.setReplaceCustomXmlWithRoundedShape(context, replace)
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             onActiveCornerChange = { nextDp ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(activeCornerDp = nextDp) }
-                } else {
-                    PanelPreferences.setGlobalTileActiveCornerDp(context, nextDp)
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(activeCornerDp = nextDp) }
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { it.copy(activeCornerDp = nextDp) }
+                    else -> PanelPreferences.setGlobalTileActiveCornerDp(context, nextDp)
                 }
             },
             onInactiveCornerChange = { nextDp ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(inactiveCornerDp = nextDp) }
-                } else {
-                    PanelPreferences.setGlobalTileInactiveCornerDp(context, nextDp)
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(inactiveCornerDp = nextDp) }
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { it.copy(inactiveCornerDp = nextDp) }
+                    else -> PanelPreferences.setGlobalTileInactiveCornerDp(context, nextDp)
                 }
             },
             onTileSpacingChange = { nextSpacing ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(tileSpacingDp = nextSpacing) }
-                } else {
-                    PanelPreferences.setAdvancedTileSpacingDp(context, nextSpacing)
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(tileSpacingDp = nextSpacing) }
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { it.copy(tileSpacingDp = nextSpacing) }
+                    else -> PanelPreferences.setAdvancedTileSpacingDp(context, nextSpacing)
                 }
             },
             onTileHeightChange = { nextHeight ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(tileHeightDp = nextHeight) }
-                } else {
-                    PanelPreferences.setAdvancedTileHeightDp(context, nextHeight)
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { it.copy(tileHeightDp = nextHeight) }
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { it.copy(tileHeightDp = nextHeight) }
+                    else -> PanelPreferences.setAdvancedTileHeightDp(context, nextHeight)
                 }
             },
             onAdditionalRowsChange = { nextExtraRows ->
                 if (!isQqsScope) {
-                    if (isDeviceLandscape) {
+                    if (isLandscapeQsScope) {
                         PanelPreferences.setQsLandscapeAdditionalRows(context, nextExtraRows)
                     } else {
                         PanelPreferences.setAdvancedAdditionalRows(context, nextExtraRows)
@@ -465,18 +526,20 @@ fun GlobalTileInsideStylePopup(
                 }
             },
             onAllowOverlapEditingChange = { allowOverlap ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(allowOverlapEditing = allowOverlap)
                     }
-                } else {
-                    PanelPreferences.setAdvancedAllowOverlapEditing(context, allowOverlap)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(allowOverlapEditing = allowOverlap)
+                    }
+                    else -> PanelPreferences.setAdvancedAllowOverlapEditing(context, allowOverlap)
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             onSelectShape = { target, shapeId ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
                         when (target) {
                             GlobalShapeTarget.BOTH -> cur.copy(
                                 enabledTileShapeId = shapeId,
@@ -486,23 +549,35 @@ fun GlobalTileInsideStylePopup(
                             GlobalShapeTarget.INACTIVE -> cur.copy(disabledTileShapeId = shapeId)
                         }
                     }
-                } else {
-                    when (target) {
-                        GlobalShapeTarget.BOTH -> {
-                            PanelPreferences.setEnabledTileShapeId(context, shapeId)
-                            PanelPreferences.setDisabledTileShapeId(context, shapeId)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
+                        when (target) {
+                            GlobalShapeTarget.BOTH -> cur.copy(
+                                enabledTileShapeId = shapeId,
+                                disabledTileShapeId = shapeId
+                            )
+                            GlobalShapeTarget.ACTIVE -> cur.copy(enabledTileShapeId = shapeId)
+                            GlobalShapeTarget.INACTIVE -> cur.copy(disabledTileShapeId = shapeId)
                         }
-                        GlobalShapeTarget.ACTIVE -> {
-                            PanelPreferences.setEnabledTileShapeId(context, shapeId)
-                        }
-                        GlobalShapeTarget.INACTIVE -> {
-                            PanelPreferences.setDisabledTileShapeId(context, shapeId)
+                    }
+                    else -> {
+                        when (target) {
+                            GlobalShapeTarget.BOTH -> {
+                                PanelPreferences.setEnabledTileShapeId(context, shapeId)
+                                PanelPreferences.setDisabledTileShapeId(context, shapeId)
+                            }
+                            GlobalShapeTarget.ACTIVE -> {
+                                PanelPreferences.setEnabledTileShapeId(context, shapeId)
+                            }
+                            GlobalShapeTarget.INACTIVE -> {
+                                PanelPreferences.setDisabledTileShapeId(context, shapeId)
+                            }
                         }
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
-            isQqsMode = isQqsScope
+            isQqsMode = isQqsScope,
+            defaultTileSpacingDp = if (isLandscapeQsScope) DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP else PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP
         )
 
         GlobalTileCustomizeTab.STYLE -> buildGlobalStyleCategoryItems(
@@ -517,124 +592,159 @@ fun GlobalTileInsideStylePopup(
             appWidgetWidthScale = appWidgetWidthScale,
             complicationWidthScale = complicationWidthScale,
             onGlobalTileStyleChange = { updated ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(globalTileStyle = updated ?: LargeTileCustomStyle())
                     }
-                } else {
-                    PanelPreferences.setGlobalTileStyle(context, updated)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(globalTileStyle = updated ?: LargeTileCustomStyle())
+                    }
+                    else -> PanelPreferences.setGlobalTileStyle(context, updated)
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             onTileOutlineEnabledChange = { enabled ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
                         val nextStyle = if (!enabled && cur.globalTileStyle.preset == LargeTileStylePreset.OUTLINE) {
                             cur.globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
                         } else cur.globalTileStyle
                         cur.copy(tileOutlineEnabled = enabled, globalTileStyle = nextStyle)
                     }
-                } else {
-                    PanelPreferences.setTileOutlineEnabled(context, enabled)
-                    if (!enabled && globalTileStyle.preset == LargeTileStylePreset.OUTLINE) {
-                        val cleared = globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
-                        PanelPreferences.setGlobalTileStyle(context, cleared.takeIf { !it.isDefault })
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
+                        val nextStyle = if (!enabled && cur.globalTileStyle.preset == LargeTileStylePreset.OUTLINE) {
+                            cur.globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
+                        } else cur.globalTileStyle
+                        cur.copy(tileOutlineEnabled = enabled, globalTileStyle = nextStyle)
+                    }
+                    else -> {
+                        PanelPreferences.setTileOutlineEnabled(context, enabled)
+                        if (!enabled && globalTileStyle.preset == LargeTileStylePreset.OUTLINE) {
+                            val cleared = globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
+                            PanelPreferences.setGlobalTileStyle(context, cleared.takeIf { !it.isDefault })
+                        }
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             onTileOutlineThicknessChange = { thickness ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(tileOutlineThicknessDp = thickness)
                     }
-                } else {
-                    PanelPreferences.setTileOutlineThicknessDp(context, thickness)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(tileOutlineThicknessDp = thickness)
+                    }
+                    else -> PanelPreferences.setTileOutlineThicknessDp(context, thickness)
                 }
             },
             onShowQsTileGradientChange = { enabled ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
                         val nextStyle = if (!enabled && cur.globalTileStyle.preset == LargeTileStylePreset.GRADIENT) {
                             cur.globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
                         } else cur.globalTileStyle
                         cur.copy(showTileGradient = enabled, globalTileStyle = nextStyle)
                     }
-                } else {
-                    PanelPreferences.setShowQsTileGradient(context, enabled)
-                    if (!enabled && globalTileStyle.preset == LargeTileStylePreset.GRADIENT) {
-                        val cleared = globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
-                        PanelPreferences.setGlobalTileStyle(context, cleared.takeIf { !it.isDefault })
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
+                        val nextStyle = if (!enabled && cur.globalTileStyle.preset == LargeTileStylePreset.GRADIENT) {
+                            cur.globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
+                        } else cur.globalTileStyle
+                        cur.copy(showTileGradient = enabled, globalTileStyle = nextStyle)
+                    }
+                    else -> {
+                        PanelPreferences.setShowQsTileGradient(context, enabled)
+                        if (!enabled && globalTileStyle.preset == LargeTileStylePreset.GRADIENT) {
+                            val cleared = globalTileStyle.copy(preset = LargeTileStylePreset.DEFAULT)
+                            PanelPreferences.setGlobalTileStyle(context, cleared.takeIf { !it.isDefault })
+                        }
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             onEnableTileTopRimChange = { enabled ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
                         val nextStyle = if (cur.globalTileStyle.topRimOverride != null) {
                             cur.globalTileStyle.copy(topRimOverride = null)
                         } else cur.globalTileStyle
                         cur.copy(enableTileTopRim = enabled, globalTileStyle = nextStyle)
                     }
-                } else {
-                    PanelPreferences.setEnableTileTopRim(context, enabled)
-                    if (globalTileStyle.topRimOverride != null) {
-                        val cleared = globalTileStyle.copy(topRimOverride = null)
-                        PanelPreferences.setGlobalTileStyle(context, cleared.takeIf { !it.isDefault })
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
+                        val nextStyle = if (cur.globalTileStyle.topRimOverride != null) {
+                            cur.globalTileStyle.copy(topRimOverride = null)
+                        } else cur.globalTileStyle
+                        cur.copy(enableTileTopRim = enabled, globalTileStyle = nextStyle)
+                    }
+                    else -> {
+                        PanelPreferences.setEnableTileTopRim(context, enabled)
+                        if (globalTileStyle.topRimOverride != null) {
+                            val cleared = globalTileStyle.copy(topRimOverride = null)
+                            PanelPreferences.setGlobalTileStyle(context, cleared.takeIf { !it.isDefault })
+                        }
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             onAppWidgetRemoveBackgroundChange = { removeBg ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(appWidgetRemoveBackground = removeBg)
                     }
-                } else {
-                    PanelPreferences.setAppWidgetRemoveBackground(context, removeBg)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(appWidgetRemoveBackground = removeBg)
+                    }
+                    else -> PanelPreferences.setAppWidgetRemoveBackground(context, removeBg)
                 }
             },
             onHideWidgetSubtitlesChange = { hideSubs ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(hideWidgetSubtitles = hideSubs)
                     }
-                } else {
-                    PanelPreferences.setHideWidgetSubtitles(context, hideSubs)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(hideWidgetSubtitles = hideSubs)
+                    }
+                    else -> PanelPreferences.setHideWidgetSubtitles(context, hideSubs)
                 }
             },
             onAppWidgetContentPaddingChange = { padDp ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(appWidgetContentPaddingDp = padDp)
                     }
-                } else {
-                    PanelPreferences.setAppWidgetContentPaddingDp(context, padDp)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(appWidgetContentPaddingDp = padDp)
+                    }
+                    else -> PanelPreferences.setAppWidgetContentPaddingDp(context, padDp)
                 }
             },
             onAppWidgetWidthScaleChange = { scale ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(appWidgetWidthScale = scale)
                     }
-                } else {
-                    PanelPreferences.setAppWidgetWidthScale(context, scale)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(appWidgetWidthScale = scale)
+                    }
+                    else -> PanelPreferences.setAppWidgetWidthScale(context, scale)
                 }
             },
             onComplicationWidthScaleChange = { scale ->
-                if (isQqsScope) {
-                    PanelPreferences.updateQqsGlobalTileSettings(context) {
+                when {
+                    isQqsScope -> PanelPreferences.updateQqsGlobalTileSettings(context) {
                         it.copy(complicationWidthScale = scale)
                     }
-                } else {
-                    PanelPreferences.setComplicationWidthScale(context, scale)
+                    isLandscapeQsScope -> PanelPreferences.updateQsLandscapeGlobalSettings(context) {
+                        it.copy(complicationWidthScale = scale)
+                    }
+                    else -> PanelPreferences.setComplicationWidthScale(context, scale)
                 }
             }
         )
 
         GlobalTileCustomizeTab.INSIDE -> buildTileInsideCategoryItems(
-            tileId = if (isQqsScope) "global_qqs" else "global",
+            tileId = if (isQqsScope) "global_qqs" else if (isLandscapeQsScope) "global_qs_landscape" else "global",
             currentInsideStyle = currentAsInsideStyle,
             globalIconPosition = TileInsideIconPosition.CENTER,
             globalIconBgEnabled = false,
@@ -671,73 +781,99 @@ fun GlobalTileInsideStylePopup(
                 val nextIconPad = next.iconOffsetPaddingDp ?: TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
                 val nextLabelPad = next.labelOffsetPaddingDp ?: TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
 
-                if (isQqsScope) {
-                    val iconSizeChanged = abs(nextIconSize - iconSizeDp) > 0.01f
-                    PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
-                        cur.copy(
-                            iconPosition = nextIconPos,
-                            iconBgEnabled = nextBgEnabled,
-                            iconBgUseRounded = nextBgRounded,
-                            iconBgCornerDp = nextBgCorner,
-                            iconBgShapeId = nextBgShape,
-                            iconBgStyle = nextBgStyle,
-                            hideLabels = nextHideLabels,
-                            labelsInside = nextLabelsInside,
-                            hideSubtitles = nextHideSubtitles,
-                            subtitlesInside = nextSubtitlesInside,
-                            labelPosition = nextLabelPos,
-                            iconSizeDp = nextIconSize,
-                            iconSizeCustomized = cur.iconSizeCustomized || iconSizeChanged || abs(nextIconSize - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f,
-                            labelSizeSp = nextLabelSize,
-                            iconOffsetPaddingDp = nextIconPad,
-                            labelOffsetPaddingDp = nextLabelPad
-                        )
+                when {
+                    isQqsScope -> {
+                        val iconSizeChanged = abs(nextIconSize - iconSizeDp) > 0.01f
+                        PanelPreferences.updateQqsGlobalTileSettings(context) { cur ->
+                            cur.copy(
+                                iconPosition = nextIconPos,
+                                iconBgEnabled = nextBgEnabled,
+                                iconBgUseRounded = nextBgRounded,
+                                iconBgCornerDp = nextBgCorner,
+                                iconBgShapeId = nextBgShape,
+                                iconBgStyle = nextBgStyle,
+                                hideLabels = nextHideLabels,
+                                labelsInside = nextLabelsInside,
+                                hideSubtitles = nextHideSubtitles,
+                                subtitlesInside = nextSubtitlesInside,
+                                labelPosition = nextLabelPos,
+                                iconSizeDp = nextIconSize,
+                                iconSizeCustomized = cur.iconSizeCustomized || iconSizeChanged || abs(nextIconSize - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f,
+                                labelSizeSp = nextLabelSize,
+                                iconOffsetPaddingDp = nextIconPad,
+                                labelOffsetPaddingDp = nextLabelPad
+                            )
+                        }
                     }
-                } else {
-                    if (nextIconPos != iconPosition) {
-                        PanelPreferences.setTileInsideIconPosition(context, nextIconPos)
+                    isLandscapeQsScope -> {
+                        val iconSizeChanged = abs(nextIconSize - iconSizeDp) > 0.01f
+                        PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
+                            cur.copy(
+                                iconPosition = nextIconPos,
+                                iconBgEnabled = nextBgEnabled,
+                                iconBgUseRounded = nextBgRounded,
+                                iconBgCornerDp = nextBgCorner,
+                                iconBgShapeId = nextBgShape,
+                                iconBgStyle = nextBgStyle,
+                                hideLabels = nextHideLabels,
+                                labelsInside = nextLabelsInside,
+                                hideSubtitles = nextHideSubtitles,
+                                subtitlesInside = nextSubtitlesInside,
+                                labelPosition = nextLabelPos,
+                                iconSizeDp = nextIconSize,
+                                iconSizeCustomized = cur.iconSizeCustomized || iconSizeChanged || abs(nextIconSize - TileInsideStyle.DEFAULT_ICON_SIZE_DP) > 0.05f,
+                                labelSizeSp = nextLabelSize,
+                                iconOffsetPaddingDp = nextIconPad,
+                                labelOffsetPaddingDp = nextLabelPad
+                            )
+                        }
                     }
-                    if (nextBgEnabled != iconBgEnabled) {
-                        PanelPreferences.setTileIconBgEnabled(context, nextBgEnabled)
-                    }
-                    if (nextBgRounded != iconBgUseRounded) {
-                        PanelPreferences.setTileIconBgUseRounded(context, nextBgRounded)
-                    }
-                    if (abs(nextBgCorner - iconBgCornerDp) > 0.01f) {
-                        PanelPreferences.setTileIconBgCornerDp(context, nextBgCorner)
-                    }
-                    if (nextBgShape != iconBgShapeId) {
-                        PanelPreferences.setTileIconBgShapeId(context, nextBgShape)
-                    }
-                    if (nextBgStyle != iconBgStyle) {
-                        PanelPreferences.setTileIconBgStyle(context, nextBgStyle)
-                    }
-                    if (nextHideLabels != hideLabels) {
-                        PanelPreferences.setDisableLabelsInExpanded(context, nextHideLabels)
-                    }
-                    if (nextLabelsInside != labelsInside) {
-                        PanelPreferences.setTileLabelsInside(context, nextLabelsInside)
-                    }
-                    if (nextHideSubtitles != hideSubtitles) {
-                        PanelPreferences.setHideTileSubtitles(context, nextHideSubtitles)
-                    }
-                    if (nextSubtitlesInside != subtitlesInside) {
-                        PanelPreferences.setTileSubtitlesInside(context, nextSubtitlesInside)
-                    }
-                    if (nextLabelPos != labelPosition) {
-                        PanelPreferences.setTileInsideLabelPosition(context, nextLabelPos)
-                    }
-                    if (abs(nextIconSize - iconSizeDp) > 0.01f) {
-                        PanelPreferences.setTileInsideIconSizeDp(context, nextIconSize)
-                    }
-                    if (abs(nextLabelSize - labelSizeSp) > 0.01f) {
-                        PanelPreferences.setTileInsideLabelSizeSp(context, nextLabelSize)
-                    }
-                    if (abs(nextIconPad - iconOffsetPaddingDp) > 0.01f) {
-                        PanelPreferences.setTileInsideIconOffsetPaddingDp(context, nextIconPad)
-                    }
-                    if (abs(nextLabelPad - labelOffsetPaddingDp) > 0.01f) {
-                        PanelPreferences.setTileInsideLabelOffsetPaddingDp(context, nextLabelPad)
+                    else -> {
+                        if (nextIconPos != iconPosition) {
+                            PanelPreferences.setTileInsideIconPosition(context, nextIconPos)
+                        }
+                        if (nextBgEnabled != iconBgEnabled) {
+                            PanelPreferences.setTileIconBgEnabled(context, nextBgEnabled)
+                        }
+                        if (nextBgRounded != iconBgUseRounded) {
+                            PanelPreferences.setTileIconBgUseRounded(context, nextBgRounded)
+                        }
+                        if (abs(nextBgCorner - iconBgCornerDp) > 0.01f) {
+                            PanelPreferences.setTileIconBgCornerDp(context, nextBgCorner)
+                        }
+                        if (nextBgShape != iconBgShapeId) {
+                            PanelPreferences.setTileIconBgShapeId(context, nextBgShape)
+                        }
+                        if (nextBgStyle != iconBgStyle) {
+                            PanelPreferences.setTileIconBgStyle(context, nextBgStyle)
+                        }
+                        if (nextHideLabels != hideLabels) {
+                            PanelPreferences.setDisableLabelsInExpanded(context, nextHideLabels)
+                        }
+                        if (nextLabelsInside != labelsInside) {
+                            PanelPreferences.setTileLabelsInside(context, nextLabelsInside)
+                        }
+                        if (nextHideSubtitles != hideSubtitles) {
+                            PanelPreferences.setHideTileSubtitles(context, nextHideSubtitles)
+                        }
+                        if (nextSubtitlesInside != subtitlesInside) {
+                            PanelPreferences.setTileSubtitlesInside(context, nextSubtitlesInside)
+                        }
+                        if (nextLabelPos != labelPosition) {
+                            PanelPreferences.setTileInsideLabelPosition(context, nextLabelPos)
+                        }
+                        if (abs(nextIconSize - iconSizeDp) > 0.01f) {
+                            PanelPreferences.setTileInsideIconSizeDp(context, nextIconSize)
+                        }
+                        if (abs(nextLabelSize - labelSizeSp) > 0.01f) {
+                            PanelPreferences.setTileInsideLabelSizeSp(context, nextLabelSize)
+                        }
+                        if (abs(nextIconPad - iconOffsetPaddingDp) > 0.01f) {
+                            PanelPreferences.setTileInsideIconOffsetPaddingDp(context, nextIconPad)
+                        }
+                        if (abs(nextLabelPad - labelOffsetPaddingDp) > 0.01f) {
+                            PanelPreferences.setTileInsideLabelOffsetPaddingDp(context, nextLabelPad)
+                        }
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -752,12 +888,19 @@ fun GlobalTileInsideStylePopup(
                     message = "$perTileShapeOverrideCount $scopeLabel tile(s) have custom shape or corner overrides",
                     testTag = "global_shape_clear_overrides_btn",
                     onApplyToAll = {
-                        if (isQqsScope) {
-                            PanelPreferences.resetAllQqsTileCustomShapes(context)
-                            PanelPreferences.resetAllQqsTileCornerStyles(context)
-                        } else {
-                            PanelPreferences.resetAllTileCustomShapes(context)
-                            PanelPreferences.resetAllTileCornerStyles(context)
+                        when {
+                            isQqsScope -> {
+                                PanelPreferences.resetAllQqsTileCustomShapes(context)
+                                PanelPreferences.resetAllQqsTileCornerStyles(context)
+                            }
+                            isLandscapeQsScope -> {
+                                PanelPreferences.resetAllQsLandscapeTileCustomShapes(context)
+                                PanelPreferences.resetAllQsLandscapeTileCornerStyles(context)
+                            }
+                            else -> {
+                                PanelPreferences.resetAllTileCustomShapes(context)
+                                PanelPreferences.resetAllTileCornerStyles(context)
+                            }
                         }
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -771,10 +914,10 @@ fun GlobalTileInsideStylePopup(
                     message = "${perTileLargeStyles.size} $scopeLabel tile(s) have custom per-tile style overrides",
                     testTag = "global_style_clear_overrides_btn",
                     onApplyToAll = {
-                        if (isQqsScope) {
-                            PanelPreferences.resetAllQqsLargeTileStyles(context)
-                        } else {
-                            PanelPreferences.resetAllLargeTileStyles(context)
+                        when {
+                            isQqsScope -> PanelPreferences.resetAllQqsLargeTileStyles(context)
+                            isLandscapeQsScope -> PanelPreferences.resetAllQsLandscapeLargeTileStyles(context)
+                            else -> PanelPreferences.resetAllLargeTileStyles(context)
                         }
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -788,10 +931,10 @@ fun GlobalTileInsideStylePopup(
                     message = "${perTileInsideStyles.size} $scopeLabel tile(s) have custom inside overrides",
                     testTag = "global_inside_clear_overrides_btn",
                     onApplyToAll = {
-                        if (isQqsScope) {
-                            PanelPreferences.resetAllQqsTileInsideStyles(context)
-                        } else {
-                            PanelPreferences.resetAllTileInsideStyles(context)
+                        when {
+                            isQqsScope -> PanelPreferences.resetAllQqsTileInsideStyles(context)
+                            isLandscapeQsScope -> PanelPreferences.resetAllQsLandscapeTileInsideStyles(context)
+                            else -> PanelPreferences.resetAllTileInsideStyles(context)
                         }
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -820,10 +963,24 @@ fun GlobalTileInsideStylePopup(
         }
     } else null
 
+    val previewScope = when {
+        isQqsScope -> TileStylingScope.QQS
+        isLandscapeQsScope -> TileStylingScope.LANDSCAPE_QS
+        else -> TileStylingScope.PORTRAIT_QS
+    }
+
     ExpressiveCustomizeBottomSheetShell(
-        animationKey = if (isQqsScope) "global_qqs_tile_customize" else "global_tile_customize",
+        animationKey = when {
+            isQqsScope -> "global_qqs_tile_customize"
+            isLandscapeQsScope -> "global_landscape_qs_tile_customize"
+            else -> "global_tile_customize"
+        },
         tabKey = selectedTab,
-        title = if (isQqsScope) "Global QQS Style" else "Global QS Style",
+        title = when {
+            isQqsScope -> "Global QQS Style"
+            isLandscapeQsScope -> "Landscape QS Style"
+            else -> "Global QS Style"
+        },
         subtitle = if (isQqsScope) {
             "QQS tiles • ${qqsTileCount.coerceIn(2, 6)}×$qqsRowCount grid"
         } else {
@@ -840,85 +997,102 @@ fun GlobalTileInsideStylePopup(
         resetBtnTestTag = "global_inside_style_reset_btn",
         doneBtnTestTag = "global_inside_style_done_btn",
         onReset = {
-            if (isQqsScope) {
-                when (selectedTab) {
-                    GlobalTileCustomizeTab.SHAPE -> {
-                        PanelPreferences.resetQqsGlobalShapeSettings(context)
-                        PanelPreferences.resetAllQqsTileCustomShapes(context)
-                        PanelPreferences.resetAllQqsTileCornerStyles(context)
-                    }
-                    GlobalTileCustomizeTab.STYLE -> {
-                        PanelPreferences.resetQqsGlobalStyleSettings(context)
-                        PanelPreferences.resetAllQqsLargeTileStyles(context)
-                    }
-                    GlobalTileCustomizeTab.INSIDE -> {
-                        PanelPreferences.resetQqsGlobalInsideSettings(context)
-                        PanelPreferences.resetAllQqsTileInsideStyles(context)
+            when {
+                isQqsScope -> {
+                    when (selectedTab) {
+                        GlobalTileCustomizeTab.SHAPE -> {
+                            PanelPreferences.resetQqsGlobalShapeSettings(context)
+                            PanelPreferences.resetAllQqsTileCustomShapes(context)
+                            PanelPreferences.resetAllQqsTileCornerStyles(context)
+                        }
+                        GlobalTileCustomizeTab.STYLE -> {
+                            PanelPreferences.resetQqsGlobalStyleSettings(context)
+                            PanelPreferences.resetAllQqsLargeTileStyles(context)
+                        }
+                        GlobalTileCustomizeTab.INSIDE -> {
+                            PanelPreferences.resetQqsGlobalInsideSettings(context)
+                            PanelPreferences.resetAllQqsTileInsideStyles(context)
+                        }
                     }
                 }
-            } else {
-                when (selectedTab) {
-                    GlobalTileCustomizeTab.SHAPE -> {
-                        PanelPreferences.setReplaceCustomXmlWithRoundedShape(context, false)
-                        PanelPreferences.setGlobalTileActiveCornerDp(context, 22.0f)
-                        PanelPreferences.setGlobalTileInactiveCornerDp(context, 22.0f)
-                        PanelPreferences.setAdvancedTileSpacingDp(context, PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP)
-                        PanelPreferences.setAdvancedTileHeightDp(context, PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP)
-                        if (isDeviceLandscape) {
+                isLandscapeQsScope -> {
+                    when (selectedTab) {
+                        GlobalTileCustomizeTab.SHAPE -> {
+                            PanelPreferences.resetQsLandscapeGlobalShapeSettings(context)
                             PanelPreferences.setQsLandscapeAdditionalRows(context, PanelPreferences.DEFAULT_ADVANCED_ADDITIONAL_ROWS)
                             PanelPreferences.resetQsLandscapePageRowHeights(context)
                             PanelPreferences.resetQsLandscapeAdvancedTilePositions(context)
-                        } else {
+                            PanelPreferences.resetAllQsLandscapeTileCustomShapes(context)
+                            PanelPreferences.resetAllQsLandscapeTileCornerStyles(context)
+                        }
+                        GlobalTileCustomizeTab.STYLE -> {
+                            PanelPreferences.resetQsLandscapeGlobalStyleSettings(context)
+                            PanelPreferences.resetAllQsLandscapeLargeTileStyles(context)
+                        }
+                        GlobalTileCustomizeTab.INSIDE -> {
+                            PanelPreferences.resetQsLandscapeGlobalInsideSettings(context)
+                            PanelPreferences.resetAllQsLandscapeTileInsideStyles(context)
+                        }
+                    }
+                }
+                else -> {
+                    when (selectedTab) {
+                        GlobalTileCustomizeTab.SHAPE -> {
+                            PanelPreferences.setReplaceCustomXmlWithRoundedShape(context, false)
+                            PanelPreferences.setGlobalTileActiveCornerDp(context, 22.0f)
+                            PanelPreferences.setGlobalTileInactiveCornerDp(context, 22.0f)
+                            PanelPreferences.setAdvancedTileSpacingDp(context, PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP)
+                            PanelPreferences.setAdvancedTileHeightDp(context, PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP)
                             PanelPreferences.setAdvancedAdditionalRows(context, PanelPreferences.DEFAULT_ADVANCED_ADDITIONAL_ROWS)
                             PanelPreferences.setAdvancedSeparateRowHeight(context, false)
                             PanelPreferences.resetAdvancedPageRowHeights(context)
                             PanelPreferences.resetAdvancedTilePositions(context)
+                            PanelPreferences.setAdvancedAllowOverlapEditing(context, false)
+                            PanelPreferences.setEnabledTileShapeId(context, "circle")
+                            PanelPreferences.setDisabledTileShapeId(context, "circle")
+                            PanelPreferences.resetAllTileCustomShapes(context)
+                            PanelPreferences.resetAllTileCornerStyles(context)
                         }
-                        PanelPreferences.setAdvancedAllowOverlapEditing(context, false)
-                        PanelPreferences.setEnabledTileShapeId(context, "circle")
-                        PanelPreferences.setDisabledTileShapeId(context, "circle")
-                        PanelPreferences.resetAllTileCustomShapes(context)
-                        PanelPreferences.resetAllTileCornerStyles(context)
-                    }
-                    GlobalTileCustomizeTab.STYLE -> {
-                        PanelPreferences.setGlobalTileStyle(context, LargeTileCustomStyle())
-                        PanelPreferences.setTileOutlineEnabled(context, false)
-                        PanelPreferences.setTileOutlineThicknessDp(context, 2.0f)
-                        PanelPreferences.setShowQsTileGradient(context, false)
-                        PanelPreferences.setEnableTileTopRim(context, false)
-                        PanelPreferences.setAppWidgetRemoveBackground(context, false)
-                        PanelPreferences.setHideWidgetSubtitles(context, true)
-                        PanelPreferences.setAppWidgetContentPaddingDp(
-                            context,
-                            PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
-                        )
-                        PanelPreferences.setAppWidgetWidthScale(
-                            context,
-                            PanelPreferences.DEFAULT_TILE_WIDTH_SCALE
-                        )
-                        PanelPreferences.setComplicationWidthScale(
-                            context,
-                            PanelPreferences.DEFAULT_TILE_WIDTH_SCALE
-                        )
-                        PanelPreferences.resetAllLargeTileStyles(context)
-                    }
-                    GlobalTileCustomizeTab.INSIDE -> {
-                        PanelPreferences.setTileInsideIconPosition(context, TileInsideIconPosition.CENTER)
-                        PanelPreferences.setTileIconBgEnabled(context, false)
-                        PanelPreferences.setTileIconBgUseRounded(context, true)
-                        PanelPreferences.setTileIconBgCornerDp(context, 12.0f)
-                        PanelPreferences.setTileIconBgShapeId(context, "circle")
-                        PanelPreferences.setTileIconBgStyle(context, TileIconBgStyle.SOFT_TINTED)
-                        PanelPreferences.setDisableLabelsInExpanded(context, false)
-                        PanelPreferences.setTileLabelsInside(context, false)
-                        PanelPreferences.setHideTileSubtitles(context, false)
-                        PanelPreferences.setTileSubtitlesInside(context, false)
-                        PanelPreferences.setTileInsideLabelPosition(context, TileInsideLabelPosition.BOTTOM_CENTER)
-                        PanelPreferences.setTileInsideIconSizeDp(context, TileInsideStyle.DEFAULT_ICON_SIZE_DP)
-                        PanelPreferences.setTileInsideLabelSizeSp(context, TileInsideStyle.DEFAULT_LABEL_SIZE_SP)
-                        PanelPreferences.setTileInsideIconOffsetPaddingDp(context, TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
-                        PanelPreferences.setTileInsideLabelOffsetPaddingDp(context, TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
-                        PanelPreferences.resetAllTileInsideStyles(context)
+                        GlobalTileCustomizeTab.STYLE -> {
+                            PanelPreferences.setGlobalTileStyle(context, LargeTileCustomStyle())
+                            PanelPreferences.setTileOutlineEnabled(context, false)
+                            PanelPreferences.setTileOutlineThicknessDp(context, 2.0f)
+                            PanelPreferences.setShowQsTileGradient(context, false)
+                            PanelPreferences.setEnableTileTopRim(context, false)
+                            PanelPreferences.setAppWidgetRemoveBackground(context, false)
+                            PanelPreferences.setHideWidgetSubtitles(context, true)
+                            PanelPreferences.setAppWidgetContentPaddingDp(
+                                context,
+                                PanelPreferences.DEFAULT_APP_WIDGET_CONTENT_PADDING_DP
+                            )
+                            PanelPreferences.setAppWidgetWidthScale(
+                                context,
+                                PanelPreferences.DEFAULT_TILE_WIDTH_SCALE
+                            )
+                            PanelPreferences.setComplicationWidthScale(
+                                context,
+                                PanelPreferences.DEFAULT_TILE_WIDTH_SCALE
+                            )
+                            PanelPreferences.resetAllLargeTileStyles(context)
+                        }
+                        GlobalTileCustomizeTab.INSIDE -> {
+                            PanelPreferences.setTileInsideIconPosition(context, TileInsideIconPosition.CENTER)
+                            PanelPreferences.setTileIconBgEnabled(context, false)
+                            PanelPreferences.setTileIconBgUseRounded(context, true)
+                            PanelPreferences.setTileIconBgCornerDp(context, 12.0f)
+                            PanelPreferences.setTileIconBgShapeId(context, "circle")
+                            PanelPreferences.setTileIconBgStyle(context, TileIconBgStyle.SOFT_TINTED)
+                            PanelPreferences.setDisableLabelsInExpanded(context, false)
+                            PanelPreferences.setTileLabelsInside(context, false)
+                            PanelPreferences.setHideTileSubtitles(context, false)
+                            PanelPreferences.setTileSubtitlesInside(context, false)
+                            PanelPreferences.setTileInsideLabelPosition(context, TileInsideLabelPosition.BOTTOM_CENTER)
+                            PanelPreferences.setTileInsideIconSizeDp(context, TileInsideStyle.DEFAULT_ICON_SIZE_DP)
+                            PanelPreferences.setTileInsideLabelSizeSp(context, TileInsideStyle.DEFAULT_LABEL_SIZE_SP)
+                            PanelPreferences.setTileInsideIconOffsetPaddingDp(context, TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+                            PanelPreferences.setTileInsideLabelOffsetPaddingDp(context, TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+                            PanelPreferences.resetAllTileInsideStyles(context)
+                        }
                     }
                 }
             }
@@ -927,23 +1101,53 @@ fun GlobalTileInsideStylePopup(
         onDismiss = onDismiss,
         categories = currentTabCategories,
         topNotice = combinedNotice,
+        embeddedInSplitPane = embeddedInSplitPane,
+        landscapePreviewCategory = ExpressiveCategoryItem(
+            id = "preview",
+            label = "Preview",
+            icon = Icons.Default.Visibility,
+            summary = summaryTitle,
+            testTag = "global_tile_cat_preview"
+        ) {
+            CompositionLocalProvider(LocalTileStylingScope provides previewScope) {
+                GlobalTileLivePreviewBanner(
+                    columns = if (isQqsScope) qqsTileCount.coerceIn(2, 6) else gridLayout.columns.coerceAtLeast(1),
+                    advancedTileSpacingDp = advancedTileSpacingDp,
+                    advancedTileHeightDp = advancedTileHeightDp,
+                    hasCustomRowHeight = hasCustomRowHeightConfigured,
+                    globalTileStyle = globalTileStyle,
+                    hideLabels = hideLabels,
+                    labelsInside = labelsInside,
+                    hideSubtitles = hideSubtitles,
+                    subtitlesInside = subtitlesInside,
+                    summaryTitle = summaryTitle,
+                    summarySubtitle = summarySubtitle,
+                    maxViewportHeightDp = 156.dp,
+                    isQqsMode = isQqsScope,
+                    qqsTileSizeDp = qqsTileSize,
+                    asCategoryPreviewContent = true
+                )
+            }
+        },
         pinnedPreview = { adaptivePreviewMaxHeightDp ->
-            GlobalTileLivePreviewBanner(
-                columns = if (isQqsScope) qqsTileCount.coerceIn(2, 6) else gridLayout.columns.coerceAtLeast(1),
-                advancedTileSpacingDp = advancedTileSpacingDp,
-                advancedTileHeightDp = advancedTileHeightDp,
-                hasCustomRowHeight = hasCustomRowHeightConfigured,
-                globalTileStyle = globalTileStyle,
-                hideLabels = hideLabels,
-                labelsInside = labelsInside,
-                hideSubtitles = hideSubtitles,
-                subtitlesInside = subtitlesInside,
-                summaryTitle = summaryTitle,
-                summarySubtitle = summarySubtitle,
-                maxViewportHeightDp = adaptivePreviewMaxHeightDp.coerceAtMost(156.dp),
-                isQqsMode = isQqsScope,
-                qqsTileSizeDp = qqsTileSize
-            )
+            CompositionLocalProvider(LocalTileStylingScope provides previewScope) {
+                GlobalTileLivePreviewBanner(
+                    columns = if (isQqsScope) qqsTileCount.coerceIn(2, 6) else gridLayout.columns.coerceAtLeast(1),
+                    advancedTileSpacingDp = advancedTileSpacingDp,
+                    advancedTileHeightDp = advancedTileHeightDp,
+                    hasCustomRowHeight = hasCustomRowHeightConfigured,
+                    globalTileStyle = globalTileStyle,
+                    hideLabels = hideLabels,
+                    labelsInside = labelsInside,
+                    hideSubtitles = hideSubtitles,
+                    subtitlesInside = subtitlesInside,
+                    summaryTitle = summaryTitle,
+                    summarySubtitle = summarySubtitle,
+                    maxViewportHeightDp = adaptivePreviewMaxHeightDp.coerceAtMost(156.dp),
+                    isQqsMode = isQqsScope,
+                    qqsTileSizeDp = qqsTileSize
+                )
+            }
         },
         pinnedTabs = {
             Column(

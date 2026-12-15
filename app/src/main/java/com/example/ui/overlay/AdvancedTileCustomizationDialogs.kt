@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.ui.customizer.TwoTabColorPicker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -242,14 +244,22 @@ fun UnifiedTileCustomizePopup(
     previewTileHeightDp: Dp? = null,
     previewShapeWidthDp: Dp? = null,
     previewShapeHeightDp: Dp? = null,
-    previewColumns: Int = 4
+    previewColumns: Int = 4,
+    embeddedInSplitPane: Boolean = false
 ) {
     val isDark = LocalIsDarkTheme.current
     val scheme = MaterialTheme.colorScheme
     val allShapes by QsShapeManager.allShapes.collectAsState()
 
     val useQqsStyling = LocalUseQqsTileStyling.current
+    val isLandscapeQs = !useQqsStyling && currentEffectiveTileStylingScope() == TileStylingScope.LANDSCAPE_QS
+    val previewScope = when {
+        useQqsStyling -> TileStylingScope.QQS
+        isLandscapeQs -> TileStylingScope.LANDSCAPE_QS
+        else -> TileStylingScope.PORTRAIT_QS
+    }
     val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
 
     val qsGlobalInsideIconPos by PanelPreferences.tileInsideIconPosition.collectAsState()
     val qsGlobalIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
@@ -270,24 +280,96 @@ fun UnifiedTileCustomizePopup(
     val qsGlobalWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
     val qsGlobalComplicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
 
-    val globalInsideIconPos = if (useQqsStyling) qqsGlobal.iconPosition else qsGlobalInsideIconPos
-    val globalIconBgEnabled = if (useQqsStyling) qqsGlobal.iconBgEnabled else qsGlobalIconBgEnabled
-    val globalIconBgUseRounded = if (useQqsStyling) qqsGlobal.iconBgUseRounded else qsGlobalIconBgUseRounded
-    val globalIconBgCornerDp = if (useQqsStyling) qqsGlobal.iconBgCornerDp else qsGlobalIconBgCornerDp
-    val globalIconBgShapeId = if (useQqsStyling) qqsGlobal.iconBgShapeId else qsGlobalIconBgShapeId
-    val globalIconBgStyle = if (useQqsStyling) qqsGlobal.iconBgStyle else qsGlobalIconBgStyle
-    val globalHideLabels = if (useQqsStyling) qqsGlobal.hideLabels else qsGlobalHideLabels
-    val globalLabelsInside = if (useQqsStyling) qqsGlobal.labelsInside else qsGlobalLabelsInside
-    val globalHideSubtitles = if (useQqsStyling) qqsGlobal.hideSubtitles else qsGlobalHideSubtitles
-    val globalHideWidgetSubtitles = if (useQqsStyling) qqsGlobal.hideWidgetSubtitles else qsGlobalHideWidgetSubtitles
-    val globalSubtitlesInside = if (useQqsStyling) qqsGlobal.subtitlesInside else qsGlobalSubtitlesInside
-    val globalInsideLabelPos = if (useQqsStyling) qqsGlobal.labelPosition else qsGlobalInsideLabelPos
-    val globalInsideIconSizeDp = if (useQqsStyling) qqsGlobal.iconSizeDp else qsGlobalInsideIconSizeDp
-    val globalInsideLabelSizeSp = if (useQqsStyling) qqsGlobal.labelSizeSp else qsGlobalInsideLabelSizeSp
-    val globalInsideIconOffsetPaddingDp = if (useQqsStyling) qqsGlobal.iconOffsetPaddingDp else qsGlobalInsideIconOffsetPaddingDp
-    val globalInsideLabelOffsetPaddingDp = if (useQqsStyling) qqsGlobal.labelOffsetPaddingDp else qsGlobalInsideLabelOffsetPaddingDp
-    val globalWidgetWidthScale = if (useQqsStyling) qqsGlobal.appWidgetWidthScale else qsGlobalWidgetWidthScale
-    val globalComplicationWidthScale = if (useQqsStyling) qqsGlobal.complicationWidthScale else qsGlobalComplicationWidthScale
+    val globalInsideIconPos = when {
+        useQqsStyling -> qqsGlobal.iconPosition
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconPosition
+        else -> qsGlobalInsideIconPos
+    }
+    val globalIconBgEnabled = when {
+        useQqsStyling -> qqsGlobal.iconBgEnabled
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconBgEnabled
+        else -> qsGlobalIconBgEnabled
+    }
+    val globalIconBgUseRounded = when {
+        useQqsStyling -> qqsGlobal.iconBgUseRounded
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconBgUseRounded
+        else -> qsGlobalIconBgUseRounded
+    }
+    val globalIconBgCornerDp = when {
+        useQqsStyling -> qqsGlobal.iconBgCornerDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconBgCornerDp
+        else -> qsGlobalIconBgCornerDp
+    }
+    val globalIconBgShapeId = when {
+        useQqsStyling -> qqsGlobal.iconBgShapeId
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconBgShapeId
+        else -> qsGlobalIconBgShapeId
+    }
+    val globalIconBgStyle = when {
+        useQqsStyling -> qqsGlobal.iconBgStyle
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconBgStyle
+        else -> qsGlobalIconBgStyle
+    }
+    val globalHideLabels = when {
+        useQqsStyling -> qqsGlobal.hideLabels
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideLabels
+        else -> qsGlobalHideLabels
+    }
+    val globalLabelsInside = when {
+        useQqsStyling -> qqsGlobal.labelsInside
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.labelsInside
+        else -> qsGlobalLabelsInside
+    }
+    val globalHideSubtitles = when {
+        useQqsStyling -> qqsGlobal.hideSubtitles
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideSubtitles
+        else -> qsGlobalHideSubtitles
+    }
+    val globalHideWidgetSubtitles = when {
+        useQqsStyling -> qqsGlobal.hideWidgetSubtitles
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideWidgetSubtitles
+        else -> qsGlobalHideWidgetSubtitles
+    }
+    val globalSubtitlesInside = when {
+        useQqsStyling -> qqsGlobal.subtitlesInside
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.subtitlesInside
+        else -> qsGlobalSubtitlesInside
+    }
+    val globalInsideLabelPos = when {
+        useQqsStyling -> qqsGlobal.labelPosition
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.labelPosition
+        else -> qsGlobalInsideLabelPos
+    }
+    val globalInsideIconSizeDp = when {
+        useQqsStyling -> qqsGlobal.iconSizeDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconSizeDp
+        else -> qsGlobalInsideIconSizeDp
+    }
+    val globalInsideLabelSizeSp = when {
+        useQqsStyling -> qqsGlobal.labelSizeSp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.labelSizeSp
+        else -> qsGlobalInsideLabelSizeSp
+    }
+    val globalInsideIconOffsetPaddingDp = when {
+        useQqsStyling -> qqsGlobal.iconOffsetPaddingDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.iconOffsetPaddingDp
+        else -> qsGlobalInsideIconOffsetPaddingDp
+    }
+    val globalInsideLabelOffsetPaddingDp = when {
+        useQqsStyling -> qqsGlobal.labelOffsetPaddingDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.labelOffsetPaddingDp
+        else -> qsGlobalInsideLabelOffsetPaddingDp
+    }
+    val globalWidgetWidthScale = when {
+        useQqsStyling -> qqsGlobal.appWidgetWidthScale
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.appWidgetWidthScale
+        else -> qsGlobalWidgetWidthScale
+    }
+    val globalComplicationWidthScale = when {
+        useQqsStyling -> qqsGlobal.complicationWidthScale
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.complicationWidthScale
+        else -> qsGlobalComplicationWidthScale
+    }
 
     val effectiveIconPos = currentInsideStyle?.iconPosition ?: globalInsideIconPos
     val effectiveIconBgEnabled = currentInsideStyle?.iconBgEnabled ?: globalIconBgEnabled
@@ -372,7 +454,11 @@ fun UnifiedTileCustomizePopup(
         globalInactiveCornerDp = globalInactiveCornerDp
     )
     val qsGlobalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
-    val globalTileStyle = if (useQqsStyling) qqsGlobal.globalTileStyle else qsGlobalTileStyle
+    val globalTileStyle = when {
+        useQqsStyling -> qqsGlobal.globalTileStyle
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.globalTileStyle
+        else -> qsGlobalTileStyle
+    }
     val resolvedLargeStyle = currentLargeStyle ?: LargeTileCustomStyle()
     val isVisualizerComplication = isVisualizerComplicationId(tile.id)
     val isAnyComplication = isVisualizerComplication ||
@@ -467,7 +553,8 @@ fun UnifiedTileCustomizePopup(
     var previewMediaState by remember(tile.id, liveMediaForPreview) {
         mutableStateOf(liveMediaForPreview ?: MediaState.Preview.copy(isPlaying = true, progress = 0.42f))
     }
-    val batteryInnerCornerDp by PanelPreferences.batteryComplicationCornerDp.collectAsState()
+    val portraitBatteryInnerCornerDp by PanelPreferences.batteryComplicationCornerDp.collectAsState()
+    val batteryInnerCornerDp = if (isLandscapeQs) qsLandscapeLayout.batteryComplicationCornerDp else portraitBatteryInnerCornerDp
     val (liveBatteryPct, liveBatteryCharging, liveBatterySaver) = rememberBatteryComplicationSnapshot(tile)
     var previewBatteryMode by remember(tile.id, liveBatteryCharging, liveBatterySaver) {
         mutableIntStateOf(
@@ -487,8 +574,16 @@ fun UnifiedTileCustomizePopup(
     // Compute realistic grid dimensions for this tile (preferring live EditModeTileStudio measurements)
     val qsAdvancedSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
     val qsAdvancedTileHeightPref by PanelPreferences.advancedTileHeightDp.collectAsState()
-    val advancedSpacingDp = if (useQqsStyling) qqsGlobal.tileSpacingDp else qsAdvancedSpacingDp
-    val advancedTileHeightPref = if (useQqsStyling) qqsGlobal.tileHeightDp else qsAdvancedTileHeightPref
+    val advancedSpacingDp = when {
+        useQqsStyling -> qqsGlobal.tileSpacingDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileSpacingDp
+        else -> qsAdvancedSpacingDp
+    }
+    val advancedTileHeightPref = when {
+        useQqsStyling -> qqsGlobal.tileHeightDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileHeightDp
+        else -> qsAdvancedTileHeightPref
+    }
     val fallbackCellW = (previewSingleCellWidthDp ?: 78.dp).coerceAtLeast(52.dp)
     val fallbackGap = advancedSpacingDp.coerceIn(
         PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
@@ -663,8 +758,18 @@ fun UnifiedTileCustomizePopup(
         else -> "${colSpan}×${rowSpan} live preview"
     }
 
-    val globalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
-    val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+    val qsGlobalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+    val qsGlobalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+    val globalRemoveWidgetBg = when {
+        useQqsStyling -> qqsGlobal.appWidgetRemoveBackground
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.appWidgetRemoveBackground
+        else -> qsGlobalRemoveWidgetBg
+    }
+    val globalWidgetPaddingDp = when {
+        useQqsStyling -> qqsGlobal.appWidgetContentPaddingDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.appWidgetContentPaddingDp
+        else -> qsGlobalWidgetPaddingDp
+    }
 
     val currentTabCategories: List<ExpressiveCategoryItem> = when (selectedTab) {
         TileCustomizeTab.SLIDER -> buildList {
@@ -827,7 +932,11 @@ fun UnifiedTileCustomizePopup(
                         BatteryInnerCornerControlsContent(
                             cornerDp = batteryInnerCornerDp,
                             onCornerDpChange = { nextCorner ->
-                                PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
+                                if (isLandscapeQs) {
+                                    PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(context, nextCorner)
+                                } else {
+                                    PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
+                                }
                             }
                         )
                     }
@@ -1232,10 +1341,17 @@ fun UnifiedTileCustomizePopup(
                 onMedia4x1ConfigChange(Media4x1Config())
             }
             if (isBatteryWidget) {
-                PanelPreferences.setBatteryComplicationCornerDp(
-                    context,
-                    PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
-                )
+                if (isLandscapeQs) {
+                    PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(
+                        context,
+                        PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
+                    )
+                } else {
+                    PanelPreferences.setBatteryComplicationCornerDp(
+                        context,
+                        PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
+                    )
+                }
             }
         },
         onDismiss = onDismiss,
@@ -1273,76 +1389,551 @@ fun UnifiedTileCustomizePopup(
                 }
             }
         } else null,
-        pinnedPreview = { adaptivePreviewMaxHeightDp ->
-            ExpressivePreviewStageCard(
-                title = "Preview",
-                subtitle = previewStatusSubtitle,
-                isExpanded = isPreviewExpanded,
-                onToggleExpanded = { isPreviewExpanded = !isPreviewExpanded },
-                cardTestTag = "tile_preview_sticky_card",
-                bodyTestTag = "tile_preview_expanded_body",
-                collapseBtnTestTag = "tile_preview_collapse_toggle_btn",
-                headerTrailingAction = {
-                    if (isVisualizerComplication && isPreviewExpanded && !liveVisualizerFrame.hasPermission) {
-                        Surface(
-                            onClick = requestVisualizerPermission,
-                            shape = RoundedCornerShape(percent = 50),
-                            color = ExpressiveTheme.colors.buttonPrimary,
-                            modifier = Modifier
-                                .heightIn(min = 36.dp)
-                                .testTag("visualizer_enable_audio_btn")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.GraphicEq,
-                                    contentDescription = "Allow Audio Access",
-                                    tint = scheme.onPrimary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Allow Audio",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = scheme.onPrimary
-                                )
-                            }
-                        }
-                    } else if ((isStandardRealTile || qqsRow2x1Config.enabled || effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT) &&
-                        isPreviewExpanded &&
-                        (colSpan > 1 || rowSpan > 1 || effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT)
+        embeddedInSplitPane = embeddedInSplitPane,
+        landscapePreviewCategory = run {
+            val renderActionChip: @Composable (Boolean) -> Unit = { forceVisible ->
+                if (isVisualizerComplication && (forceVisible || isPreviewExpanded) && !liveVisualizerFrame.hasPermission) {
+                    Surface(
+                        onClick = requestVisualizerPermission,
+                        shape = RoundedCornerShape(percent = 50),
+                        color = ExpressiveTheme.colors.buttonPrimary,
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .testTag("visualizer_enable_audio_btn")
                     ) {
-                        Surface(
-                            onClick = { previewRegularStateActive = !previewRegularStateActive },
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (previewRegularStateActive) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.nestedElementSurface
-                            },
-                            modifier = Modifier
-                                .heightIn(min = 36.dp)
-                                .testTag("tile_preview_state_toggle_btn")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = if (previewRegularStateActive) "On" else "Off",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (previewRegularStateActive) scheme.onPrimary else scheme.onSurface
+                            Icon(
+                                imageVector = Icons.Default.GraphicEq,
+                                contentDescription = "Allow Audio Access",
+                                tint = scheme.onPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Allow Audio",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onPrimary
+                            )
+                        }
+                    }
+                } else if ((isStandardRealTile || qqsRow2x1Config.enabled || effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT) &&
+                    (forceVisible || isPreviewExpanded) &&
+                    (colSpan > 1 || rowSpan > 1 || effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT)
+                ) {
+                    Surface(
+                        onClick = { previewRegularStateActive = !previewRegularStateActive },
+                        shape = RoundedCornerShape(percent = 50),
+                        color = if (previewRegularStateActive) {
+                            ExpressiveTheme.colors.selectorSelected
+                        } else {
+                            ExpressiveTheme.colors.nestedElementSurface
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .testTag("tile_preview_state_toggle_btn")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = if (previewRegularStateActive) "On" else "Off",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (previewRegularStateActive) scheme.onPrimary else scheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+            ExpressiveCategoryItem(
+                id = "preview",
+                label = "Preview",
+                icon = Icons.Default.Visibility,
+                summary = previewStatusSubtitle,
+                testTag = "unified_tile_cat_preview"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${tile.label} Preview",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    renderActionChip(true)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ExpressiveTheme.colors.nestedElementSurface)
+                        .padding(vertical = 10.dp, horizontal = 8.dp)
+                        .testTag("tile_preview_expanded_body"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompositionLocalProvider(LocalTileStylingScope provides previewScope) {
+                            val adaptivePreviewMaxHeightDp = 156.dp
+                            if (isVisualizerComplication) {
+                                val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
+                                    advancedModeEnabled = true,
+                                    colSpan = colSpan,
+                                    rowSpan = rowSpan,
+                                    storedStyle = currentLargeStyle,
+                                    globalStyle = globalTileStyle,
+                                    allow1x1TileStyle = true
                                 )
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    VisualizerComplicationGridCell(
+                                        tile = tile,
+                                        config = effectiveVisualizerConfig,
+                                        cornerDp = if (liveVisualizerFrame.isPlaybackActive && liveVisualizerFrame.hasPermission) {
+                                            effectiveActiveCornerDp
+                                        } else {
+                                            effectiveInactiveCornerDp
+                                        },
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = false,
+                                        largeTileStyle = effectiveLargeForPreview,
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH,
+                                        onRequestAudioPermission = requestVisualizerPermission
+                                    )
+                                }
+                            } else if (qqsRow2x1Config.enabled) {
+                                val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
+                                    advancedModeEnabled = true,
+                                    colSpan = colSpan,
+                                    rowSpan = rowSpan,
+                                    storedStyle = currentLargeStyle,
+                                    globalStyle = globalTileStyle,
+                                    allow1x1TileStyle = true
+                                )
+                                val previewCornerDp = if (previewRegularStateActive) effectiveActiveCornerDp else effectiveInactiveCornerDp
+                                val (previewProgOverride, previewSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                    tileId = tile.id,
+                                    brightness = previewSliderValue,
+                                    minBrightness = 1,
+                                    maxBrightness = 2047,
+                                    volumeFraction = (previewSliderValue / 1000f).coerceIn(0f, 1f)
+                                )
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    QqsRow2x1ComplicationGridCell(
+                                        tile = tile.copy(
+                                            state = if (previewRegularStateActive) TileState.ACTIVE else TileState.INACTIVE
+                                        ),
+                                        config = qqsRow2x1Config,
+                                        cornerDp = previewCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = false,
+                                        largeTileStyle = effectiveLargeForPreview,
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH,
+                                        progressOverride = previewProgOverride,
+                                        sublineOverride = previewSubOverride
+                                    )
+                                }
+                            } else if (effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT) {
+                                val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
+                                    advancedModeEnabled = true,
+                                    colSpan = colSpan,
+                                    rowSpan = rowSpan,
+                                    storedStyle = currentLargeStyle,
+                                    globalStyle = globalTileStyle,
+                                    allow1x1TileStyle = true
+                                )
+                                val previewCornerDp = if (previewRegularStateActive) effectiveActiveCornerDp else effectiveInactiveCornerDp
+                                val (previewProgOverride, previewSubOverride) = resolveQqsRow2x1LiveOverrides(
+                                    tileId = tile.id,
+                                    brightness = previewSliderValue,
+                                    minBrightness = 1,
+                                    maxBrightness = 2047,
+                                    volumeFraction = (previewSliderValue / 1000f).coerceIn(0f, 1f)
+                                )
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    SizedComplicationStyleGridCell(
+                                        tile = tile.copy(
+                                            state = if (previewRegularStateActive) TileState.ACTIVE else TileState.INACTIVE
+                                        ),
+                                        style = effectiveCompLayoutStyle,
+                                        cornerDp = previewCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = false,
+                                        largeTileStyle = effectiveLargeForPreview,
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH,
+                                        progressOverride = previewProgOverride,
+                                        sublineOverride = previewSubOverride
+                                    )
+                                }
+                            } else if (isComplicationSlider) {
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    if (isBrightness2x2) {
+                                        Brightness2x2ComplicationCell(
+                                            tile = tile,
+                                            brightness = previewSliderValue,
+                                            minBrightness = 1,
+                                            maxBrightness = 2047,
+                                            style = currentBrightnessSliderStyle,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH,
+                                            onBrightnessChange = { previewSliderValue = it }
+                                        )
+                                    } else if (isVolume2x2) {
+                                        Volume2x2ComplicationCell(
+                                            tile = tile,
+                                            volume = (previewSliderValue / 1000f).coerceIn(0f, 1f),
+                                            ringerMode = previewRingerMode,
+                                            variant = currentVolume2x2Variant,
+                                            style = currentBrightnessSliderStyle,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH,
+                                            onVolumeChange = { nextFrac ->
+                                                previewSliderValue = (nextFrac * 1000f).roundToInt().coerceIn(0, 1000)
+                                            },
+                                            onRingerModeChange = { nextMode ->
+                                                previewRingerMode = nextMode
+                                            }
+                                        )
+                                    } else {
+                                        BrightnessComplicationSliderCell(
+                                            tile = tile,
+                                            brightness = previewSliderValue,
+                                            minBrightness = if (isVolumeSlider) 0 else 1,
+                                            maxBrightness = if (isVolumeSlider) 1000 else 2047,
+                                            isVertical = isVerticalSlider,
+                                            style = currentBrightnessSliderStyle,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH,
+                                            sliderKind = if (isVolumeSlider) ComplicationSliderKind.VOLUME else ComplicationSliderKind.BRIGHTNESS,
+                                            onBrightnessChange = { previewSliderValue = it }
+                                        )
+                                    }
+                                }
+                            } else if (isMediaWidget) {
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    when {
+                                        isMedia4x1 -> Media4x1ComplicationCell(
+                                            tile = tile,
+                                            mediaState = previewMediaState,
+                                            config = currentMedia4x1Config,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH,
+                                            onPlayPauseClick = {
+                                                previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                            },
+                                            onPreviousClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                            },
+                                            onNextClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                            },
+                                            onSeek = { frac ->
+                                                previewMediaState = previewMediaState.copy(
+                                                    progress = frac,
+                                                    currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
+                                                )
+                                            }
+                                        )
+                                        isMedia2x2 -> Media2x2ComplicationCell(
+                                            tile = tile,
+                                            mediaState = previewMediaState,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH,
+                                            onPlayPauseClick = {
+                                                previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                            },
+                                            onPreviousClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                            },
+                                            onNextClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                            }
+                                        )
+                                        else -> Media4x2ComplicationCell(
+                                            tile = tile,
+                                            mediaState = previewMediaState,
+                                            sessions = listOf(previewMediaState),
+                                            selectedSessionIndex = 0,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH
+                                        )
+                                    }
+                                }
+                            } else if (isBatteryWidget) {
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    BatteryComplicationCell(
+                                        tile = tile,
+                                        isVertical = isBatteryVertical,
+                                        cornerDp = effectiveActiveCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = true,
+                                        largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH
+                                    )
+                                }
+                            } else if (richCompKind != null) {
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    RichComplicationWidgetCell(
+                                        kind = richCompKind,
+                                        tile = tile,
+                                        colSpan = colSpan,
+                                        rowSpan = rowSpan,
+                                        cornerDp = effectiveActiveCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = true,
+                                        largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH
+                                    )
+                                }
+                            } else if (isAppWidget) {
+                                val effectivePreviewWidgetPaddingDp = (
+                                    resolvedLargeStyle.contentPaddingDp ?: globalWidgetPaddingDp
+                                ).coerceIn(
+                                    PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
+                                    PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
+                                )
+                                val previewExpandPadDp = (-effectivePreviewWidgetPaddingDp).coerceAtLeast(0f).dp
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(vertical = previewExpandPadDp)
+                                ) {
+                                    ScaledRealTilePreviewBox(
+                                        realWidthDp = realisticTileW,
+                                        realHeightDp = realisticTileH,
+                                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                    ) { renderW, renderH ->
+                                        AppWidgetTileCell(
+                                            tile = tile,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = false,
+                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH
+                                        )
+                                    }
+                                }
+                            } else {
+                                val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
+                                    advancedModeEnabled = true,
+                                    colSpan = colSpan,
+                                    rowSpan = rowSpan,
+                                    storedStyle = currentLargeStyle,
+                                    globalStyle = globalTileStyle,
+                                    allow1x1TileStyle = true
+                                )
+                                val perTileActivePreviewShape = if (isSquareAspect) currentPerTileShapeId else null
+                                val perTileInactivePreviewShape = if (isSquareAspect) currentPerTileInactiveShapeId else null
+                                val previewMorphProgress = if (useQqsStyling) 0f else 1f
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    CircularQsTile(
+                                        tile = tile.copy(
+                                            state = if (previewRegularStateActive) TileState.ACTIVE else TileState.INACTIVE,
+                                            subtitle = if (previewRegularStateActive) tile.subtitle.ifBlank { "On" } else "Off"
+                                        ),
+                                        morphProgress = previewMorphProgress,
+                                        tileWidth = renderW,
+                                        isInteractive = false,
+                                        columns = previewColumns,
+                                        singleCellWidth = fallbackCellW,
+                                        tileHeightOverride = renderH,
+                                        customShapeWidth = realisticShapeW,
+                                        customShapeHeight = realisticShapeH,
+                                        allowCustomShape = isSquareAspect,
+                                        isCustomSizedTile = isLargeTile,
+                                        perTileCustomShapeId = perTileActivePreviewShape,
+                                        perTileCustomInactiveShapeId = perTileInactivePreviewShape,
+                                        largeTileStyle = effectiveLargeForPreview
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            ) {
+            }
+        },
+        pinnedPreview = { adaptivePreviewMaxHeightDp ->
+            CompositionLocalProvider(LocalTileStylingScope provides previewScope) {
+                ExpressivePreviewStageCard(
+                    title = "Preview",
+                    subtitle = previewStatusSubtitle,
+                    isExpanded = isPreviewExpanded,
+                    onToggleExpanded = { isPreviewExpanded = !isPreviewExpanded },
+                    cardTestTag = "tile_preview_sticky_card",
+                    bodyTestTag = "tile_preview_expanded_body",
+                    collapseBtnTestTag = "tile_preview_collapse_toggle_btn",
+                    headerTrailingAction = {
+                        if (isVisualizerComplication && isPreviewExpanded && !liveVisualizerFrame.hasPermission) {
+                            Surface(
+                                onClick = requestVisualizerPermission,
+                                shape = RoundedCornerShape(percent = 50),
+                                color = ExpressiveTheme.colors.buttonPrimary,
+                                modifier = Modifier
+                                    .heightIn(min = 36.dp)
+                                    .testTag("visualizer_enable_audio_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.GraphicEq,
+                                        contentDescription = "Allow Audio Access",
+                                        tint = scheme.onPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Allow Audio",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.onPrimary
+                                    )
+                                }
+                            }
+                        } else if ((isStandardRealTile || qqsRow2x1Config.enabled || effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT) &&
+                            isPreviewExpanded &&
+                            (colSpan > 1 || rowSpan > 1 || effectiveCompLayoutStyle != ComplicationLayoutStyle.DEFAULT)
+                        ) {
+                            Surface(
+                                onClick = { previewRegularStateActive = !previewRegularStateActive },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = if (previewRegularStateActive) {
+                                    ExpressiveTheme.colors.selectorSelected
+                                } else {
+                                    ExpressiveTheme.colors.nestedElementSurface
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 36.dp)
+                                    .testTag("tile_preview_state_toggle_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = if (previewRegularStateActive) "On" else "Off",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (previewRegularStateActive) scheme.onPrimary else scheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                ) {
                 if (isVisualizerComplication) {
                     val effectiveLargeForPreview = resolveEffectiveLargeTileStyle(
                         advancedModeEnabled = true,
@@ -1685,10 +2276,8 @@ fun UnifiedTileCustomizePopup(
                         }
                     }
                 } else if (isAppWidget) {
-                    val qsGlobalPreviewWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-                    val globalPreviewWidgetPaddingDp = if (useQqsStyling) qqsGlobal.appWidgetContentPaddingDp else qsGlobalPreviewWidgetPaddingDp
                     val effectivePreviewWidgetPaddingDp = (
-                        resolvedLargeStyle.contentPaddingDp ?: globalPreviewWidgetPaddingDp
+                        resolvedLargeStyle.contentPaddingDp ?: globalWidgetPaddingDp
                     ).coerceIn(
                         PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
                         PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
@@ -1885,6 +2474,7 @@ fun UnifiedTileCustomizePopup(
                         }
                     }
                 }
+            }
             }
         },
         pinnedTabs = {

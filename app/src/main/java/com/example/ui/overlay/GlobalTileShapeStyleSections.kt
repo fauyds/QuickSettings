@@ -127,7 +127,8 @@ internal fun GlobalTileLivePreviewBanner(
     summarySubtitle: String,
     maxViewportHeightDp: Dp = 160.dp,
     isQqsMode: Boolean = false,
-    qqsTileSizeDp: Int = 48
+    qqsTileSizeDp: Int = 48,
+    asCategoryPreviewContent: Boolean = false
 ) {
     var isPreviewCollapsed by remember { mutableStateOf(false) }
 
@@ -208,22 +209,17 @@ internal fun GlobalTileLivePreviewBanner(
         )
     }
     val effectiveLargeStyle = globalTileStyle.takeIf { !it.isDefault }
+    val currentScope = currentEffectiveTileStylingScope()
+    val previewScope = if (isQqsMode) TileStylingScope.QQS else currentScope
 
-    ExpressivePreviewStageCard(
-        title = summaryTitle,
-        subtitle = summarySubtitle,
-        isExpanded = !isPreviewCollapsed,
-        onToggleExpanded = { isPreviewCollapsed = !isPreviewCollapsed },
-        cardTestTag = "global_preview_sticky_card",
-        bodyTestTag = "global_preview_expanded_body",
-        collapseBtnTestTag = "global_preview_collapse_toggle_btn"
-    ) {
+    val previewTilesContent: @Composable () -> Unit = {
         ScaledRealTilePreviewBox(
             realWidthDp = realisticCellWidthDp * 2 + safeSpacing.dp,
             realHeightDp = realisticRowHeightDp,
             maxViewportHeightDp = maxViewportHeightDp
         ) { _, _ ->
             CompositionLocalProvider(
+                LocalTileStylingScope provides previewScope,
                 LocalUseQqsTileStyling provides isQqsMode,
                 LocalForceHideTileOutsideLabels provides isQqsMode
             ) {
@@ -271,6 +267,51 @@ internal fun GlobalTileLivePreviewBanner(
             }
         }
     }
+
+    if (asCategoryPreviewContent) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("global_preview_expanded_body"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = summarySubtitle,
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = ExpressiveTheme.colors.nestedElementSurface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    previewTilesContent()
+                }
+            }
+        }
+    } else {
+        ExpressivePreviewStageCard(
+            title = summaryTitle,
+            subtitle = summarySubtitle,
+            isExpanded = !isPreviewCollapsed,
+            onToggleExpanded = { isPreviewCollapsed = !isPreviewCollapsed },
+            cardTestTag = "global_preview_sticky_card",
+            bodyTestTag = "global_preview_expanded_body",
+            collapseBtnTestTag = "global_preview_collapse_toggle_btn"
+        ) {
+            previewTilesContent()
+        }
+    }
 }
 
 /**
@@ -298,7 +339,8 @@ internal fun buildGlobalShapeCategoryItems(
     onAdditionalRowsChange: (Int) -> Unit,
     onAllowOverlapEditingChange: (Boolean) -> Unit,
     onSelectShape: (target: GlobalShapeTarget, shapeId: String) -> Unit,
-    isQqsMode: Boolean = false
+    isQqsMode: Boolean = false,
+    defaultTileSpacingDp: Float = PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP
 ): List<ExpressiveCategoryItem> {
     val activeTargetShapeId = when (shapeTarget) {
         GlobalShapeTarget.INACTIVE -> disabledTileShapeId
@@ -315,7 +357,7 @@ internal fun buildGlobalShapeCategoryItems(
         advancedModeEnabled = true
     )
 
-    val layoutCustomized = abs(advancedTileSpacingDp - PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP) > 0.05f ||
+    val layoutCustomized = abs(advancedTileSpacingDp - defaultTileSpacingDp) > 0.05f ||
         advancedTileHeightDp > 0.5f ||
         (!isQqsMode && advancedAdditionalRows > 0) ||
         advancedAllowOverlapEditing

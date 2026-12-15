@@ -106,10 +106,35 @@ fun rememberComplicationWidgetPalette(
     semanticAccentOverride: Color? = null
 ): ComplicationWidgetPalette {
     val scheme = MaterialTheme.colorScheme
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val scope = currentEffectiveTileStylingScope()
+    val isQqsSurface = scope == TileStylingScope.QQS
+    val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val tileOutlineEnabled = when {
+        isQqsSurface -> qqsGlobal.tileOutlineEnabled
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileOutlineEnabled
+        else -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when {
+        isQqsSurface -> qqsGlobal.tileOutlineThicknessDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        else -> qsTileOutlineThicknessDp
+    }
+    val showQsTileGradient = when {
+        isQqsSurface -> qqsGlobal.showTileGradient
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.showTileGradient
+        else -> qsShowQsTileGradient
+    }
+    val enableTileTopRim = when {
+        isQqsSurface -> qqsGlobal.enableTileTopRim
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.enableTileTopRim
+        else -> qsEnableTileTopRim
+    }
 
     val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
     val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE
@@ -341,7 +366,18 @@ fun resolveComplicationCellShapeDimensions(
     return finalWidth to resolvedHeight
 }
 
+enum class TileStylingScope {
+    PORTRAIT_QS,
+    LANDSCAPE_QS,
+    QQS
+}
+
 val LocalUseQqsTileStyling = compositionLocalOf { false }
+val LocalTileStylingScope = compositionLocalOf { TileStylingScope.PORTRAIT_QS }
+
+@Composable
+fun currentEffectiveTileStylingScope(): TileStylingScope =
+    if (LocalUseQqsTileStyling.current) TileStylingScope.QQS else LocalTileStylingScope.current
 
 @Composable
 fun ComplicationWidgetGridCellWrapper(
@@ -359,11 +395,20 @@ fun ComplicationWidgetGridCellWrapper(
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
     val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
-    val isQqsSurface = LocalUseQqsTileStyling.current
+    val scope = currentEffectiveTileStylingScope()
+    val isQqsSurface = scope == TileStylingScope.QQS
+    val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS
     val useQqsGlobalStyling = isQqsSurface
     val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val tileInsideStyles by (if (isQqsSurface) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
+    val portraitInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val qqsInsideStyles by PanelPreferences.qqsTileInsideStyles.collectAsState()
+    val tileInsideStyles = when (scope) {
+        TileStylingScope.QQS -> qqsInsideStyles
+        TileStylingScope.LANDSCAPE_QS -> qsLandscapeLayout.tileInsideStyles
+        TileStylingScope.PORTRAIT_QS -> portraitInsideStyles
+    }
     val allowInsideStyle = experimentalAdvancedEditMode || isQqsSurface
     val perTileInside = if (allowInsideStyle) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
@@ -375,11 +420,31 @@ fun ComplicationWidgetGridCellWrapper(
     val qsHideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
     val qsHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
     val qsTileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
-    val disableLabelsInExpanded = if (useQqsGlobalStyling) qqsGlobal.hideLabels else qsDisableLabelsInExpanded
-    val tileLabelsInside = if (useQqsGlobalStyling) qqsGlobal.labelsInside else qsTileLabelsInside
-    val hideTileSubtitles = if (useQqsGlobalStyling) qqsGlobal.hideSubtitles else qsHideTileSubtitles
-    val hideWidgetSubtitles = if (useQqsGlobalStyling) qqsGlobal.hideWidgetSubtitles else qsHideWidgetSubtitles
-    val tileSubtitlesInside = if (useQqsGlobalStyling) qqsGlobal.subtitlesInside else qsTileSubtitlesInside
+    val disableLabelsInExpanded = when {
+        useQqsGlobalStyling -> qqsGlobal.hideLabels
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideLabels
+        else -> qsDisableLabelsInExpanded
+    }
+    val tileLabelsInside = when {
+        useQqsGlobalStyling -> qqsGlobal.labelsInside
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.labelsInside
+        else -> qsTileLabelsInside
+    }
+    val hideTileSubtitles = when {
+        useQqsGlobalStyling -> qqsGlobal.hideSubtitles
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideSubtitles
+        else -> qsHideTileSubtitles
+    }
+    val hideWidgetSubtitles = when {
+        useQqsGlobalStyling -> qqsGlobal.hideWidgetSubtitles
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideWidgetSubtitles
+        else -> qsHideWidgetSubtitles
+    }
+    val tileSubtitlesInside = when {
+        useQqsGlobalStyling -> qqsGlobal.subtitlesInside
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.subtitlesInside
+        else -> qsTileSubtitlesInside
+    }
     val useQqsStyling = isQqsSurface
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()

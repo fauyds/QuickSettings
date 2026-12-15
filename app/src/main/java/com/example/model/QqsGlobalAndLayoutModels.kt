@@ -50,16 +50,19 @@ data class QqsGlobalTileSettings(
     val iconOffsetPaddingDp: Float = TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
     val labelOffsetPaddingDp: Float = TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
 ) {
-    val hasCustomShape: Boolean
-        get() = enabledTileShapeId != "circle" ||
+    fun hasCustomShapeForDefaultSpacing(defaultTileSpacingDp: Float): Boolean =
+        enabledTileShapeId != "circle" ||
             disabledTileShapeId != "circle" ||
             replaceCustomXmlWithRoundedShape ||
             abs(activeCornerDp - 22.0f) > 0.05f ||
             abs(inactiveCornerDp - 22.0f) > 0.05f ||
-            abs(tileSpacingDp - 6.0f) > 0.05f ||
+            abs(tileSpacingDp - defaultTileSpacingDp) > 0.05f ||
             tileHeightDp > 0.5f ||
             separateRowHeight ||
             allowOverlapEditing
+
+    val hasCustomShape: Boolean
+        get() = hasCustomShapeForDefaultSpacing(6.0f)
 
     val hasCustomStyle: Boolean
         get() = !globalTileStyle.isDefault ||
@@ -91,20 +94,25 @@ data class QqsGlobalTileSettings(
             abs(iconOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
             abs(labelOffsetPaddingDp - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
 
-    val isDefault: Boolean
-        get() = !hasCustomShape && !hasCustomStyle && !hasCustomInside
+    fun isDefaultForSpacing(defaultTileSpacingDp: Float): Boolean =
+        !hasCustomShapeForDefaultSpacing(defaultTileSpacingDp) && !hasCustomStyle && !hasCustomInside
 
-    fun resetShape(): QqsGlobalTileSettings = copy(
+    val isDefault: Boolean
+        get() = isDefaultForSpacing(6.0f)
+
+    fun resetShapeForDefaultSpacing(defaultTileSpacingDp: Float): QqsGlobalTileSettings = copy(
         enabledTileShapeId = "circle",
         disabledTileShapeId = "circle",
         replaceCustomXmlWithRoundedShape = false,
         activeCornerDp = 22.0f,
         inactiveCornerDp = 22.0f,
-        tileSpacingDp = 6.0f,
+        tileSpacingDp = defaultTileSpacingDp,
         tileHeightDp = 0.0f,
         separateRowHeight = false,
         allowOverlapEditing = false
     )
+
+    fun resetShape(): QqsGlobalTileSettings = resetShapeForDefaultSpacing(6.0f)
 
     fun resetStyle(): QqsGlobalTileSettings = copy(
         globalTileStyle = LargeTileCustomStyle(),
@@ -183,17 +191,17 @@ data class QqsGlobalTileSettings(
     fun toJsonString(): String = toJsonObject().toString()
 
     companion object {
-        fun fromJsonString(raw: String?): QqsGlobalTileSettings {
-            if (raw.isNullOrBlank()) return QqsGlobalTileSettings()
+        fun fromJsonString(raw: String?, defaultTileSpacingDp: Float = 6.0f): QqsGlobalTileSettings {
+            if (raw.isNullOrBlank()) return QqsGlobalTileSettings(tileSpacingDp = defaultTileSpacingDp)
             return try {
-                fromJsonObject(JSONObject(raw))
+                fromJsonObject(JSONObject(raw), defaultTileSpacingDp = defaultTileSpacingDp)
             } catch (_: Exception) {
-                QqsGlobalTileSettings()
+                QqsGlobalTileSettings(tileSpacingDp = defaultTileSpacingDp)
             }
         }
 
-        fun fromJsonObject(obj: JSONObject?): QqsGlobalTileSettings {
-            if (obj == null) return QqsGlobalTileSettings()
+        fun fromJsonObject(obj: JSONObject?, defaultTileSpacingDp: Float = 6.0f): QqsGlobalTileSettings {
+            if (obj == null) return QqsGlobalTileSettings(tileSpacingDp = defaultTileSpacingDp)
             val iconSizeVal = obj.optDouble("iconSizeDp", TileInsideStyle.DEFAULT_ICON_SIZE_DP.toDouble())
                 .toFloat()
                 .coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP)
@@ -207,7 +215,9 @@ data class QqsGlobalTileSettings(
                 replaceCustomXmlWithRoundedShape = obj.optBoolean("replaceCustomXmlWithRoundedShape", false),
                 activeCornerDp = obj.optDouble("activeCornerDp", 22.0).toFloat().coerceIn(0f, 36f),
                 inactiveCornerDp = obj.optDouble("inactiveCornerDp", 22.0).toFloat().coerceIn(0f, 36f),
-                tileSpacingDp = obj.optDouble("tileSpacingDp", 6.0).toFloat().coerceIn(0f, 20f),
+                tileSpacingDp = obj.optDouble("tileSpacingDp", defaultTileSpacingDp.toDouble())
+                    .toFloat()
+                    .coerceIn(0f, 24f),
                 tileHeightDp = obj.optDouble("tileHeightDp", 0.0).toFloat().coerceIn(0f, 160f),
                 separateRowHeight = obj.optBoolean("separateRowHeight", false),
                 allowOverlapEditing = obj.optBoolean("allowOverlapEditing", false),
@@ -248,7 +258,7 @@ data class QqsGlobalTileSettings(
             )
         }
 
-        private fun serializeLargeTileStyleObject(style: LargeTileCustomStyle): JSONObject {
+        internal fun serializeLargeTileStyleObject(style: LargeTileCustomStyle): JSONObject {
             val obj = JSONObject()
             if (style.preset != LargeTileStylePreset.DEFAULT) obj.put("preset", style.preset.id)
             style.customAccentArgb?.let { obj.put("accent", it) }
@@ -281,7 +291,7 @@ data class QqsGlobalTileSettings(
             return obj
         }
 
-        private fun parseLargeTileStyleObject(obj: JSONObject?): LargeTileCustomStyle {
+        internal fun parseLargeTileStyleObject(obj: JSONObject?): LargeTileCustomStyle {
             if (obj == null) return LargeTileCustomStyle()
             val compSizeMap = buildMap<String, String> {
                 val mapObj = obj.optJSONObject("compSizeStyles")
@@ -324,9 +334,15 @@ data class QqsGlobalTileSettings(
     }
 }
 
+const val DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP = 9.0f
+const val DEFAULT_LANDSCAPE_BATTERY_CORNER_DP = 8.0f
+
+fun defaultLandscapeGlobalTileSettings(): QqsGlobalTileSettings =
+    QqsGlobalTileSettings(tileSpacingDp = DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP)
+
 /**
- * Independent QS tile layout configuration for Landscape orientation,
- * completely separated from Portrait QS tile layout and activated automatically in landscape mode.
+ * Independent QS layout, global settings, and per-tile style configuration for Landscape orientation,
+ * completely separated from Portrait QS and activated automatically in landscape mode.
  */
 data class QsLandscapeLayoutConfig(
     val customLayoutEnabled: Boolean = false,
@@ -334,15 +350,50 @@ data class QsLandscapeLayoutConfig(
     val tileCellSpans: Map<String, TileGridSpan> = emptyMap(),
     val advancedTilePositions: Map<String, TileGridPosition> = emptyMap(),
     val pageRowHeights: Map<String, Float> = emptyMap(),
-    val additionalRows: Int = 0
+    val additionalRows: Int = 0,
+    val globalSettings: QqsGlobalTileSettings = defaultLandscapeGlobalTileSettings(),
+    val complicationTileShapeId: String = "circle",
+    val inactiveComplicationTileShapeId: String = "circle",
+    val complicationOutlineEnabled: Boolean = false,
+    val complicationArcThicknessDp: Float = 4.0f,
+    val tileCustomShapes: Map<String, String> = emptyMap(),
+    val tileCustomInactiveShapes: Map<String, String> = emptyMap(),
+    val tileCornerStyles: Map<String, TileCornerStyle> = emptyMap(),
+    val largeTileStyles: Map<String, LargeTileCustomStyle> = emptyMap(),
+    val tileInsideStyles: Map<String, TileInsideStyle> = emptyMap(),
+    val brightnessTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+    val volumeTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+    val volume2x2Variant: Volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
+    val media4x1Config: Media4x1Config = Media4x1Config(),
+    val batteryComplicationCornerDp: Float = DEFAULT_LANDSCAPE_BATTERY_CORNER_DP
 ) {
+    val hasCustomLayout: Boolean
+        get() = customLayoutEnabled ||
+            activeTileIds.isNotEmpty() ||
+            tileCellSpans.isNotEmpty() ||
+            advancedTilePositions.isNotEmpty() ||
+            pageRowHeights.isNotEmpty() ||
+            additionalRows > 0
+
+    val hasCustomStyling: Boolean
+        get() = !globalSettings.isDefaultForSpacing(DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP) ||
+            complicationTileShapeId != "circle" ||
+            inactiveComplicationTileShapeId != "circle" ||
+            complicationOutlineEnabled ||
+            abs(complicationArcThicknessDp - 4.0f) > 0.05f ||
+            tileCustomShapes.isNotEmpty() ||
+            tileCustomInactiveShapes.isNotEmpty() ||
+            tileCornerStyles.isNotEmpty() ||
+            largeTileStyles.isNotEmpty() ||
+            tileInsideStyles.isNotEmpty() ||
+            brightnessTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3 ||
+            volumeTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3 ||
+            volume2x2Variant != Volume2x2Variant.SLIDER_STEPPER ||
+            media4x1Config != Media4x1Config() ||
+            abs(batteryComplicationCornerDp - DEFAULT_LANDSCAPE_BATTERY_CORNER_DP) > 0.05f
+
     val isDefault: Boolean
-        get() = !customLayoutEnabled &&
-            activeTileIds.isEmpty() &&
-            tileCellSpans.isEmpty() &&
-            advancedTilePositions.isEmpty() &&
-            pageRowHeights.isEmpty() &&
-            additionalRows == 0
+        get() = !hasCustomLayout && !hasCustomStyling
 
     fun toJsonObject(): JSONObject {
         val obj = JSONObject()
@@ -376,12 +427,126 @@ data class QsLandscapeLayoutConfig(
         obj.put("pageRowHeights", heightsObj)
 
         obj.put("additionalRows", additionalRows.coerceIn(0, 4))
+
+        // Global styling
+        obj.put("globalSettings", globalSettings.toJsonObject())
+        obj.put("complicationTileShapeId", complicationTileShapeId)
+        obj.put("inactiveComplicationTileShapeId", inactiveComplicationTileShapeId)
+        obj.put("complicationOutlineEnabled", complicationOutlineEnabled)
+        obj.put("complicationArcThicknessDp", complicationArcThicknessDp.toDouble())
+
+        // Per-tile styling maps
+        val shapesObj = JSONObject()
+        tileCustomShapes.forEach { (id, s) -> if (s.isNotBlank()) shapesObj.put(id, s) }
+        obj.put("tileCustomShapes", shapesObj)
+
+        val inactiveShapesObj = JSONObject()
+        tileCustomInactiveShapes.forEach { (id, s) -> if (s.isNotBlank()) inactiveShapesObj.put(id, s) }
+        obj.put("tileCustomInactiveShapes", inactiveShapesObj)
+
+        val cornersObj = JSONObject()
+        tileCornerStyles.forEach { (id, c) ->
+            if (!c.isDefault) {
+                cornersObj.put(id, JSONObject().apply {
+                    put("a", c.activeCornerDp.coerceIn(0f, 100f).toDouble())
+                    put("i", c.inactiveCornerDp.coerceIn(0f, 100f).toDouble())
+                    c.replaceXmlWithRounded?.let { put("r", it) }
+                })
+            }
+        }
+        obj.put("tileCornerStyles", cornersObj)
+
+        val largeObj = JSONObject()
+        largeTileStyles.forEach { (id, s) ->
+            if (!s.isDefault) {
+                largeObj.put(id, QqsGlobalTileSettings.serializeLargeTileStyleObject(s))
+            }
+        }
+        obj.put("largeTileStyles", largeObj)
+
+        val insideObj = JSONObject()
+        tileInsideStyles.forEach { (id, s) ->
+            if (!s.isDefault) {
+                insideObj.put(id, serializeTileInsideStyleObject(s))
+            }
+        }
+        obj.put("tileInsideStyles", insideObj)
+
+        obj.put("brightnessTileSliderStyle", brightnessTileSliderStyle.id)
+        obj.put("volumeTileSliderStyle", volumeTileSliderStyle.id)
+        obj.put("volume2x2Variant", volume2x2Variant.id)
+        obj.put("media4x1HideArtwork", media4x1Config.hideArtwork)
+        obj.put("media4x1ShowPrev", media4x1Config.showPrevButton)
+        obj.put("media4x1ShowPlayPause", media4x1Config.showPlayPauseButton)
+        obj.put("media4x1ShowNext", media4x1Config.showNextButton)
+        obj.put("batteryComplicationCornerDp", batteryComplicationCornerDp.toDouble())
+
         return obj
     }
 
     fun toJsonString(): String = toJsonObject().toString()
 
     companion object {
+        private fun serializeTileInsideStyleObject(style: TileInsideStyle): JSONObject = JSONObject().apply {
+            style.iconPosition?.let { put("ip", it.id) }
+            style.iconBgEnabled?.let { put("ibe", it) }
+            style.iconBgUseRounded?.let { put("ibr", it) }
+            style.iconBgCornerDp?.let { put("ibc", it.coerceIn(0f, 28f).toDouble()) }
+            style.iconBgShapeId?.takeIf { it.isNotBlank() }?.let { put("ibs", it) }
+            style.iconBgStyle?.let { put("ibst", it.id) }
+            style.hideLabel?.let { put("hl", it) }
+            style.labelsInside?.let { put("li", it) }
+            style.labelPosition?.let { put("lp", it.id) }
+            style.iconSizeDp?.let {
+                put("is", it.coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP).toDouble())
+            }
+            style.labelSizeSp?.let {
+                put("ls", it.coerceIn(TileInsideStyle.MIN_LABEL_SIZE_SP, TileInsideStyle.MAX_LABEL_SIZE_SP).toDouble())
+            }
+            style.iconOffsetPaddingDp?.let {
+                put("iop", it.coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP).toDouble())
+            }
+            style.labelOffsetPaddingDp?.let {
+                put("lop", it.coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP).toDouble())
+            }
+            style.hideSubtitle?.let { put("hs", it) }
+            style.subtitlesInside?.let { put("si", it) }
+        }
+
+        private fun parseTileInsideStyleObject(entry: JSONObject?): TileInsideStyle? {
+            if (entry == null) return null
+            val style = TileInsideStyle(
+                iconPosition = if (entry.has("ip") && !entry.isNull("ip")) TileInsideIconPosition.fromId(entry.optString("ip")) else null,
+                iconBgEnabled = if (entry.has("ibe") && !entry.isNull("ibe")) entry.optBoolean("ibe") else null,
+                iconBgUseRounded = if (entry.has("ibr") && !entry.isNull("ibr")) entry.optBoolean("ibr") else null,
+                iconBgCornerDp = if (entry.has("ibc") && !entry.isNull("ibc")) entry.optDouble("ibc", 12.0).toFloat().coerceIn(0f, 28f) else null,
+                iconBgShapeId = if (entry.has("ibs") && !entry.isNull("ibs")) entry.optString("ibs").takeIf { it.isNotBlank() } else null,
+                iconBgStyle = if (entry.has("ibst") && !entry.isNull("ibst")) TileIconBgStyle.fromId(entry.optString("ibst")) else null,
+                hideLabel = if (entry.has("hl") && !entry.isNull("hl")) entry.optBoolean("hl") else null,
+                labelsInside = if (entry.has("li") && !entry.isNull("li")) entry.optBoolean("li") else null,
+                labelPosition = if (entry.has("lp") && !entry.isNull("lp")) TileInsideLabelPosition.fromId(entry.optString("lp")) else null,
+                iconSizeDp = if (entry.has("is") && !entry.isNull("is")) {
+                    entry.optDouble("is", TileInsideStyle.DEFAULT_ICON_SIZE_DP.toDouble()).toFloat()
+                        .coerceIn(TileInsideStyle.MIN_ICON_SIZE_DP, TileInsideStyle.MAX_ICON_SIZE_DP)
+                } else null,
+                labelSizeSp = if (entry.has("ls") && !entry.isNull("ls")) {
+                    entry.optDouble("ls", TileInsideStyle.DEFAULT_LABEL_SIZE_SP.toDouble()).toFloat()
+                        .coerceIn(TileInsideStyle.MIN_LABEL_SIZE_SP, TileInsideStyle.MAX_LABEL_SIZE_SP)
+                } else null,
+                iconOffsetPaddingDp = if (entry.has("iop") && !entry.isNull("iop")) {
+                    entry.optDouble("iop", TileInsideStyle.DEFAULT_OFFSET_PADDING_DP.toDouble()).toFloat()
+                        .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
+                } else null,
+                labelOffsetPaddingDp = if (entry.has("lop") && !entry.isNull("lop")) {
+                    entry.optDouble("lop", TileInsideStyle.DEFAULT_OFFSET_PADDING_DP.toDouble()).toFloat()
+                        .coerceIn(TileInsideStyle.MIN_OFFSET_PADDING_DP, TileInsideStyle.MAX_OFFSET_PADDING_DP)
+                } else null,
+                hideSubtitle = if (entry.has("hs") && !entry.isNull("hs")) entry.optBoolean("hs") else null,
+                subtitlesInside = if (entry.has("si") && !entry.isNull("si")) entry.optBoolean("si") else null
+            )
+            return style.takeIf { !it.isDefault }
+        }
+
         fun fromJsonString(raw: String?): QsLandscapeLayoutConfig {
             if (raw.isNullOrBlank()) return QsLandscapeLayoutConfig()
             return try {
@@ -452,13 +617,112 @@ data class QsLandscapeLayoutConfig(
                 heights.isNotEmpty() ||
                 additionalRows > 0
 
+            val globalObj = obj.optJSONObject("globalSettings")
+            val parsedGlobal = if (globalObj != null) {
+                QqsGlobalTileSettings.fromJsonObject(
+                    globalObj,
+                    defaultTileSpacingDp = DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP
+                )
+            } else {
+                defaultLandscapeGlobalTileSettings()
+            }
+
+            val shapes = buildMap<String, String> {
+                val sObj = obj.optJSONObject("tileCustomShapes")
+                if (sObj != null) {
+                    val keys = sObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = sObj.optString(k, "").trim()
+                        if (k.isNotBlank() && v.isNotBlank()) put(k, v)
+                    }
+                }
+            }
+            val inactiveShapes = buildMap<String, String> {
+                val sObj = obj.optJSONObject("tileCustomInactiveShapes")
+                if (sObj != null) {
+                    val keys = sObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = sObj.optString(k, "").trim()
+                        if (k.isNotBlank() && v.isNotBlank()) put(k, v)
+                    }
+                }
+            }
+            val corners = buildMap<String, TileCornerStyle> {
+                val cObj = obj.optJSONObject("tileCornerStyles")
+                if (cObj != null) {
+                    val keys = cObj.keys()
+                    while (keys.hasNext()) {
+                        val id = keys.next()
+                        val item = cObj.optJSONObject(id) ?: continue
+                        val style = TileCornerStyle(
+                            activeCornerDp = item.optDouble("a", 22.0).toFloat().coerceIn(0f, 100f),
+                            inactiveCornerDp = item.optDouble("i", 22.0).toFloat().coerceIn(0f, 100f),
+                            replaceXmlWithRounded = if (item.has("r") && !item.isNull("r")) item.optBoolean("r") else null
+                        )
+                        if (!style.isDefault) put(id, style)
+                    }
+                }
+            }
+            val largeStyles = buildMap<String, LargeTileCustomStyle> {
+                val lObj = obj.optJSONObject("largeTileStyles")
+                if (lObj != null) {
+                    val keys = lObj.keys()
+                    while (keys.hasNext()) {
+                        val id = keys.next()
+                        val parsed = QqsGlobalTileSettings.parseLargeTileStyleObject(lObj.optJSONObject(id))
+                        if (!parsed.isDefault) put(id, parsed)
+                    }
+                }
+            }
+            val insideStyles = buildMap<String, TileInsideStyle> {
+                val iObj = obj.optJSONObject("tileInsideStyles")
+                if (iObj != null) {
+                    val keys = iObj.keys()
+                    while (keys.hasNext()) {
+                        val id = keys.next()
+                        val parsed = parseTileInsideStyleObject(iObj.optJSONObject(id))
+                        if (parsed != null && !parsed.isDefault) put(id, parsed)
+                    }
+                }
+            }
+
             return QsLandscapeLayoutConfig(
                 customLayoutEnabled = customEnabled,
                 activeTileIds = ids,
                 tileCellSpans = spans,
                 advancedTilePositions = positions,
                 pageRowHeights = heights,
-                additionalRows = additionalRows
+                additionalRows = additionalRows,
+                globalSettings = parsedGlobal,
+                complicationTileShapeId = obj.optString("complicationTileShapeId", "circle").ifBlank { "circle" },
+                inactiveComplicationTileShapeId = obj.optString("inactiveComplicationTileShapeId", "circle").ifBlank { "circle" },
+                complicationOutlineEnabled = obj.optBoolean("complicationOutlineEnabled", false),
+                complicationArcThicknessDp = obj.optDouble("complicationArcThicknessDp", 4.0).toFloat().coerceIn(1.0f, 8.0f),
+                tileCustomShapes = shapes,
+                tileCustomInactiveShapes = inactiveShapes,
+                tileCornerStyles = corners,
+                largeTileStyles = largeStyles,
+                tileInsideStyles = insideStyles,
+                brightnessTileSliderStyle = BrightnessTileSliderStyle.fromId(
+                    obj.optString("brightnessTileSliderStyle", BrightnessTileSliderStyle.MATERIAL_3.id)
+                ),
+                volumeTileSliderStyle = BrightnessTileSliderStyle.fromId(
+                    obj.optString("volumeTileSliderStyle", BrightnessTileSliderStyle.MATERIAL_3.id)
+                ),
+                volume2x2Variant = Volume2x2Variant.fromId(
+                    obj.optString("volume2x2Variant", Volume2x2Variant.SLIDER_STEPPER.id)
+                ),
+                media4x1Config = Media4x1Config(
+                    hideArtwork = obj.optBoolean("media4x1HideArtwork", false),
+                    showPrevButton = obj.optBoolean("media4x1ShowPrev", false),
+                    showPlayPauseButton = obj.optBoolean("media4x1ShowPlayPause", true),
+                    showNextButton = obj.optBoolean("media4x1ShowNext", false)
+                ),
+                batteryComplicationCornerDp = obj.optDouble("batteryComplicationCornerDp", DEFAULT_LANDSCAPE_BATTERY_CORNER_DP.toDouble())
+                    .toFloat()
+                    .coerceIn(0f, 20f)
             )
         }
     }
@@ -466,8 +730,8 @@ data class QsLandscapeLayoutConfig(
 
 /**
  * Resolves the active and inactive tile lists for Landscape QS layout.
- * When [landscapeLayout] has not been customized yet (`!customLayoutEnabled && activeTileIds.isEmpty()`),
- * mirrors [portraitActiveTiles] and [portraitInactiveTiles] cleanly.
+ * When [landscapeLayout] has not customized its active tile order (`activeTileIds.isEmpty()`),
+ * mirrors [portraitActiveTiles] and [portraitInactiveTiles] cleanly without dropping tiles.
  */
 fun resolveLandscapeQsActiveAndInactiveTiles(
     allKnownTiles: List<QsTileModel>,
@@ -475,20 +739,17 @@ fun resolveLandscapeQsActiveAndInactiveTiles(
     portraitInactiveTiles: List<QsTileModel>,
     landscapeLayout: QsLandscapeLayoutConfig
 ): Pair<List<QsTileModel>, List<QsTileModel>> {
-    if (!landscapeLayout.customLayoutEnabled && landscapeLayout.activeTileIds.isEmpty()) {
+    if (landscapeLayout.activeTileIds.isEmpty()) {
         return portraitActiveTiles to portraitInactiveTiles
     }
     val allDistinct = (allKnownTiles + portraitActiveTiles + portraitInactiveTiles).distinctBy { it.id }
     val byId = allDistinct.associateBy { it.id }
-    val activeOrdered = if (landscapeLayout.activeTileIds.isNotEmpty() || landscapeLayout.customLayoutEnabled) {
-        landscapeLayout.activeTileIds.mapNotNull { id -> byId[id]?.copy(isVisible = true) }
-    } else {
-        portraitActiveTiles.map { it.copy(isVisible = true) }
-    }
+    val activeOrdered = landscapeLayout.activeTileIds.mapNotNull { id -> byId[id]?.copy(isVisible = true) }
     val activeIdSet = activeOrdered.mapTo(HashSet()) { it.id }
     val inactiveRemaining = allDistinct
         .filter { it.id !in activeIdSet }
         .map { it.copy(isVisible = false) }
     return activeOrdered to inactiveRemaining
 }
+
 

@@ -8,11 +8,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +57,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -220,7 +225,9 @@ internal fun ExpressiveCustomizeBottomSheetShell(
     headerSecondaryAction: (@Composable RowScope.() -> Unit)? = null,
     topNotice: (@Composable () -> Unit)? = null,
     pinnedPreview: @Composable (adaptivePreviewMaxHeightDp: Dp) -> Unit,
-    pinnedTabs: @Composable () -> Unit = {}
+    pinnedTabs: @Composable () -> Unit = {},
+    embeddedInSplitPane: Boolean = false,
+    landscapePreviewCategory: ExpressiveCategoryItem? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -230,24 +237,65 @@ internal fun ExpressiveCustomizeBottomSheetShell(
     val dragOffsetPx = remember(animationKey) { Animatable(0f) }
     val dismissThresholdPx = with(density) { 92.dp.toPx() }
 
+    val effectiveCategories = remember(embeddedInSplitPane, landscapePreviewCategory, categories) {
+        if (embeddedInSplitPane && landscapePreviewCategory != null) {
+            listOf(landscapePreviewCategory) + categories
+        } else {
+            categories
+        }
+    }
+
     var expandedCategoryId by remember(animationKey, tabKey) { mutableStateOf<String?>(null) }
 
     // Clear active category if the category list changes and no longer contains it
-    LaunchedEffect(categories) {
-        if (expandedCategoryId != null && categories.none { it.id == expandedCategoryId }) {
+    LaunchedEffect(effectiveCategories) {
+        if (expandedCategoryId != null && effectiveCategories.none { it.id == expandedCategoryId }) {
             expandedCategoryId = null
         }
     }
 
-    LaunchedEffect(animationKey) {
-        entranceOffsetPx.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
-        )
+    LaunchedEffect(animationKey, embeddedInSplitPane) {
+        if (!embeddedInSplitPane) {
+            entranceOffsetPx.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
+            )
+        }
     }
 
-    val activeCategory = remember(categories, expandedCategoryId) {
-        expandedCategoryId?.let { id -> categories.firstOrNull { it.id == id } }
+    val activeCategory = remember(effectiveCategories, expandedCategoryId) {
+        expandedCategoryId?.let { id -> effectiveCategories.firstOrNull { it.id == id } }
+    }
+
+    if (embeddedInSplitPane) {
+        ExpressiveLandscapeSplitCustomizerContent(
+            animationKey = animationKey,
+            tabKey = tabKey,
+            title = title,
+            subtitle = subtitle,
+            isEdited = isEdited,
+            editedBadgeTestTag = editedBadgeTestTag,
+            sheetTestTag = sheetTestTag,
+            optionsPanelTestTag = optionsPanelTestTag,
+            categoryBarTestTag = categoryBarTestTag,
+            showReset = showReset,
+            resetLabel = resetLabel,
+            resetBtnTestTag = resetBtnTestTag,
+            doneBtnTestTag = doneBtnTestTag,
+            onReset = onReset,
+            onDismiss = onDismiss,
+            categories = effectiveCategories,
+            expandedCategoryId = expandedCategoryId,
+            activeCategory = activeCategory,
+            onSelectCategory = { nextId ->
+                expandedCategoryId = nextId
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            },
+            headerSecondaryAction = headerSecondaryAction,
+            topNotice = topNotice,
+            pinnedTabs = pinnedTabs
+        )
+        return
     }
 
     val hostView = LocalView.current
@@ -692,6 +740,435 @@ internal fun ExpressiveCustomizeBottomSheetShell(
                     }
                 }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Side-by-side landscape customizer docked inside the right-hand pane of the Landscape Layout Editor:
+ * - Left/main area: compact header, segmented tabs, and a horizontally sliding options drawer
+ *   (expanding from right -> left strictly within the right pane without covering the QS editor).
+ * - Far-right vertical rail: morphing Circle <-> 11dp rounded-square category icon buttons
+ *   (including the Tile Preview trigger replacing the top pinned preview stage card).
+ */
+@Composable
+private fun ExpressiveLandscapeSplitCustomizerContent(
+    animationKey: Any,
+    tabKey: Any,
+    title: String,
+    subtitle: String,
+    isEdited: Boolean,
+    editedBadgeTestTag: String,
+    sheetTestTag: String,
+    optionsPanelTestTag: String,
+    categoryBarTestTag: String,
+    showReset: Boolean,
+    resetLabel: String,
+    resetBtnTestTag: String,
+    doneBtnTestTag: String,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+    categories: List<ExpressiveCategoryItem>,
+    expandedCategoryId: String?,
+    activeCategory: ExpressiveCategoryItem?,
+    onSelectCategory: (String?) -> Unit,
+    headerSecondaryAction: (@Composable RowScope.() -> Unit)?,
+    topNotice: (@Composable () -> Unit)?,
+    pinnedTabs: @Composable () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val tightInsetTextStyle = LocalTextStyle.current.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
+    var cachedActiveCategory by remember(animationKey, tabKey) {
+        mutableStateOf(activeCategory)
+    }
+    if (activeCategory != null) {
+        cachedActiveCategory = activeCategory
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = ExpressiveTheme.colors.appBackground,
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .testTag(sheetTestTag)
+    ) {
+        CompositionLocalProvider(LocalTextStyle provides tightInsetTextStyle) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("landscape_customizer_split_container")
+            ) {
+                // Left/main section of right pane: Header, Tabs, and Right-to-Left Sliding Panel
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.2).sp,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = subtitle,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = scheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (isEdited) {
+                                        Surface(
+                                            shape = RoundedCornerShape(percent = 50),
+                                            color = scheme.primary.copy(alpha = 0.14f),
+                                            modifier = Modifier.testTag(editedBadgeTestTag)
+                                        ) {
+                                            Text(
+                                                text = "Edited",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = scheme.primary,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (showReset) {
+                                    Surface(
+                                        onClick = onReset,
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                                        modifier = Modifier
+                                            .heightIn(min = 36.dp)
+                                            .semantics { contentDescription = resetLabel }
+                                            .testTag(resetBtnTestTag)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Refresh,
+                                                contentDescription = null,
+                                                tint = scheme.onTertiaryContainer,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = "Reset",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onTertiaryContainer,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                Button(
+                                    onClick = onDismiss,
+                                    shape = RoundedCornerShape(percent = 50),
+                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = ExpressiveTheme.colors.buttonPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 36.dp)
+                                        .testTag(doneBtnTestTag)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text("Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        if (headerSecondaryAction != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End,
+                                content = headerSecondaryAction
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        pinnedTabs()
+                        topNotice?.invoke()
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clipToBounds()
+                            .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 8.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        if (activeCategory == null) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = ExpressiveTheme.colors.cardSurface.copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.18f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.Center)
+                                    .testTag("landscape_customizer_empty_hint")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Select a tool on the right rail",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Tap Preview or any category to slide controls out here.",
+                                        fontSize = 11.sp,
+                                        color = scheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = activeCategory != null,
+                            enter = expandHorizontally(
+                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                                expandFrom = Alignment.End
+                            ) + fadeIn(animationSpec = tween(180)),
+                            exit = shrinkHorizontally(
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 460f),
+                                shrinkTowards = Alignment.End
+                            ) + fadeOut(animationSpec = tween(140)),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            val currentCat = activeCategory ?: cachedActiveCategory
+                            if (currentCat != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = ExpressiveTheme.colors.cardSurface,
+                                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.22f)),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag(optionsPanelTestTag)
+                                ) {
+                                    Column(modifier = Modifier.fillMaxSize()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .background(scheme.primaryContainer.copy(alpha = 0.72f)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = currentCat.icon,
+                                                        contentDescription = null,
+                                                        tint = scheme.onPrimaryContainer,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = currentCat.label,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = scheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    if (!currentCat.summary.isNullOrBlank()) {
+                                                        Text(
+                                                            text = currentCat.summary,
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = scheme.primary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { onSelectCategory(null) },
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .testTag("${optionsPanelTestTag}_collapse_btn")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.KeyboardArrowRight,
+                                                    contentDescription = "Collapse options",
+                                                    tint = scheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+
+                                        HorizontalDivider(
+                                            color = scheme.outlineVariant.copy(alpha = 0.25f)
+                                        )
+
+                                        AnimatedContent(
+                                            targetState = currentCat,
+                                            contentKey = { it.id },
+                                            transitionSpec = {
+                                                fadeIn(animationSpec = tween(180)) togetherWith
+                                                    fadeOut(animationSpec = tween(120))
+                                            },
+                                            label = "landscape_options_panel_content",
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                        ) { category ->
+                                            val panelScrollState = rememberScrollState()
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .verticalScroll(panelScrollState)
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                                                    .testTag("${optionsPanelTestTag}_body_${category.id}"),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                content = category.content
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Far-right vertical category rail
+                Surface(
+                    color = ExpressiveTheme.colors.cardSurface,
+                    shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(64.dp)
+                        .testTag("landscape_category_rail")
+                ) {
+                    ExpressiveVerticalCategoryIconRail(
+                        categories = categories,
+                        expandedCategoryId = expandedCategoryId,
+                        onCategoryClick = { tappedId ->
+                            onSelectCategory(nextExpandedCategoryId(expandedCategoryId, tappedId))
+                        },
+                        barTestTag = categoryBarTestTag,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Vertical rail of morphing category icon buttons pinned along the far-right edge in landscape mode.
+ */
+@Composable
+internal fun ExpressiveVerticalCategoryIconRail(
+    categories: List<ExpressiveCategoryItem>,
+    expandedCategoryId: String?,
+    onCategoryClick: (String) -> Unit,
+    barTestTag: String,
+    modifier: Modifier = Modifier
+) {
+    val scrollState = rememberScrollState()
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .testTag(barTestTag),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(scrollState)
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            categories.forEach { category ->
+                val isExpanded = expandedCategoryId == category.id
+                ExpressiveMorphingCategoryIconButton(
+                    item = category,
+                    isExpanded = isExpanded,
+                    onClick = { onCategoryClick(category.id) }
+                )
             }
         }
     }

@@ -247,16 +247,38 @@ data class CopiedTileStyleSnapshot(
 fun captureTileStyleSnapshot(
     tileId: String,
     tileLabel: String,
-    isQqs: Boolean = false
+    isQqs: Boolean = false,
+    scope: TileStylingScope = if (isQqs) TileStylingScope.QQS else TileStylingScope.PORTRAIT_QS
 ): CopiedTileStyleSnapshot {
+    val land = PanelPreferences.qsLandscapeLayout.value
     return CopiedTileStyleSnapshot(
         sourceTileId = tileId,
         sourceLabel = tileLabel,
-        activeShapeId = if (isQqs) PanelPreferences.qqsTileCustomShapes.value[tileId] else PanelPreferences.tileCustomShapes.value[tileId],
-        inactiveShapeId = if (isQqs) PanelPreferences.qqsTileCustomInactiveShapes.value[tileId] else PanelPreferences.tileCustomInactiveShapes.value[tileId],
-        cornerStyle = if (isQqs) PanelPreferences.qqsTileCornerStyles.value[tileId] else PanelPreferences.tileCornerStyles.value[tileId],
-        largeStyle = if (isQqs) PanelPreferences.qqsLargeTileStyles.value[tileId] else PanelPreferences.largeTileStyles.value[tileId],
-        insideStyle = if (isQqs) PanelPreferences.qqsTileInsideStyles.value[tileId] else PanelPreferences.tileInsideStyles.value[tileId]
+        activeShapeId = when (scope) {
+            TileStylingScope.QQS -> PanelPreferences.qqsTileCustomShapes.value[tileId]
+            TileStylingScope.LANDSCAPE_QS -> land.tileCustomShapes[tileId]
+            TileStylingScope.PORTRAIT_QS -> PanelPreferences.tileCustomShapes.value[tileId]
+        },
+        inactiveShapeId = when (scope) {
+            TileStylingScope.QQS -> PanelPreferences.qqsTileCustomInactiveShapes.value[tileId]
+            TileStylingScope.LANDSCAPE_QS -> land.tileCustomInactiveShapes[tileId]
+            TileStylingScope.PORTRAIT_QS -> PanelPreferences.tileCustomInactiveShapes.value[tileId]
+        },
+        cornerStyle = when (scope) {
+            TileStylingScope.QQS -> PanelPreferences.qqsTileCornerStyles.value[tileId]
+            TileStylingScope.LANDSCAPE_QS -> land.tileCornerStyles[tileId]
+            TileStylingScope.PORTRAIT_QS -> PanelPreferences.tileCornerStyles.value[tileId]
+        },
+        largeStyle = when (scope) {
+            TileStylingScope.QQS -> PanelPreferences.qqsLargeTileStyles.value[tileId]
+            TileStylingScope.LANDSCAPE_QS -> land.largeTileStyles[tileId]
+            TileStylingScope.PORTRAIT_QS -> PanelPreferences.largeTileStyles.value[tileId]
+        },
+        insideStyle = when (scope) {
+            TileStylingScope.QQS -> PanelPreferences.qqsTileInsideStyles.value[tileId]
+            TileStylingScope.LANDSCAPE_QS -> land.tileInsideStyles[tileId]
+            TileStylingScope.PORTRAIT_QS -> PanelPreferences.tileInsideStyles.value[tileId]
+        }
     )
 }
 
@@ -302,7 +324,8 @@ fun applyCopiedTileStyleToTargets(
     snapshot: CopiedTileStyleSnapshot,
     targetTileIds: Collection<String>,
     selectedParameters: Set<TileStyleCopyParameter>,
-    isQqs: Boolean = false
+    isQqs: Boolean = false,
+    scope: TileStylingScope = if (isQqs) TileStylingScope.QQS else TileStylingScope.PORTRAIT_QS
 ) {
     if (targetTileIds.isEmpty() || selectedParameters.isEmpty()) return
 
@@ -316,35 +339,42 @@ fun applyCopiedTileStyleToTargets(
         if (targetId == snapshot.sourceTileId) continue
 
         if (copyShape) {
-            if (isQqs) {
-                PanelPreferences.setQqsTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
-                PanelPreferences.setQqsTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
-            } else {
-                PanelPreferences.setTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
-                PanelPreferences.setTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+            when (scope) {
+                TileStylingScope.QQS -> {
+                    PanelPreferences.setQqsTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
+                    PanelPreferences.setQqsTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+                }
+                TileStylingScope.LANDSCAPE_QS -> {
+                    PanelPreferences.setQsLandscapeTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
+                    PanelPreferences.setQsLandscapeTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+                }
+                TileStylingScope.PORTRAIT_QS -> {
+                    PanelPreferences.setTileCustomActiveShapeId(context, targetId, snapshot.activeShapeId)
+                    PanelPreferences.setTileCustomInactiveShapeId(context, targetId, snapshot.inactiveShapeId)
+                }
             }
         }
         if (copyCorners) {
             val cleanCorner = snapshot.cornerStyle?.takeIf { !it.isDefault }
-            if (isQqs) {
-                PanelPreferences.setQqsTileCornerStyle(context, targetId, cleanCorner)
-            } else {
-                PanelPreferences.setTileCornerStyle(context, targetId, cleanCorner)
+            when (scope) {
+                TileStylingScope.QQS -> PanelPreferences.setQqsTileCornerStyle(context, targetId, cleanCorner)
+                TileStylingScope.LANDSCAPE_QS -> PanelPreferences.setQsLandscapeTileCornerStyle(context, targetId, cleanCorner)
+                TileStylingScope.PORTRAIT_QS -> PanelPreferences.setTileCornerStyle(context, targetId, cleanCorner)
             }
         }
         if (copyAppearance) {
             val cleanLarge = snapshot.largeStyle?.takeIf { !it.isDefault }
-            if (isQqs) {
-                PanelPreferences.setQqsLargeTileCustomStyle(context, targetId, cleanLarge)
-            } else {
-                PanelPreferences.setLargeTileCustomStyle(context, targetId, cleanLarge)
+            when (scope) {
+                TileStylingScope.QQS -> PanelPreferences.setQqsLargeTileCustomStyle(context, targetId, cleanLarge)
+                TileStylingScope.LANDSCAPE_QS -> PanelPreferences.setQsLandscapeLargeTileCustomStyle(context, targetId, cleanLarge)
+                TileStylingScope.PORTRAIT_QS -> PanelPreferences.setLargeTileCustomStyle(context, targetId, cleanLarge)
             }
         }
         if (copyInsideIcon || copyInsideLabels) {
-            val existingInside = if (isQqs) {
-                PanelPreferences.qqsTileInsideStyles.value[targetId]
-            } else {
-                PanelPreferences.tileInsideStyles.value[targetId]
+            val existingInside = when (scope) {
+                TileStylingScope.QQS -> PanelPreferences.qqsTileInsideStyles.value[targetId]
+                TileStylingScope.LANDSCAPE_QS -> PanelPreferences.qsLandscapeLayout.value.tileInsideStyles[targetId]
+                TileStylingScope.PORTRAIT_QS -> PanelPreferences.tileInsideStyles.value[targetId]
             }
             val merged = mergeTileInsideStyleForPaste(
                 existing = existingInside,
@@ -352,10 +382,10 @@ fun applyCopiedTileStyleToTargets(
                 copyIcon = copyInsideIcon,
                 copyLabels = copyInsideLabels
             )
-            if (isQqs) {
-                PanelPreferences.setQqsTileInsideStyle(context, targetId, merged)
-            } else {
-                PanelPreferences.setTileInsideStyle(context, targetId, merged)
+            when (scope) {
+                TileStylingScope.QQS -> PanelPreferences.setQqsTileInsideStyle(context, targetId, merged)
+                TileStylingScope.LANDSCAPE_QS -> PanelPreferences.setQsLandscapeTileInsideStyle(context, targetId, merged)
+                TileStylingScope.PORTRAIT_QS -> PanelPreferences.setTileInsideStyle(context, targetId, merged)
             }
         }
     }
