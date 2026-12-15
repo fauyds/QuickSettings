@@ -26,17 +26,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.PlatformTextStyle
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ComplicationLayoutStyle
 import com.example.model.LargeTileCustomStyle
 import com.example.model.QsTileModel
+import com.example.model.ResolvedComplicationElementsConfig
 import com.example.model.TileState
 import com.example.ui.theme.LocalIsDarkTheme
 import kotlin.math.roundToInt
@@ -57,7 +60,9 @@ import kotlin.math.roundToInt
 /**
  * Renders any complication tile using its selected size-specific [ComplicationLayoutStyle]
  * (all buckets: 1×1, 2×1, 1×2, 2×2, Wide 3×1/4×1, and Large Custom 3×2/4×2/etc.).
- * Every layout adapts dynamically to `(cardWidth, cardHeight)` so elements never squish or overflow.
+ * Every layout adapts dynamically to `(cardWidth, cardHeight)` and honors per-complication
+ * inside-element toggles (`showIcon`, `showTitle`, `showValue`, `showIndicator`, `showSecondaryMeta`)
+ * as well as style-specific tuning (`indicatorThickness`, `flipArrangement`, `accentFillStyle`, `innerScale`).
  */
 @Composable
 fun SizedComplicationStyleGridCell(
@@ -103,6 +108,9 @@ fun SizedComplicationStyleGridCell(
         isActive = isActive,
         semanticAccentOverride = spec?.accentColor
     )
+    val cfg = remember(largeTileStyle) {
+        resolveComplicationElementsConfig(largeTileStyle, null)
+    }
 
     ComplicationWidgetGridCellWrapper(
         tile = tile,
@@ -130,65 +138,62 @@ fun SizedComplicationStyleGridCell(
             when (style) {
                 // ── 1×1 Compact ────────────────────────────────────────────
                 ComplicationLayoutStyle.COMPACT_RING_BADGE ->
-                    CompactRingBadgeContent(iconVector, valueText, animatedProgress, palette)
+                    CompactRingBadgeContent(tile.id, iconVector, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.CORNER_DIAL ->
-                    CornerDialContent(iconVector, valueText, animatedProgress, palette)
+                    CornerDialContent(tile.id, iconVector, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.LIQUID_FILL ->
-                    LiquidFillContent(iconVector, valueText, animatedProgress, palette)
+                    LiquidFillContent(tile.id, iconVector, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SPLIT_METER ->
-                    SplitMeterContent(iconVector, valueText, animatedProgress, palette)
+                    SplitMeterContent(tile.id, iconVector, valueText, animatedProgress, palette, cfg)
 
                 // ── 2×1 Pill ───────────────────────────────────────────────
                 ComplicationLayoutStyle.METRO_SPLIT ->
-                    MetroSplit2x1Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    MetroSplit2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.CAPSULE_GAUGE ->
-                    CapsuleGauge2x1Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    CapsuleGauge2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.DUAL_PILL_HEADER ->
-                    DualPillHeader2x1Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    DualPillHeader2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
 
                 // ── 1×2 Column ─────────────────────────────────────────────
                 ComplicationLayoutStyle.VERTICAL_TOWER ->
-                    VerticalTower1x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    VerticalTower1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.TOP_VALUE_STACK ->
-                    TopValueStack1x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    TopValueStack1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.FLOATING_ORBIT ->
-                    FloatingOrbit1x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    FloatingOrbit1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.THERMOMETER_FILL ->
-                    ThermometerFill1x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    ThermometerFill1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
 
                 // ── 2×2 Hero ───────────────────────────────────────────────
                 ComplicationLayoutStyle.EDITORIAL_HERO ->
-                    EditorialHero2x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    EditorialHero2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.RING_DASHBOARD ->
-                    RingDashboard2x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    RingDashboard2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.BENTO_QUAD ->
-                    BentoQuad2x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    BentoQuad2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.RADIAL_CORNER_ACCENT ->
-                    RadialCornerAccent2x2Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    RadialCornerAccent2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
 
                 // ── Wide Strip (3×1 / 4×1) ─────────────────────────────────
                 ComplicationLayoutStyle.HORIZON_DASH ->
-                    HorizonDashWideContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    HorizonDashWideContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.TICKER_PILLS ->
-                    TickerPillsWideContent(iconVector, titleText, valueText, animatedProgress, palette)
-                ComplicationLayoutStyle.WAVE_BANNER ->
-                    WaveBannerWideContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    TickerPillsWideContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SPLIT_TELEMETRY ->
-                    SplitTelemetryWideContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    SplitTelemetryWideContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
 
                 // ── Large Custom (3×2, 4×2, 2×3, etc.) ─────────────────────
                 ComplicationLayoutStyle.COMMAND_DECK ->
-                    CommandDeckCustomContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    CommandDeckCustomContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.GLASS_KPI ->
-                    GlassKpiCustomContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    GlassKpiCustomContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SIDE_RAIL_METRIC ->
-                    SideRailMetricCustomContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    SideRailMetricCustomContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SPLIT_CANVAS ->
-                    SplitCanvasCustomContent(iconVector, titleText, valueText, animatedProgress, palette)
+                    SplitCanvasCustomContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
 
-                // Fallback (DEFAULT or QQS_ROW_2X1 routed elsewhere)
                 else ->
-                    MetroSplit2x1Content(iconVector, titleText, valueText, animatedProgress, palette)
+                    MetroSplit2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
             }
         }
     }
@@ -199,46 +204,83 @@ fun SizedComplicationStyleGridCell(
 // ============================================================================
 
 @Composable
+private fun ComplicationIconChip(
+    tileId: String,
+    icon: ImageVector,
+    tint: Color,
+    bgColor: Color,
+    chipSize: Dp,
+    iconSize: Dp,
+    shape: Shape,
+    showChipBg: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(chipSize)
+            .clip(shape)
+            .then(if (showChipBg) Modifier.background(bgColor) else Modifier)
+            .testTag("sized_comp_icon_$tileId"),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
 private fun ComplicationMiniArcRing(
+    tileId: String,
     progress: Float,
     fillColor: Color,
     trackColor: Color,
     strokeWidth: Dp,
+    showRing: Boolean = true,
     openBottom: Boolean = false,
     modifier: Modifier = Modifier,
     centerContent: @Composable () -> Unit
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = strokeWidth.toPx().coerceAtLeast(1.5f)
-            val inset = strokePx / 2f
-            val arcSize = Size(
-                (size.width - strokePx).coerceAtLeast(1f),
-                (size.height - strokePx).coerceAtLeast(1f)
-            )
-            val startAngle = if (openBottom) 135f else -90f
-            val fullSweep = if (openBottom) 270f else 360f
-            val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-            drawArc(
-                color = trackColor,
-                startAngle = startAngle,
-                sweepAngle = fullSweep,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = stroke
-            )
-            val sweep = fullSweep * progress.coerceIn(0f, 1f)
-            if (sweep > 1f) {
+        if (showRing) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                val strokePx = strokeWidth.toPx().coerceAtLeast(1.5f)
+                val inset = strokePx / 2f
+                val arcSize = Size(
+                    (size.width - strokePx).coerceAtLeast(1f),
+                    (size.height - strokePx).coerceAtLeast(1f)
+                )
+                val startAngle = if (openBottom) 135f else -90f
+                val fullSweep = if (openBottom) 270f else 360f
+                val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
                 drawArc(
-                    color = fillColor,
+                    color = trackColor,
                     startAngle = startAngle,
-                    sweepAngle = sweep,
+                    sweepAngle = fullSweep,
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = arcSize,
                     style = stroke
                 )
+                val sweep = fullSweep * progress.coerceIn(0f, 1f)
+                if (sweep > 1f) {
+                    drawArc(
+                        color = fillColor,
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = stroke
+                    )
+                }
             }
         }
         centerContent()
@@ -247,6 +289,7 @@ private fun ComplicationMiniArcRing(
 
 @Composable
 private fun ComplicationSteppedBlocks(
+    tileId: String,
     progress: Float,
     segments: Int,
     fillColor: Color,
@@ -256,7 +299,7 @@ private fun ComplicationSteppedBlocks(
     val safeSegments = segments.coerceIn(4, 16)
     val litCount = (progress.coerceIn(0f, 1f) * safeSegments + 0.25f).toInt().coerceIn(0, safeSegments)
     Row(
-        modifier = modifier,
+        modifier = modifier.testTag("sized_comp_indicator_$tileId"),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -285,10 +328,12 @@ private fun crispTextStyle(fontSizeSp: Float, weight: FontWeight = FontWeight.Se
 
 @Composable
 private fun CompactRingBadgeContent(
+    tileId: String,
     icon: ImageVector,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -297,35 +342,48 @@ private fun CompactRingBadgeContent(
         contentAlignment = Alignment.Center
     ) {
         val minDim = minOf(maxWidth, maxHeight)
-        val showPill = maxHeight >= 46.dp
-        val ringSide = if (showPill) (minDim * 0.54f).coerceIn(22.dp, 40.dp) else (minDim * 0.72f).coerceIn(24.dp, 44.dp)
-        val iconSide = (ringSide * 0.54f).coerceIn(12.dp, 22.dp)
-        val fontSp = (minDim.value * 0.16f).coerceIn(8.5f, 11.5f)
+        val showPill = cfg.showValue && maxHeight >= 44.dp
+        val showTopUnit = cfg.showIcon || cfg.showIndicator
+        val scale = cfg.innerScale
+        val ringSide = if (showPill) {
+            (minDim * 0.54f * scale).coerceIn(20.dp, 44.dp)
+        } else {
+            (minDim * 0.72f * scale).coerceIn(22.dp, 48.dp)
+        }
+        val iconSide = (ringSide * 0.54f).coerceIn(11.dp, 26.dp)
+        val fontSp = (minDim.value * 0.16f * scale).coerceIn(8.5f, 13.5f)
+        val stroke = (ringSide * 0.11f * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.dp, 5.5.dp)
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
-        ) {
-            ComplicationMiniArcRing(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                strokeWidth = (ringSide * 0.11f).coerceIn(2.5.dp, 4.dp),
-                modifier = Modifier.size(ringSide)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size(iconSide)
-                )
+        val ringNode: @Composable () -> Unit = {
+            if (showTopUnit) {
+                ComplicationMiniArcRing(
+                    tileId = tileId,
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    strokeWidth = stroke,
+                    showRing = cfg.showIndicator,
+                    modifier = Modifier.size(ringSide)
+                ) {
+                    if (cfg.showIcon) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = palette.primaryFill,
+                            modifier = Modifier
+                                .size(iconSide)
+                                .testTag("sized_comp_icon_$tileId")
+                        )
+                    }
+                }
             }
+        }
+        val pillNode: @Composable () -> Unit = {
             if (showPill) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(palette.iconContainerBg)
+                        .then(if (cfg.showSecondaryMeta) Modifier.background(palette.iconContainerBg) else Modifier)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -334,9 +392,24 @@ private fun CompactRingBadgeContent(
                         color = palette.titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = tabularTextStyle(fontSp, FontWeight.Bold)
+                        style = tabularTextStyle(fontSp, FontWeight.Bold),
+                        modifier = Modifier.testTag("sized_comp_value_$tileId")
                     )
                 }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+        ) {
+            if (cfg.flipArrangement) {
+                pillNode()
+                ringNode()
+            } else {
+                ringNode()
+                pillNode()
             }
         }
     }
@@ -344,91 +417,117 @@ private fun CompactRingBadgeContent(
 
 @Composable
 private fun CornerDialContent(
+    tileId: String,
     icon: ImageVector,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val minDim = minOf(maxWidth, maxHeight)
+        val scale = cfg.innerScale
         val pad = (minDim * 0.12f).coerceIn(5.dp, 10.dp)
-        val chipSize = (minDim * 0.38f).coerceIn(18.dp, 28.dp)
-        val valueSp = (minDim.value * 0.25f).coerceIn(10.5f, 17f)
+        val chipSize = (minDim * 0.38f * scale).coerceIn(16.dp, 32.dp)
+        val valueSp = (minDim.value * 0.25f * scale).coerceIn(10f, 20f)
+        val barH = (4.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.5.dp, 6.5.dp)
 
-        // Bottom edge progress track
-        Canvas(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(4.dp)
-        ) {
-            drawRect(color = palette.trackFill, size = size)
-            val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
-            if (fillW > 1f) {
-                drawRect(color = palette.primaryFill, size = Size(fillW, size.height))
+        if (cfg.showIndicator) {
+            Canvas(
+                modifier = Modifier
+                    .align(if (cfg.flipArrangement) Alignment.TopCenter else Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(barH)
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                drawRect(color = palette.trackFill, size = size)
+                val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
+                if (fillW > 1f) {
+                    drawRect(color = palette.primaryFill, size = Size(fillW, size.height))
+                }
             }
         }
 
-        // Top-right icon chip
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = pad, end = pad)
-                .size(chipSize)
-                .clip(CircleShape)
-                .background(palette.iconContainerBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
+        if (cfg.showIcon) {
+            ComplicationIconChip(
+                tileId = tileId,
+                icon = icon,
                 tint = palette.primaryFill,
-                modifier = Modifier.size((chipSize * 0.58f).coerceIn(11.dp, 16.dp))
+                bgColor = palette.iconContainerBg,
+                chipSize = chipSize,
+                iconSize = (chipSize * 0.58f).coerceIn(10.dp, 19.dp),
+                shape = CircleShape,
+                showChipBg = cfg.showSecondaryMeta,
+                modifier = Modifier
+                    .align(if (cfg.flipArrangement) Alignment.TopStart else Alignment.TopEnd)
+                    .padding(
+                        top = pad + if (cfg.flipArrangement && cfg.showIndicator) barH else 0.dp,
+                        start = if (cfg.flipArrangement) pad else 0.dp,
+                        end = if (cfg.flipArrangement) 0.dp else pad
+                    )
             )
         }
 
-        // Bottom-left bold value
-        Text(
-            text = value,
-            color = palette.titleColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = pad, end = pad, bottom = pad + 3.dp)
-        )
+        if (cfg.showValue) {
+            Text(
+                text = value,
+                color = palette.titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                modifier = Modifier
+                    .align(if (cfg.flipArrangement) Alignment.BottomEnd else Alignment.BottomStart)
+                    .padding(
+                        start = pad,
+                        end = pad,
+                        bottom = pad + if (!cfg.flipArrangement && cfg.showIndicator) barH else 0.dp
+                    )
+                    .testTag("sized_comp_value_$tileId")
+            )
+        }
     }
 }
 
 @Composable
 private fun LiquidFillContent(
+    tileId: String,
     icon: ImageVector,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val minDim = minOf(maxWidth, maxHeight)
-        val iconSide = (minDim * 0.34f).coerceIn(15.dp, 24.dp)
-        val valueSp = (minDim.value * 0.19f).coerceIn(9.5f, 13.5f)
-        val showValue = maxHeight >= 44.dp
+        val scale = cfg.innerScale
+        val iconSide = (minDim * 0.34f * scale).coerceIn(14.dp, 28.dp)
+        val valueSp = (minDim.value * 0.19f * scale).coerceIn(9.5f, 16f)
+        val showValue = cfg.showValue && maxHeight >= 42.dp
+        val fillAlpha = cfg.accentFillAlpha(0.24f)
+        val crestDp = (2.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(1.2.dp, 4.dp)
 
-        // Rising vertical tonal fill
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val h = (size.height * progress.coerceIn(0f, 1f)).coerceIn(0f, size.height)
-            if (h > 1f) {
-                drawRect(
-                    color = palette.primaryFill.copy(alpha = 0.24f),
-                    topLeft = Offset(0f, size.height - h),
-                    size = Size(size.width, h)
-                )
-                drawLine(
-                    color = palette.primaryFill.copy(alpha = 0.85f),
-                    start = Offset(0f, size.height - h),
-                    end = Offset(size.width, size.height - h),
-                    strokeWidth = 2.dp.toPx()
-                )
+        if (cfg.showIndicator) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                val h = (size.height * progress.coerceIn(0f, 1f)).coerceIn(0f, size.height)
+                if (h > 1f) {
+                    val topY = if (cfg.flipArrangement) 0f else size.height - h
+                    val crestY = if (cfg.flipArrangement) h else size.height - h
+                    drawRect(
+                        color = palette.primaryFill.copy(alpha = fillAlpha),
+                        topLeft = Offset(0f, topY),
+                        size = Size(size.width, h)
+                    )
+                    drawLine(
+                        color = palette.primaryFill.copy(alpha = 0.85f),
+                        start = Offset(0f, crestY),
+                        end = Offset(size.width, crestY),
+                        strokeWidth = crestDp.toPx()
+                    )
+                }
             }
         }
 
@@ -439,19 +538,24 @@ private fun LiquidFillContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.primaryFill,
-                modifier = Modifier.size(iconSide)
-            )
+            if (cfg.showIcon) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.primaryFill,
+                    modifier = Modifier
+                        .size(iconSide)
+                        .testTag("sized_comp_icon_$tileId")
+                )
+            }
             if (showValue) {
                 Text(
                     text = value,
                     color = palette.titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.Bold)
+                    style = tabularTextStyle(valueSp, FontWeight.Bold),
+                    modifier = Modifier.testTag("sized_comp_value_$tileId")
                 )
             }
         }
@@ -460,53 +564,86 @@ private fun LiquidFillContent(
 
 @Composable
 private fun SplitMeterContent(
+    tileId: String,
     icon: ImageVector,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val minDim = minOf(maxWidth, maxHeight)
-        val iconSide = (minDim * 0.32f).coerceIn(14.dp, 22.dp)
-        val valueSp = (minDim.value * 0.20f).coerceIn(9.5f, 13.5f)
+        val scale = cfg.innerScale
+        val iconSide = (minDim * 0.32f * scale).coerceIn(13.dp, 26.dp)
+        val valueSp = (minDim.value * 0.20f * scale).coerceIn(9.5f, 16f)
+        val barH = (3.5.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.dp, 6.dp)
+
+        val iconZone: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+            if (cfg.showIcon) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .then(
+                            if (cfg.showSecondaryMeta) {
+                                Modifier.background(palette.iconContainerBg.copy(alpha = cfg.accentFillAlpha(0.7f).coerceAtMost(0.9f)))
+                            } else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = palette.primaryFill,
+                        modifier = Modifier
+                            .size(iconSide)
+                            .testTag("sized_comp_icon_$tileId")
+                    )
+                }
+            }
+        }
+        val valueZone: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+            if (cfg.showValue) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = value,
+                        color = palette.titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tabularTextStyle(valueSp, FontWeight.Bold),
+                        modifier = Modifier.testTag("sized_comp_value_$tileId")
+                    )
+                }
+            }
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(palette.iconContainerBg.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size(iconSide)
+            if (cfg.flipArrangement) {
+                valueZone()
+            } else {
+                iconZone()
+            }
+            if (cfg.showIndicator) {
+                LinearMetricBar(
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(barH)
+                        .testTag("sized_comp_indicator_$tileId")
                 )
             }
-            LinearMetricBar(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.5.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = value,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.Bold)
-                )
+            if (cfg.flipArrangement) {
+                iconZone()
+            } else {
+                valueZone()
             }
         }
     }
@@ -518,11 +655,13 @@ private fun SplitMeterContent(
 
 @Composable
 private fun MetroSplit2x1Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -531,87 +670,177 @@ private fun MetroSplit2x1Content(
         contentAlignment = Alignment.Center
     ) {
         val compact = maxHeight < 46.dp
-        val chipSize = (maxHeight * 0.64f).coerceIn(24.dp, 36.dp)
-        val titleSp = if (compact) 10.5f else 12f
-        val valueSp = (maxHeight.value * 0.27f).coerceIn(12f, 18f)
+        val scale = cfg.innerScale
+        val chipSize = (maxHeight * 0.64f * scale).coerceIn(22.dp, 40.dp)
+        val titleSp = (if (compact) 10.5f else 12f) * scale
+        val valueSp = (maxHeight.value * 0.27f * scale).coerceIn(11.5f, 21f)
+        val barH = ((if (compact) 4f else 5f) * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.5f, 8.5f).dp
+
+        val iconNode: @Composable () -> Unit = {
+            if (cfg.showIcon) {
+                ComplicationIconChip(
+                    tileId = tileId,
+                    icon = icon,
+                    tint = palette.primaryFill,
+                    bgColor = palette.iconContainerBg,
+                    chipSize = chipSize,
+                    iconSize = (chipSize * 0.56f).coerceIn(13.dp, 23.dp),
+                    shape = RoundedCornerShape((chipSize * 0.34f).coerceIn(8.dp, 12.dp)),
+                    showChipBg = cfg.showSecondaryMeta
+                )
+            }
+        }
+        val middleNode: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            if (cfg.showTitle || cfg.showIndicator) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
+                ) {
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle(titleSp.coerceIn(9f, 16f), FontWeight.SemiBold),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                    if (cfg.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barH)
+                                .testTag("sized_comp_indicator_$tileId")
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        val valueNode: @Composable () -> Unit = {
+            if (cfg.showValue) {
+                Text(
+                    text = value,
+                    color = palette.primaryFill,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                    modifier = Modifier.testTag("sized_comp_value_$tileId")
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(chipSize)
-                    .clip(RoundedCornerShape((chipSize * 0.34f).coerceIn(8.dp, 12.dp)))
-                    .background(palette.iconContainerBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size((chipSize * 0.56f).coerceIn(14.dp, 20.dp))
-                )
+            if (cfg.flipArrangement) {
+                valueNode()
+                middleNode()
+                iconNode()
+            } else {
+                iconNode()
+                middleNode()
+                valueNode()
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
-            ) {
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(titleSp, FontWeight.SemiBold)
-                )
-                LinearMetricBar(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (compact) 4.dp else 5.dp)
-                )
-            }
-            Text(
-                text = value,
-                color = palette.primaryFill,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-            )
         }
     }
 }
 
 @Composable
 private fun CapsuleGauge2x1Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxHeight < 46.dp
-        val iconSize = (maxHeight * 0.42f).coerceIn(16.dp, 24.dp)
-        val titleSp = if (compact) 11f else 12.5f
-        val valueSp = if (compact) 10.5f else 11.5f
+        val scale = cfg.innerScale
+        val iconSize = (maxHeight * 0.42f * scale).coerceIn(14.dp, 28.dp)
+        val titleSp = ((if (compact) 11f else 12.5f) * scale).coerceIn(9.5f, 16f)
+        val valueSp = ((if (compact) 10.5f else 11.5f) * scale).coerceIn(9f, 15f)
+        val fillAlpha = cfg.accentFillAlpha(0.22f)
+        val edgeDp = (2.5f * cfg.indicatorThickness.strokeMultiplier).coerceIn(1.5f, 5f).dp
 
-        // Full-bleed horizontal tonal fill
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
-            if (fillW > 1f) {
-                drawRect(
-                    color = palette.primaryFill.copy(alpha = 0.22f),
-                    size = Size(fillW, size.height)
+        if (cfg.showIndicator) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
+                if (fillW > 1f) {
+                    val leftX = if (cfg.flipArrangement) size.width - fillW else 0f
+                    val edgeX = if (cfg.flipArrangement) leftX else (fillW - edgeDp.toPx()).coerceAtLeast(0f)
+                    drawRect(
+                        color = palette.primaryFill.copy(alpha = fillAlpha),
+                        topLeft = Offset(leftX, 0f),
+                        size = Size(fillW, size.height)
+                    )
+                    drawRect(
+                        color = palette.primaryFill,
+                        topLeft = Offset(edgeX, 0f),
+                        size = Size(edgeDp.toPx(), size.height)
+                    )
+                }
+            }
+        }
+
+        val iconNode: @Composable () -> Unit = {
+            if (cfg.showIcon) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.primaryFill,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .testTag("sized_comp_icon_$tileId")
                 )
-                drawRect(
-                    color = palette.primaryFill,
-                    topLeft = Offset((fillW - 2.5.dp.toPx()).coerceAtLeast(0f), 0f),
-                    size = Size(2.5.dp.toPx(), size.height)
+            }
+        }
+        val titleNode: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            if (cfg.showTitle) {
+                Text(
+                    text = title,
+                    color = palette.titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = crispTextStyle(titleSp, FontWeight.Bold),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("sized_comp_title_$tileId")
                 )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        val valueNode: @Composable () -> Unit = {
+            if (cfg.showValue) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .then(if (cfg.showSecondaryMeta) Modifier.background(palette.primaryFill) else Modifier)
+                        .padding(horizontal = if (cfg.showSecondaryMeta) 8.dp else 2.dp, vertical = if (compact) 2.dp else 3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = value,
+                        color = if (cfg.showSecondaryMeta) palette.onFillColor else palette.primaryFill,
+                        maxLines = 1,
+                        style = tabularTextStyle(valueSp, FontWeight.Bold),
+                        modifier = Modifier.testTag("sized_comp_value_$tileId")
+                    )
+                }
             }
         }
 
@@ -622,33 +851,14 @@ private fun CapsuleGauge2x1Content(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.primaryFill,
-                modifier = Modifier.size(iconSize)
-            )
-            Text(
-                text = title,
-                color = palette.titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = crispTextStyle(titleSp, FontWeight.Bold),
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(palette.primaryFill)
-                    .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 3.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = value,
-                    color = palette.onFillColor,
-                    maxLines = 1,
-                    style = tabularTextStyle(valueSp, FontWeight.Bold)
-                )
+            if (cfg.flipArrangement) {
+                valueNode()
+                titleNode()
+                iconNode()
+            } else {
+                iconNode()
+                titleNode()
+                valueNode()
             }
         }
     }
@@ -656,11 +866,13 @@ private fun CapsuleGauge2x1Content(
 
 @Composable
 private fun DualPillHeader2x1Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -668,56 +880,91 @@ private fun DualPillHeader2x1Content(
             .padding(horizontal = 11.dp, vertical = 6.dp)
     ) {
         val compact = maxHeight < 48.dp
+        val scale = cfg.innerScale
         val segments = (maxWidth.value / 16f).roundToInt().coerceIn(5, 10)
-        val iconSize = if (compact) 14.dp else 16.dp
-        val titleSp = if (compact) 10.5f else 12f
-        val valueSp = if (compact) 10.5f else 11.5f
+        val iconSize = ((if (compact) 14f else 16f) * scale).coerceIn(12f, 22f).dp
+        val titleSp = ((if (compact) 10.5f else 12f) * scale).coerceIn(9f, 15f)
+        val valueSp = ((if (compact) 10.5f else 11.5f) * scale).coerceIn(9f, 15f)
+        val blocksH = ((if (compact) 6f else 8f) * cfg.indicatorThickness.strokeMultiplier).coerceIn(4f, 12f).dp
+
+        val headerRow: @Composable () -> Unit = {
+            if (cfg.showIcon || cfg.showTitle || cfg.showValue) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (cfg.showIcon || cfg.showTitle) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (cfg.showIcon) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = palette.primaryFill,
+                                    modifier = Modifier
+                                        .size(iconSize)
+                                        .testTag("sized_comp_icon_$tileId")
+                                )
+                            }
+                            if (cfg.showTitle) {
+                                Text(
+                                    text = title,
+                                    color = palette.titleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = crispTextStyle(titleSp, FontWeight.SemiBold),
+                                    modifier = Modifier.testTag("sized_comp_title_$tileId")
+                                )
+                            }
+                        }
+                    }
+                    if (cfg.showValue) {
+                        if (cfg.showIcon || cfg.showTitle) Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = value,
+                            color = palette.primaryFill,
+                            maxLines = 1,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                }
+            }
+        }
+        val blocksNode: @Composable () -> Unit = {
+            if (cfg.showIndicator) {
+                ComplicationSteppedBlocks(
+                    tileId = tileId,
+                    progress = progress,
+                    segments = segments,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(blocksH)
+                )
+            }
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = palette.primaryFill,
-                        modifier = Modifier.size(iconSize)
-                    )
-                    Text(
-                        text = title,
-                        color = palette.titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(titleSp, FontWeight.SemiBold)
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = value,
-                    color = palette.primaryFill,
-                    maxLines = 1,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
+            verticalArrangement = if (cfg.showIndicator && (cfg.showIcon || cfg.showTitle || cfg.showValue)) {
+                Arrangement.SpaceBetween
+            } else {
+                Arrangement.Center
             }
-            ComplicationSteppedBlocks(
-                progress = progress,
-                segments = segments,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (compact) 6.dp else 8.dp)
-            )
+        ) {
+            if (cfg.flipArrangement) {
+                blocksNode()
+                headerRow()
+            } else {
+                headerRow()
+                blocksNode()
+            }
         }
     }
 }
@@ -728,11 +975,13 @@ private fun DualPillHeader2x1Content(
 
 @Composable
 private fun VerticalTower1x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -740,142 +989,181 @@ private fun VerticalTower1x2Content(
             .padding(horizontal = 8.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
-        val chipSize = (maxWidth * 0.52f).coerceIn(24.dp, 36.dp)
-        val showTitle = maxHeight >= 112.dp
-        val barW = (maxWidth * 0.24f).coerceIn(10.dp, 18.dp)
-        val valueSp = (maxWidth.value * 0.22f).coerceIn(11f, 15f)
+        val scale = cfg.innerScale
+        val chipSize = (maxWidth * 0.52f * scale).coerceIn(22.dp, 42.dp)
+        val showTitle = cfg.showTitle && maxHeight >= 104.dp
+        val barW = (maxWidth * 0.24f * cfg.indicatorThickness.strokeMultiplier).coerceIn(7.dp, 24.dp)
+        val valueSp = (maxWidth.value * 0.22f * scale).coerceIn(10.5f, 18f)
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(chipSize)
-                    .clip(CircleShape)
-                    .background(palette.iconContainerBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
+        val iconNode: @Composable () -> Unit = {
+            if (cfg.showIcon) {
+                ComplicationIconChip(
+                    tileId = tileId,
+                    icon = icon,
                     tint = palette.primaryFill,
-                    modifier = Modifier.size((chipSize * 0.56f).coerceIn(14.dp, 20.dp))
+                    bgColor = palette.iconContainerBg,
+                    chipSize = chipSize,
+                    iconSize = (chipSize * 0.56f).coerceIn(13.dp, 23.dp),
+                    shape = CircleShape,
+                    showChipBg = cfg.showSecondaryMeta
                 )
-            }
-            LinearMetricBar(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                isVertical = true,
-                modifier = Modifier
-                    .width(barW)
-                    .weight(1f)
-            )
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = value,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
-                if (showTitle) {
-                    Text(
-                        text = title,
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(9.5f, FontWeight.Medium)
-                    )
-                }
             }
         }
-    }
-}
-
-@Composable
-private fun TopValueStack1x2Content(
-    icon: ImageVector,
-    title: String,
-    value: String,
-    progress: Float,
-    palette: ComplicationWidgetPalette
-) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 10.dp)
-    ) {
-        val chipSize = (maxWidth * 0.44f).coerceIn(22.dp, 32.dp)
-        val valueSp = (maxWidth.value * 0.24f).coerceIn(11.5f, 16.5f)
-        val showTitle = maxHeight >= 108.dp
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = value,
-                        color = palette.titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                    )
+        val textNode: @Composable () -> Unit = {
+            if (cfg.showValue || showTitle) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
                     if (showTitle) {
                         Text(
                             text = title,
                             color = palette.subtitleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = crispTextStyle(9.5f, FontWeight.Medium)
+                            style = crispTextStyle((9.5f * scale).coerceIn(8.5f, 13f), FontWeight.Medium),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
                         )
                     }
                 }
-                Box(
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (cfg.showIndicator) Arrangement.spacedBy(6.dp) else Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+        ) {
+            if (cfg.flipArrangement) textNode() else iconNode()
+            if (cfg.showIndicator) {
+                LinearMetricBar(
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    isVertical = true,
                     modifier = Modifier
-                        .size(chipSize)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.iconContainerBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
+                        .width(barW)
+                        .weight(1f)
+                        .testTag("sized_comp_indicator_$tileId")
+                )
+            }
+            if (cfg.flipArrangement) iconNode() else textNode()
+        }
+    }
+}
+
+@Composable
+private fun TopValueStack1x2Content(
+    tileId: String,
+    icon: ImageVector,
+    title: String,
+    value: String,
+    progress: Float,
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+    ) {
+        val scale = cfg.innerScale
+        val chipSize = (maxWidth * 0.44f * scale).coerceIn(20.dp, 36.dp)
+        val valueSp = (maxWidth.value * 0.24f * scale).coerceIn(11f, 19f)
+        val showTitle = cfg.showTitle && maxHeight >= 104.dp
+        val railW = (6.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(3.5.dp, 10.dp)
+
+        val contentCol: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (cfg.showValue || showTitle) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (cfg.showValue) {
+                            Text(
+                                text = value,
+                                color = palette.titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                                modifier = Modifier.testTag("sized_comp_value_$tileId")
+                            )
+                        }
+                        if (showTitle) {
+                            Text(
+                                text = title,
+                                color = palette.subtitleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = crispTextStyle((9.5f * scale).coerceIn(8.5f, 13f), FontWeight.Medium),
+                                modifier = Modifier.testTag("sized_comp_title_$tileId")
+                            )
+                        }
+                    }
+                }
+                if (cfg.showIcon) {
+                    ComplicationIconChip(
+                        tileId = tileId,
+                        icon = icon,
                         tint = palette.primaryFill,
-                        modifier = Modifier.size((chipSize * 0.56f).coerceIn(13.dp, 18.dp))
+                        bgColor = palette.iconContainerBg,
+                        chipSize = chipSize,
+                        iconSize = (chipSize * 0.56f).coerceIn(12.dp, 20.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        showChipBg = cfg.showSecondaryMeta
                     )
                 }
             }
+        }
+        val railNode: @Composable () -> Unit = {
+            if (cfg.showIndicator) {
+                LinearMetricBar(
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    isVertical = true,
+                    modifier = Modifier
+                        .width(railW)
+                        .fillMaxHeight()
+                        .testTag("sized_comp_indicator_$tileId")
+                )
+            }
+        }
 
-            LinearMetricBar(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                isVertical = true,
-                modifier = Modifier
-                    .width(6.dp)
-                    .fillMaxHeight()
-            )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (cfg.flipArrangement) {
+                railNode()
+                contentCol()
+            } else {
+                contentCol()
+                railNode()
+            }
         }
     }
 }
 
 @Composable
 private fun FloatingOrbit1x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -883,47 +1171,73 @@ private fun FloatingOrbit1x2Content(
             .padding(8.dp),
         contentAlignment = Alignment.Center
     ) {
-        val ringSide = (minOf(maxWidth * 0.78f, maxHeight * 0.46f)).coerceIn(30.dp, 54.dp)
-        val valueSp = (maxWidth.value * 0.22f).coerceIn(11f, 15.5f)
-        val showTitle = maxHeight >= 106.dp
+        val scale = cfg.innerScale
+        val ringSide = (minOf(maxWidth * 0.78f, maxHeight * 0.46f) * scale).coerceIn(28.dp, 60.dp)
+        val valueSp = (maxWidth.value * 0.22f * scale).coerceIn(10.5f, 18f)
+        val showTitle = cfg.showTitle && maxHeight >= 104.dp
+        val stroke = (4.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.5.dp, 6.5.dp)
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
-        ) {
-            ComplicationMiniArcRing(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                strokeWidth = 4.dp,
-                openBottom = true,
-                modifier = Modifier.size(ringSide)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size((ringSide * 0.48f).coerceIn(15.dp, 24.dp))
+        val ringNode: @Composable () -> Unit = {
+            if (cfg.showIcon || cfg.showIndicator) {
+                ComplicationMiniArcRing(
+                    tileId = tileId,
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    strokeWidth = stroke,
+                    showRing = cfg.showIndicator,
+                    openBottom = true,
+                    modifier = Modifier.size(ringSide)
+                ) {
+                    if (cfg.showIcon) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = palette.primaryFill,
+                            modifier = Modifier
+                                .size((ringSide * 0.48f).coerceIn(14.dp, 28.dp))
+                                .testTag("sized_comp_icon_$tileId")
+                        )
+                    }
+                }
+            }
+        }
+        val textNode: @Composable () -> Unit = {
+            if (cfg.showValue) {
+                Text(
+                    text = value,
+                    color = palette.titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("sized_comp_value_$tileId")
                 )
             }
-            Text(
-                text = value,
-                color = palette.titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
-                textAlign = TextAlign.Center
-            )
             if (showTitle) {
                 Text(
                     text = title,
                     color = palette.subtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(10f, FontWeight.Medium),
-                    textAlign = TextAlign.Center
+                    style = crispTextStyle((10f * scale).coerceIn(8.5f, 13f), FontWeight.Medium),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("sized_comp_title_$tileId")
                 )
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+        ) {
+            if (cfg.flipArrangement) {
+                textNode()
+                ringNode()
+            } else {
+                ringNode()
+                textNode()
             }
         }
     }
@@ -931,31 +1245,85 @@ private fun FloatingOrbit1x2Content(
 
 @Composable
 private fun ThermometerFill1x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val chipSize = (maxWidth * 0.48f).coerceIn(24.dp, 34.dp)
-        val valueSp = (maxWidth.value * 0.23f).coerceIn(11.5f, 16f)
-        val showTitle = maxHeight >= 104.dp
+        val scale = cfg.innerScale
+        val chipSize = (maxWidth * 0.48f * scale).coerceIn(22.dp, 38.dp)
+        val valueSp = (maxWidth.value * 0.23f * scale).coerceIn(11f, 19f)
+        val showTitle = cfg.showTitle && maxHeight >= 100.dp
+        val fillAlpha = cfg.accentFillAlpha(0.26f)
+        val crestDp = (2.5.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(1.5.dp, 4.5.dp)
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val h = (size.height * progress.coerceIn(0f, 1f)).coerceIn(0f, size.height)
-            if (h > 1f) {
-                drawRect(
-                    color = palette.primaryFill.copy(alpha = 0.26f),
-                    topLeft = Offset(0f, size.height - h),
-                    size = Size(size.width, h)
+        if (cfg.showIndicator) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                val h = (size.height * progress.coerceIn(0f, 1f)).coerceIn(0f, size.height)
+                if (h > 1f) {
+                    val topY = if (cfg.flipArrangement) 0f else size.height - h
+                    val crestY = if (cfg.flipArrangement) h else size.height - h
+                    drawRect(
+                        color = palette.primaryFill.copy(alpha = fillAlpha),
+                        topLeft = Offset(0f, topY),
+                        size = Size(size.width, h)
+                    )
+                    drawLine(
+                        color = palette.primaryFill,
+                        start = Offset(0f, crestY),
+                        end = Offset(size.width, crestY),
+                        strokeWidth = crestDp.toPx()
+                    )
+                }
+            }
+        }
+
+        val iconNode: @Composable () -> Unit = {
+            if (cfg.showIcon) {
+                ComplicationIconChip(
+                    tileId = tileId,
+                    icon = icon,
+                    tint = palette.primaryFill,
+                    bgColor = palette.iconContainerBg,
+                    chipSize = chipSize,
+                    iconSize = (chipSize * 0.56f).coerceIn(13.dp, 22.dp),
+                    shape = CircleShape,
+                    showChipBg = cfg.showSecondaryMeta
                 )
-                drawLine(
-                    color = palette.primaryFill,
-                    start = Offset(0f, size.height - h),
-                    end = Offset(size.width, size.height - h),
-                    strokeWidth = 2.5.dp.toPx()
-                )
+            }
+        }
+        val textNode: @Composable () -> Unit = {
+            if (cfg.showValue || showTitle) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                    if (showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.subtitleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle((10f * scale).coerceIn(8.5f, 13f), FontWeight.Medium),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                }
             }
         }
 
@@ -966,37 +1334,12 @@ private fun ThermometerFill1x2Content(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(chipSize)
-                    .clip(CircleShape)
-                    .background(palette.iconContainerBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size((chipSize * 0.56f).coerceIn(14.dp, 20.dp))
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = value,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
-                if (showTitle) {
-                    Text(
-                        text = title,
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(10f, FontWeight.Medium)
-                    )
-                }
+            if (cfg.flipArrangement) {
+                textNode()
+                iconNode()
+            } else {
+                iconNode()
+                textNode()
             }
         }
     }
@@ -1008,11 +1351,13 @@ private fun ThermometerFill1x2Content(
 
 @Composable
 private fun EditorialHero2x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1020,62 +1365,86 @@ private fun EditorialHero2x2Content(
             .padding(12.dp)
     ) {
         val minDim = minOf(maxWidth, maxHeight)
-        val chipSize = (minDim * 0.24f).coerceIn(28.dp, 38.dp)
-        val valueSp = (minDim.value * 0.22f).coerceIn(20f, 34f)
-        val titleSp = (minDim.value * 0.09f).coerceIn(11f, 14f)
+        val scale = cfg.innerScale
+        val chipSize = (minDim * 0.24f * scale).coerceIn(24.dp, 44.dp)
+        val valueSp = (minDim.value * 0.22f * scale).coerceIn(18f, 38f)
+        val titleSp = (minDim.value * 0.09f * scale).coerceIn(10f, 16f)
+        val barH = (7.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(4.dp, 11.dp)
+
+        val headerNode: @Composable () -> Unit = {
+            if (cfg.showIcon || cfg.showTitle) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (cfg.showIcon) {
+                        ComplicationIconChip(
+                            tileId = tileId,
+                            icon = icon,
+                            tint = palette.primaryFill,
+                            bgColor = palette.iconContainerBg,
+                            chipSize = chipSize,
+                            iconSize = (chipSize * 0.56f).coerceIn(14.dp, 25.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            showChipBg = cfg.showSecondaryMeta
+                        )
+                    }
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.subtitleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle(titleSp, FontWeight.SemiBold),
+                            textAlign = if (cfg.showIcon) TextAlign.End else TextAlign.Start,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = if (cfg.showIcon) 8.dp else 0.dp)
+                                .testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                }
+            }
+        }
+        val footerNode: @Composable () -> Unit = {
+            if (cfg.showValue || cfg.showIndicator) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                    if (cfg.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barH)
+                                .testTag("sized_comp_indicator_$tileId")
+                        )
+                    }
+                }
+            }
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(chipSize)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(palette.iconContainerBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = palette.primaryFill,
-                        modifier = Modifier.size((chipSize * 0.56f).coerceIn(16.dp, 22.dp))
-                    )
-                }
-                Text(
-                    text = title,
-                    color = palette.subtitleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(titleSp, FontWeight.SemiBold),
-                    textAlign = TextAlign.End,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = value,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
-                LinearMetricBar(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                )
+            if (cfg.flipArrangement) {
+                footerNode()
+                headerNode()
+            } else {
+                headerNode()
+                footerNode()
             }
         }
     }
@@ -1083,11 +1452,13 @@ private fun EditorialHero2x2Content(
 
 @Composable
 private fun RingDashboard2x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1096,25 +1467,25 @@ private fun RingDashboard2x2Content(
         contentAlignment = Alignment.Center
     ) {
         val minDim = minOf(maxWidth, maxHeight)
-        val showBottomTitle = maxHeight >= 110.dp
-        val ringSide = (minDim * if (showBottomTitle) 0.68f else 0.78f).coerceIn(58.dp, 120.dp)
-        val valueSp = (ringSide.value * 0.24f).coerceIn(13f, 24f)
-        val iconSide = (ringSide * 0.26f).coerceIn(14.dp, 24.dp)
+        val scale = cfg.innerScale
+        val showBottomTitle = cfg.showTitle && maxHeight >= 104.dp
+        val ringSide = (minDim * (if (showBottomTitle) 0.68f else 0.78f) * scale).coerceIn(54.dp, 128.dp)
+        val valueSp = (ringSide.value * 0.24f).coerceIn(12f, 26f)
+        val iconSide = (ringSide * 0.26f).coerceIn(13.dp, 26.dp)
+        val stroke = (ringSide * 0.10f * cfg.indicatorThickness.strokeMultiplier).coerceIn(3.5.dp, 12.dp)
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        val ringBox: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center
             ) {
                 ComplicationMiniArcRing(
+                    tileId = tileId,
                     progress = progress,
                     fillColor = palette.primaryFill,
                     trackColor = palette.trackFill,
-                    strokeWidth = (ringSide * 0.10f).coerceIn(5.dp, 9.dp),
+                    strokeWidth = stroke,
+                    showRing = cfg.showIndicator,
                     openBottom = true,
                     modifier = Modifier.size(ringSide)
                 ) {
@@ -1122,30 +1493,54 @@ private fun RingDashboard2x2Content(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size(iconSide)
-                        )
-                        Text(
-                            text = value,
-                            color = palette.titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                        )
+                        if (cfg.showIcon) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.primaryFill,
+                                modifier = Modifier
+                                    .size(iconSide)
+                                    .testTag("sized_comp_icon_$tileId")
+                            )
+                        }
+                        if (cfg.showValue) {
+                            Text(
+                                text = value,
+                                color = palette.titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                                modifier = Modifier.testTag("sized_comp_value_$tileId")
+                            )
+                        }
                     }
                 }
             }
+        }
+        val titleNode: @Composable () -> Unit = {
             if (showBottomTitle) {
                 Text(
                     text = title,
                     color = palette.subtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(11.5f, FontWeight.SemiBold)
+                    style = crispTextStyle((11.5f * scale).coerceIn(9.5f, 15f), FontWeight.SemiBold),
+                    modifier = Modifier.testTag("sized_comp_title_$tileId")
                 )
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (cfg.flipArrangement) {
+                titleNode()
+                ringBox()
+            } else {
+                ringBox()
+                titleNode()
             }
         }
     }
@@ -1153,11 +1548,13 @@ private fun RingDashboard2x2Content(
 
 @Composable
 private fun BentoQuad2x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1165,36 +1562,96 @@ private fun BentoQuad2x2Content(
             .padding(10.dp)
     ) {
         val minDim = minOf(maxWidth, maxHeight)
-        val valueSp = (minDim.value * 0.21f).coerceIn(16f, 30f)
-        val pctSp = (minDim.value * 0.085f).coerceIn(10f, 13f)
+        val scale = cfg.innerScale
+        val valueSp = (minDim.value * 0.21f * scale).coerceIn(15f, 34f)
+        val pctSp = (minDim.value * 0.085f * scale).coerceIn(9.5f, 15f)
+        val barW = (16.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(10.dp, 24.dp)
 
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.iconContainerBg.copy(alpha = 0.72f))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(12f, FontWeight.Bold),
-                    modifier = Modifier.weight(1f)
-                )
+            if (cfg.showIcon || cfg.showTitle) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .then(
+                            if (cfg.showSecondaryMeta) {
+                                Modifier.background(palette.iconContainerBg.copy(alpha = 0.72f))
+                            } else Modifier
+                        )
+                        .padding(horizontal = if (cfg.showSecondaryMeta) 8.dp else 2.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (cfg.showIcon) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = palette.primaryFill,
+                            modifier = Modifier
+                                .size((16f * scale).coerceIn(13f, 22f).dp)
+                                .testTag("sized_comp_icon_$tileId")
+                        )
+                    }
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle((12f * scale).coerceIn(10f, 15f), FontWeight.Bold),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                }
+            }
+
+            val statsCol: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (cfg.showSecondaryMeta) {
+                        Text(
+                            text = "${(progress * 100f).roundToInt()}%",
+                            color = palette.primaryFill,
+                            maxLines = 1,
+                            style = tabularTextStyle(pctSp, FontWeight.Bold)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.height(1.dp))
+                    }
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                }
+            }
+            val barNode: @Composable () -> Unit = {
+                if (cfg.showIndicator) {
+                    LinearMetricBar(
+                        progress = progress,
+                        fillColor = palette.primaryFill,
+                        trackColor = palette.trackFill,
+                        isVertical = true,
+                        modifier = Modifier
+                            .width(barW)
+                            .fillMaxHeight()
+                            .testTag("sized_comp_indicator_$tileId")
+                    )
+                }
             }
 
             Row(
@@ -1204,35 +1661,13 @@ private fun BentoQuad2x2Content(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "${(progress * 100f).roundToInt()}%",
-                        color = palette.primaryFill,
-                        maxLines = 1,
-                        style = tabularTextStyle(pctSp, FontWeight.Bold)
-                    )
-                    Text(
-                        text = value,
-                        color = palette.titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                    )
+                if (cfg.flipArrangement) {
+                    barNode()
+                    statsCol()
+                } else {
+                    statsCol()
+                    barNode()
                 }
-                LinearMetricBar(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    isVertical = true,
-                    modifier = Modifier
-                        .width(16.dp)
-                        .fillMaxHeight()
-                )
             }
         }
     }
@@ -1240,64 +1675,91 @@ private fun BentoQuad2x2Content(
 
 @Composable
 private fun RadialCornerAccent2x2Content(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val minDim = minOf(maxWidth, maxHeight)
-        val watermarkSize = (minDim * 0.56f).coerceIn(48.dp, 88.dp)
-        val valueSp = (minDim.value * 0.24f).coerceIn(20f, 34f)
-        val titleSp = (minDim.value * 0.10f).coerceIn(11.5f, 15f)
+        val scale = cfg.innerScale
+        val watermarkSize = (minDim * 0.56f * scale).coerceIn(44.dp, 96.dp)
+        val valueSp = (minDim.value * 0.24f * scale).coerceIn(18f, 38f)
+        val titleSp = (minDim.value * 0.10f * scale).coerceIn(10.5f, 17f)
+        val barH = (5.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(3.dp, 8.dp)
 
-        // Subtle decorative corner watermark icon
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = palette.primaryFill,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(8.dp)
-                .size(watermarkSize)
-                .alpha(0.14f)
-        )
+        if (cfg.showIcon && cfg.showSecondaryMeta) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.primaryFill,
+                modifier = Modifier
+                    .align(if (cfg.flipArrangement) Alignment.TopEnd else Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(watermarkSize)
+                    .alpha(cfg.accentFillAlpha(0.16f).coerceIn(0.08f, 0.34f))
+                    .testTag("sized_comp_icon_$tileId")
+            )
+        } else if (cfg.showIcon) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.primaryFill,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .size((24f * scale).coerceIn(18f, 32f).dp)
+                    .testTag("sized_comp_icon_$tileId")
+            )
+        }
 
-        // Top progress accent bar
-        Canvas(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(5.dp)
-        ) {
-            drawRect(color = palette.trackFill, size = size)
-            val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
-            if (fillW > 1f) {
-                drawRect(color = palette.primaryFill, size = Size(fillW, size.height))
+        if (cfg.showIndicator) {
+            Canvas(
+                modifier = Modifier
+                    .align(if (cfg.flipArrangement) Alignment.BottomCenter else Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(barH)
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                drawRect(color = palette.trackFill, size = size)
+                val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
+                if (fillW > 1f) {
+                    drawRect(color = palette.primaryFill, size = Size(fillW, size.height))
+                }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                color = palette.subtitleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = crispTextStyle(titleSp, FontWeight.SemiBold)
-            )
-            Text(
-                text = value,
-                color = palette.titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-            )
+        if (cfg.showTitle || cfg.showValue) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 14.dp, end = 14.dp, top = if (!cfg.flipArrangement && cfg.showIndicator) 16.dp else 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (cfg.showTitle) {
+                    Text(
+                        text = title,
+                        color = palette.subtitleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = crispTextStyle(titleSp, FontWeight.SemiBold),
+                        modifier = Modifier.testTag("sized_comp_title_$tileId")
+                    )
+                }
+                if (cfg.showValue) {
+                    Text(
+                        text = value,
+                        color = palette.titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                        modifier = Modifier.testTag("sized_comp_value_$tileId")
+                    )
+                }
+            }
         }
     }
 }
@@ -1308,11 +1770,13 @@ private fun RadialCornerAccent2x2Content(
 
 @Composable
 private fun HorizonDashWideContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1321,66 +1785,97 @@ private fun HorizonDashWideContent(
         contentAlignment = Alignment.Center
     ) {
         val compact = maxHeight < 48.dp
-        val chipSize = (maxHeight * 0.68f).coerceIn(28.dp, 42.dp)
-        val titleSp = if (compact) 11.5f else 13f
-        val valueSp = (maxHeight.value * 0.30f).coerceIn(14f, 22f)
+        val scale = cfg.innerScale
+        val chipSize = (maxHeight * 0.68f * scale).coerceIn(24.dp, 46.dp)
+        val titleSp = ((if (compact) 11.5f else 13f) * scale).coerceIn(10f, 16.5f)
+        val valueSp = (maxHeight.value * 0.30f * scale).coerceIn(13f, 25f)
+        val barH = ((if (compact) 5f else 7f) * cfg.indicatorThickness.strokeMultiplier).coerceIn(3f, 11f).dp
+
+        val iconNode: @Composable () -> Unit = {
+            if (cfg.showIcon) {
+                ComplicationIconChip(
+                    tileId = tileId,
+                    icon = icon,
+                    tint = palette.primaryFill,
+                    bgColor = palette.iconContainerBg,
+                    chipSize = chipSize,
+                    iconSize = (chipSize * 0.54f).coerceIn(14.dp, 25.dp),
+                    shape = CircleShape,
+                    showChipBg = cfg.showSecondaryMeta
+                )
+            }
+        }
+        val midNode: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            if (cfg.showTitle || cfg.showIndicator) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+                ) {
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle(titleSp, FontWeight.Bold),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                    if (cfg.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barH)
+                                .testTag("sized_comp_indicator_$tileId")
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        val valueNode: @Composable () -> Unit = {
+            if (cfg.showValue) {
+                Text(
+                    text = value,
+                    color = palette.primaryFill,
+                    maxLines = 1,
+                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                    modifier = Modifier.testTag("sized_comp_value_$tileId")
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(chipSize)
-                    .clip(CircleShape)
-                    .background(palette.iconContainerBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size((chipSize * 0.54f).coerceIn(15.dp, 22.dp))
-                )
+            if (cfg.flipArrangement) {
+                valueNode()
+                midNode()
+                iconNode()
+            } else {
+                iconNode()
+                midNode()
+                valueNode()
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
-            ) {
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(titleSp, FontWeight.Bold)
-                )
-                LinearMetricBar(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (compact) 5.dp else 7.dp)
-                )
-            }
-            Text(
-                text = value,
-                color = palette.primaryFill,
-                maxLines = 1,
-                style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-            )
         }
     }
 }
 
 @Composable
 private fun TickerPillsWideContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1389,135 +1884,102 @@ private fun TickerPillsWideContent(
         contentAlignment = Alignment.Center
     ) {
         val compact = maxHeight < 48.dp
+        val scale = cfg.innerScale
         val segments = (maxWidth.value / 26f).roundToInt().coerceIn(6, 14)
+        val blocksH = ((if (compact) 8f else 11f) * cfg.indicatorThickness.strokeMultiplier).coerceIn(5f, 15f).dp
+
+        val leadNode: @Composable () -> Unit = {
+            if (cfg.showIcon || cfg.showTitle) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (cfg.showIcon) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = palette.primaryFill,
+                            modifier = Modifier
+                                .size(((if (compact) 16f else 20f) * scale).coerceIn(13f, 26f).dp)
+                                .testTag("sized_comp_icon_$tileId")
+                        )
+                    }
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle(((if (compact) 11.5f else 13f) * scale).coerceIn(10f, 16f), FontWeight.Bold),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                }
+            }
+        }
+        val blocksNode: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            if (cfg.showIndicator) {
+                ComplicationSteppedBlocks(
+                    tileId = tileId,
+                    progress = progress,
+                    segments = segments,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(blocksH)
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        val pillNode: @Composable () -> Unit = {
+            if (cfg.showValue) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .then(if (cfg.showSecondaryMeta) Modifier.background(palette.primaryFill) else Modifier)
+                        .padding(horizontal = if (cfg.showSecondaryMeta) 10.dp else 2.dp, vertical = if (compact) 3.dp else 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = value,
+                        color = if (cfg.showSecondaryMeta) palette.onFillColor else palette.primaryFill,
+                        maxLines = 1,
+                        style = tabularTextStyle(((if (compact) 11f else 12.5f) * scale).coerceIn(9.5f, 16f), FontWeight.ExtraBold),
+                        modifier = Modifier.testTag("sized_comp_value_$tileId")
+                    )
+                }
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size(if (compact) 16.dp else 20.dp)
-                )
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(if (compact) 11.5f else 13f, FontWeight.Bold)
-                )
+            if (cfg.flipArrangement) {
+                pillNode()
+                blocksNode()
+                leadNode()
+            } else {
+                leadNode()
+                blocksNode()
+                pillNode()
             }
-            ComplicationSteppedBlocks(
-                progress = progress,
-                segments = segments,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(if (compact) 8.dp else 11.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(palette.primaryFill)
-                    .padding(horizontal = 10.dp, vertical = if (compact) 3.dp else 5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = value,
-                    color = palette.onFillColor,
-                    maxLines = 1,
-                    style = tabularTextStyle(if (compact) 11f else 12.5f, FontWeight.ExtraBold)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WaveBannerWideContent(
-    icon: ImageVector,
-    title: String,
-    value: String,
-    progress: Float,
-    palette: ComplicationWidgetPalette
-) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val compact = maxHeight < 48.dp
-        val valueSp = (maxHeight.value * 0.32f).coerceIn(15f, 24f)
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val fillW = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
-            if (fillW > 1f) {
-                drawRect(
-                    color = palette.primaryFill.copy(alpha = 0.22f),
-                    size = Size(fillW, size.height)
-                )
-                drawRect(
-                    color = palette.primaryFill,
-                    topLeft = Offset((fillW - 3.dp.toPx()).coerceAtLeast(0f), 0f),
-                    size = Size(3.dp.toPx(), size.height)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.primaryFill,
-                modifier = Modifier.size(if (compact) 18.dp else 24.dp)
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(if (compact) 11.5f else 13f, FontWeight.Bold)
-                )
-                if (!compact) {
-                    Text(
-                        text = "${(progress * 100f).roundToInt()}% level",
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        style = tabularTextStyle(10.5f, FontWeight.Medium)
-                    )
-                }
-            }
-            Text(
-                text = value,
-                color = palette.titleColor,
-                maxLines = 1,
-                style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-            )
         }
     }
 }
 
 @Composable
 private fun SplitTelemetryWideContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1526,67 +1988,104 @@ private fun SplitTelemetryWideContent(
         contentAlignment = Alignment.Center
     ) {
         val compact = maxHeight < 48.dp
-        val ringSide = (maxHeight * 0.72f).coerceIn(28.dp, 44.dp)
-        val valueSp = (maxHeight.value * 0.28f).coerceIn(13f, 20f)
+        val scale = cfg.innerScale
+        val ringSide = (maxHeight * 0.72f * scale).coerceIn(26.dp, 48.dp)
+        val valueSp = (maxHeight.value * 0.28f * scale).coerceIn(12f, 23f)
         val barWidth = (maxWidth * 0.22f).coerceIn(36.dp, 72.dp)
+        val stroke = (3.5.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.dp, 6.dp)
+        val barH = (4.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.5.dp, 7.dp)
+
+        val ringNode: @Composable () -> Unit = {
+            if (cfg.showIcon || cfg.showIndicator) {
+                ComplicationMiniArcRing(
+                    tileId = tileId,
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    strokeWidth = stroke,
+                    showRing = cfg.showIndicator,
+                    modifier = Modifier.size(ringSide)
+                ) {
+                    if (cfg.showIcon) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = palette.primaryFill,
+                            modifier = Modifier
+                                .size((ringSide * 0.48f).coerceIn(12.dp, 22.dp))
+                                .testTag("sized_comp_icon_$tileId")
+                        )
+                    }
+                }
+            }
+        }
+        val titleCol: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (cfg.showTitle) {
+                    Text(
+                        text = title,
+                        color = palette.titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = crispTextStyle(((if (compact) 11.5f else 13f) * scale).coerceIn(10f, 16f), FontWeight.Bold),
+                        modifier = Modifier.testTag("sized_comp_title_$tileId")
+                    )
+                }
+                if (!compact && cfg.showSecondaryMeta) {
+                    Text(
+                        text = "${(progress * 100f).roundToInt()}%",
+                        color = palette.subtitleColor,
+                        maxLines = 1,
+                        style = tabularTextStyle((10.5f * scale).coerceIn(9f, 13.5f), FontWeight.SemiBold)
+                    )
+                }
+            }
+        }
+        val valueCol: @Composable () -> Unit = {
+            if (cfg.showValue || cfg.showIndicator) {
+                Column(
+                    horizontalAlignment = if (cfg.flipArrangement) Alignment.Start else Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.primaryFill,
+                            maxLines = 1,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                    if (cfg.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .width(barWidth)
+                                .height(barH)
+                        )
+                    }
+                }
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            ComplicationMiniArcRing(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                strokeWidth = 3.5.dp,
-                modifier = Modifier.size(ringSide)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.primaryFill,
-                    modifier = Modifier.size((ringSide * 0.48f).coerceIn(13.dp, 20.dp))
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(if (compact) 11.5f else 13f, FontWeight.Bold)
-                )
-                if (!compact) {
-                    Text(
-                        text = "${(progress * 100f).roundToInt()}%",
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        style = tabularTextStyle(10.5f, FontWeight.SemiBold)
-                    )
-                }
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = value,
-                    color = palette.primaryFill,
-                    maxLines = 1,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
-                LinearMetricBar(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    modifier = Modifier
-                        .width(barWidth)
-                        .height(4.dp)
-                )
+            if (cfg.flipArrangement) {
+                valueCol()
+                titleCol()
+                ringNode()
+            } else {
+                ringNode()
+                titleCol()
+                valueCol()
             }
         }
     }
@@ -1598,11 +2097,13 @@ private fun SplitTelemetryWideContent(
 
 @Composable
 private fun CommandDeckCustomContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1611,8 +2112,11 @@ private fun CommandDeckCustomContent(
     ) {
         val isTall = maxHeight > maxWidth * 1.15f
         val minDim = minOf(maxWidth, maxHeight)
-        val ringSide = (minDim * 0.66f).coerceIn(54.dp, 118.dp)
-        val valueSp = (minDim.value * 0.19f).coerceIn(18f, 32f)
+        val scale = cfg.innerScale
+        val ringSide = (minDim * 0.66f * scale).coerceIn(50.dp, 126.dp)
+        val valueSp = (minDim.value * 0.19f * scale).coerceIn(16f, 36f)
+        val stroke = (7.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(4.dp, 11.dp)
+        val barH = (8.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(4.5.dp, 12.dp)
 
         if (isTall) {
             Column(
@@ -1620,105 +2124,151 @@ private fun CommandDeckCustomContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                ComplicationMiniArcRing(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    strokeWidth = 7.dp,
-                    openBottom = true,
-                    modifier = Modifier.size(ringSide)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = palette.primaryFill,
-                        modifier = Modifier.size((ringSide * 0.36f).coerceIn(20.dp, 36.dp))
-                    )
+                if (cfg.showIcon || cfg.showIndicator) {
+                    ComplicationMiniArcRing(
+                        tileId = tileId,
+                        progress = progress,
+                        fillColor = palette.primaryFill,
+                        trackColor = palette.trackFill,
+                        strokeWidth = stroke,
+                        showRing = cfg.showIndicator,
+                        openBottom = true,
+                        modifier = Modifier.size(ringSide)
+                    ) {
+                        if (cfg.showIcon) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.primaryFill,
+                                modifier = Modifier
+                                    .size((ringSide * 0.36f).coerceIn(18.dp, 38.dp))
+                                    .testTag("sized_comp_icon_$tileId")
+                            )
+                        }
+                    }
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = value,
-                        color = palette.titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                    )
-                    Text(
-                        text = title,
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(12.5f, FontWeight.SemiBold)
-                    )
-                    LinearMetricBar(
-                        progress = progress,
-                        fillColor = palette.primaryFill,
-                        trackColor = palette.trackFill,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                    )
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.subtitleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle((12.5f * scale).coerceIn(10f, 16f), FontWeight.SemiBold),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                    if (cfg.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barH)
+                        )
+                    }
                 }
             }
         } else {
+            val gaugeNode: @Composable () -> Unit = {
+                if (cfg.showIcon || cfg.showIndicator || cfg.showSecondaryMeta) {
+                    ComplicationMiniArcRing(
+                        tileId = tileId,
+                        progress = progress,
+                        fillColor = palette.primaryFill,
+                        trackColor = palette.trackFill,
+                        strokeWidth = stroke,
+                        showRing = cfg.showIndicator,
+                        openBottom = true,
+                        modifier = Modifier.size(ringSide)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (cfg.showIcon) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = palette.primaryFill,
+                                    modifier = Modifier
+                                        .size((ringSide * 0.32f).coerceIn(16.dp, 30.dp))
+                                        .testTag("sized_comp_icon_$tileId")
+                                )
+                            }
+                            if (cfg.showSecondaryMeta) {
+                                Text(
+                                    text = "${(progress * 100f).roundToInt()}%",
+                                    color = palette.primaryFill,
+                                    maxLines = 1,
+                                    style = tabularTextStyle((11.5f * scale).coerceIn(9.5f, 14f), FontWeight.Bold)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val panelCol: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.subtitleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle((13f * scale).coerceIn(10.5f, 16.5f), FontWeight.SemiBold),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                    if (cfg.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barH)
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                ComplicationMiniArcRing(
-                    progress = progress,
-                    fillColor = palette.primaryFill,
-                    trackColor = palette.trackFill,
-                    strokeWidth = 7.dp,
-                    openBottom = true,
-                    modifier = Modifier.size(ringSide)
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size((ringSide * 0.32f).coerceIn(18.dp, 28.dp))
-                        )
-                        Text(
-                            text = "${(progress * 100f).roundToInt()}%",
-                            color = palette.primaryFill,
-                            maxLines = 1,
-                            style = tabularTextStyle(11.5f, FontWeight.Bold)
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = title,
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(13f, FontWeight.SemiBold)
-                    )
-                    Text(
-                        text = value,
-                        color = palette.titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                    )
-                    LinearMetricBar(
-                        progress = progress,
-                        fillColor = palette.primaryFill,
-                        trackColor = palette.trackFill,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                    )
+                if (cfg.flipArrangement) {
+                    panelCol()
+                    gaugeNode()
+                } else {
+                    gaugeNode()
+                    panelCol()
                 }
             }
         }
@@ -1727,11 +2277,13 @@ private fun CommandDeckCustomContent(
 
 @Composable
 private fun GlassKpiCustomContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1739,88 +2291,117 @@ private fun GlassKpiCustomContent(
             .padding(14.dp)
     ) {
         val minDim = minOf(maxWidth, maxHeight)
-        val valueSp = (minDim.value * 0.25f).coerceIn(22f, 40f)
+        val scale = cfg.innerScale
+        val valueSp = (minDim.value * 0.25f * scale).coerceIn(20f, 44f)
         val segments = (maxWidth.value / 24f).roundToInt().coerceIn(8, 16)
+        val blocksH = (10.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(6.dp, 15.dp)
+
+        val headerRow: @Composable () -> Unit = {
+            if (cfg.showIcon || cfg.showTitle || cfg.showSecondaryMeta) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (cfg.showIcon) {
+                            ComplicationIconChip(
+                                tileId = tileId,
+                                icon = icon,
+                                tint = palette.primaryFill,
+                                bgColor = palette.iconContainerBg,
+                                chipSize = (32f * scale).coerceIn(24f, 40f).dp,
+                                iconSize = (18f * scale).coerceIn(14f, 24f).dp,
+                                shape = CircleShape,
+                                showChipBg = cfg.showSecondaryMeta
+                            )
+                        }
+                        if (cfg.showTitle) {
+                            Text(
+                                text = title,
+                                color = palette.titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = crispTextStyle((13.5f * scale).coerceIn(11f, 17f), FontWeight.Bold),
+                                modifier = Modifier.testTag("sized_comp_title_$tileId")
+                            )
+                        }
+                    }
+                    if (cfg.showSecondaryMeta) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(palette.iconContainerBg)
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "${(progress * 100f).roundToInt()}%",
+                                color = palette.primaryFill,
+                                maxLines = 1,
+                                style = tabularTextStyle((11f * scale).coerceIn(9.5f, 14f), FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val valueNode: @Composable () -> Unit = {
+            if (cfg.showValue) {
+                Text(
+                    text = value,
+                    color = palette.titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                    modifier = Modifier.testTag("sized_comp_value_$tileId")
+                )
+            }
+        }
+        val blocksNode: @Composable () -> Unit = {
+            if (cfg.showIndicator) {
+                ComplicationSteppedBlocks(
+                    tileId = tileId,
+                    progress = progress,
+                    segments = segments,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(blocksH)
+                )
+            }
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(palette.iconContainerBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Text(
-                        text = title,
-                        color = palette.titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(13.5f, FontWeight.Bold)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(palette.iconContainerBg)
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "${(progress * 100f).roundToInt()}%",
-                        color = palette.primaryFill,
-                        maxLines = 1,
-                        style = tabularTextStyle(11f, FontWeight.Bold)
-                    )
-                }
+            if (cfg.flipArrangement) {
+                blocksNode()
+                valueNode()
+                headerRow()
+            } else {
+                headerRow()
+                valueNode()
+                blocksNode()
             }
-
-            Text(
-                text = value,
-                color = palette.titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-            )
-
-            ComplicationSteppedBlocks(
-                progress = progress,
-                segments = segments,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-            )
         }
     }
 }
 
 @Composable
 private fun SideRailMetricCustomContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1828,63 +2409,89 @@ private fun SideRailMetricCustomContent(
             .padding(12.dp)
     ) {
         val minDim = minOf(maxWidth, maxHeight)
-        val valueSp = (minDim.value * 0.24f).coerceIn(20f, 36f)
-        val chipSize = (minDim * 0.24f).coerceIn(28.dp, 40.dp)
+        val scale = cfg.innerScale
+        val valueSp = (minDim.value * 0.24f * scale).coerceIn(18f, 40f)
+        val chipSize = (minDim * 0.24f * scale).coerceIn(26.dp, 44.dp)
+        val railW = (12.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(7.dp, 18.dp)
 
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            LinearMetricBar(
-                progress = progress,
-                fillColor = palette.primaryFill,
-                trackColor = palette.trackFill,
-                isVertical = true,
-                modifier = Modifier
-                    .width(12.dp)
-                    .fillMaxHeight()
-            )
+        val railNode: @Composable () -> Unit = {
+            if (cfg.showIndicator) {
+                LinearMetricBar(
+                    progress = progress,
+                    fillColor = palette.primaryFill,
+                    trackColor = palette.trackFill,
+                    isVertical = true,
+                    modifier = Modifier
+                        .width(railW)
+                        .fillMaxHeight()
+                        .testTag("sized_comp_indicator_$tileId")
+                )
+            }
+        }
+        val bodyCol: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = title,
-                        color = palette.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = crispTextStyle(13f, FontWeight.SemiBold),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(chipSize)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(palette.iconContainerBg),
-                        contentAlignment = Alignment.Center
+                if (cfg.showTitle || cfg.showIcon) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size((chipSize * 0.54f).coerceIn(16.dp, 22.dp))
-                        )
+                        if (cfg.showTitle) {
+                            Text(
+                                text = title,
+                                color = palette.subtitleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = crispTextStyle((13f * scale).coerceIn(10.5f, 16.5f), FontWeight.SemiBold),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("sized_comp_title_$tileId")
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                        if (cfg.showIcon) {
+                            ComplicationIconChip(
+                                tileId = tileId,
+                                icon = icon,
+                                tint = palette.primaryFill,
+                                bgColor = palette.iconContainerBg,
+                                chipSize = chipSize,
+                                iconSize = (chipSize * 0.54f).coerceIn(14.dp, 24.dp),
+                                shape = RoundedCornerShape(11.dp),
+                                showChipBg = cfg.showSecondaryMeta
+                            )
+                        }
                     }
                 }
-                Text(
-                    text = value,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
+                if (cfg.showValue) {
+                    Text(
+                        text = value,
+                        color = palette.titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                        modifier = Modifier.testTag("sized_comp_value_$tileId")
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (cfg.flipArrangement) {
+                bodyCol()
+                railNode()
+            } else {
+                railNode()
+                bodyCol()
             }
         }
     }
@@ -1892,29 +2499,43 @@ private fun SideRailMetricCustomContent(
 
 @Composable
 private fun SplitCanvasCustomContent(
+    tileId: String,
     icon: ImageVector,
     title: String,
     value: String,
     progress: Float,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val minDim = minOf(maxWidth, maxHeight)
-        val valueSp = (minDim.value * 0.26f).coerceIn(22f, 42f)
+        val scale = cfg.innerScale
+        val valueSp = (minDim.value * 0.26f * scale).coerceIn(20f, 46f)
+        val fillAlpha = cfg.accentFillAlpha(0.24f)
+        val lineDp = (3.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(1.8.dp, 6.dp)
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val splitX = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
-            if (splitX > 1f) {
-                drawRect(
-                    color = palette.primaryFill.copy(alpha = 0.24f),
-                    size = Size(splitX, size.height)
-                )
-                drawLine(
-                    color = palette.primaryFill,
-                    start = Offset(splitX, 0f),
-                    end = Offset(splitX, size.height),
-                    strokeWidth = 3.dp.toPx()
-                )
+        if (cfg.showIndicator) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("sized_comp_indicator_$tileId")
+            ) {
+                val splitX = (size.width * progress.coerceIn(0f, 1f)).coerceIn(0f, size.width)
+                if (splitX > 1f) {
+                    val leftX = if (cfg.flipArrangement) size.width - splitX else 0f
+                    val dividerX = if (cfg.flipArrangement) leftX else splitX
+                    drawRect(
+                        color = palette.primaryFill.copy(alpha = fillAlpha),
+                        topLeft = Offset(leftX, 0f),
+                        size = Size(splitX, size.height)
+                    )
+                    drawLine(
+                        color = palette.primaryFill,
+                        start = Offset(dividerX, 0f),
+                        end = Offset(dividerX, size.height),
+                        strokeWidth = lineDp.toPx()
+                    )
+                }
             }
         }
 
@@ -1924,51 +2545,63 @@ private fun SplitCanvasCustomContent(
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(palette.primaryFill),
-                    contentAlignment = Alignment.Center
+            if (cfg.showIcon || cfg.showTitle) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = palette.onFillColor,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    if (cfg.showIcon) {
+                        ComplicationIconChip(
+                            tileId = tileId,
+                            icon = icon,
+                            tint = if (cfg.showSecondaryMeta) palette.onFillColor else palette.primaryFill,
+                            bgColor = palette.primaryFill,
+                            chipSize = (34f * scale).coerceIn(26f, 42f).dp,
+                            iconSize = (19f * scale).coerceIn(15f, 25f).dp,
+                            shape = CircleShape,
+                            showChipBg = cfg.showSecondaryMeta
+                        )
+                    }
+                    if (cfg.showTitle) {
+                        Text(
+                            text = title,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = crispTextStyle((14f * scale).coerceIn(11f, 18f), FontWeight.Bold),
+                            modifier = Modifier.testTag("sized_comp_title_$tileId")
+                        )
+                    }
                 }
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = crispTextStyle(14f, FontWeight.Bold)
-                )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = "${(progress * 100f).roundToInt()}%",
-                    color = palette.primaryFill,
-                    maxLines = 1,
-                    style = tabularTextStyle(13f, FontWeight.Bold)
-                )
-                Text(
-                    text = value,
-                    color = palette.titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = tabularTextStyle(valueSp, FontWeight.ExtraBold)
-                )
+            if (cfg.showSecondaryMeta || cfg.showValue) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    if (cfg.showSecondaryMeta) {
+                        Text(
+                            text = "${(progress * 100f).roundToInt()}%",
+                            color = palette.primaryFill,
+                            maxLines = 1,
+                            style = tabularTextStyle((13f * scale).coerceIn(10.5f, 16f), FontWeight.Bold)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+                    if (cfg.showValue) {
+                        Text(
+                            text = value,
+                            color = palette.titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tabularTextStyle(valueSp, FontWeight.ExtraBold),
+                            modifier = Modifier.testTag("sized_comp_value_$tileId")
+                        )
+                    }
+                }
             }
         }
     }

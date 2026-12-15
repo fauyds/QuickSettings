@@ -183,7 +183,6 @@ private enum class TileCustomizeTab(
     val compactLabel: String,
     val icon: ImageVector
 ) {
-    COMPLICATION_STYLE("complication_style", "Complication Style", "Comp Style", Icons.Default.ViewQuilt),
     SLIDER("slider", "Slider Style", "Slider", Icons.Default.Tune),
     MEDIA_4X1("media_4x1", "Media 4×1", "Media", Icons.Default.PlayArrow),
     SHAPE("shape", "Shape & Corners", "Shape", Icons.Default.Widgets),
@@ -249,24 +248,46 @@ fun UnifiedTileCustomizePopup(
     val scheme = MaterialTheme.colorScheme
     val allShapes by QsShapeManager.allShapes.collectAsState()
 
-    val globalInsideIconPos by PanelPreferences.tileInsideIconPosition.collectAsState()
-    val globalIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
-    val globalIconBgUseRounded by PanelPreferences.tileIconBgUseRounded.collectAsState()
-    val globalIconBgCornerDp by PanelPreferences.tileIconBgCornerDp.collectAsState()
-    val globalIconBgShapeId by PanelPreferences.tileIconBgShapeId.collectAsState()
-    val globalIconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
-    val globalHideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
-    val globalLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val globalHideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
-    val globalHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
-    val globalSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
-    val globalInsideLabelPos by PanelPreferences.tileInsideLabelPosition.collectAsState()
-    val globalInsideIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
-    val globalInsideLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
-    val globalInsideIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
-    val globalInsideLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
-    val globalWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
-    val globalComplicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
+    val useQqsStyling = LocalUseQqsTileStyling.current
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+
+    val qsGlobalInsideIconPos by PanelPreferences.tileInsideIconPosition.collectAsState()
+    val qsGlobalIconBgEnabled by PanelPreferences.tileIconBgEnabled.collectAsState()
+    val qsGlobalIconBgUseRounded by PanelPreferences.tileIconBgUseRounded.collectAsState()
+    val qsGlobalIconBgCornerDp by PanelPreferences.tileIconBgCornerDp.collectAsState()
+    val qsGlobalIconBgShapeId by PanelPreferences.tileIconBgShapeId.collectAsState()
+    val qsGlobalIconBgStyle by PanelPreferences.tileIconBgStyle.collectAsState()
+    val qsGlobalHideLabels by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val qsGlobalLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val qsGlobalHideSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val qsGlobalHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
+    val qsGlobalSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val qsGlobalInsideLabelPos by PanelPreferences.tileInsideLabelPosition.collectAsState()
+    val qsGlobalInsideIconSizeDp by PanelPreferences.tileInsideIconSizeDp.collectAsState()
+    val qsGlobalInsideLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
+    val qsGlobalInsideIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
+    val qsGlobalInsideLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
+    val qsGlobalWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
+    val qsGlobalComplicationWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
+
+    val globalInsideIconPos = if (useQqsStyling) qqsGlobal.iconPosition else qsGlobalInsideIconPos
+    val globalIconBgEnabled = if (useQqsStyling) qqsGlobal.iconBgEnabled else qsGlobalIconBgEnabled
+    val globalIconBgUseRounded = if (useQqsStyling) qqsGlobal.iconBgUseRounded else qsGlobalIconBgUseRounded
+    val globalIconBgCornerDp = if (useQqsStyling) qqsGlobal.iconBgCornerDp else qsGlobalIconBgCornerDp
+    val globalIconBgShapeId = if (useQqsStyling) qqsGlobal.iconBgShapeId else qsGlobalIconBgShapeId
+    val globalIconBgStyle = if (useQqsStyling) qqsGlobal.iconBgStyle else qsGlobalIconBgStyle
+    val globalHideLabels = if (useQqsStyling) qqsGlobal.hideLabels else qsGlobalHideLabels
+    val globalLabelsInside = if (useQqsStyling) qqsGlobal.labelsInside else qsGlobalLabelsInside
+    val globalHideSubtitles = if (useQqsStyling) qqsGlobal.hideSubtitles else qsGlobalHideSubtitles
+    val globalHideWidgetSubtitles = if (useQqsStyling) qqsGlobal.hideWidgetSubtitles else qsGlobalHideWidgetSubtitles
+    val globalSubtitlesInside = if (useQqsStyling) qqsGlobal.subtitlesInside else qsGlobalSubtitlesInside
+    val globalInsideLabelPos = if (useQqsStyling) qqsGlobal.labelPosition else qsGlobalInsideLabelPos
+    val globalInsideIconSizeDp = if (useQqsStyling) qqsGlobal.iconSizeDp else qsGlobalInsideIconSizeDp
+    val globalInsideLabelSizeSp = if (useQqsStyling) qqsGlobal.labelSizeSp else qsGlobalInsideLabelSizeSp
+    val globalInsideIconOffsetPaddingDp = if (useQqsStyling) qqsGlobal.iconOffsetPaddingDp else qsGlobalInsideIconOffsetPaddingDp
+    val globalInsideLabelOffsetPaddingDp = if (useQqsStyling) qqsGlobal.labelOffsetPaddingDp else qsGlobalInsideLabelOffsetPaddingDp
+    val globalWidgetWidthScale = if (useQqsStyling) qqsGlobal.appWidgetWidthScale else qsGlobalWidgetWidthScale
+    val globalComplicationWidthScale = if (useQqsStyling) qqsGlobal.complicationWidthScale else qsGlobalComplicationWidthScale
 
     val effectiveIconPos = currentInsideStyle?.iconPosition ?: globalInsideIconPos
     val effectiveIconBgEnabled = currentInsideStyle?.iconBgEnabled ?: globalIconBgEnabled
@@ -350,7 +371,8 @@ fun UnifiedTileCustomizePopup(
         globalActiveCornerDp = globalActiveCornerDp,
         globalInactiveCornerDp = globalInactiveCornerDp
     )
-    val globalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+    val qsGlobalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+    val globalTileStyle = if (useQqsStyling) qqsGlobal.globalTileStyle else qsGlobalTileStyle
     val resolvedLargeStyle = currentLargeStyle ?: LargeTileCustomStyle()
     val isVisualizerComplication = isVisualizerComplicationId(tile.id)
     val isAnyComplication = isVisualizerComplication ||
@@ -380,7 +402,21 @@ fun UnifiedTileCustomizePopup(
         perTileLargeStyle = currentLargeStyle,
         globalLargeStyle = globalTileStyle
     )
-    var previewVisualizerPlaying by remember(tile.id) { mutableStateOf(false) }
+    val liveVisualizerFrame by com.example.service.AudioVisualizerCaptureEngine.frame.collectAsState()
+    val requestVisualizerPermission = rememberRequestAudioPermissionAction()
+
+    val hideInsideTabForStandardCustomComp = isLargeTile &&
+        effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&
+        !qqsRow2x1Config.enabled && (
+            isComplicationSlider ||
+                isMediaWidget ||
+                richCompKind == RichComplicationWidgetKind.TIMER ||
+                tile.id == BRIGHTNESS_COMPLICATION_TILE_ID ||
+                tile.id == BRIGHTNESS_COMPLICATION_ALT_TILE_ID ||
+                tile.id == VOLUME_COMPLICATION_TILE_ID ||
+                tile.id == VOLUME_COMPLICATION_ALT_TILE_ID ||
+                isMediaComplicationId(tile.id)
+        )
 
     val availableTabs = remember(
         isAnyComplication,
@@ -391,12 +427,10 @@ fun UnifiedTileCustomizePopup(
         isBatteryWidget,
         richCompKind,
         isAppWidget,
-        isSquareAspect
+        isSquareAspect,
+        hideInsideTabForStandardCustomComp
     ) {
         buildList {
-            if (isAnyComplication) {
-                add(TileCustomizeTab.COMPLICATION_STYLE)
-            }
             if (isComplicationSlider) {
                 add(TileCustomizeTab.SLIDER)
                 add(TileCustomizeTab.STYLE)
@@ -411,7 +445,9 @@ fun UnifiedTileCustomizePopup(
             } else {
                 add(TileCustomizeTab.STYLE)
             }
-            add(TileCustomizeTab.INSIDE)
+            if (!hideInsideTabForStandardCustomComp) {
+                add(TileCustomizeTab.INSIDE)
+            }
         }
     }
     var selectedTab by remember(tile.id, colSpan, rowSpan) {
@@ -449,8 +485,10 @@ fun UnifiedTileCustomizePopup(
     }
 
     // Compute realistic grid dimensions for this tile (preferring live EditModeTileStudio measurements)
-    val advancedSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
-    val advancedTileHeightPref by PanelPreferences.advancedTileHeightDp.collectAsState()
+    val qsAdvancedSpacingDp by PanelPreferences.advancedTileSpacingDp.collectAsState()
+    val qsAdvancedTileHeightPref by PanelPreferences.advancedTileHeightDp.collectAsState()
+    val advancedSpacingDp = if (useQqsStyling) qqsGlobal.tileSpacingDp else qsAdvancedSpacingDp
+    val advancedTileHeightPref = if (useQqsStyling) qqsGlobal.tileHeightDp else qsAdvancedTileHeightPref
     val fallbackCellW = (previewSingleCellWidthDp ?: 78.dp).coerceAtLeast(52.dp)
     val fallbackGap = advancedSpacingDp.coerceIn(
         PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
@@ -469,7 +507,7 @@ fun UnifiedTileCustomizePopup(
         ?: (fallbackCellW * colSpan.coerceAtLeast(1) + fallbackGap * (colSpan - 1).coerceAtLeast(0))
     val realisticTileH = previewTileHeightDp
         ?: (fallbackRowH * rowSpan.coerceAtLeast(1) + fallbackGap * (rowSpan - 1).coerceAtLeast(0))
-    val previewNoOutsideLabel = effectiveHideLabels || effectiveLabelsInside
+    val previewNoOutsideLabel = useQqsStyling || effectiveHideLabels || effectiveLabelsInside
     val previewHasOutsideSubtitle = isTileOutsideSubtitleShown(
         tile = tile,
         colSpan = colSpan,
@@ -574,9 +612,11 @@ fun UnifiedTileCustomizePopup(
         val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
             (isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val styleHasOverride = !resolvedLargeStyle.isDefault ||
+            compStyleHasOverride ||
             (!isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault) ||
             hasCustomBatteryCorner
-        val insideHasOverride = currentInsideStyle != null && !currentInsideStyle.isDefault
+        val insideHasOverride = (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
+            (isAnyComplication && resolvedLargeStyle.hasComplicationInsideOverride)
 
         availableTabs.map { tab ->
             ExpressiveTabItem(
@@ -584,7 +624,6 @@ fun UnifiedTileCustomizePopup(
                 label = if (availableTabs.size >= 3) tab.compactLabel else tab.label,
                 icon = tab.icon,
                 hasDot = when (tab) {
-                    TileCustomizeTab.COMPLICATION_STYLE -> compStyleHasOverride
                     TileCustomizeTab.SLIDER -> sliderHasOverride
                     TileCustomizeTab.MEDIA_4X1 -> mediaHasOverride
                     TileCustomizeTab.SHAPE -> shapeHasOverride
@@ -599,7 +638,14 @@ fun UnifiedTileCustomizePopup(
     val isStandardRealTile = !isVisualizerComplication && !isComplicationSlider && !isMediaWidget && !isBatteryWidget && richCompKind == null && !isAppWidget
     val activePresetSummary = resolvedLargeStyle.preset
     val previewStatusSubtitle = when {
-        isVisualizerComplication -> "${effectiveVisualizerConfig.style.label} • ${if (previewVisualizerPlaying) "Playing" else "Idle"}"
+        isVisualizerComplication -> {
+            val statusWord = when {
+                !liveVisualizerFrame.hasPermission -> "Audio access needed"
+                liveVisualizerFrame.isPlaybackActive -> "Live audio"
+                else -> "Idle"
+            }
+            "${effectiveVisualizerConfig.style.label} • $statusWord"
+        }
         qqsRow2x1Config.enabled -> buildString {
             append("QQS Row 2×1")
             if (qqsRow2x1Config.useHorizontalLine) append(" • Line")
@@ -621,68 +667,6 @@ fun UnifiedTileCustomizePopup(
     val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
 
     val currentTabCategories: List<ExpressiveCategoryItem> = when (selectedTab) {
-        TileCustomizeTab.COMPLICATION_STYLE -> buildList {
-            if (isVisualizerComplication) {
-                add(
-                    ExpressiveCategoryItem(
-                        id = "visualizer_style",
-                        label = "Complication Style",
-                        icon = Icons.Default.GraphicEq,
-                        summary = effectiveVisualizerConfig.style.label,
-                        hasOverride = resolvedLargeStyle.visualizerStyleId != null,
-                        testTag = "unified_tile_cat_complication_style"
-                    ) {
-                        VisualizerStylePickerControlsContent(
-                            resolved = resolvedLargeStyle,
-                            effectiveConfig = effectiveVisualizerConfig,
-                            globalStyle = globalTileStyle,
-                            onStyleChange = onLargeStyleChange
-                        )
-                    }
-                )
-                add(
-                    ExpressiveCategoryItem(
-                        id = "visualizer_options",
-                        label = "Visualizer",
-                        icon = Icons.Default.Tune,
-                        summary = "${effectiveVisualizerConfig.density.label} • ${effectiveVisualizerConfig.energy.label}",
-                        hasOverride = resolvedLargeStyle.visualizerDensity != null ||
-                            resolvedLargeStyle.visualizerEnergy != null ||
-                            resolvedLargeStyle.visualizerRoundedCaps != null ||
-                            resolvedLargeStyle.visualizerShowTrackInfo != null,
-                        testTag = "unified_tile_cat_visualizer_options"
-                    ) {
-                        VisualizerOptionsControlsContent(
-                            resolved = resolvedLargeStyle,
-                            effectiveConfig = effectiveVisualizerConfig,
-                            globalStyle = globalTileStyle,
-                            onStyleChange = onLargeStyleChange
-                        )
-                    }
-                )
-            } else {
-                add(
-                    ExpressiveCategoryItem(
-                        id = "complication_style",
-                        label = "Complication Style",
-                        icon = Icons.Default.ViewQuilt,
-                        summary = effectiveCompLayoutStyle.label,
-                        hasOverride = compStyleHasOverride,
-                        testTag = "unified_tile_cat_complication_style"
-                    ) {
-                        ComplicationSizeStyleControlsContent(
-                            bucket = compSizeBucket,
-                            resolved = resolvedLargeStyle,
-                            effectiveStyle = effectiveCompLayoutStyle,
-                            effectiveQqs2x1Config = qqsRow2x1Config,
-                            globalStyle = globalTileStyle,
-                            onStyleChange = onLargeStyleChange
-                        )
-                    }
-                )
-            }
-        }
-
         TileCustomizeTab.SLIDER -> buildList {
             if (isVolume2x2) {
                 add(
@@ -794,6 +778,20 @@ fun UnifiedTileCustomizePopup(
         )
 
         TileCustomizeTab.STYLE -> buildList {
+            if (isAnyComplication) {
+                addAll(
+                    buildPerTileComplicationStyleCategories(
+                        isVisualizerComplication = isVisualizerComplication,
+                        bucket = compSizeBucket,
+                        resolved = resolvedLargeStyle,
+                        effectiveStyle = effectiveCompLayoutStyle,
+                        effectiveQqs2x1Config = qqsRow2x1Config,
+                        effectiveVisualizerConfig = effectiveVisualizerConfig,
+                        globalStyle = globalTileStyle,
+                        onStyleChange = onLargeStyleChange
+                    )
+                )
+            }
             if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || richCompKind != null || isAppWidget) {
                 add(
                     ExpressiveCategoryItem(
@@ -1144,28 +1142,64 @@ fun UnifiedTileCustomizePopup(
             )
         }
 
-        TileCustomizeTab.INSIDE -> buildTileInsideCategoryItems(
-            tileId = tile.id,
-            currentInsideStyle = currentInsideStyle,
-            globalIconPosition = globalInsideIconPos,
-            globalIconBgEnabled = globalIconBgEnabled,
-            globalIconBgUseRounded = globalIconBgUseRounded,
-            globalIconBgCornerDp = globalIconBgCornerDp,
-            globalIconBgShapeId = globalIconBgShapeId,
-            globalIconBgStyle = globalIconBgStyle,
-            globalHideLabels = globalHideLabels,
-            globalLabelsInside = globalLabelsInside,
-            globalHideSubtitles = globalHideSubtitles,
-            globalSubtitlesInside = globalSubtitlesInside,
-            globalLabelPosition = globalInsideLabelPos,
-            globalIconSizeDp = globalInsideIconSizeDp,
-            globalLabelSizeSp = globalInsideLabelSizeSp,
-            globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
-            globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
-            allShapes = allShapes,
-            tagPrefix = "unified_tile_cat_inside",
-            onInsideStyleChange = onInsideStyleChange
-        )
+        TileCustomizeTab.INSIDE -> if (isAnyComplication) {
+            buildComplicationInsideCategoryItems(
+                tileId = tile.id,
+                tileLabel = tile.label,
+                isVisualizerComplication = isVisualizerComplication,
+                includeClassicIconPosAndBackdrop = !isVisualizerComplication &&
+                    isSquareAspect &&
+                    effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&
+                    !isComplicationSlider &&
+                    !isMediaWidget &&
+                    !isBatteryWidget &&
+                    richCompKind == null,
+                resolvedLargeStyle = resolvedLargeStyle,
+                globalLargeStyle = globalTileStyle,
+                currentInsideStyle = currentInsideStyle,
+                globalIconPosition = globalInsideIconPos,
+                globalIconBgEnabled = globalIconBgEnabled,
+                globalIconBgUseRounded = globalIconBgUseRounded,
+                globalIconBgCornerDp = globalIconBgCornerDp,
+                globalIconBgShapeId = globalIconBgShapeId,
+                globalIconBgStyle = globalIconBgStyle,
+                globalHideLabels = globalHideLabels,
+                globalLabelsInside = globalLabelsInside,
+                globalHideSubtitles = globalHideSubtitles,
+                globalSubtitlesInside = globalSubtitlesInside,
+                globalLabelPosition = globalInsideLabelPos,
+                globalIconSizeDp = globalInsideIconSizeDp,
+                globalLabelSizeSp = globalInsideLabelSizeSp,
+                globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
+                globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
+                allShapes = allShapes,
+                onLargeStyleChange = onLargeStyleChange,
+                onInsideStyleChange = onInsideStyleChange
+            )
+        } else {
+            buildTileInsideCategoryItems(
+                tileId = tile.id,
+                currentInsideStyle = currentInsideStyle,
+                globalIconPosition = globalInsideIconPos,
+                globalIconBgEnabled = globalIconBgEnabled,
+                globalIconBgUseRounded = globalIconBgUseRounded,
+                globalIconBgCornerDp = globalIconBgCornerDp,
+                globalIconBgShapeId = globalIconBgShapeId,
+                globalIconBgStyle = globalIconBgStyle,
+                globalHideLabels = globalHideLabels,
+                globalLabelsInside = globalLabelsInside,
+                globalHideSubtitles = globalHideSubtitles,
+                globalSubtitlesInside = globalSubtitlesInside,
+                globalLabelPosition = globalInsideLabelPos,
+                globalIconSizeDp = globalInsideIconSizeDp,
+                globalLabelSizeSp = globalInsideLabelSizeSp,
+                globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
+                globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
+                allShapes = allShapes,
+                tagPrefix = "unified_tile_cat_inside",
+                onInsideStyleChange = onInsideStyleChange
+            )
+        }
     }
 
     ExpressiveCustomizeBottomSheetShell(
@@ -1249,18 +1283,14 @@ fun UnifiedTileCustomizePopup(
                 bodyTestTag = "tile_preview_expanded_body",
                 collapseBtnTestTag = "tile_preview_collapse_toggle_btn",
                 headerTrailingAction = {
-                    if (isVisualizerComplication && isPreviewExpanded) {
+                    if (isVisualizerComplication && isPreviewExpanded && !liveVisualizerFrame.hasPermission) {
                         Surface(
-                            onClick = { previewVisualizerPlaying = !previewVisualizerPlaying },
+                            onClick = requestVisualizerPermission,
                             shape = RoundedCornerShape(percent = 50),
-                            color = if (previewVisualizerPlaying) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.nestedElementSurface
-                            },
+                            color = ExpressiveTheme.colors.buttonPrimary,
                             modifier = Modifier
                                 .heightIn(min = 36.dp)
-                                .testTag("visualizer_preview_playback_toggle_btn")
+                                .testTag("visualizer_enable_audio_btn")
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1268,16 +1298,16 @@ fun UnifiedTileCustomizePopup(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (previewVisualizerPlaying) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
-                                    contentDescription = if (previewVisualizerPlaying) "Playing preview" else "Idle preview",
-                                    tint = if (previewVisualizerPlaying) scheme.onPrimary else scheme.onSurface,
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = "Allow Audio Access",
+                                    tint = scheme.onPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = if (previewVisualizerPlaying) "Playing" else "Idle",
+                                    text = "Allow Audio",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (previewVisualizerPlaying) scheme.onPrimary else scheme.onSurface
+                                    color = scheme.onPrimary
                                 )
                             }
                         }
@@ -1330,7 +1360,11 @@ fun UnifiedTileCustomizePopup(
                         VisualizerComplicationGridCell(
                             tile = tile,
                             config = effectiveVisualizerConfig,
-                            cornerDp = if (previewVisualizerPlaying) effectiveActiveCornerDp else effectiveInactiveCornerDp,
+                            cornerDp = if (liveVisualizerFrame.isPlaybackActive && liveVisualizerFrame.hasPermission) {
+                                effectiveActiveCornerDp
+                            } else {
+                                effectiveInactiveCornerDp
+                            },
                             accentColor = previewElementAccent,
                             inactiveTrackColor = previewInactiveElementColor,
                             isInteractive = false,
@@ -1339,8 +1373,7 @@ fun UnifiedTileCustomizePopup(
                             tileHeight = renderH,
                             shapeWidth = realisticShapeW,
                             shapeHeight = realisticShapeH,
-                            isPlayingOverride = previewVisualizerPlaying,
-                            trackTitleOverride = if (previewVisualizerPlaying) "Midnight Echoes" else ""
+                            onRequestAudioPermission = requestVisualizerPermission
                         )
                     }
                 } else if (qqsRow2x1Config.enabled) {
@@ -1652,7 +1685,8 @@ fun UnifiedTileCustomizePopup(
                         }
                     }
                 } else if (isAppWidget) {
-                    val globalPreviewWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+                    val qsGlobalPreviewWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+                    val globalPreviewWidgetPaddingDp = if (useQqsStyling) qqsGlobal.appWidgetContentPaddingDp else qsGlobalPreviewWidgetPaddingDp
                     val effectivePreviewWidgetPaddingDp = (
                         resolvedLargeStyle.contentPaddingDp ?: globalPreviewWidgetPaddingDp
                     ).coerceIn(
@@ -1741,11 +1775,12 @@ fun UnifiedTileCustomizePopup(
                         colSpan = colSpan,
                         rowSpan = rowSpan,
                         storedStyle = currentLargeStyle,
-                        globalStyle = PanelPreferences.globalTileStyle.collectAsState().value,
+                        globalStyle = globalTileStyle,
                         allow1x1TileStyle = true
                     )
                     val perTileActivePreviewShape = if (isSquareAspect) currentPerTileShapeId else null
                     val perTileInactivePreviewShape = if (isSquareAspect) currentPerTileInactiveShapeId else null
+                    val previewMorphProgress = if (useQqsStyling) 0f else 1f
                     val showDual1x1Preview = colSpan == 1 && rowSpan == 1
                     if (showDual1x1Preview) {
                         val dualTotalW = realisticTileW * 2 + 16.dp
@@ -1767,7 +1802,7 @@ fun UnifiedTileCustomizePopup(
                                             state = TileState.ACTIVE,
                                             subtitle = tile.subtitle.ifBlank { "On" }
                                         ),
-                                        morphProgress = 1f,
+                                        morphProgress = previewMorphProgress,
                                         tileWidth = realisticTileW,
                                         isInteractive = false,
                                         columns = previewColumns,
@@ -1796,7 +1831,7 @@ fun UnifiedTileCustomizePopup(
                                             state = TileState.INACTIVE,
                                             subtitle = "Off"
                                         ),
-                                        morphProgress = 1f,
+                                        morphProgress = previewMorphProgress,
                                         tileWidth = realisticTileW,
                                         isInteractive = false,
                                         columns = previewColumns,
@@ -1833,7 +1868,7 @@ fun UnifiedTileCustomizePopup(
                                         "Off"
                                     }
                                 ),
-                                morphProgress = 1f,
+                                morphProgress = previewMorphProgress,
                                 tileWidth = renderW,
                                 isInteractive = false,
                                 columns = previewColumns,

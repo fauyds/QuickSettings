@@ -80,8 +80,28 @@ data class LargeTileCustomStyle(
     val visualizerDensity: Int? = null,
     val visualizerEnergy: Int? = null,
     val visualizerRoundedCaps: Boolean? = null,
-    val visualizerShowTrackInfo: Boolean? = null
+    val visualizerShowTrackInfo: Boolean? = null,
+    val compShowIcon: Boolean? = null,
+    val compShowTitle: Boolean? = null,
+    val compShowValue: Boolean? = null,
+    val compShowIndicator: Boolean? = null,
+    val compShowSecondaryMeta: Boolean? = null,
+    val compIndicatorThickness: Int? = null,
+    val compFlipArrangement: Boolean? = null,
+    val compAccentFillStyle: Int? = null,
+    val compInnerScale: Float? = null
 ) {
+    val hasComplicationInsideOverride: Boolean
+        get() = compShowIcon != null ||
+            compShowTitle != null ||
+            compShowValue != null ||
+            compShowIndicator != null ||
+            compShowSecondaryMeta != null ||
+            compIndicatorThickness != null ||
+            compFlipArrangement != null ||
+            compAccentFillStyle != null ||
+            compInnerScale != null
+
     val isDefault: Boolean
         get() = preset == LargeTileStylePreset.DEFAULT &&
             customAccentArgb == null &&
@@ -97,7 +117,8 @@ data class LargeTileCustomStyle(
             visualizerDensity == null &&
             visualizerEnergy == null &&
             visualizerRoundedCaps == null &&
-            visualizerShowTrackInfo == null
+            visualizerShowTrackInfo == null &&
+            !hasComplicationInsideOverride
 }
 
 data class TileCornerStyle(
@@ -333,7 +354,9 @@ data class PresetQqsSection(
     // 6. QQS tile size (dp)
     val tileSizeDp: Int = 48,
     // 7. QQS icons/row
-    val iconsPerRow: Int = 6
+    val iconsPerRow: Int = 6,
+    // 8. Independent QQS global settings
+    val globalSettings: QqsGlobalTileSettings? = null
 )
 
 data class SavedLayoutPreset(
@@ -356,7 +379,9 @@ data class SavedLayoutPreset(
     // 5. Widget sizes
     val widgetSizes: PresetWidgetSizesSection = PresetWidgetSizesSection(),
     // 6. QQS layout, per-category styling, rows, tile size, and icons/row
-    val qqsSection: PresetQqsSection = PresetQqsSection()
+    val qqsSection: PresetQqsSection = PresetQqsSection(),
+    // 7. Separate Landscape QS tile layout
+    val landscapeQsLayout: QsLandscapeLayoutConfig? = null
 )
 
 data class AppliedLayoutPresetResult(

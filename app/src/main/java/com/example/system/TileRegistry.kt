@@ -586,9 +586,10 @@ class TileRegistry(
                         Triple(if (lux.hasSensor && lux.lux >= 100f) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.WbSunny, lux.detailedSubtitle)
                     }
                     "comp_visualizer" -> {
-                        val isPlaying = activeMedia?.isPlaying == true
+                        val isPlaying = com.example.service.AudioVisualizerCaptureEngine.isPlaybackActiveNow(context)
+                        val realTitle = MediaSessionManagerHelper.realMediaTrackTitle()
                         val visSub = when {
-                            isPlaying -> activeMedia?.title?.takeIf { it.isNotBlank() } ?: "Playing"
+                            isPlaying -> realTitle ?: "Playing"
                             else -> "Idle"
                         }
                         Triple(if (isPlaying) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.GraphicEq, visSub)
@@ -870,12 +871,13 @@ class TileRegistry(
                         )
                     }
                     "comp_visualizer" -> {
-                        val isPlaying = activeMedia?.isPlaying == true
+                        val isPlaying = com.example.service.AudioVisualizerCaptureEngine.isPlaybackActiveNow(context)
+                        val realTitle = MediaSessionManagerHelper.realMediaTrackTitle()
                         ComplicationTileModel(
                             id = entity.tileId,
                             title = entity.label,
-                            subline = if (isPlaying) (activeMedia?.title?.takeIf { it.isNotBlank() } ?: "Playing") else "Idle",
-                            progress = if (isPlaying) (activeMedia?.progress?.coerceIn(0f, 1f) ?: 0.5f) else 0f,
+                            subline = if (isPlaying) (realTitle ?: "Playing") else "Idle",
+                            progress = if (isPlaying) 0.5f else 0f,
                             icon = Icons.Default.GraphicEq,
                             accentColor = null,
                             isActive = isPlaying,

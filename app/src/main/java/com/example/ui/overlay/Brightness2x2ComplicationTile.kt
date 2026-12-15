@@ -353,43 +353,51 @@ fun Brightness2x2ComplicationCell(
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val useQqsStyling = LocalUseQqsTileStyling.current
-    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
-    val perTileInside = if (experimentalAdvancedEditMode) {
+    val isQqsSurface = LocalUseQqsTileStyling.current
+    val useQqsGlobalStyling = isQqsSurface
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val tileInsideStyles by (if (isQqsSurface) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
+    val allowInsideStyle = experimentalAdvancedEditMode || isQqsSurface
+    val perTileInside = if (allowInsideStyle) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
         null
     }
-    val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
-    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
-    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val qsDisableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val qsTileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val qsHideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val qsTileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val disableLabelsInExpanded = if (useQqsGlobalStyling) qqsGlobal.hideLabels else qsDisableLabelsInExpanded
+    val tileLabelsInside = if (useQqsGlobalStyling) qqsGlobal.labelsInside else qsTileLabelsInside
+    val hideTileSubtitles = if (useQqsGlobalStyling) qqsGlobal.hideSubtitles else qsHideTileSubtitles
+    val tileSubtitlesInside = if (useQqsGlobalStyling) qqsGlobal.subtitlesInside else qsTileSubtitlesInside
+    val useQqsStyling = isQqsSurface
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
     val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
-    val effectiveHideLabels = forceHideOutsideLabels || (perTileInside?.hideLabel ?: disableLabelsInExpanded)
-    val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
+    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveLabelsInside = if (allowInsideStyle) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {
         false
     }
     val effectiveHideSubtitles = effectiveHideLabels || (
-        if (experimentalAdvancedEditMode) {
+        if (allowInsideStyle) {
             perTileInside?.hideSubtitle ?: hideTileSubtitles
         } else {
             false
         }
     )
-    val effectiveSubtitlesInside = if (experimentalAdvancedEditMode) {
+    val effectiveSubtitlesInside = if (allowInsideStyle) {
         perTileInside?.subtitlesInside ?: tileSubtitlesInside
     } else {
         false
     }
-    val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
-    val showOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside
+    val showOutsideLabel = !forceHideOutsideLabels && !useQqsStyling && !effectiveHideLabels && !effectiveLabelsInside
+    val showOutsideSubtitle = !forceHideOutsideLabels && !useQqsStyling && !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside
     val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
     val effectiveLabel = tile.label.ifBlank { "Brightness" }
     val safeMin = minBrightness.coerceAtLeast(1)

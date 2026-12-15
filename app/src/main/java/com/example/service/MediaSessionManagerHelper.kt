@@ -260,6 +260,7 @@ object MediaSessionManagerHelper {
             _selectedSessionIndex.value = targetIndex
             _mediaState.value = states.getOrNull(targetIndex)
             checkStartTicker(states)
+            AudioVisualizerCaptureEngine.refreshPermissionAndPlayback(context)
         } else if (forcePreview) {
             val totalPreviewDur = 232000L
             val previewProgress = (previewPositionMs.toFloat() / totalPreviewDur.toFloat()).coerceIn(0f, 1f)
@@ -338,11 +339,29 @@ object MediaSessionManagerHelper {
             _selectedSessionIndex.value = targetIndex
             _mediaState.value = previews.getOrNull(targetIndex)
             checkStartTicker(previews)
+            AudioVisualizerCaptureEngine.refreshPermissionAndPlayback(context)
         } else {
             _sessionsList.value = emptyList()
             _mediaState.value = null
             checkStartTicker(emptyList())
+            AudioVisualizerCaptureEngine.refreshPermissionAndPlayback(context)
         }
+    }
+
+    fun hasRealPlayingMedia(): Boolean = activeControllers.any { ctrl ->
+        val state = runCatching { ctrl.playbackState?.state }.getOrNull()
+        state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
+    }
+
+    fun realMediaTrackTitle(): String? {
+        val active = activeControllers.firstOrNull { ctrl ->
+            val state = runCatching { ctrl.playbackState?.state }.getOrNull()
+            state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
+        } ?: return null
+        val metadata = runCatching { active.metadata }.getOrNull() ?: return null
+        return (metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE))
+            ?.takeIf { it.isNotBlank() }
     }
 
     private fun buildMediaState(context: Context?, controller: MediaController, sessionIndex: Int): MediaState {

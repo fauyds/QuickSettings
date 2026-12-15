@@ -325,7 +325,10 @@ class Complication2x1QqsRowAndHideQqsTilesTest {
         }
         composeTestRule.waitForIdle()
 
+        // Comp Style was moved into the Style tab; separate Comp Style tab no longer exists
         composeTestRule.onNodeWithTag("unified_tile_tab_complication_style")
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithTag("unified_tile_tab_style")
             .assertIsDisplayed()
             .performClick()
         composeTestRule.waitForIdle()

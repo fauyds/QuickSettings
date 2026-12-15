@@ -391,8 +391,8 @@ fun ComplicationTileView(
     insideSubtitleText: String? = null,
     insideLabelPosition: TileInsideLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER,
     insideLabelFontSizeSp: Float = 10f,
-    insideIconOffsetPaddingDp: Float = 6f,
-    insideLabelOffsetPaddingDp: Float = 6f,
+    insideIconOffsetPaddingDp: Float = com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
+    insideLabelOffsetPaddingDp: Float = com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
     onClickOverride: (() -> Unit)? = null,
     onLongClickOverride: (() -> Unit)? = null,
     onAction: ((ComplicationAction) -> Unit)? = null,
@@ -436,9 +436,15 @@ fun ComplicationTileView(
     val inactiveArcOverride = com.example.ui.theme.resolveInactiveComplicationArcOverride(isDark)
     val trackOverride = com.example.ui.theme.resolveComplicationArcTrackOverride(isDark)
 
-    val complicationOutlineEnabled by PanelPreferences.complicationOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val tileTopRimPref by PanelPreferences.enableTileTopRim.collectAsState()
+    val isQqsContext = com.example.ui.overlay.LocalUseQqsTileStyling.current
+    val useQqsStyling = isQqsContext
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsComplicationOutlineEnabled by PanelPreferences.complicationOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsTileTopRimPref by PanelPreferences.enableTileTopRim.collectAsState()
+    val complicationOutlineEnabled = if (useQqsStyling) qqsGlobal.tileOutlineEnabled else qsComplicationOutlineEnabled
+    val tileOutlineThicknessDp = if (useQqsStyling) qqsGlobal.tileOutlineThicknessDp else qsTileOutlineThicknessDp
+    val tileTopRimPref = if (useQqsStyling) qqsGlobal.enableTileTopRim else qsTileTopRimPref
     val effectiveTopRim = activeLargeStyle?.topRimOverride ?: enableTopRim ?: tileTopRimPref
     val isOutlinePreset = activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.OUTLINE
     val isOutlineMode = showRingBackground && (complicationOutlineEnabled || isOutlinePreset)
@@ -492,7 +498,8 @@ fun ComplicationTileView(
         onSurfaceVariantColor = colorScheme.onSurfaceVariant,
         inactiveIconTintOverride = inactiveIconTintOverride
     )
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val showQsTileGradient = if (useQqsStyling) qqsGlobal.showTileGradient else qsShowQsTileGradient
     val useAnyGradient = (model.layoutMode == ComplicationLayoutMode.GRID_TILE && showQsTileGradient) ||
         activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.GRADIENT
     val avgCompGradientLum = (animatedAccent.luminance() + colorScheme.tertiary.luminance()) * 0.5f
@@ -625,19 +632,24 @@ fun ComplicationTileView(
         val resolvedBoxHeight = customBoxHeight ?: ringSize
         val effectiveSquareSide = minOf(resolvedBoxWidth, resolvedBoxHeight)
 
+        val compElements = remember(largeTileStyle) {
+            com.example.ui.overlay.resolveComplicationElementsConfig(largeTileStyle, null)
+        }
+        val effectiveShowProgressArc = showProgressArc && compElements.showIndicator
         val complicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
         val strokeWidthDp: Dp = if (effectiveSquareSide <= 48.dp) {
-            (complicationArcThicknessDp * 0.85f).coerceIn(1f, 8f).dp
+            (complicationArcThicknessDp * 0.85f * compElements.indicatorThickness.strokeMultiplier).coerceIn(1f, 9f).dp
         } else {
-            complicationArcThicknessDp.coerceIn(1f, 8f).dp
+            (complicationArcThicknessDp * compElements.indicatorThickness.strokeMultiplier).coerceIn(1f, 9f).dp
         }
         val hasInsideSubline = showInsideSubline &&
+            compElements.showValue &&
             model.sublinePlacement == ComplicationSublinePlacement.INSIDE_RING &&
             model.subline.isNotBlank()
         val iconSize: Dp = customIconSize ?: when {
             effectiveSquareSide <= 48.dp && hasInsideSubline ->
-                (effectiveSquareSide * 0.44f).coerceIn(17.dp, 22.dp)
-            effectiveSquareSide <= 48.dp && !showRingBackground && !showProgressArc -> effectiveSquareSide
+                (effectiveSquareSide * 0.44f * compElements.innerScale).coerceIn(14.dp, 26.dp)
+            effectiveSquareSide <= 48.dp && !showRingBackground && !effectiveShowProgressArc -> effectiveSquareSide
             effectiveSquareSide <= 48.dp -> (effectiveSquareSide * 0.48f).coerceIn(20.dp, 25.dp)
             hasInsideSubline ->
                 (effectiveSquareSide * 0.42f).coerceIn(22.dp, 30.dp)
@@ -813,7 +825,7 @@ fun ComplicationTileView(
                 contentAlignment = Alignment.Center
             ) {
                 // Smooth shape-matched progress arc drawn via Compose Canvas
-                if (showProgressArc) {
+                if (effectiveShowProgressArc) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val strokePx = strokeWidthDp.toPx()
                         if (!strokePx.isFinite() || strokePx <= 0f) return@Canvas
@@ -987,8 +999,8 @@ fun ComplicationTileView(
                     insideIconPosition != TileInsideIconPosition.CENTER ||
                     hasInsideLabel ||
                     hasInsideSubtitle ||
-                    kotlin.math.abs(insideIconOffsetPaddingDp - 6f) > 0.05f ||
-                    kotlin.math.abs(insideLabelOffsetPaddingDp - 6f) > 0.05f
+                    kotlin.math.abs(insideIconOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f ||
+                    kotlin.math.abs(insideLabelOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
                 if (!useCustomInsideBox) {
                     if (hasInsideSubline) {
                         Column(
@@ -1001,16 +1013,18 @@ fun ComplicationTileView(
                                 .fillMaxWidth()
                                 .padding(horizontal = insideMetrics.horizontalInsetDp.dp)
                         ) {
-                            ComplicationCenterIcon(
-                                icon = model.icon,
-                                iconResId = model.iconResId,
-                                tint = iconTint,
-                                size = insideMetrics.iconSizeDp.dp,
-                                contentDescription = null
-                            )
+                            if (compElements.showIcon) {
+                                ComplicationCenterIcon(
+                                    icon = model.icon,
+                                    iconResId = model.iconResId,
+                                    tint = iconTint,
+                                    size = (insideMetrics.iconSizeDp * compElements.innerScale).coerceIn(12f, 34f).dp,
+                                    contentDescription = null
+                                )
+                            }
                             Text(
                                 text = model.subline,
-                                fontSize = insideMetrics.sublineFontSizeSp.sp,
+                                fontSize = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(8f, 18f).sp,
                                 fontWeight = FontWeight.Bold,
                                 color = insideSublineColor,
                                 maxLines = 1,
@@ -1023,12 +1037,12 @@ fun ComplicationTileView(
                                 )
                             )
                         }
-                    } else {
+                    } else if (compElements.showIcon) {
                         ComplicationCenterIcon(
                             icon = model.icon,
                             iconResId = model.iconResId,
                             tint = iconTint,
-                            size = iconSize,
+                            size = (iconSize.value * compElements.innerScale).coerceIn(12f, 40f).dp,
                             contentDescription = null
                         )
                     }
@@ -1102,13 +1116,15 @@ fun ComplicationTileView(
                                         horizontal = if (iconBgEnabled) 2.dp else insideMetrics.horizontalInsetDp.dp
                                     )
                                 ) {
-                                    ComplicationCenterIcon(
-                                        icon = model.icon,
-                                        iconResId = model.iconResId,
-                                        tint = iconInBgTint,
-                                        size = effectiveInnerIconSize,
-                                        contentDescription = null
-                                    )
+                                    if (compElements.showIcon) {
+                                        ComplicationCenterIcon(
+                                            icon = model.icon,
+                                            iconResId = model.iconResId,
+                                            tint = iconInBgTint,
+                                            size = effectiveInnerIconSize,
+                                            contentDescription = null
+                                        )
+                                    }
                                     Text(
                                         text = model.subline,
                                         fontSize = insideMetrics.sublineFontSizeSp.sp,
@@ -1124,7 +1140,7 @@ fun ComplicationTileView(
                                         )
                                     )
                                 }
-                            } else {
+                            } else if (compElements.showIcon) {
                                 ComplicationCenterIcon(
                                     icon = model.icon,
                                     iconResId = model.iconResId,
@@ -1139,8 +1155,8 @@ fun ComplicationTileView(
             }
 
             // Below-Ring dynamic subline and/or Grid Tile title
-            val showSublineBelow = showBelowSubline && model.sublinePlacement == ComplicationSublinePlacement.BELOW_RING && model.subline.isNotBlank()
-            val showTitleBelow = showTitle && !isCompactHeader && model.title.isNotBlank()
+            val showSublineBelow = showBelowSubline && compElements.showValue && model.sublinePlacement == ComplicationSublinePlacement.BELOW_RING && model.subline.isNotBlank()
+            val showTitleBelow = showTitle && compElements.showTitle && !isCompactHeader && model.title.isNotBlank()
 
             if (showSublineBelow || showTitleBelow) {
                 Spacer(modifier = Modifier.height(if (isCompactHeader || !showTitle) 2.dp else 5.dp))

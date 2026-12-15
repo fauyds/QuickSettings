@@ -31,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,7 +125,9 @@ internal fun GlobalTileLivePreviewBanner(
     subtitlesInside: Boolean = false,
     summaryTitle: String,
     summarySubtitle: String,
-    maxViewportHeightDp: Dp = 160.dp
+    maxViewportHeightDp: Dp = 160.dp,
+    isQqsMode: Boolean = false,
+    qqsTileSizeDp: Int = 48
 ) {
     var isPreviewCollapsed by remember { mutableStateOf(false) }
 
@@ -134,37 +136,56 @@ internal fun GlobalTileLivePreviewBanner(
         PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
         PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
     )
-    val realisticCellWidthDp = ((344f - safeSpacing * (safeColumns - 1)) / safeColumns)
-        .coerceAtLeast(48f)
-        .dp
-    val realisticRowHeightDp = resolveEffectiveAdvancedRowHeightDp(
-        advancedModeEnabled = true,
-        customTileHeightDp = advancedTileHeightDp,
-        disableLabels = hideLabels,
-        labelsInside = labelsInside,
-        defaultWithLabelsDp = 96.dp,
-        hideSubtitles = hideSubtitles,
-        subtitlesInside = subtitlesInside
-    )
-    val noOutsideLabel = hideLabels || labelsInside
-    val hasOutsideSubtitle = !hideLabels && !hideSubtitles && !subtitlesInside
+    val realisticCellWidthDp = if (isQqsMode) {
+        qqsTileSizeDp.coerceIn(36, 72).dp
+    } else {
+        ((344f - safeSpacing * (safeColumns - 1)) / safeColumns)
+            .coerceAtLeast(48f)
+            .dp
+    }
+    val realisticRowHeightDp = if (isQqsMode) {
+        if (advancedTileHeightDp > 0.5f) {
+            advancedTileHeightDp.coerceIn(
+                PanelPreferences.MIN_ADVANCED_TILE_HEIGHT_DP,
+                PanelPreferences.MAX_ADVANCED_TILE_HEIGHT_DP
+            ).dp
+        } else {
+            realisticCellWidthDp
+        }
+    } else {
+        resolveEffectiveAdvancedRowHeightDp(
+            advancedModeEnabled = true,
+            customTileHeightDp = advancedTileHeightDp,
+            disableLabels = hideLabels,
+            labelsInside = labelsInside,
+            defaultWithLabelsDp = 96.dp,
+            hideSubtitles = hideSubtitles,
+            subtitlesInside = subtitlesInside
+        )
+    }
+    val noOutsideLabel = isQqsMode || hideLabels || labelsInside
+    val hasOutsideSubtitle = !isQqsMode && !hideLabels && !hideSubtitles && !subtitlesInside
     val noOutsideText = noOutsideLabel && !hasOutsideSubtitle
     val baseShapeSize = computeAdvancedBaseShapeSize(
         columns = safeColumns,
         cellWidth = realisticCellWidthDp,
         hideLabels = noOutsideText
     )
-    val (shapeW, shapeH) = computeAdvancedShapeBoxSize(
-        tileWidth = realisticCellWidthDp,
-        tileHeight = realisticRowHeightDp,
-        singleCellWidth = realisticCellWidthDp,
-        singleCellHeight = realisticRowHeightDp,
-        baseShapeSize = baseShapeSize,
-        isSquareAspect = !hasCustomRowHeight,
-        noOutsideLabel = noOutsideText,
-        hasCustomTileHeight = hasCustomRowHeight,
-        reserveSubtitleSpace = hasOutsideSubtitle
-    )
+    val (shapeW, shapeH) = if (isQqsMode) {
+        realisticCellWidthDp to realisticRowHeightDp
+    } else {
+        computeAdvancedShapeBoxSize(
+            tileWidth = realisticCellWidthDp,
+            tileHeight = realisticRowHeightDp,
+            singleCellWidth = realisticCellWidthDp,
+            singleCellHeight = realisticRowHeightDp,
+            baseShapeSize = baseShapeSize,
+            isSquareAspect = !hasCustomRowHeight,
+            noOutsideLabel = noOutsideText,
+            hasCustomTileHeight = hasCustomRowHeight,
+            reserveSubtitleSpace = hasOutsideSubtitle
+        )
+    }
 
     val previewActiveTile = remember {
         com.example.model.QsTileModel(
@@ -202,43 +223,50 @@ internal fun GlobalTileLivePreviewBanner(
             realHeightDp = realisticRowHeightDp,
             maxViewportHeightDp = maxViewportHeightDp
         ) { _, _ ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(safeSpacing.dp),
-                verticalAlignment = Alignment.CenterVertically
+            CompositionLocalProvider(
+                LocalUseQqsTileStyling provides isQqsMode,
+                LocalForceHideTileOutsideLabels provides isQqsMode
             ) {
-                Box(
-                    modifier = Modifier.size(width = realisticCellWidthDp, height = realisticRowHeightDp),
-                    contentAlignment = Alignment.Center
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(safeSpacing.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CircularQsTile(
-                        tile = previewActiveTile,
-                        tileWidth = realisticCellWidthDp,
-                        isInteractive = false,
-                        columns = safeColumns,
-                        singleCellWidth = realisticCellWidthDp,
-                        tileHeightOverride = realisticRowHeightDp,
-                        customShapeWidth = shapeW,
-                        customShapeHeight = shapeH,
-                        allowCustomShape = !hasCustomRowHeight,
-                        largeTileStyle = effectiveLargeStyle
-                    )
-                }
-                Box(
-                    modifier = Modifier.size(width = realisticCellWidthDp, height = realisticRowHeightDp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularQsTile(
-                        tile = previewInactiveTile,
-                        tileWidth = realisticCellWidthDp,
-                        isInteractive = false,
-                        columns = safeColumns,
-                        singleCellWidth = realisticCellWidthDp,
-                        tileHeightOverride = realisticRowHeightDp,
-                        customShapeWidth = shapeW,
-                        customShapeHeight = shapeH,
-                        allowCustomShape = !hasCustomRowHeight,
-                        largeTileStyle = effectiveLargeStyle
-                    )
+                    Box(
+                        modifier = Modifier.size(width = realisticCellWidthDp, height = realisticRowHeightDp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularQsTile(
+                            tile = previewActiveTile,
+                            morphProgress = if (isQqsMode) 0f else 1f,
+                            tileWidth = realisticCellWidthDp,
+                            isInteractive = false,
+                            columns = safeColumns,
+                            singleCellWidth = realisticCellWidthDp,
+                            tileHeightOverride = realisticRowHeightDp,
+                            customShapeWidth = shapeW,
+                            customShapeHeight = shapeH,
+                            allowCustomShape = !hasCustomRowHeight,
+                            largeTileStyle = effectiveLargeStyle
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.size(width = realisticCellWidthDp, height = realisticRowHeightDp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularQsTile(
+                            tile = previewInactiveTile,
+                            morphProgress = if (isQqsMode) 0f else 1f,
+                            tileWidth = realisticCellWidthDp,
+                            isInteractive = false,
+                            columns = safeColumns,
+                            singleCellWidth = realisticCellWidthDp,
+                            tileHeightOverride = realisticRowHeightDp,
+                            customShapeWidth = shapeW,
+                            customShapeHeight = shapeH,
+                            allowCustomShape = !hasCustomRowHeight,
+                            largeTileStyle = effectiveLargeStyle
+                        )
+                    }
                 }
             }
         }
@@ -269,7 +297,8 @@ internal fun buildGlobalShapeCategoryItems(
     onTileHeightChange: (Float) -> Unit,
     onAdditionalRowsChange: (Int) -> Unit,
     onAllowOverlapEditingChange: (Boolean) -> Unit,
-    onSelectShape: (target: GlobalShapeTarget, shapeId: String) -> Unit
+    onSelectShape: (target: GlobalShapeTarget, shapeId: String) -> Unit,
+    isQqsMode: Boolean = false
 ): List<ExpressiveCategoryItem> {
     val activeTargetShapeId = when (shapeTarget) {
         GlobalShapeTarget.INACTIVE -> disabledTileShapeId
@@ -288,7 +317,7 @@ internal fun buildGlobalShapeCategoryItems(
 
     val layoutCustomized = abs(advancedTileSpacingDp - PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP) > 0.05f ||
         advancedTileHeightDp > 0.5f ||
-        advancedAdditionalRows > 0 ||
+        (!isQqsMode && advancedAdditionalRows > 0) ||
         advancedAllowOverlapEditing
 
     val cornersCustomized = replaceXmlWithRounded ||
@@ -303,7 +332,7 @@ internal fun buildGlobalShapeCategoryItems(
             id = "global_layout",
             label = "Layout",
             icon = Icons.Default.Tune,
-            summary = "${advancedTileSpacingDp.roundToInt()} dp • $totalRows rows",
+            summary = if (isQqsMode) "${advancedTileSpacingDp.roundToInt()} dp" else "${advancedTileSpacingDp.roundToInt()} dp • $totalRows rows",
             hasOverride = layoutCustomized,
             testTag = "global_shape_cat_layout"
         ) {
@@ -421,59 +450,61 @@ internal fun buildGlobalShapeCategoryItems(
                     )
                 }
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                )
+                if (!isQqsMode) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    )
 
-                // Additional Rows slider
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    // Additional Rows slider
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Additional Rows",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Expand beyond $baseRows base rows",
+                                    fontSize = 10.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Text(
-                                text = "Additional Rows",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Expand beyond $baseRows base rows",
-                                fontSize = 10.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "+$safeAdditionalRows ($totalRows rows)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        Text(
-                            text = "+$safeAdditionalRows ($totalRows rows)",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                        Slider(
+                            value = safeAdditionalRows.toFloat(),
+                            onValueChange = { nextVal ->
+                                val snapped = nextVal.roundToInt().coerceIn(
+                                    PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS,
+                                    PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS
+                                )
+                                if (snapped != safeAdditionalRows) {
+                                    onAdditionalRowsChange(snapped)
+                                }
+                            },
+                            valueRange = PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS.toFloat()..PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS.toFloat(),
+                            steps = (PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS - PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS - 1).coerceAtLeast(0),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("global_shape_additional_rows_slider")
                         )
                     }
-                    Slider(
-                        value = safeAdditionalRows.toFloat(),
-                        onValueChange = { nextVal ->
-                            val snapped = nextVal.roundToInt().coerceIn(
-                                PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS,
-                                PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS
-                            )
-                            if (snapped != safeAdditionalRows) {
-                                onAdditionalRowsChange(snapped)
-                            }
-                        },
-                        valueRange = PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS.toFloat()..PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS.toFloat(),
-                        steps = (PanelPreferences.MAX_ADVANCED_ADDITIONAL_ROWS - PanelPreferences.MIN_ADVANCED_ADDITIONAL_ROWS - 1).coerceAtLeast(0),
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("global_shape_additional_rows_slider")
-                    )
                 }
 
                 HorizontalDivider(
@@ -681,7 +712,12 @@ internal fun buildGlobalStyleCategoryItems(
     onTileOutlineEnabledChange: (Boolean) -> Unit,
     onTileOutlineThicknessChange: (Float) -> Unit,
     onShowQsTileGradientChange: (Boolean) -> Unit,
-    onEnableTileTopRimChange: (Boolean) -> Unit
+    onEnableTileTopRimChange: (Boolean) -> Unit,
+    onAppWidgetRemoveBackgroundChange: (Boolean) -> Unit,
+    onHideWidgetSubtitlesChange: (Boolean) -> Unit,
+    onAppWidgetContentPaddingChange: (Float) -> Unit,
+    onAppWidgetWidthScaleChange: (Float) -> Unit,
+    onComplicationWidthScaleChange: (Float) -> Unit
 ): List<ExpressiveCategoryItem> {
     val isOutlineActive = tileOutlineEnabled || globalTileStyle.preset == LargeTileStylePreset.OUTLINE
     val isGradientActive = showQsTileGradient || globalTileStyle.preset == LargeTileStylePreset.GRADIENT
@@ -840,11 +876,6 @@ internal fun buildGlobalStyleCategoryItems(
             hasOverride = widgetsCustomized,
             testTag = "global_style_cat_widgets"
         ) {
-            val context = LocalContext.current
-            val globalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
-            val globalHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
-            val globalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
-            val globalWidgetWidthScale by PanelPreferences.appWidgetWidthScale.collectAsState()
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -852,17 +883,17 @@ internal fun buildGlobalStyleCategoryItems(
                 GlobalStyleToggleRow(
                     title = "Hide Widget Subtitles",
                     subtitle = "Hide subtitle labels beneath app widgets across the grid",
-                    checked = globalHideWidgetSubtitles,
+                    checked = hideWidgetSubtitles,
                     testTag = "global_style_app_widget_hide_subtitles_toggle",
-                    onCheckedChange = { PanelPreferences.setHideWidgetSubtitles(context, it) }
+                    onCheckedChange = onHideWidgetSubtitlesChange
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 GlobalStyleToggleRow(
                     title = "Remove App Widget Backgrounds",
                     subtitle = "Render all app widgets transparently without tile container backgrounds",
-                    checked = globalRemoveWidgetBg,
+                    checked = appWidgetRemoveBackground,
                     testTag = "global_style_app_widget_remove_bg_toggle",
-                    onCheckedChange = { PanelPreferences.setAppWidgetRemoveBackground(context, it) }
+                    onCheckedChange = onAppWidgetRemoveBackgroundChange
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 Column(
@@ -892,20 +923,20 @@ internal fun buildGlobalStyleCategoryItems(
                             )
                         }
                         Text(
-                            text = "${(globalWidgetWidthScale * 100f).roundToInt()}%",
+                            text = "${(appWidgetWidthScale * 100f).roundToInt()}%",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     Slider(
-                        value = globalWidgetWidthScale.coerceIn(
+                        value = appWidgetWidthScale.coerceIn(
                             PanelPreferences.MIN_TILE_WIDTH_SCALE,
                             PanelPreferences.MAX_TILE_WIDTH_SCALE
                         ),
                         onValueChange = { nextVal ->
                             val snapped = (nextVal * 20f).roundToInt() / 20f
-                            PanelPreferences.setAppWidgetWidthScale(context, snapped)
+                            onAppWidgetWidthScaleChange(snapped)
                         },
                         valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_TILE_WIDTH_SCALE,
                         colors = SliderDefaults.colors(
@@ -946,22 +977,19 @@ internal fun buildGlobalStyleCategoryItems(
                             )
                         }
                         Text(
-                            text = "${globalWidgetPaddingDp.roundToInt()} dp",
+                            text = "${appWidgetContentPaddingDp.roundToInt()} dp",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     Slider(
-                        value = globalWidgetPaddingDp.coerceIn(
+                        value = appWidgetContentPaddingDp.coerceIn(
                             PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP,
                             PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP
                         ),
                         onValueChange = { nextVal ->
-                            PanelPreferences.setAppWidgetContentPaddingDp(
-                                context,
-                                nextVal.roundToInt().toFloat()
-                            )
+                            onAppWidgetContentPaddingChange(nextVal.roundToInt().toFloat())
                         },
                         valueRange = PanelPreferences.MIN_APP_WIDGET_CONTENT_PADDING_DP..PanelPreferences.MAX_APP_WIDGET_CONTENT_PADDING_DP,
                         colors = SliderDefaults.colors(
@@ -1001,8 +1029,6 @@ internal fun buildGlobalStyleCategoryItems(
             hasOverride = complicationsCustomized,
             testTag = "global_style_cat_complications"
         ) {
-            val context = LocalContext.current
-            val globalCompWidthScale by PanelPreferences.complicationWidthScale.collectAsState()
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1034,20 +1060,20 @@ internal fun buildGlobalStyleCategoryItems(
                             )
                         }
                         Text(
-                            text = "${(globalCompWidthScale * 100f).roundToInt()}%",
+                            text = "${(complicationWidthScale * 100f).roundToInt()}%",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     Slider(
-                        value = globalCompWidthScale.coerceIn(
+                        value = complicationWidthScale.coerceIn(
                             PanelPreferences.MIN_TILE_WIDTH_SCALE,
                             PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE
                         ),
                         onValueChange = { nextVal ->
                             val snapped = (nextVal * 20f).roundToInt() / 20f
-                            PanelPreferences.setComplicationWidthScale(context, snapped)
+                            onComplicationWidthScaleChange(snapped)
                         },
                         valueRange = PanelPreferences.MIN_TILE_WIDTH_SCALE..PanelPreferences.MAX_COMPLICATION_WIDTH_SCALE,
                         colors = SliderDefaults.colors(

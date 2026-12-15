@@ -247,10 +247,11 @@ class QuickQuickSettingsView @JvmOverloads constructor(
                 val circleSizePx = (qqsTileSizeDp * density).toInt()
                 val iconSizePx = (circleSizePx * 0.46f).toInt()
 
+                val qqsSpacingDp = com.example.data.PanelPreferences.qqsGlobalTileSettings.value.tileSpacingDp
                 activeTiles.forEachIndexed { index, tile ->
                     val tileView = LayoutInflater.from(context).inflate(R.layout.item_qs_tile, llTilesRow, false)
                     val lp = if (enableQqsHorizontalScroll) {
-                        val marginEndPx = (16 * density).toInt()
+                        val marginEndPx = (qqsSpacingDp.coerceIn(0f, 24f) * density).toInt()
                         LinearLayout.LayoutParams(circleSizePx, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                             gravity = android.view.Gravity.CENTER
                             if (index < activeTiles.size - 1) {

@@ -117,8 +117,12 @@ fun AppWidgetTileCell(
         shapeHeight = shapeHeight,
         modifier = modifier
     ) { cardW, cardH, _ ->
-        val globalRemoveBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
-        val globalContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+        val useQqsGlobalStyling = LocalUseQqsTileStyling.current
+        val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+        val qsGlobalRemoveBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
+        val qsGlobalContentPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
+        val globalRemoveBg = if (useQqsGlobalStyling) qqsGlobal.appWidgetRemoveBackground else qsGlobalRemoveBg
+        val globalContentPaddingDp = if (useQqsGlobalStyling) qqsGlobal.appWidgetContentPaddingDp else qsGlobalContentPaddingDp
         val isRemoveBg = largeTileStyle?.removeBackground ?: globalRemoveBg
         val widgetPaddingDp = (largeTileStyle?.contentPaddingDp ?: globalContentPaddingDp)
             .coerceIn(

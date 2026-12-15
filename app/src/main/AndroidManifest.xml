@@ -87,6 +87,13 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
+            android:name=".service.VisualizerPermissionPromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name=".ui.overlay.AppWidgetPickerActivity"
             android:exported="false"
             android:excludeFromRecents="true"

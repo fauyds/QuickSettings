@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
         NativeTileManager.setAppForegroundActive(true)
         com.example.service.MediaSessionManagerHelper.ensureListening(this, CLIENT_TAG_MAIN)
         com.example.service.MediaSessionManagerHelper.updateMediaState(force = true)
+        com.example.service.AudioVisualizerCaptureEngine.refreshPermissionAndPlayback(this)
         com.example.service.QuickPanelNotificationListenerService.instance?.refreshActiveNotifications()
         viewModel.privilegeEngine.syncWithPreferences()
         viewModel.refreshServiceState()

@@ -819,10 +819,10 @@ fun Media2x2ComplicationTile(
 
 @Composable
 private fun rememberShowMediaOutsideLabel(tileId: String): Boolean {
-    if (LocalForceHideTileOutsideLabels.current) return false
-    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val useQqsStyling = LocalUseQqsTileStyling.current
-    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
+    if (LocalForceHideTileOutsideLabels.current || useQqsStyling) return false
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tileId]?.takeIf { !it.isDefault }
     } else {

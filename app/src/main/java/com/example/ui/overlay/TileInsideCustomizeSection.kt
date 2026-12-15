@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -402,12 +404,35 @@ internal fun TileInsideIconAndLabelLayout(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (!hasAnyInsideText) {
-            Box(
-                modifier = Modifier
-                    .align(iconAlign)
-                    .padding(iconPadding)
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = iconAlign
             ) {
-                iconSlot()
+                val minDim = minOf(maxWidth.value, maxHeight.value).coerceAtLeast(16f)
+                val padVal = iconPadding.value.coerceIn(0f, 24f)
+                val availSide = (minDim - padVal * 2f).coerceAtLeast(8f)
+                val availAtDefault = (minDim - TileInsideStyle.DEFAULT_OFFSET_PADDING_DP * 2f).coerceAtLeast(12f)
+                val iconPadScale = if (iconPosition == TileInsideIconPosition.CENTER) {
+                    (availSide / availAtDefault).coerceIn(0.35f, 1.18f)
+                } else {
+                    (availSide / 24f).coerceIn(0.45f, 1.0f)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(iconPadding),
+                    contentAlignment = iconAlign
+                ) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = iconPadScale
+                            scaleY = iconPadScale
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        iconSlot()
+                    }
+                }
             }
             return@Box
         }
@@ -881,7 +906,7 @@ internal fun buildTileInsideCategoryItems(
         onInsideStyleChange(next.takeIf { !it.isDefault })
     }
 
-    val isGlobal = tileId == "global"
+    val isGlobal = tileId == "global" || tileId == "global_qqs"
     val posCustomized = if (isGlobal) effectiveIconPos != TileInsideIconPosition.CENTER else base.iconPosition != null
     val bgCustomized = if (isGlobal) {
         effectiveIconBgEnabled || !effectiveIconBgUseRounded ||
@@ -1383,7 +1408,7 @@ internal fun buildTileInsideCategoryItems(
                             color = scheme.onSurface
                         )
                         Text(
-                            text = if (tileId == "global") {
+                            text = if (isGlobal) {
                                 "Hide the secondary status text on tiles"
                             } else {
                                 "Hide the secondary status text for this tile"
@@ -1423,7 +1448,7 @@ internal fun buildTileInsideCategoryItems(
                                 color = scheme.onSurface
                             )
                             Text(
-                                text = if (tileId == "global") {
+                                text = if (isGlobal) {
                                     "Move tile subtitles inside the tile surface"
                                 } else {
                                     "Move the subtitle inside this tile's surface"

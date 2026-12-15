@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -270,12 +271,21 @@ fun QqsRow2x1ComplicationGridCell(
             label = "comp_2x1_qqs_row_progress_${tile.id}"
         )
 
-        val progressDisplayMode = remember(config.useHorizontalLine, config.usePerimeterProgress) {
+        val elementsConfig = remember(largeTileStyle) {
+            resolveComplicationElementsConfig(largeTileStyle, null)
+        }
+        val effectiveThicknessMul = elementsConfig.indicatorThickness.strokeMultiplier
+        val innerScale = elementsConfig.innerScale
+
+        val rawProgressDisplayMode = remember(config.useHorizontalLine, config.usePerimeterProgress) {
             PanelPreferences.resolveQqs2x1ProgressDisplayMode(
                 useHorizontalLine = config.useHorizontalLine,
                 usePerimeterProgress = config.usePerimeterProgress
             )
         }
+        val showEffectiveIconArc = elementsConfig.showIndicator && rawProgressDisplayMode.showIconArc
+        val showEffectiveHorizontalLine = elementsConfig.showIndicator && rawProgressDisplayMode.showHorizontalLine
+        val showEffectivePerimeterBar = elementsConfig.showIndicator && rawProgressDisplayMode.showPerimeterBar
 
         val perimeterPath = remember { Path() }
         val perimeterProgressPath = remember { Path() }
@@ -313,10 +323,11 @@ fun QqsRow2x1ComplicationGridCell(
         val tileInteractionSource = remember { MutableInteractionSource() }
         val cardHeightVal = cardHeight.value
         val modeStateDesc = when {
-            progressDisplayMode.showPerimeterBar && progressDisplayMode.showHorizontalLine -> "qqs_row_perimeter_horizontal_line"
-            progressDisplayMode.showPerimeterBar -> "qqs_row_perimeter"
-            progressDisplayMode.showHorizontalLine -> "qqs_row_horizontal_line"
-            else -> "qqs_row_ring"
+            showEffectivePerimeterBar && showEffectiveHorizontalLine -> "qqs_row_perimeter_horizontal_line"
+            showEffectivePerimeterBar -> "qqs_row_perimeter"
+            showEffectiveHorizontalLine -> "qqs_row_horizontal_line"
+            elementsConfig.showIndicator -> "qqs_row_ring"
+            else -> "qqs_row_minimal"
         }
 
         Row(
@@ -367,10 +378,10 @@ fun QqsRow2x1ComplicationGridCell(
                 )
                 .panelTopRimBackground(enabled = effectiveTopRim, baseColor = rimBaseColor)
                 .then(
-                    if (progressDisplayMode.showPerimeterBar) {
+                    if (showEffectivePerimeterBar) {
                         Modifier.drawWithContent {
                             drawContent()
-                            val strokePx = complicationArcThicknessDp.coerceIn(2.0f, 5.5f).dp.toPx()
+                            val strokePx = (complicationArcThicknessDp * effectiveThicknessMul).coerceIn(1.8f, 6.8f).dp.toPx()
                             val gapPx = if (isEffectiveOutline) {
                                 outlineWidthDp.toPx() + 1.5.dp.toPx()
                             } else {
@@ -487,77 +498,162 @@ fun QqsRow2x1ComplicationGridCell(
                     } else Modifier
                 )
                 .padding(
-                    horizontal = if (!progressDisplayMode.showIconArc) 12.dp else 10.dp,
+                    horizontal = if (!showEffectiveIconArc) 12.dp else 10.dp,
                     vertical = if (cardHeightVal < 48f) 4.dp else 6.dp
                 )
                 .testTag("complication_2x1_qqs_row_${tile.id}"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val scaledRingSize = if (!progressDisplayMode.showIconArc) {
-                (cardHeightVal * 0.43f).coerceIn(18f, 30f).dp
+            val scaledRingSize = if (!showEffectiveIconArc) {
+                (cardHeightVal * 0.43f * innerScale).coerceIn(16f, 34f).dp
             } else {
-                (cardHeightVal - 18f).coerceIn(26f, 48f).dp
+                ((cardHeightVal - 18f) * innerScale).coerceIn(24f, 52f).dp
             }
-            val scaledIconSize = if (!progressDisplayMode.showIconArc) {
-                (cardHeightVal * 0.36f).coerceIn(16f, 24f).dp
+            val scaledIconSize = if (!showEffectiveIconArc) {
+                (cardHeightVal * 0.36f * innerScale).coerceIn(14f, 28f).dp
             } else {
-                (cardHeightVal * 0.32f).coerceIn(14f, 24f).dp
+                (cardHeightVal * 0.32f * innerScale).coerceIn(12f, 26f).dp
             }
+            val showAnyTextColumn = elementsConfig.showTitle ||
+                (elementsConfig.showValue && sublineText.isNotBlank()) ||
+                showEffectiveHorizontalLine
 
-            ComplicationTileView(
-                model = ringModel,
-                showGridCardContainer = false,
-                isInteractive = false,
-                showTitle = false,
-                showBelowSubline = false,
-                showRingBackground = false,
-                showProgressArc = progressDisplayMode.showIconArc,
-                showInsideSubline = false,
-                customRingSize = scaledRingSize,
-                customIconSize = scaledIconSize,
-                inactiveIconTintOverride = if (!isActive && !isEffectiveOutline && isInactiveTilesCustomized && preset == LargeTileStylePreset.DEFAULT) inactiveOnTileColor else null
-            )
-
-            if (progressDisplayMode.showHorizontalLine) {
-                val lineTrackColor = trackOverride ?: when {
-                    useGradientFill -> onGradientFg.copy(alpha = 0.28f)
-                    isFilledContrastCard -> onResolvedAccent.copy(alpha = 0.28f)
-                    isDark -> Color.White.copy(alpha = 0.16f)
-                    else -> Color.Black.copy(alpha = 0.12f)
-                }
-                val lineHeightDp = complicationArcThicknessDp.coerceIn(2.5f, 5.5f).dp
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = tile.label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
+            val iconSlot: @Composable () -> Unit = {
+                if (elementsConfig.showIcon) {
+                    Box(modifier = Modifier.testTag("complication_2x1_qqs_row_icon_${tile.id}")) {
+                        ComplicationTileView(
+                            model = ringModel,
+                            showGridCardContainer = false,
+                            isInteractive = false,
+                            showTitle = false,
+                            showBelowSubline = false,
+                            showRingBackground = false,
+                            showProgressArc = showEffectiveIconArc,
+                            showInsideSubline = false,
+                            customRingSize = scaledRingSize,
+                            customIconSize = scaledIconSize,
+                            inactiveIconTintOverride = if (!isActive && !isEffectiveOutline && isInactiveTilesCustomized && preset == LargeTileStylePreset.DEFAULT) inactiveOnTileColor else null
                         )
-                        if (sublineText.isNotBlank()) {
-                            Spacer(modifier = Modifier.width(6.dp))
+                    }
+                }
+            }
+
+            val textAndBarSlot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                if (showEffectiveHorizontalLine) {
+                    val lineTrackColor = trackOverride ?: when {
+                        useGradientFill -> onGradientFg.copy(alpha = 0.28f)
+                        isFilledContrastCard -> onResolvedAccent.copy(alpha = 0.28f)
+                        isDark -> Color.White.copy(alpha = 0.16f)
+                        else -> Color.Black.copy(alpha = 0.12f)
+                    }
+                    val lineHeightDp = (complicationArcThicknessDp * effectiveThicknessMul).coerceIn(2.0f, 6.8f).dp
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (elementsConfig.showTitle || (elementsConfig.showValue && sublineText.isNotBlank())) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (elementsConfig.showTitle) {
+                                    Text(
+                                        text = tile.label,
+                                        fontSize = (12f * innerScale).coerceIn(9.5f, 15f).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = titleColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("complication_2x1_qqs_row_title_${tile.id}"),
+                                        style = TextStyle(
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                        )
+                                    )
+                                }
+                                if (elementsConfig.showValue && sublineText.isNotBlank()) {
+                                    if (elementsConfig.showTitle) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = sublineText,
+                                        fontSize = (11f * innerScale).coerceIn(9f, 14f).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = sublineColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Clip,
+                                        modifier = Modifier.testTag("complication_2x1_qqs_row_value_${tile.id}"),
+                                        style = TextStyle(
+                                            fontFeatureSettings = "tnum",
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(lineHeightDp)
+                                .testTag("complication_2x1_qqs_row_horizontal_line_${tile.id}")
+                        ) {
+                            val strokePx = size.height
+                            val capInset = strokePx / 2f
+                            val y = size.height / 2f
+                            val endX = (size.width - capInset).coerceAtLeast(capInset)
+                            drawLine(
+                                color = lineTrackColor,
+                                start = Offset(capInset, y),
+                                end = Offset(endX, y),
+                                strokeWidth = strokePx,
+                                cap = StrokeCap.Round
+                            )
+                            if (animatedLineProgress > 0.005f) {
+                                val fillEndX = (capInset + (endX - capInset) * animatedLineProgress)
+                                    .coerceIn(capInset, endX)
+                                drawLine(
+                                    color = progressFillColor,
+                                    start = Offset(capInset, y),
+                                    end = Offset(fillEndX, y),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                    }
+                } else if (showAnyTextColumn) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        if (elementsConfig.showTitle) {
+                            Text(
+                                text = tile.label,
+                                fontSize = (12.5f * innerScale).coerceIn(10f, 16f).sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("complication_2x1_qqs_row_title_${tile.id}"),
+                                style = TextStyle(
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                )
+                            )
+                        }
+                        if (elementsConfig.showValue && sublineText.isNotBlank()) {
                             Text(
                                 text = sublineText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = (11f * innerScale).coerceIn(9f, 14f).sp,
+                                fontWeight = FontWeight.Medium,
                                 color = sublineColor,
                                 maxLines = 1,
-                                overflow = TextOverflow.Clip,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("complication_2x1_qqs_row_value_${tile.id}"),
                                 style = TextStyle(
                                     fontFeatureSettings = "tnum",
                                     platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -565,68 +661,15 @@ fun QqsRow2x1ComplicationGridCell(
                             )
                         }
                     }
+                }
+            }
 
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(lineHeightDp)
-                            .testTag("complication_2x1_qqs_row_horizontal_line_${tile.id}")
-                    ) {
-                        val strokePx = size.height
-                        val capInset = strokePx / 2f
-                        val y = size.height / 2f
-                        val endX = (size.width - capInset).coerceAtLeast(capInset)
-                        drawLine(
-                            color = lineTrackColor,
-                            start = Offset(capInset, y),
-                            end = Offset(endX, y),
-                            strokeWidth = strokePx,
-                            cap = StrokeCap.Round
-                        )
-                        if (animatedLineProgress > 0.005f) {
-                            val fillEndX = (capInset + (endX - capInset) * animatedLineProgress)
-                                .coerceIn(capInset, endX)
-                            drawLine(
-                                color = progressFillColor,
-                                start = Offset(capInset, y),
-                                end = Offset(fillEndX, y),
-                                strokeWidth = strokePx,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-                }
+            if (elementsConfig.flipArrangement) {
+                textAndBarSlot()
+                iconSlot()
             } else {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = tile.label,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            platformStyle = PlatformTextStyle(includeFontPadding = false)
-                        )
-                    )
-                    if (sublineText.isNotBlank()) {
-                        Text(
-                            text = sublineText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = sublineColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                fontFeatureSettings = "tnum",
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
-                        )
-                    }
-                }
+                iconSlot()
+                textAndBarSlot()
             }
         }
     }

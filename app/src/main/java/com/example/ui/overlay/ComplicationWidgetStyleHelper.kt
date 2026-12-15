@@ -359,56 +359,65 @@ fun ComplicationWidgetGridCellWrapper(
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
     val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
-    val useQqsStyling = LocalUseQqsTileStyling.current
+    val isQqsSurface = LocalUseQqsTileStyling.current
+    val useQqsGlobalStyling = isQqsSurface
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val tileInsideStyles by (if (useQqsStyling) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
-    val perTileInside = if (experimentalAdvancedEditMode) {
+    val tileInsideStyles by (if (isQqsSurface) PanelPreferences.qqsTileInsideStyles else PanelPreferences.tileInsideStyles).collectAsState()
+    val allowInsideStyle = experimentalAdvancedEditMode || isQqsSurface
+    val perTileInside = if (allowInsideStyle) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
         null
     }
-    val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
-    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val hideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
-    val hideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
-    val tileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val qsDisableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val qsTileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
+    val qsHideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val qsHideWidgetSubtitles by PanelPreferences.hideWidgetSubtitles.collectAsState()
+    val qsTileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val disableLabelsInExpanded = if (useQqsGlobalStyling) qqsGlobal.hideLabels else qsDisableLabelsInExpanded
+    val tileLabelsInside = if (useQqsGlobalStyling) qqsGlobal.labelsInside else qsTileLabelsInside
+    val hideTileSubtitles = if (useQqsGlobalStyling) qqsGlobal.hideSubtitles else qsHideTileSubtitles
+    val hideWidgetSubtitles = if (useQqsGlobalStyling) qqsGlobal.hideWidgetSubtitles else qsHideWidgetSubtitles
+    val tileSubtitlesInside = if (useQqsGlobalStyling) qqsGlobal.subtitlesInside else qsTileSubtitlesInside
+    val useQqsStyling = isQqsSurface
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
     val isAppWidgetTile = isAppWidgetTileId(tile.id)
-    val effectiveHideLabels = forceHideOutsideLabels || (perTileInside?.hideLabel ?: disableLabelsInExpanded)
-    val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
+    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveLabelsInside = if (allowInsideStyle) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {
         false
     }
     val effectiveHideSubtitles = effectiveHideLabels || (
         if (isAppWidgetTile) {
-            if (experimentalAdvancedEditMode) {
+            if (allowInsideStyle) {
                 perTileInside?.hideSubtitle ?: (hideWidgetSubtitles || hideTileSubtitles)
             } else {
                 hideWidgetSubtitles
             }
-        } else if (experimentalAdvancedEditMode) {
+        } else if (allowInsideStyle) {
             perTileInside?.hideSubtitle ?: hideTileSubtitles
         } else {
             false
         }
     )
-    val effectiveSubtitlesInside = if (experimentalAdvancedEditMode) {
+    val effectiveSubtitlesInside = if (allowInsideStyle) {
         perTileInside?.subtitlesInside ?: tileSubtitlesInside
     } else {
         false
     }
-    val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
-    val showInsideLabel = !forceHideOutsideLabels && !effectiveHideLabels && effectiveLabelsInside
+    val showOutsideLabel = !forceHideOutsideLabels && !useQqsStyling && !effectiveHideLabels && !effectiveLabelsInside
+    val showInsideLabel = !effectiveHideLabels && effectiveLabelsInside
     val effectiveLabel = tile.label.ifBlank { fallbackLabel }
     val effectiveSubtitle = subtitleOverride?.takeIf { it.isNotBlank() }
         ?: tile.complicationSpec?.subline?.takeIf { it.isNotBlank() }
         ?: tile.subtitle
-    val showOutsideSubtitle = !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside && effectiveSubtitle.isNotBlank()
+    val showOutsideSubtitle = !forceHideOutsideLabels && !useQqsStyling && !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside && effectiveSubtitle.isNotBlank()
     val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
     val subtitleMaxLines = if (tileWidth < 115.dp && tileHeight > tileWidth * 1.25f) 2 else 1
 

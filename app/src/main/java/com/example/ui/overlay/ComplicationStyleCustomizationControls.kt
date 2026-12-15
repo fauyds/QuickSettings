@@ -9,30 +9,47 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DonutLarge
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LinearScale
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material.icons.filled.ViewWeek
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.service.AudioVisualizerCaptureEngine
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,27 +60,427 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.ComplicationAccentFillStyle
+import com.example.model.ComplicationElementToggleKey
+import com.example.model.ComplicationIndicatorThickness
 import com.example.model.ComplicationLayoutStyle
 import com.example.model.ComplicationSizeBucket
+import com.example.model.ComplicationStyleControlKind
 import com.example.model.LargeTileCustomStyle
+import com.example.model.ResolvedComplicationElementsConfig
 import com.example.model.ResolvedVisualizerConfig
+import com.example.model.TileIconBgStyle
+import com.example.model.TileInsideIconPosition
+import com.example.model.TileInsideLabelPosition
+import com.example.model.TileInsideStyle
+import com.example.ui.shape.QsShapeItem
 import com.example.model.VisualizerComplicationStyle
 import com.example.model.VisualizerDensityLevel
 import com.example.model.VisualizerEnergyLevel
+import com.example.model.complicationInsideElementsFor
+import com.example.model.controlKind
+import com.example.model.shortButtonLabel
+import com.example.model.styleButtonLabel
 import com.example.ui.theme.ExpressiveTheme
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
+// ============================================================================
+// Per-Tile Complication Style Category Builders (Inside `Style` Tab)
+// ============================================================================
+
+private fun iconForComplicationLayoutStyle(style: ComplicationLayoutStyle): ImageVector = when (style.controlKind) {
+    ComplicationStyleControlKind.QQS_ROW_2X1 -> Icons.Default.LinearScale
+    ComplicationStyleControlKind.RING_ARC -> Icons.Default.DonutLarge
+    ComplicationStyleControlKind.DIAL_BAR -> Icons.Default.ViewWeek
+    ComplicationStyleControlKind.LEVEL_FILL -> Icons.Default.WaterDrop
+    ComplicationStyleControlKind.SPLIT_METER -> Icons.Default.GridView
+    ComplicationStyleControlKind.DEFAULT -> Icons.Default.Tune
+}
+
+private fun iconForVisualizerStyle(style: VisualizerComplicationStyle): ImageVector = when (style) {
+    VisualizerComplicationStyle.VERTICAL_BARS -> Icons.Default.BarChart
+    VisualizerComplicationStyle.SMOOTH_WAVEFORM -> Icons.Default.GraphicEq
+    VisualizerComplicationStyle.EQUALIZER_BLOCKS -> Icons.Default.ViewModule
+    VisualizerComplicationStyle.RADIAL_ARC -> Icons.Default.DonutLarge
+    VisualizerComplicationStyle.MIRRORED_PULSE -> Icons.Default.Equalizer
+}
+
 /**
- * Size-specific complication style selector for the brand-new "Complication Style" category.
- * Shows only the styles crafted for [bucket], complete with miniature layout schematics and
- * inline sub-options (e.g. Horizontal Progress Line & Progress Bar Around 2×1 Tiles for QQS Row).
+ * Builds the complication style category buttons placed inside `TileCustomizeTab.STYLE`:
+ * 1. `Comp Style` — size-specific visual button grid (or 5 Visualizer style buttons)
+ * 2. A **distinct style-specific button** whose label, icon, summary, and controls adapt
+ *    to the currently active complication style (e.g., `QQS Progress`, `Ring & Pill`,
+ *    `Level Fill`, `Step Blocks`, `Bars`, `Wave`, `Blocks`, `Radial`, `Pulse`).
+ * 3. For Visualizer complications, an additional `Motion` button for energy & live caption.
+ */
+internal fun buildPerTileComplicationStyleCategories(
+    isVisualizerComplication: Boolean,
+    bucket: ComplicationSizeBucket,
+    resolved: LargeTileCustomStyle,
+    effectiveStyle: ComplicationLayoutStyle,
+    effectiveQqs2x1Config: ResolvedQqsRow2x1ComplicationConfig,
+    effectiveVisualizerConfig: ResolvedVisualizerConfig,
+    globalStyle: LargeTileCustomStyle?,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+): List<ExpressiveCategoryItem> = buildList {
+    val effectiveElements = resolveComplicationElementsConfig(resolved, globalStyle)
+
+    if (isVisualizerComplication) {
+        val activeVisStyle = effectiveVisualizerConfig.style
+        add(
+            ExpressiveCategoryItem(
+                id = "visualizer_style",
+                label = "Comp Style",
+                icon = Icons.Default.GraphicEq,
+                summary = activeVisStyle.shortButtonLabel,
+                hasOverride = resolved.visualizerStyleId != null,
+                testTag = "unified_tile_cat_complication_style"
+            ) {
+                VisualizerStylePickerControlsContent(
+                    resolved = resolved,
+                    effectiveConfig = effectiveVisualizerConfig,
+                    globalStyle = globalStyle,
+                    onStyleChange = onStyleChange
+                )
+            }
+        )
+        add(
+            ExpressiveCategoryItem(
+                id = "vis_style_specific_${activeVisStyle.id}",
+                label = activeVisStyle.shortButtonLabel,
+                icon = iconForVisualizerStyle(activeVisStyle),
+                summary = when (activeVisStyle) {
+                    VisualizerComplicationStyle.SMOOTH_WAVEFORM ->
+                        "${effectiveVisualizerConfig.density.label} • ${effectiveElements.indicatorThickness.label}"
+                    VisualizerComplicationStyle.RADIAL_ARC ->
+                        "${effectiveVisualizerConfig.density.label} • ${effectiveElements.indicatorThickness.label}"
+                    else ->
+                        "${effectiveVisualizerConfig.density.label} • ${if (effectiveVisualizerConfig.roundedCaps) "Round" else "Sharp"}"
+                },
+                hasOverride = resolved.visualizerDensity != null ||
+                    resolved.visualizerRoundedCaps != null ||
+                    resolved.compIndicatorThickness != null ||
+                    resolved.compFlipArrangement != null,
+                testTag = "unified_tile_cat_comp_style_specific"
+            ) {
+                VisualizerStyleSpecificControlsContent(
+                    activeStyle = activeVisStyle,
+                    resolved = resolved,
+                    effectiveConfig = effectiveVisualizerConfig,
+                    effectiveElements = effectiveElements,
+                    globalStyle = globalStyle,
+                    onStyleChange = onStyleChange
+                )
+            }
+        )
+        add(
+            ExpressiveCategoryItem(
+                id = "visualizer_options",
+                label = "Motion",
+                icon = Icons.Default.Tune,
+                summary = effectiveVisualizerConfig.energy.label,
+                hasOverride = resolved.visualizerEnergy != null ||
+                    resolved.visualizerShowTrackInfo != null,
+                testTag = "unified_tile_cat_visualizer_options"
+            ) {
+                VisualizerMotionControlsContent(
+                    resolved = resolved,
+                    effectiveConfig = effectiveVisualizerConfig,
+                    globalStyle = globalStyle,
+                    onStyleChange = onStyleChange
+                )
+            }
+        )
+    } else {
+        val styleHasOverride = resolved.complicationSizeStyles.containsKey(bucket.id) ||
+            (bucket == ComplicationSizeBucket.WIDE_2X1 && resolved.useQqsRow2x1Style != null)
+
+        add(
+            ExpressiveCategoryItem(
+                id = "complication_style",
+                label = "Comp Style",
+                icon = Icons.Default.ViewQuilt,
+                summary = effectiveStyle.label,
+                hasOverride = styleHasOverride,
+                testTag = "unified_tile_cat_complication_style"
+            ) {
+                ComplicationSizeStyleControlsContent(
+                    bucket = bucket,
+                    resolved = resolved,
+                    effectiveStyle = effectiveStyle,
+                    effectiveQqs2x1Config = effectiveQqs2x1Config,
+                    globalStyle = globalStyle,
+                    onStyleChange = onStyleChange
+                )
+            }
+        )
+
+        val specificSummary = when (effectiveStyle.controlKind) {
+            ComplicationStyleControlKind.QQS_ROW_2X1 -> buildList {
+                if (effectiveQqs2x1Config.useHorizontalLine) add("Line")
+                if (effectiveQqs2x1Config.usePerimeterProgress) add("Around")
+            }.ifEmpty { listOf("Ring") }.joinToString(" • ")
+
+            ComplicationStyleControlKind.LEVEL_FILL ->
+                "${effectiveElements.accentFillStyle.label} • ${effectiveElements.indicatorThickness.label}"
+
+            ComplicationStyleControlKind.RING_ARC,
+            ComplicationStyleControlKind.DIAL_BAR,
+            ComplicationStyleControlKind.SPLIT_METER ->
+                buildList {
+                    add(effectiveElements.indicatorThickness.label)
+                    if (effectiveElements.flipArrangement) add("Flipped")
+                }.joinToString(" • ")
+
+            ComplicationStyleControlKind.DEFAULT ->
+                "${effectiveElements.indicatorThickness.label} • ${(effectiveElements.innerScale * 100f).roundToInt()}%"
+        }
+        val specificHasOverride = when (effectiveStyle.controlKind) {
+            ComplicationStyleControlKind.QQS_ROW_2X1 ->
+                resolved.qqsRow2x1HorizontalLine != null ||
+                    resolved.qqsRow2x1PerimeterProgress != null ||
+                    resolved.compIndicatorThickness != null ||
+                    resolved.compFlipArrangement != null
+            ComplicationStyleControlKind.LEVEL_FILL ->
+                resolved.compAccentFillStyle != null ||
+                    resolved.compIndicatorThickness != null ||
+                    resolved.compFlipArrangement != null
+            else ->
+                resolved.compIndicatorThickness != null ||
+                    resolved.compFlipArrangement != null ||
+                    resolved.compAccentFillStyle != null ||
+                    resolved.compInnerScale != null
+        }
+
+        add(
+            ExpressiveCategoryItem(
+                id = "comp_style_specific_${effectiveStyle.id}",
+                label = effectiveStyle.styleButtonLabel,
+                icon = iconForComplicationLayoutStyle(effectiveStyle),
+                summary = specificSummary,
+                hasOverride = specificHasOverride,
+                testTag = "unified_tile_cat_comp_style_specific"
+            ) {
+                ComplicationStyleSpecificControlsContent(
+                    style = effectiveStyle,
+                    bucket = bucket,
+                    resolved = resolved,
+                    effectiveQqs2x1Config = effectiveQqs2x1Config,
+                    effectiveElements = effectiveElements,
+                    globalStyle = globalStyle,
+                    onStyleChange = onStyleChange
+                )
+            }
+        )
+    }
+}
+
+// ============================================================================
+// Per-Complication `Inside` Tab Category Builder (Dedicated Inside Buttons)
+// ============================================================================
+
+/**
+ * Builds complication-tailored `Inside` tab buttons for EVERY complication tile:
+ * 1. `Elements` — turn OFF/ON unneeded internal elements (icon, title, value, gauge/indicator, badges)
+ *    with complication-specific names and 1-tap clutter-reduction presets.
+ * 2. `Layout` — flip arrangement, inner scale, and indicator weight.
+ * 3. `Outside Text` — hide/move outside tile labels & subtitles.
+ * 4. Optional classic `Icon Pos` & `Backdrop` when editing a 1×1 default circular complication.
+ */
+internal fun buildComplicationInsideCategoryItems(
+    tileId: String,
+    tileLabel: String,
+    isVisualizerComplication: Boolean,
+    includeClassicIconPosAndBackdrop: Boolean,
+    resolvedLargeStyle: LargeTileCustomStyle,
+    globalLargeStyle: LargeTileCustomStyle?,
+    currentInsideStyle: TileInsideStyle?,
+    globalIconPosition: TileInsideIconPosition,
+    globalIconBgEnabled: Boolean,
+    globalIconBgUseRounded: Boolean,
+    globalIconBgCornerDp: Float,
+    globalIconBgShapeId: String,
+    globalIconBgStyle: TileIconBgStyle,
+    globalHideLabels: Boolean,
+    globalLabelsInside: Boolean,
+    globalHideSubtitles: Boolean,
+    globalSubtitlesInside: Boolean,
+    globalLabelPosition: TileInsideLabelPosition,
+    globalIconSizeDp: Float,
+    globalLabelSizeSp: Float,
+    globalIconOffsetPaddingDp: Float,
+    globalLabelOffsetPaddingDp: Float,
+    allShapes: List<QsShapeItem>,
+    onLargeStyleChange: (LargeTileCustomStyle?) -> Unit,
+    onInsideStyleChange: (TileInsideStyle?) -> Unit
+): List<ExpressiveCategoryItem> = buildList {
+    val effectiveElements = resolveComplicationElementsConfig(resolvedLargeStyle, globalLargeStyle)
+    val elementSpecs = complicationInsideElementsFor(tileId, isVisualizerComplication)
+    val hiddenCount = elementSpecs.count { spec -> !isElementVisible(effectiveElements, spec.key) }
+
+    add(
+        ExpressiveCategoryItem(
+            id = "comp_inside_elements",
+            label = "Elements",
+            icon = Icons.Default.Visibility,
+            summary = if (hiddenCount == 0) "All On" else "$hiddenCount hidden",
+            hasOverride = resolvedLargeStyle.compShowIcon != null ||
+                resolvedLargeStyle.compShowTitle != null ||
+                resolvedLargeStyle.compShowValue != null ||
+                resolvedLargeStyle.compShowIndicator != null ||
+                resolvedLargeStyle.compShowSecondaryMeta != null,
+            testTag = "unified_tile_cat_comp_inside_elements"
+        ) {
+            ComplicationInsideElementsControlsContent(
+                tileId = tileId,
+                tileLabel = tileLabel,
+                isVisualizerComplication = isVisualizerComplication,
+                resolved = resolvedLargeStyle,
+                effectiveElements = effectiveElements,
+                globalStyle = globalLargeStyle,
+                onStyleChange = onLargeStyleChange
+            )
+        }
+    )
+
+    add(
+        ExpressiveCategoryItem(
+            id = "comp_inside_layout",
+            label = "Layout",
+            icon = Icons.Default.Tune,
+            summary = buildList {
+                add("${(effectiveElements.innerScale * 100f).roundToInt()}%")
+                if (effectiveElements.flipArrangement) add("Flip")
+            }.joinToString(" • "),
+            hasOverride = resolvedLargeStyle.compFlipArrangement != null ||
+                resolvedLargeStyle.compInnerScale != null ||
+                resolvedLargeStyle.compIndicatorThickness != null,
+            testTag = "unified_tile_cat_comp_inside_layout"
+        ) {
+            ComplicationInsideLayoutControlsContent(
+                resolved = resolvedLargeStyle,
+                effectiveElements = effectiveElements,
+                globalStyle = globalLargeStyle,
+                onStyleChange = onLargeStyleChange
+            )
+        }
+    )
+
+    val baseInside = currentInsideStyle ?: TileInsideStyle()
+    val effectiveHideLabels = baseInside.hideLabel ?: globalHideLabels
+    val effectiveLabelsInside = baseInside.labelsInside ?: globalLabelsInside
+    val effectiveHideSubtitles = baseInside.hideSubtitle ?: globalHideSubtitles
+    val effectiveSubtitlesInside = baseInside.subtitlesInside ?: globalSubtitlesInside
+    val labelsCustomized = baseInside.hideLabel != null ||
+        baseInside.labelsInside != null ||
+        baseInside.hideSubtitle != null ||
+        baseInside.subtitlesInside != null
+
+    add(
+        ExpressiveCategoryItem(
+            id = "comp_inside_outside_text",
+            label = "Outside Text",
+            icon = Icons.Default.Title,
+            summary = when {
+                effectiveHideLabels && effectiveHideSubtitles -> "Hidden"
+                effectiveHideLabels -> "No Title"
+                effectiveLabelsInside -> "Inside"
+                else -> "Below"
+            },
+            hasOverride = labelsCustomized,
+            testTag = "unified_tile_cat_comp_inside_labels"
+        ) {
+            ComplicationOutsideTextControlsContent(
+                baseInside = baseInside,
+                globalHideLabels = globalHideLabels,
+                globalLabelsInside = globalLabelsInside,
+                globalHideSubtitles = globalHideSubtitles,
+                globalSubtitlesInside = globalSubtitlesInside,
+                onInsideStyleChange = onInsideStyleChange
+            )
+        }
+    )
+
+    if (includeClassicIconPosAndBackdrop) {
+        val classicItems = buildTileInsideCategoryItems(
+            tileId = tileId,
+            currentInsideStyle = currentInsideStyle,
+            globalIconPosition = globalIconPosition,
+            globalIconBgEnabled = globalIconBgEnabled,
+            globalIconBgUseRounded = globalIconBgUseRounded,
+            globalIconBgCornerDp = globalIconBgCornerDp,
+            globalIconBgShapeId = globalIconBgShapeId,
+            globalIconBgStyle = globalIconBgStyle,
+            globalHideLabels = globalHideLabels,
+            globalLabelsInside = globalLabelsInside,
+            globalHideSubtitles = globalHideSubtitles,
+            globalSubtitlesInside = globalSubtitlesInside,
+            globalLabelPosition = globalLabelPosition,
+            globalIconSizeDp = globalIconSizeDp,
+            globalLabelSizeSp = globalLabelSizeSp,
+            globalIconOffsetPaddingDp = globalIconOffsetPaddingDp,
+            globalLabelOffsetPaddingDp = globalLabelOffsetPaddingDp,
+            allShapes = allShapes,
+            tagPrefix = "unified_tile_cat_inside",
+            onInsideStyleChange = onInsideStyleChange
+        )
+        addAll(classicItems.filter { it.id == "inside_icon_pos" || it.id == "inside_icon_bg" })
+    }
+}
+
+private fun isElementVisible(
+    cfg: ResolvedComplicationElementsConfig,
+    key: ComplicationElementToggleKey
+): Boolean = when (key) {
+    ComplicationElementToggleKey.ICON -> cfg.showIcon
+    ComplicationElementToggleKey.TITLE -> cfg.showTitle
+    ComplicationElementToggleKey.VALUE -> cfg.showValue
+    ComplicationElementToggleKey.INDICATOR -> cfg.showIndicator
+    ComplicationElementToggleKey.SECONDARY_META -> cfg.showSecondaryMeta
+}
+
+private fun updateElementVisibility(
+    resolved: LargeTileCustomStyle,
+    globalStyle: LargeTileCustomStyle?,
+    key: ComplicationElementToggleKey,
+    visible: Boolean
+): LargeTileCustomStyle {
+    val globalCfg = resolveComplicationElementsConfig(globalStyle, null)
+    val globalDefault = isElementVisible(globalCfg, key)
+    val nextVal: Boolean? = if (globalStyle != null && visible == globalDefault) {
+        null
+    } else if (globalStyle == null && visible) {
+        null
+    } else {
+        visible
+    }
+    return when (key) {
+        ComplicationElementToggleKey.ICON -> resolved.copy(compShowIcon = nextVal)
+        ComplicationElementToggleKey.TITLE -> resolved.copy(compShowTitle = nextVal)
+        ComplicationElementToggleKey.VALUE -> resolved.copy(compShowValue = nextVal)
+        ComplicationElementToggleKey.INDICATOR -> resolved.copy(compShowIndicator = nextVal)
+        ComplicationElementToggleKey.SECONDARY_META -> resolved.copy(compShowSecondaryMeta = nextVal)
+    }
+}
+
+// ============================================================================
+// Complication Style Picker & Style-Specific Controls
+// ============================================================================
+
+/**
+ * Size-specific complication style button grid.
+ * Each complication style renders as its own tactile Expressive button card with a dedicated
+ * miniature layout schematic, style badge icon, and clear active pill state.
  */
 @Composable
 internal fun ComplicationSizeStyleControlsContent(
@@ -81,7 +498,6 @@ internal fun ComplicationSizeStyleControlsContent(
     val globalPerimeter = globalStyle?.qqsRow2x1PerimeterProgress == true
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Size-specific header pill
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -95,7 +511,7 @@ internal fun ComplicationSizeStyleControlsContent(
                     color = scheme.onSurface
                 )
                 Text(
-                    text = "Tailored layouts arranged specifically for ${bucket.shortLabel} proportions",
+                    text = "Each style unlocks its own tailored controls button in this tab",
                     fontSize = 11.sp,
                     color = scheme.onSurfaceVariant
                 )
@@ -115,153 +531,433 @@ internal fun ComplicationSizeStyleControlsContent(
             }
         }
 
-        // Expressive grouped cards for every style in this size bucket
+        // Tactile 2-column Expressive button grid — distinct button for every style
         Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("${tagPrefix}_list_${bucket.id}")
         ) {
-            bucketStyles.forEachIndexed { index, styleOption ->
-                val isSelected = effectiveStyle == styleOption
-                val cardShape = expressiveGroupedCardShape(index = index, count = bucketStyles.size)
-                Surface(
-                    onClick = {
-                        val updated = updateComplicationStyleForBucket(
-                            current = resolved,
-                            bucket = bucket,
-                            selectedStyle = styleOption,
-                            globalStyle = globalStyle
-                        )
-                        onStyleChange(updated.takeIf { !it.isDefault })
-                    },
-                    shape = cardShape,
-                    color = if (isSelected) {
-                        scheme.primaryContainer.copy(alpha = 0.65f)
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
-                    border = if (isSelected) {
-                        BorderStroke(1.5.dp, scheme.primary)
-                    } else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 54.dp)
-                        .testTag("${tagPrefix}_option_${styleOption.id}")
+            bucketStyles.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ComplicationStyleSchematicPreview(
-                            style = styleOption,
-                            bucket = bucket,
-                            isSelected = isSelected
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = styleOption.label,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = styleOption.description,
-                                fontSize = 10.5.sp,
-                                lineHeight = 13.5.sp,
-                                color = if (isSelected) {
-                                    scheme.onPrimaryContainer.copy(alpha = 0.82f)
-                                } else {
-                                    scheme.onSurfaceVariant
-                                },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.primary),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = scheme.onPrimary,
-                                    modifier = Modifier.size(14.dp)
+                    rowItems.forEach { styleOption ->
+                        val isSelected = effectiveStyle == styleOption
+                        Surface(
+                            onClick = {
+                                val updated = updateComplicationStyleForBucket(
+                                    current = resolved,
+                                    bucket = bucket,
+                                    selectedStyle = styleOption,
+                                    globalStyle = globalStyle
                                 )
+                                onStyleChange(updated.takeIf { !it.isDefault })
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) {
+                                scheme.primaryContainer.copy(alpha = 0.72f)
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            border = if (isSelected) {
+                                BorderStroke(1.5.dp, scheme.primary)
+                            } else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 96.dp)
+                                .testTag("${tagPrefix}_option_${styleOption.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ComplicationStyleSchematicPreview(
+                                        style = styleOption,
+                                        bucket = bucket,
+                                        isSelected = isSelected
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) scheme.primary else ExpressiveTheme.colors.cardSurface
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Default.Check else iconForComplicationLayoutStyle(styleOption),
+                                            contentDescription = if (isSelected) "Selected" else styleOption.label,
+                                            tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = styleOption.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = styleOption.description,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.5.sp,
+                                        color = if (isSelected) {
+                                            scheme.onPrimaryContainer.copy(alpha = 0.80f)
+                                        } else {
+                                            scheme.onSurfaceVariant
+                                        },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        // QQS Row 2×1 dedicated sub-options
+        // Inline QQS Row 2×1 quick toggles when QQS Row is active
         AnimatedVisibility(
             visible = bucket == ComplicationSizeBucket.WIDE_2X1 &&
                 effectiveStyle == ComplicationLayoutStyle.QQS_ROW_2X1
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            QqsRow2x1ProgressSwitchesBlock(
+                resolved = resolved,
+                effectiveQqs2x1Config = effectiveQqs2x1Config,
+                globalStyle = globalStyle,
+                globalHorizLine = globalHorizLine,
+                globalPerimeter = globalPerimeter,
+                tagPrefix = tagPrefix,
+                onStyleChange = onStyleChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun QqsRow2x1ProgressSwitchesBlock(
+    resolved: LargeTileCustomStyle,
+    effectiveQqs2x1Config: ResolvedQqsRow2x1ComplicationConfig,
+    globalStyle: LargeTileCustomStyle?,
+    globalHorizLine: Boolean,
+    globalPerimeter: Boolean,
+    tagPrefix: String,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "QQS Row Progress Options",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+        )
+        ExpressiveGroupedSwitchCard(
+            title = "Horizontal Progress Line",
+            subtitle = "Show a horizontal progress bar inside the 2×1 complication card",
+            checked = effectiveQqs2x1Config.useHorizontalLine,
+            shape = expressiveGroupedCardShape(0, 2),
+            switchTestTag = if (tagPrefix == "global_comp_style") {
+                "global_style_comp_2x1_horizontal_line_toggle"
+            } else {
+                "comp_2x1_qqs_row_horizontal_line_switch"
+            },
+            onCheckedChange = { checked ->
+                val nextVal = if (globalStyle != null && checked == globalHorizLine) {
+                    null
+                } else if (globalStyle == null && !checked) {
+                    null
+                } else {
+                    checked
+                }
+                val updated = resolved.copy(qqsRow2x1HorizontalLine = nextVal)
+                onStyleChange(updated.takeIf { !it.isDefault })
+            }
+        )
+        ExpressiveGroupedSwitchCard(
+            title = "Progress Bar Around 2×1 Tiles",
+            subtitle = "Draw the complication progress bar around the outer edge of the 2×1 tile",
+            checked = effectiveQqs2x1Config.usePerimeterProgress,
+            shape = expressiveGroupedCardShape(1, 2),
+            switchTestTag = if (tagPrefix == "global_comp_style") {
+                "global_style_comp_2x1_perimeter_progress_toggle"
+            } else {
+                "comp_2x1_qqs_row_perimeter_progress_switch"
+            },
+            onCheckedChange = { checked ->
+                val nextVal = if (globalStyle != null && checked == globalPerimeter) {
+                    null
+                } else if (globalStyle == null && !checked) {
+                    null
+                } else {
+                    checked
+                }
+                val updated = resolved.copy(qqsRow2x1PerimeterProgress = nextVal)
+                onStyleChange(updated.takeIf { !it.isDefault })
+            }
+        )
+    }
+}
+
+/**
+ * Tailored controls opened by the style-specific button in the `Style` tab.
+ * Each [ComplicationStyleControlKind] renders controls bespoke to that style's visual anatomy.
+ */
+@Composable
+internal fun ComplicationStyleSpecificControlsContent(
+    style: ComplicationLayoutStyle,
+    bucket: ComplicationSizeBucket,
+    resolved: LargeTileCustomStyle,
+    effectiveQqs2x1Config: ResolvedQqsRow2x1ComplicationConfig,
+    effectiveElements: ResolvedComplicationElementsConfig,
+    globalStyle: LargeTileCustomStyle?,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val globalElements = resolveComplicationElementsConfig(globalStyle, null)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.testTag("comp_style_specific_panel_${style.id}")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "QQS Row Progress Options",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                    text = "${style.label} Controls",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface
                 )
-                ExpressiveGroupedSwitchCard(
-                    title = "Horizontal Progress Line",
-                    subtitle = "Show a horizontal progress bar inside the 2×1 complication card",
-                    checked = effectiveQqs2x1Config.useHorizontalLine,
-                    shape = expressiveGroupedCardShape(0, 2),
-                    switchTestTag = if (tagPrefix == "global_comp_style") {
-                        "global_style_comp_2x1_horizontal_line_toggle"
-                    } else {
-                        "comp_2x1_qqs_row_horizontal_line_switch"
-                    },
-                    onCheckedChange = { checked ->
-                        val nextVal = if (globalStyle != null && checked == globalHorizLine) {
-                            null
-                        } else if (globalStyle == null && !checked) {
-                            null
-                        } else {
-                            checked
-                        }
-                        val updated = resolved.copy(qqsRow2x1HorizontalLine = nextVal)
-                        onStyleChange(updated.takeIf { !it.isDefault })
+                Text(
+                    text = style.description,
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = scheme.primaryContainer
+            ) {
+                Text(
+                    text = bucket.shortLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        when (style.controlKind) {
+            ComplicationStyleControlKind.QQS_ROW_2X1 -> {
+                QqsRow2x1ProgressSwitchesBlock(
+                    resolved = resolved,
+                    effectiveQqs2x1Config = effectiveQqs2x1Config,
+                    globalStyle = globalStyle,
+                    globalHorizLine = globalStyle?.qqsRow2x1HorizontalLine == true,
+                    globalPerimeter = globalStyle?.qqsRow2x1PerimeterProgress == true,
+                    tagPrefix = "comp_style",
+                    onStyleChange = onStyleChange
+                )
+                IndicatorWeightSelector(
+                    label = "Progress Bar Weight",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
                     }
                 )
                 ExpressiveGroupedSwitchCard(
-                    title = "Progress Bar Around 2×1 Tiles",
-                    subtitle = "Draw the complication progress bar around the outer edge of the 2×1 tile",
-                    checked = effectiveQqs2x1Config.usePerimeterProgress,
-                    shape = expressiveGroupedCardShape(1, 2),
-                    switchTestTag = if (tagPrefix == "global_comp_style") {
-                        "global_style_comp_2x1_perimeter_progress_toggle"
-                    } else {
-                        "comp_2x1_qqs_row_perimeter_progress_switch"
-                    },
+                    title = "Swap Icon & Text Sides",
+                    subtitle = "Place the icon ring on the right and text readout on the left",
+                    checked = effectiveElements.flipArrangement,
+                    shape = RoundedCornerShape(16.dp),
+                    switchTestTag = "comp_style_flip_switch",
                     onCheckedChange = { checked ->
-                        val nextVal = if (globalStyle != null && checked == globalPerimeter) {
-                            null
-                        } else if (globalStyle == null && !checked) {
-                            null
-                        } else {
-                            checked
-                        }
-                        val updated = resolved.copy(qqsRow2x1PerimeterProgress = nextVal)
-                        onStyleChange(updated.takeIf { !it.isDefault })
+                        val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                        else if (globalStyle == null && !checked) null
+                        else checked
+                        onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+            }
+
+            ComplicationStyleControlKind.RING_ARC -> {
+                IndicatorWeightSelector(
+                    label = "Ring Arc Thickness",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                ExpressiveGroupedSwitchCard(
+                    title = "Invert Ring & Value Order",
+                    subtitle = "Flip the ring gauge position relative to the title and readout",
+                    checked = effectiveElements.flipArrangement,
+                    shape = RoundedCornerShape(16.dp),
+                    switchTestTag = "comp_style_flip_switch",
+                    onCheckedChange = { checked ->
+                        val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                        else if (globalStyle == null && !checked) null
+                        else checked
+                        onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+            }
+
+            ComplicationStyleControlKind.DIAL_BAR -> {
+                IndicatorWeightSelector(
+                    label = "Edge / Rail Thickness",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                ExpressiveGroupedSwitchCard(
+                    title = "Mirror Bar & Icon Anchor",
+                    subtitle = "Swap edge bar and icon placement to the opposite side",
+                    checked = effectiveElements.flipArrangement,
+                    shape = RoundedCornerShape(16.dp),
+                    switchTestTag = "comp_style_flip_switch",
+                    onCheckedChange = { checked ->
+                        val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                        else if (globalStyle == null && !checked) null
+                        else checked
+                        onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+            }
+
+            ComplicationStyleControlKind.LEVEL_FILL -> {
+                AccentFillStyleSelector(
+                    label = "Fill Intensity",
+                    selected = effectiveElements.accentFillStyle,
+                    tagPrefix = "comp_style_fill_intensity",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.accentFillStyle) null
+                        else if (globalStyle == null && next == ComplicationAccentFillStyle.TONAL) null
+                        else next.value
+                        onStyleChange(resolved.copy(compAccentFillStyle = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                IndicatorWeightSelector(
+                    label = "Leading Edge Weight",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                ExpressiveGroupedSwitchCard(
+                    title = "Reverse Fill Direction",
+                    subtitle = "Sweep progress fill from the opposite edge of the tile",
+                    checked = effectiveElements.flipArrangement,
+                    shape = RoundedCornerShape(16.dp),
+                    switchTestTag = "comp_style_flip_switch",
+                    onCheckedChange = { checked ->
+                        val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                        else if (globalStyle == null && !checked) null
+                        else checked
+                        onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+            }
+
+            ComplicationStyleControlKind.SPLIT_METER -> {
+                IndicatorWeightSelector(
+                    label = "Block / Divider Weight",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                AccentFillStyleSelector(
+                    label = "Zone Surface Tint",
+                    selected = effectiveElements.accentFillStyle,
+                    tagPrefix = "comp_style_fill_intensity",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.accentFillStyle) null
+                        else if (globalStyle == null && next == ComplicationAccentFillStyle.TONAL) null
+                        else next.value
+                        onStyleChange(resolved.copy(compAccentFillStyle = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                ExpressiveGroupedSwitchCard(
+                    title = "Flip Split Zones",
+                    subtitle = "Swap the primary header/value and stepped meter zones",
+                    checked = effectiveElements.flipArrangement,
+                    shape = RoundedCornerShape(16.dp),
+                    switchTestTag = "comp_style_flip_switch",
+                    onCheckedChange = { checked ->
+                        val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                        else if (globalStyle == null && !checked) null
+                        else checked
+                        onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+            }
+
+            ComplicationStyleControlKind.DEFAULT -> {
+                IndicatorWeightSelector(
+                    label = "Progress Arc Weight",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                InnerScaleSliderCard(
+                    innerScale = effectiveElements.innerScale,
+                    globalInnerScale = globalElements.innerScale,
+                    hasGlobal = globalStyle != null,
+                    sliderTestTag = "comp_style_inner_scale_slider",
+                    onScaleChange = { nextVal ->
+                        onStyleChange(resolved.copy(compInnerScale = nextVal).takeIf { !it.isDefault })
                     }
                 )
             }
@@ -269,9 +965,10 @@ internal fun ComplicationSizeStyleControlsContent(
     }
 }
 
-/**
- * Visualizer Complication style picker for the "Complication Style" category.
- */
+// ============================================================================
+// Visualizer Style Picker & Per-Style Controls
+// ============================================================================
+
 @Composable
 internal fun VisualizerStylePickerControlsContent(
     resolved: LargeTileCustomStyle,
@@ -283,8 +980,62 @@ internal fun VisualizerStylePickerControlsContent(
     val scheme = MaterialTheme.colorScheme
     val styles = VisualizerComplicationStyle.entries
     val globalVisStyle = VisualizerComplicationStyle.fromId(globalStyle?.visualizerStyleId)
+    val liveVisFrame by AudioVisualizerCaptureEngine.frame.collectAsState()
+    val requestAudioPermission = rememberRequestAudioPermissionAction()
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!liveVisFrame.hasPermission && tagPrefix == "visualizer_style") {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = ExpressiveTheme.colors.nestedElementSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("visualizer_permission_prompt_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Live Audio Access Needed",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface
+                        )
+                        Text(
+                            text = "Allow audio permission so the visualizer reacts dynamically to real playing music",
+                            fontSize = 10.5.sp,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        onClick = requestAudioPermission,
+                        shape = RoundedCornerShape(percent = 50),
+                        color = ExpressiveTheme.colors.buttonPrimary,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("visualizer_style_allow_audio_btn")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Allow",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = "Visualizer Style",
@@ -293,97 +1044,108 @@ internal fun VisualizerStylePickerControlsContent(
                 color = scheme.onSurface
             )
             Text(
-                text = "Animates during active media playback; shows a calm centered icon when idle",
+                text = "Reacts dynamically to live playing audio; shows a calm centered icon when idle",
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant
             )
         }
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("${tagPrefix}_list")
         ) {
-            styles.forEachIndexed { idx, visStyle ->
-                val isSelected = effectiveConfig.style == visStyle
-                val cardShape = expressiveGroupedCardShape(idx, styles.size)
-                Surface(
-                    onClick = {
-                        val nextId = if (globalStyle != null && visStyle == globalVisStyle) {
-                            null
-                        } else if (globalStyle == null && visStyle == VisualizerComplicationStyle.VERTICAL_BARS) {
-                            null
-                        } else {
-                            visStyle.id
-                        }
-                        val updated = resolved.copy(visualizerStyleId = nextId)
-                        onStyleChange(updated.takeIf { !it.isDefault })
-                    },
-                    shape = cardShape,
-                    color = if (isSelected) {
-                        scheme.primaryContainer.copy(alpha = 0.65f)
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
-                    border = if (isSelected) BorderStroke(1.5.dp, scheme.primary) else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 54.dp)
-                        .testTag("${tagPrefix}_option_${visStyle.id}")
+            styles.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        VisualizerStyleSchematicIcon(
-                            style = visStyle,
-                            isSelected = isSelected
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = visStyle.label,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = visStyle.description,
-                                fontSize = 10.5.sp,
-                                lineHeight = 13.5.sp,
-                                color = if (isSelected) {
-                                    scheme.onPrimaryContainer.copy(alpha = 0.82f)
+                    rowItems.forEach { visStyle ->
+                        val isSelected = effectiveConfig.style == visStyle
+                        Surface(
+                            onClick = {
+                                val nextId = if (globalStyle != null && visStyle == globalVisStyle) {
+                                    null
+                                } else if (globalStyle == null && visStyle == VisualizerComplicationStyle.VERTICAL_BARS) {
+                                    null
                                 } else {
-                                    scheme.onSurfaceVariant
-                                },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (isSelected) {
-                            Box(
+                                    visStyle.id
+                                }
+                                val updated = resolved.copy(visualizerStyleId = nextId)
+                                onStyleChange(updated.takeIf { !it.isDefault })
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) {
+                                scheme.primaryContainer.copy(alpha = 0.72f)
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            border = if (isSelected) BorderStroke(1.5.dp, scheme.primary) else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 92.dp)
+                                .testTag("${tagPrefix}_option_${visStyle.id}")
+                        ) {
+                            Column(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.primary),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = scheme.onPrimary,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    VisualizerStyleSchematicIcon(
+                                        style = visStyle,
+                                        isSelected = isSelected
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) scheme.primary else ExpressiveTheme.colors.cardSurface
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Default.Check else iconForVisualizerStyle(visStyle),
+                                            contentDescription = if (isSelected) "Selected" else visStyle.label,
+                                            tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = visStyle.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = visStyle.description,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.5.sp,
+                                        color = if (isSelected) {
+                                            scheme.onPrimaryContainer.copy(alpha = 0.80f)
+                                        } else {
+                                            scheme.onSurfaceVariant
+                                        },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -391,27 +1153,46 @@ internal fun VisualizerStylePickerControlsContent(
     }
 }
 
-/**
- * Visualizer customization options (Density, Motion Energy, Rounded Caps, Track Info Overlay).
- */
 @Composable
-internal fun VisualizerOptionsControlsContent(
+internal fun VisualizerStyleSpecificControlsContent(
+    activeStyle: VisualizerComplicationStyle,
     resolved: LargeTileCustomStyle,
     effectiveConfig: ResolvedVisualizerConfig,
+    effectiveElements: ResolvedComplicationElementsConfig,
     globalStyle: LargeTileCustomStyle?,
     onStyleChange: (LargeTileCustomStyle?) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val globalDensity = VisualizerDensityLevel.fromValue(globalStyle?.visualizerDensity)
-    val globalEnergy = VisualizerEnergyLevel.fromValue(globalStyle?.visualizerEnergy)
     val globalRounded = globalStyle?.visualizerRoundedCaps ?: true
-    val globalTrackInfo = globalStyle?.visualizerShowTrackInfo ?: false
+    val globalElements = resolveComplicationElementsConfig(globalStyle, null)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Density segmented selector
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.testTag("visualizer_style_specific_panel_${activeStyle.id}")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "${activeStyle.label} Settings",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface
+            )
+            Text(
+                text = activeStyle.description,
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                text = "Spectrum Density",
+                text = when (activeStyle) {
+                    VisualizerComplicationStyle.SMOOTH_WAVEFORM -> "Wave Harmonic Detail"
+                    VisualizerComplicationStyle.RADIAL_ARC -> "Radial Ray Count"
+                    VisualizerComplicationStyle.EQUALIZER_BLOCKS -> "Equalizer Column Density"
+                    else -> "Spectrum Bar Density"
+                },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface
@@ -433,10 +1214,88 @@ internal fun VisualizerOptionsControlsContent(
             )
         }
 
-        // Motion Energy segmented selector
+        if (activeStyle == VisualizerComplicationStyle.SMOOTH_WAVEFORM || activeStyle == VisualizerComplicationStyle.RADIAL_ARC) {
+            IndicatorWeightSelector(
+                label = if (activeStyle == VisualizerComplicationStyle.SMOOTH_WAVEFORM) "Wave Stroke Weight" else "Ray Stroke Weight",
+                selected = effectiveElements.indicatorThickness,
+                tagPrefix = "comp_style_thickness",
+                onSelect = { next ->
+                    val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                    else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                    else next.value
+                    onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                }
+            )
+        }
+
+        if (activeStyle != VisualizerComplicationStyle.SMOOTH_WAVEFORM) {
+            ExpressiveGroupedSwitchCard(
+                title = when (activeStyle) {
+                    VisualizerComplicationStyle.EQUALIZER_BLOCKS -> "Rounded LED Blocks"
+                    VisualizerComplicationStyle.RADIAL_ARC -> "Rounded Ray Tips"
+                    else -> "Rounded Bar Caps"
+                },
+                subtitle = "Use smooth capsule tips instead of sharp geometric edges",
+                checked = effectiveConfig.roundedCaps,
+                shape = RoundedCornerShape(16.dp),
+                switchTestTag = "visualizer_rounded_caps_switch",
+                onCheckedChange = { checked ->
+                    val nextVal = if (globalStyle != null && checked == globalRounded) {
+                        null
+                    } else if (globalStyle == null && checked) {
+                        null
+                    } else {
+                        checked
+                    }
+                    onStyleChange(resolved.copy(visualizerRoundedCaps = nextVal).takeIf { !it.isDefault })
+                }
+            )
+        }
+
+        if (activeStyle == VisualizerComplicationStyle.VERTICAL_BARS ||
+            activeStyle == VisualizerComplicationStyle.EQUALIZER_BLOCKS ||
+            activeStyle == VisualizerComplicationStyle.RADIAL_ARC
+        ) {
+            ExpressiveGroupedSwitchCard(
+                title = if (activeStyle == VisualizerComplicationStyle.RADIAL_ARC) {
+                    "Reverse Radial Sweep"
+                } else {
+                    "Top-Down Drop Bars"
+                },
+                subtitle = if (activeStyle == VisualizerComplicationStyle.RADIAL_ARC) {
+                    "Sweep spectrum harmonics counter-clockwise around the core"
+                } else {
+                    "Anchor spectrum columns from the top edge downward"
+                },
+                checked = effectiveElements.flipArrangement,
+                shape = RoundedCornerShape(16.dp),
+                switchTestTag = "comp_style_flip_switch",
+                onCheckedChange = { checked ->
+                    val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                    else if (globalStyle == null && !checked) null
+                    else checked
+                    onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun VisualizerMotionControlsContent(
+    resolved: LargeTileCustomStyle,
+    effectiveConfig: ResolvedVisualizerConfig,
+    globalStyle: LargeTileCustomStyle?,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val globalEnergy = VisualizerEnergyLevel.fromValue(globalStyle?.visualizerEnergy)
+    val globalTrackInfo = globalStyle?.visualizerShowTrackInfo ?: false
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                text = "Motion Energy",
+                text = "Audio Response Sensitivity",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface
@@ -458,51 +1317,358 @@ internal fun VisualizerOptionsControlsContent(
             )
         }
 
-        // Grouped switches for Rounded Caps & Track Info Overlay
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ExpressiveGroupedSwitchCard(
-                title = "Rounded Bar & Block Caps",
-                subtitle = "Use smooth capsule tips instead of crisp geometric edges",
-                checked = effectiveConfig.roundedCaps,
-                shape = expressiveGroupedCardShape(0, 2),
-                switchTestTag = "visualizer_rounded_caps_switch",
-                onCheckedChange = { checked ->
-                    val nextVal = if (globalStyle != null && checked == globalRounded) {
-                        null
-                    } else if (globalStyle == null && checked) {
-                        null
-                    } else {
-                        checked
+        ExpressiveGroupedSwitchCard(
+            title = "Show Track Info Overlay",
+            subtitle = "Display active song title pill on medium and large visualizer tiles",
+            checked = effectiveConfig.showTrackInfo,
+            shape = RoundedCornerShape(16.dp),
+            switchTestTag = "visualizer_track_info_switch",
+            onCheckedChange = { checked ->
+                val nextVal = if (globalStyle != null && checked == globalTrackInfo) {
+                    null
+                } else if (globalStyle == null && !checked) {
+                    null
+                } else {
+                    checked
+                }
+                onStyleChange(resolved.copy(visualizerShowTrackInfo = nextVal).takeIf { !it.isDefault })
+            }
+        )
+    }
+}
+
+// ============================================================================
+// Complication `Inside` Tab Panel Contents
+// ============================================================================
+
+@Composable
+internal fun ComplicationInsideElementsControlsContent(
+    tileId: String,
+    tileLabel: String,
+    isVisualizerComplication: Boolean,
+    resolved: LargeTileCustomStyle,
+    effectiveElements: ResolvedComplicationElementsConfig,
+    globalStyle: LargeTileCustomStyle?,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val specs = remember(tileId, isVisualizerComplication) {
+        complicationInsideElementsFor(tileId, isVisualizerComplication)
+    }
+    val hasHidden = specs.any { !isElementVisible(effectiveElements, it.key) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.testTag("comp_inside_elements_panel_$tileId")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${tileLabel.ifBlank { "Complication" }} Elements",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface
+                )
+                Text(
+                    text = "Turn off any unneeded internal icons, labels, readouts, or meters",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            if (hasHidden) {
+                Surface(
+                    onClick = {
+                        val updated = resolved.copy(
+                            compShowIcon = if (globalStyle?.compShowIcon == false) true else null,
+                            compShowTitle = if (globalStyle?.compShowTitle == false) true else null,
+                            compShowValue = if (globalStyle?.compShowValue == false) true else null,
+                            compShowIndicator = if (globalStyle?.compShowIndicator == false) true else null,
+                            compShowSecondaryMeta = if (globalStyle?.compShowSecondaryMeta == false) true else null
+                        )
+                        onStyleChange(updated.takeIf { !it.isDefault })
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                    modifier = Modifier
+                        .heightIn(min = 34.dp)
+                        .testTag("comp_inside_show_all_btn")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "Show All",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onTertiaryContainer
+                        )
                     }
-                    onStyleChange(resolved.copy(visualizerRoundedCaps = nextVal).takeIf { !it.isDefault })
+                }
+            }
+        }
+
+        // Quick clutter-reduction preset pills
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val isFull = !hasHidden
+            val isMinimal = if (isVisualizerComplication) {
+                effectiveElements.showIcon && !effectiveElements.showSecondaryMeta && !effectiveElements.showIndicator
+            } else {
+                effectiveElements.showIcon && effectiveElements.showValue && !effectiveElements.showTitle && !effectiveElements.showSecondaryMeta
+            }
+            val isUltraClean = if (isVisualizerComplication) {
+                !effectiveElements.showIcon && !effectiveElements.showIndicator && !effectiveElements.showSecondaryMeta
+            } else {
+                !effectiveElements.showIcon && !effectiveElements.showTitle && effectiveElements.showValue && !effectiveElements.showSecondaryMeta
+            }
+
+            QuickPresetPill(
+                label = "Full",
+                selected = isFull,
+                testTag = "comp_inside_preset_full",
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val updated = resolved.copy(
+                        compShowIcon = if (globalStyle?.compShowIcon == false) true else null,
+                        compShowTitle = if (globalStyle?.compShowTitle == false) true else null,
+                        compShowValue = if (globalStyle?.compShowValue == false) true else null,
+                        compShowIndicator = if (globalStyle?.compShowIndicator == false) true else null,
+                        compShowSecondaryMeta = if (globalStyle?.compShowSecondaryMeta == false) true else null
+                    )
+                    onStyleChange(updated.takeIf { !it.isDefault })
                 }
             )
-            ExpressiveGroupedSwitchCard(
-                title = "Show Track Info Overlay",
-                subtitle = "Display active song title pill on medium and large visualizer tiles",
-                checked = effectiveConfig.showTrackInfo,
-                shape = expressiveGroupedCardShape(1, 2),
-                switchTestTag = "visualizer_track_info_switch",
-                onCheckedChange = { checked ->
-                    val nextVal = if (globalStyle != null && checked == globalTrackInfo) {
-                        null
-                    } else if (globalStyle == null && !checked) {
-                        null
+            QuickPresetPill(
+                label = "Minimal",
+                selected = isMinimal,
+                testTag = "comp_inside_preset_minimal",
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val updated = if (isVisualizerComplication) {
+                        resolved.copy(
+                            compShowIcon = true,
+                            compShowIndicator = false,
+                            compShowSecondaryMeta = false,
+                            compShowTitle = false
+                        )
                     } else {
-                        checked
+                        resolved.copy(
+                            compShowIcon = true,
+                            compShowTitle = false,
+                            compShowValue = true,
+                            compShowIndicator = true,
+                            compShowSecondaryMeta = false
+                        )
                     }
-                    onStyleChange(resolved.copy(visualizerShowTrackInfo = nextVal).takeIf { !it.isDefault })
+                    onStyleChange(updated.takeIf { !it.isDefault })
                 }
+            )
+            QuickPresetPill(
+                label = if (isVisualizerComplication) "Pure Wave" else "Value Only",
+                selected = isUltraClean,
+                testTag = "comp_inside_preset_clean",
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val updated = if (isVisualizerComplication) {
+                        resolved.copy(
+                            compShowIcon = false,
+                            compShowTitle = false,
+                            compShowIndicator = false,
+                            compShowSecondaryMeta = false
+                        )
+                    } else {
+                        resolved.copy(
+                            compShowIcon = false,
+                            compShowTitle = false,
+                            compShowValue = true,
+                            compShowIndicator = false,
+                            compShowSecondaryMeta = false
+                        )
+                    }
+                    onStyleChange(updated.takeIf { !it.isDefault })
+                }
+            )
+        }
+
+        // Expressive grouped switch cards for every inside element
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            specs.forEachIndexed { idx, spec ->
+                val isOn = isElementVisible(effectiveElements, spec.key)
+                ExpressiveGroupedSwitchCard(
+                    title = spec.label,
+                    subtitle = spec.subtitle,
+                    checked = isOn,
+                    shape = expressiveGroupedCardShape(idx, specs.size),
+                    switchTestTag = "comp_inside_toggle_${spec.key.id}",
+                    onCheckedChange = { checked ->
+                        val updated = updateElementVisibility(
+                            resolved = resolved,
+                            globalStyle = globalStyle,
+                            key = spec.key,
+                            visible = checked
+                        )
+                        onStyleChange(updated.takeIf { !it.isDefault })
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickPresetPill(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(percent = 50),
+        color = if (selected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface,
+        modifier = modifier
+            .heightIn(min = 38.dp)
+            .testTag(testTag)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-/**
- * Global "Complication Style" category content inside Global Style popup.
- * Lets users configure default styles per complication size bucket (including 2×1 QQS Row)
- * and the default Visualizer Complication style.
- */
+@Composable
+private fun ComplicationInsideLayoutControlsContent(
+    resolved: LargeTileCustomStyle,
+    effectiveElements: ResolvedComplicationElementsConfig,
+    globalStyle: LargeTileCustomStyle?,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit
+) {
+    val globalElements = resolveComplicationElementsConfig(globalStyle, null)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ExpressiveGroupedSwitchCard(
+            title = "Flip Internal Arrangement",
+            subtitle = "Mirror icon, gauge, and metric positions inside this complication",
+            checked = effectiveElements.flipArrangement,
+            shape = RoundedCornerShape(16.dp),
+            switchTestTag = "comp_inside_flip_switch",
+            onCheckedChange = { checked ->
+                val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                else if (globalStyle == null && !checked) null
+                else checked
+                onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+            }
+        )
+
+        InnerScaleSliderCard(
+            innerScale = effectiveElements.innerScale,
+            globalInnerScale = globalElements.innerScale,
+            hasGlobal = globalStyle != null,
+            sliderTestTag = "comp_inside_scale_slider",
+            onScaleChange = { nextVal ->
+                onStyleChange(resolved.copy(compInnerScale = nextVal).takeIf { !it.isDefault })
+            }
+        )
+
+        IndicatorWeightSelector(
+            label = "Indicator & Meter Weight",
+            selected = effectiveElements.indicatorThickness,
+            tagPrefix = "comp_inside_thickness",
+            onSelect = { next ->
+                val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                else next.value
+                onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+            }
+        )
+    }
+}
+
+@Composable
+private fun ComplicationOutsideTextControlsContent(
+    baseInside: TileInsideStyle,
+    globalHideLabels: Boolean,
+    globalLabelsInside: Boolean,
+    globalHideSubtitles: Boolean,
+    globalSubtitlesInside: Boolean,
+    onInsideStyleChange: (TileInsideStyle?) -> Unit
+) {
+    val effectiveHideLabels = baseInside.hideLabel ?: globalHideLabels
+    val effectiveLabelsInside = baseInside.labelsInside ?: globalLabelsInside
+    val effectiveHideSubtitles = baseInside.hideSubtitle ?: globalHideSubtitles
+    val effectiveSubtitlesInside = baseInside.subtitlesInside ?: globalSubtitlesInside
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExpressiveGroupedSwitchCard(
+            title = "Hide Tile Label",
+            subtitle = "Remove the outer complication name shown below the tile",
+            checked = effectiveHideLabels,
+            shape = expressiveGroupedCardShape(0, 4),
+            switchTestTag = "comp_outside_hide_label_switch",
+            onCheckedChange = { checked ->
+                val next = baseInside.copy(hideLabel = if (checked == globalHideLabels) null else checked)
+                onInsideStyleChange(next.takeIf { !it.isDefault })
+            }
+        )
+        ExpressiveGroupedSwitchCard(
+            title = "Place Label Inside Tile",
+            subtitle = "Render the tile title inside the complication card instead of below",
+            checked = effectiveLabelsInside,
+            shape = expressiveGroupedCardShape(1, 4),
+            switchTestTag = "comp_outside_labels_inside_switch",
+            onCheckedChange = { checked ->
+                val next = baseInside.copy(labelsInside = if (checked == globalLabelsInside) null else checked)
+                onInsideStyleChange(next.takeIf { !it.isDefault })
+            }
+        )
+        ExpressiveGroupedSwitchCard(
+            title = "Hide Outer Subtitle",
+            subtitle = "Hide the secondary subtitle line below the complication",
+            checked = effectiveHideSubtitles,
+            shape = expressiveGroupedCardShape(2, 4),
+            switchTestTag = "comp_outside_hide_subtitle_switch",
+            onCheckedChange = { checked ->
+                val next = baseInside.copy(hideSubtitle = if (checked == globalHideSubtitles) null else checked)
+                onInsideStyleChange(next.takeIf { !it.isDefault })
+            }
+        )
+        ExpressiveGroupedSwitchCard(
+            title = "Place Subtitle Inside Tile",
+            subtitle = "Keep the subtitle inside the card when visible",
+            checked = effectiveSubtitlesInside,
+            shape = expressiveGroupedCardShape(3, 4),
+            switchTestTag = "comp_outside_subtitles_inside_switch",
+            onCheckedChange = { checked ->
+                val next = baseInside.copy(subtitlesInside = if (checked == globalSubtitlesInside) null else checked)
+                onInsideStyleChange(next.takeIf { !it.isDefault })
+            }
+        )
+    }
+}
+
+// ============================================================================
+// Global "Complication Style" Category Content (Inside Global `Style` Tab)
+// ============================================================================
+
 @Composable
 internal fun GlobalComplicationStyleControlsContent(
     globalTileStyle: LargeTileCustomStyle,
@@ -517,9 +1683,9 @@ internal fun GlobalComplicationStyleControlsContent(
         usePerimeterProgress = globalTileStyle.qqsRow2x1PerimeterProgress == true
     )
     val effectiveVisConfig = resolveVisualizerConfig(globalTileStyle, null)
+    val effectiveElements = resolveComplicationElementsConfig(globalTileStyle, null)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Horizontal size bucket segmented selector
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = "Complication Size",
@@ -593,6 +1759,18 @@ internal fun GlobalComplicationStyleControlsContent(
 
         HorizontalDivider(color = scheme.onSurface.copy(alpha = 0.08f))
 
+        ComplicationInsideElementsControlsContent(
+            tileId = "global",
+            tileLabel = "Global Complication",
+            isVisualizerComplication = false,
+            resolved = globalTileStyle,
+            effectiveElements = effectiveElements,
+            globalStyle = null,
+            onStyleChange = onGlobalTileStyleChange
+        )
+
+        HorizontalDivider(color = scheme.onSurface.copy(alpha = 0.08f))
+
         VisualizerStylePickerControlsContent(
             resolved = globalTileStyle,
             effectiveConfig = effectiveVisConfig,
@@ -606,6 +1784,132 @@ internal fun GlobalComplicationStyleControlsContent(
 // ============================================================================
 // Reusable Expressive Controls & Miniature Layout Schematics
 // ============================================================================
+
+@Composable
+private fun IndicatorWeightSelector(
+    label: String,
+    selected: ComplicationIndicatorThickness,
+    tagPrefix: String,
+    onSelect: (ComplicationIndicatorThickness) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface
+        )
+        ExpressiveSegmentedOptionRow(
+            options = ComplicationIndicatorThickness.entries.map { it to it.label },
+            selected = selected,
+            tagPrefix = tagPrefix,
+            onSelect = onSelect
+        )
+    }
+}
+
+@Composable
+private fun AccentFillStyleSelector(
+    label: String,
+    selected: ComplicationAccentFillStyle,
+    tagPrefix: String,
+    onSelect: (ComplicationAccentFillStyle) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface
+        )
+        ExpressiveSegmentedOptionRow(
+            options = ComplicationAccentFillStyle.entries.map { it to it.label },
+            selected = selected,
+            tagPrefix = tagPrefix,
+            onSelect = onSelect
+        )
+    }
+}
+
+@Composable
+private fun InnerScaleSliderCard(
+    innerScale: Float,
+    globalInnerScale: Float,
+    hasGlobal: Boolean,
+    sliderTestTag: String,
+    onScaleChange: (Float?) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = ExpressiveTheme.colors.nestedElementSurface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Inner Content Scale",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "Scale internal icon, typography, and ring size cleanly",
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = "${(innerScale * 100f).roundToInt()}%",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary
+                )
+            }
+            Slider(
+                value = innerScale.coerceIn(
+                    ResolvedComplicationElementsConfig.MIN_INNER_SCALE,
+                    ResolvedComplicationElementsConfig.MAX_INNER_SCALE
+                ),
+                onValueChange = { raw ->
+                    val snapped = ((raw * 50f).roundToInt() / 50f).coerceIn(
+                        ResolvedComplicationElementsConfig.MIN_INNER_SCALE,
+                        ResolvedComplicationElementsConfig.MAX_INNER_SCALE
+                    )
+                    val nextOverride = if (hasGlobal && abs(snapped - globalInnerScale) < 0.01f) {
+                        null
+                    } else if (!hasGlobal && abs(snapped - 1.0f) < 0.01f) {
+                        null
+                    } else {
+                        snapped
+                    }
+                    onScaleChange(nextOverride)
+                },
+                valueRange = ResolvedComplicationElementsConfig.MIN_INNER_SCALE..ResolvedComplicationElementsConfig.MAX_INNER_SCALE,
+                colors = SliderDefaults.colors(
+                    thumbColor = scheme.primary,
+                    activeTrackColor = scheme.primary,
+                    inactiveTrackColor = scheme.onSurface.copy(alpha = 0.16f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(sliderTestTag)
+            )
+        }
+    }
+}
 
 @Composable
 private fun <T> ExpressiveSegmentedOptionRow(
@@ -741,8 +2045,7 @@ private fun ComplicationStyleSchematicPreview(
     }
 
     Box(
-        modifier = Modifier
-            .size(width = 48.dp, height = 42.dp),
+        modifier = Modifier.size(width = 48.dp, height = 42.dp),
         contentAlignment = Alignment.Center
     ) {
         Canvas(
@@ -799,7 +2102,7 @@ private fun ComplicationStyleSchematicPreview(
                     drawRoundRect(color = accent, topLeft = Offset(pad + innerH + 4f, center.y + 1f), size = Size(innerW - innerH - 12f, 3.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
                     drawCircle(color = accent, radius = 3.dp.toPx(), center = Offset(size.width - pad - 3.dp.toPx(), center.y))
                 }
-                ComplicationLayoutStyle.CAPSULE_GAUGE, ComplicationLayoutStyle.WAVE_BANNER, ComplicationLayoutStyle.SPLIT_CANVAS -> {
+                ComplicationLayoutStyle.CAPSULE_GAUGE, ComplicationLayoutStyle.SPLIT_CANVAS -> {
                     drawRect(color = muted, topLeft = Offset.Zero, size = Size(size.width * 0.62f, size.height))
                     drawLine(color = accent, start = Offset(size.width * 0.62f, 0f), end = Offset(size.width * 0.62f, size.height), strokeWidth = 2.dp.toPx())
                     drawRoundRect(color = accent, topLeft = Offset(size.width - pad - 10.dp.toPx(), center.y - 3.dp.toPx()), size = Size(10.dp.toPx(), 6.dp.toPx()), cornerRadius = CornerRadius(6f, 6f))
@@ -887,8 +2190,7 @@ private fun VisualizerStyleSchematicIcon(
         contentAlignment = Alignment.Center
     ) {
         Canvas(
-            modifier = Modifier
-                .size(width = 34.dp, height = 22.dp)
+            modifier = Modifier.size(width = 34.dp, height = 22.dp)
         ) {
             when (style) {
                 VisualizerComplicationStyle.VERTICAL_BARS -> {
@@ -958,11 +2260,11 @@ private fun VisualizerStyleSchematicIcon(
                     val bw = (size.width - gap * (heights.size - 1)) / heights.size
                     val midY = size.height / 2f
                     heights.forEachIndexed { idx, frac ->
-                        val hh = midY * frac
+                        val half = midY * frac
                         drawRoundRect(
                             color = accent,
-                            topLeft = Offset(idx * (bw + gap), midY - hh),
-                            size = Size(bw, hh * 2f),
+                            topLeft = Offset(idx * (bw + gap), midY - half),
+                            size = Size(bw, half * 2f),
                             cornerRadius = CornerRadius(bw / 2f, bw / 2f)
                         )
                     }

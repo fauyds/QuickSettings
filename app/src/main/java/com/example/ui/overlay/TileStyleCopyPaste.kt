@@ -185,6 +185,17 @@ data class CopiedTileStyleSnapshot(
                     ls.visualizerStyleId?.let { vid ->
                         add("Visualizer: ${com.example.model.VisualizerComplicationStyle.fromId(vid).label}")
                     }
+                    val hiddenElements = buildList {
+                        if (ls.compShowIcon == false) add("Icon")
+                        if (ls.compShowTitle == false) add("Title")
+                        if (ls.compShowValue == false) add("Value")
+                        if (ls.compShowIndicator == false) add("Gauge")
+                        if (ls.compShowSecondaryMeta == false) add("Accents")
+                    }
+                    if (hiddenElements.isNotEmpty()) {
+                        add("Hidden: ${hiddenElements.joinToString("/")}")
+                    }
+                    if (ls.compFlipArrangement == true) add("Flipped")
                 }.joinToString(" • ")
             }
         }

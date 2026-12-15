@@ -1127,7 +1127,34 @@ fun resolveEffectiveLargeTileStyle(
     if (!advancedModeEnabled) return effectiveGlobal
     val isLarge = colSpan.coerceAtLeast(1) > 1 || rowSpan.coerceAtLeast(1) > 1
     val perTile = if (isLarge || allow1x1TileStyle) storedStyle?.takeIf { !it.isDefault } else null
-    return perTile ?: effectiveGlobal
+    if (perTile == null) return effectiveGlobal
+    if (effectiveGlobal == null) return perTile
+    return com.example.model.LargeTileCustomStyle(
+        preset = if (perTile.preset != com.example.model.LargeTileStylePreset.DEFAULT) perTile.preset else effectiveGlobal.preset,
+        customAccentArgb = perTile.customAccentArgb ?: effectiveGlobal.customAccentArgb,
+        topRimOverride = perTile.topRimOverride ?: effectiveGlobal.topRimOverride,
+        removeBackground = perTile.removeBackground ?: effectiveGlobal.removeBackground,
+        contentPaddingDp = perTile.contentPaddingDp ?: effectiveGlobal.contentPaddingDp,
+        widthScale = perTile.widthScale ?: effectiveGlobal.widthScale,
+        useQqsRow2x1Style = perTile.useQqsRow2x1Style ?: effectiveGlobal.useQqsRow2x1Style,
+        qqsRow2x1HorizontalLine = perTile.qqsRow2x1HorizontalLine ?: effectiveGlobal.qqsRow2x1HorizontalLine,
+        qqsRow2x1PerimeterProgress = perTile.qqsRow2x1PerimeterProgress ?: effectiveGlobal.qqsRow2x1PerimeterProgress,
+        complicationSizeStyles = effectiveGlobal.complicationSizeStyles + perTile.complicationSizeStyles,
+        visualizerStyleId = perTile.visualizerStyleId ?: effectiveGlobal.visualizerStyleId,
+        visualizerDensity = perTile.visualizerDensity ?: effectiveGlobal.visualizerDensity,
+        visualizerEnergy = perTile.visualizerEnergy ?: effectiveGlobal.visualizerEnergy,
+        visualizerRoundedCaps = perTile.visualizerRoundedCaps ?: effectiveGlobal.visualizerRoundedCaps,
+        visualizerShowTrackInfo = perTile.visualizerShowTrackInfo ?: effectiveGlobal.visualizerShowTrackInfo,
+        compShowIcon = perTile.compShowIcon ?: effectiveGlobal.compShowIcon,
+        compShowTitle = perTile.compShowTitle ?: effectiveGlobal.compShowTitle,
+        compShowValue = perTile.compShowValue ?: effectiveGlobal.compShowValue,
+        compShowIndicator = perTile.compShowIndicator ?: effectiveGlobal.compShowIndicator,
+        compShowSecondaryMeta = perTile.compShowSecondaryMeta ?: effectiveGlobal.compShowSecondaryMeta,
+        compIndicatorThickness = perTile.compIndicatorThickness ?: effectiveGlobal.compIndicatorThickness,
+        compFlipArrangement = perTile.compFlipArrangement ?: effectiveGlobal.compFlipArrangement,
+        compAccentFillStyle = perTile.compAccentFillStyle ?: effectiveGlobal.compAccentFillStyle,
+        compInnerScale = perTile.compInnerScale ?: effectiveGlobal.compInnerScale
+    )
 }
 
 /**
@@ -1610,6 +1637,39 @@ fun resolveVisualizerConfig(
     )
 }
 
+fun resolveComplicationElementsConfig(
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
+): com.example.model.ResolvedComplicationElementsConfig {
+    val showIcon = perTileLargeStyle?.compShowIcon ?: globalLargeStyle?.compShowIcon ?: true
+    val showTitle = perTileLargeStyle?.compShowTitle ?: globalLargeStyle?.compShowTitle ?: true
+    val showValue = perTileLargeStyle?.compShowValue ?: globalLargeStyle?.compShowValue ?: true
+    val showIndicator = perTileLargeStyle?.compShowIndicator ?: globalLargeStyle?.compShowIndicator ?: true
+    val showSecondary = perTileLargeStyle?.compShowSecondaryMeta ?: globalLargeStyle?.compShowSecondaryMeta ?: true
+    val thickness = com.example.model.ComplicationIndicatorThickness.fromValue(
+        perTileLargeStyle?.compIndicatorThickness ?: globalLargeStyle?.compIndicatorThickness
+    )
+    val flip = perTileLargeStyle?.compFlipArrangement ?: globalLargeStyle?.compFlipArrangement ?: false
+    val accentFill = com.example.model.ComplicationAccentFillStyle.fromValue(
+        perTileLargeStyle?.compAccentFillStyle ?: globalLargeStyle?.compAccentFillStyle
+    )
+    val scale = (perTileLargeStyle?.compInnerScale ?: globalLargeStyle?.compInnerScale ?: 1.0f).coerceIn(
+        com.example.model.ResolvedComplicationElementsConfig.MIN_INNER_SCALE,
+        com.example.model.ResolvedComplicationElementsConfig.MAX_INNER_SCALE
+    )
+    return com.example.model.ResolvedComplicationElementsConfig(
+        showIcon = showIcon,
+        showTitle = showTitle,
+        showValue = showValue,
+        showIndicator = showIndicator,
+        showSecondaryMeta = showSecondary,
+        indicatorThickness = thickness,
+        flipArrangement = flip,
+        accentFillStyle = accentFill,
+        innerScale = scale
+    )
+}
+
 fun resolveEffectiveTileWidthScale(
     tile: QsTileModel,
     perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
@@ -1673,6 +1733,98 @@ fun restoreDefaultTileOrderAndVisibility(
         )
         .map { it.copy(isVisible = false) }
     return defaultActive to defaultInactive
+}
+
+/**
+ * Computes the default visual back-to-front tile ID order for a page matching the editor's
+ * baseline z-index tiers (normal tiles -> out-of-bounds widgets -> overlapping tiles),
+ * preserving list order within each tier.
+ */
+fun buildDefaultBackToFrontOrder(
+    pagePlacedTiles: List<PlacedQsTile>,
+    overlappingTileIds: Set<String>,
+    outOfBoundsWidgetIds: Set<String>
+): List<String> {
+    if (pagePlacedTiles.isEmpty()) return emptyList()
+    return pagePlacedTiles
+        .withIndex()
+        .sortedWith(
+            compareBy<IndexedValue<PlacedQsTile>>(
+                { indexed ->
+                    val id = indexed.value.tile.id
+                    when {
+                        id in overlappingTileIds -> 2
+                        id in outOfBoundsWidgetIds -> 1
+                        else -> 0
+                    }
+                },
+                { it.index }
+            )
+        )
+        .map { it.value.tile.id }
+}
+
+/**
+ * Normalizes an explicit back-to-front layer order against the current page's [defaultBackToFrontIds]:
+ * drops tiles no longer on the page and appends newly added tiles at the front.
+ */
+fun resolveEffectiveBackToFrontOrder(
+    explicitLayerOrder: List<String>,
+    defaultBackToFrontIds: List<String>
+): List<String> {
+    if (defaultBackToFrontIds.isEmpty()) return emptyList()
+    if (explicitLayerOrder.isEmpty()) return defaultBackToFrontIds
+    val presentIds = defaultBackToFrontIds.toSet()
+    val kept = explicitLayerOrder.filter { it in presentIds }.distinct()
+    val keptSet = kept.toSet()
+    val appended = defaultBackToFrontIds.filter { it !in keptSet }
+    return kept + appended
+}
+
+/**
+ * Moves [targetTileId] to index 0 (the very back) of the page's back-to-front layer order so any
+ * tiles underneath it immediately become visually in front and reachable for touch/drag/tap.
+ */
+fun sendTileToBackInLayerOrder(
+    explicitLayerOrder: List<String>,
+    defaultBackToFrontIds: List<String>,
+    targetTileId: String
+): List<String> {
+    val normalized = resolveEffectiveBackToFrontOrder(explicitLayerOrder, defaultBackToFrontIds)
+    if (targetTileId !in normalized) return normalized
+    return buildList(normalized.size) {
+        add(targetTileId)
+        for (id in normalized) {
+            if (id != targetTileId) add(id)
+        }
+    }
+}
+
+/**
+ * Resolves the Compose `Modifier.zIndex` for a tile in the QS/QQS grid editor.
+ * Always keeps an actively resizing tile on top (50f), and keeps all non-resizing tiles
+ * strictly below editor chrome layers (40f resize outline, 45f drop preview, 60f row handles).
+ */
+fun resolveTileLayerZIndex(
+    tileId: String,
+    effectiveBackToFrontIds: List<String>,
+    isResizing: Boolean,
+    isOverlapping: Boolean,
+    isOutOfBoundsAppWidget: Boolean,
+    hasCustomLayerOrder: Boolean
+): Float {
+    if (isResizing) return 50f
+    val rank = effectiveBackToFrontIds.indexOf(tileId).coerceAtLeast(0)
+    return if (hasCustomLayerOrder) {
+        (1f + rank * 0.05f).coerceAtMost(35f)
+    } else {
+        val base = when {
+            isOverlapping -> 12f
+            isOutOfBoundsAppWidget -> 6f
+            else -> 1f
+        }
+        (base + rank * 0.01f).coerceAtMost(35f)
+    }
 }
 
 
