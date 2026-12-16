@@ -267,7 +267,7 @@ class LandscapeSplitEditorAndDecouplingTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("global_preview_sticky_card").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("global_scope_selector").fetchSemanticsNodes().size)
 
-        // 3. Shape, Style, Inside tabs are vertical buttons on the right side: thinner rail, full height buttons, and vertical label when chosen
+        // 3. Shape, Style, Inside tabs and category buttons are thin, full height, animated vertical buttons on the right side
         val catRailNode = composeTestRule.onNodeWithTag("landscape_category_rail")
         val tabRailNode = composeTestRule.onNodeWithTag("global_tile_customize_tabs")
         catRailNode.assertIsDisplayed()
@@ -283,15 +283,29 @@ class LandscapeSplitEditorAndDecouplingTest {
         val catRailBounds = catRailNode.fetchSemanticsNode().boundsInRoot
         val tabRailBounds = tabRailNode.fetchSemanticsNode().boundsInRoot
         val shapeTabBounds = composeTestRule.onNodeWithTag("global_tile_tab_shape").fetchSemanticsNode().boundsInRoot
+        val layoutCatBounds = composeTestRule.onNodeWithTag("global_shape_cat_layout").fetchSemanticsNode().boundsInRoot
         val initialPanelBounds = initialGlobalPanel.fetchSemanticsNode().boundsInRoot
         val density = context.resources.displayMetrics.density
+        assertTrue(
+            "Expected thinner category rail width (${catRailBounds.width}) <= 32dp (${32f * density})",
+            catRailBounds.width <= 32f * density
+        )
         assertTrue(
             "Expected thinner tab rail width (${tabRailBounds.width}) <= 32dp (${32f * density})",
             tabRailBounds.width <= 32f * density
         )
+        val styleTabBounds = composeTestRule.onNodeWithTag("global_tile_tab_style").fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Expected full height tab button (${shapeTabBounds.height}) >= 50dp (${50f * density})",
-            shapeTabBounds.height >= 50f * density
+            "Expected higher selected category button (${layoutCatBounds.height}) >= 80dp (${80f * density})",
+            layoutCatBounds.height >= 80f * density
+        )
+        assertTrue(
+            "Expected higher selected tab button (${shapeTabBounds.height}) >= 80dp (${80f * density})",
+            shapeTabBounds.height >= 80f * density
+        )
+        assertTrue(
+            "Expected chosen tab button height (${shapeTabBounds.height}) to be higher than unselected tab button (${styleTabBounds.height})",
+            shapeTabBounds.height > styleTabBounds.height
         )
         assertTrue(
             "Expected Shape/Style/Inside icon rail (${tabRailBounds.left}) on the right side next to category rail (${catRailBounds.right}) inside right pane (${rightBounds.right})",

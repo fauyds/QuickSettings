@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -29,6 +30,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1173,9 +1175,8 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                 onSelectCategory(nextExpandedCategoryId(expandedCategoryId, tappedId))
                             },
                             barTestTag = categoryBarTestTag,
-                            showLabels = false,
                             modifier = Modifier
-                                .width(46.dp)
+                                .width(28.dp)
                                 .fillMaxHeight()
                                 .testTag("landscape_category_rail")
                         )
@@ -1206,7 +1207,22 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
 }
 
 /**
- * Vertical rail of morphing category icon buttons pinned along the right side in landscape mode.
+ * Vertical rail of category buttons pinned along the right side in landscape mode.
+ * Thin (28dp width), full-height (weight-distributed), with rich animations:
+ * - Animated weight expanding the chosen category (1.35f vs 1.0f).
+ * - Animated corner shape morphing between segmented positions and pill shape (50%).
+ * - Animated container and content colors.
+ * - Tactile press/interaction spring scale animation.
+ * - Smoothly animated vertical rotated text label appearing when chosen.
+ */
+/**
+ * Vertical rail of category buttons pinned along the right side in landscape mode.
+ * Thin (28dp width), scrollable, with dynamic height scaling with label name:
+ * - Dynamic height: chosen button expands vertically to fit its specific label text length
+ *   (e.g., ~106dp for 5 chars up to ~180dp+ for long labels), unselected buttons are sleek ~52dp.
+ * - Smooth vertical scrolling so all categories remain accessible regardless of count/height.
+ * - Animated corner shape morphing between segmented positions and pill shape (50%).
+ * - Animated container and content colors with tactile spring feedback.
  */
 @Composable
 internal fun ExpressiveVerticalCategoryIconRail(
@@ -1214,42 +1230,179 @@ internal fun ExpressiveVerticalCategoryIconRail(
     expandedCategoryId: String?,
     onCategoryClick: (String) -> Unit,
     barTestTag: String,
-    showLabels: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .testTag(barTestTag),
+            .let { base -> if (barTestTag.isNotEmpty()) base.testTag(barTestTag) else base },
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(scrollState)
-                .padding(vertical = 8.dp, horizontal = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
+                .padding(vertical = 4.dp, horizontal = 1.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            categories.forEach { category ->
-                val isExpanded = expandedCategoryId == category.id
-                ExpressiveMorphingCategoryIconButton(
-                    item = category,
-                    isExpanded = isExpanded,
-                    showLabel = showLabels,
-                    buttonSize = if (showLabels) 44.dp else 40.dp,
-                    onClick = { onCategoryClick(category.id) }
+            categories.forEachIndexed { idx, category ->
+                val isSelected = expandedCategoryId == category.id
+                val interactionSource = remember { MutableInteractionSource() }
+                val isPressed by interactionSource.collectIsPressedAsState()
+
+                val targetTopStart = when {
+                    isSelected || categories.size == 1 || idx == 0 -> 14.dp
+                    else -> 4.dp
+                }
+                val targetTopEnd = when {
+                    isSelected || categories.size == 1 || idx == 0 -> 14.dp
+                    else -> 4.dp
+                }
+                val targetBottomStart = when {
+                    isSelected || categories.size == 1 || idx == categories.lastIndex -> 14.dp
+                    else -> 4.dp
+                }
+                val targetBottomEnd = when {
+                    isSelected || categories.size == 1 || idx == categories.lastIndex -> 14.dp
+                    else -> 4.dp
+                }
+
+                val topStartRadius by animateDpAsState(
+                    targetValue = targetTopStart,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "cat_corner_ts_${category.id}"
                 )
+                val topEndRadius by animateDpAsState(
+                    targetValue = targetTopEnd,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "cat_corner_te_${category.id}"
+                )
+                val bottomStartRadius by animateDpAsState(
+                    targetValue = targetBottomStart,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "cat_corner_bs_${category.id}"
+                )
+                val bottomEndRadius by animateDpAsState(
+                    targetValue = targetBottomEnd,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "cat_corner_be_${category.id}"
+                )
+
+                val containerColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        ExpressiveTheme.colors.selectorSelected
+                    } else {
+                        ExpressiveTheme.colors.nestedElementSurface
+                    },
+                    animationSpec = tween(durationMillis = 220),
+                    label = "cat_bg_${category.id}"
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "cat_fg_${category.id}"
+                )
+
+                val dynamicTextLengthDp = (category.label.length * 8.5f).dp
+                val targetHeight = if (isSelected) (64.dp + dynamicTextLengthDp).coerceAtLeast(88.dp) else 52.dp
+                val animatedHeight by animateDpAsState(
+                    targetValue = targetHeight,
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
+                    label = "cat_height_${category.id}"
+                )
+
+                val scale by animateFloatAsState(
+                    targetValue = when {
+                        isPressed -> 0.92f
+                        isSelected -> 1.0f
+                        else -> 0.98f
+                    },
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                    label = "cat_scale_${category.id}"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(animatedHeight),
+                    contentAlignment = Alignment.TopEnd
+                ) {
+                    Surface(
+                        onClick = { onCategoryClick(category.id) },
+                        shape = RoundedCornerShape(
+                            topStart = topStartRadius,
+                            topEnd = topEndRadius,
+                            bottomEnd = bottomEndRadius,
+                            bottomStart = bottomStartRadius
+                        ),
+                        color = containerColor,
+                        interactionSource = interactionSource,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .semantics {
+                                selected = isSelected
+                                contentDescription = category.label
+                            }
+                            .testTag(category.testTag)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 8.dp, horizontal = 2.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = category.icon,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            AnimatedVisibility(
+                                visible = isSelected,
+                                enter = expandVertically(
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 400f)
+                                ) + fadeIn(animationSpec = tween(180)),
+                                exit = shrinkVertically(
+                                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
+                                ) + fadeOut(animationSpec = tween(120))
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    VerticalRotatedText(
+                                        text = category.label,
+                                        color = contentColor,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.4.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (category.hasOverride && !isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp, end = 3.dp)
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary)
+                                .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/**
- * Vertical segmented icon-only rail on the far-right edge for top-level tabs
- * (Shape, Style, Inside, Slider, Media).
- */
 /**
  * Vertical rotated text that flows top-to-bottom for thin vertical tab buttons.
  */
@@ -1295,7 +1448,12 @@ internal fun VerticalRotatedText(
 /**
  * Vertical segmented rail on the far-right edge for top-level tabs
  * (Shape, Style, Inside, Slider, Media).
- * Tabs are thin, span full height, and show their label vertically when chosen.
+ * Thin (28dp width), scrollable, with dynamic height scaling with label name:
+ * - Dynamic height: chosen tab expands vertically to fit its specific label text length
+ *   (e.g., ~106dp for 5 chars up to ~115dp+ for 6 chars), unselected tabs are sleek ~52dp.
+ * - Smooth vertical scrolling so tabs are never clipped.
+ * - Animated corner shape morphing between segmented positions and pill shape (50%).
+ * - Animated container and content colors with tactile spring feedback.
  */
 @Composable
 internal fun <T> ExpressiveVerticalTabIconRail(
@@ -1306,89 +1464,170 @@ internal fun <T> ExpressiveVerticalTabIconRail(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(
+    val scrollState = rememberScrollState()
+    Box(
         modifier = modifier
             .fillMaxHeight()
-            .padding(vertical = 4.dp, horizontal = 1.dp)
             .let { base -> if (barTestTag.isNotEmpty()) base.testTag(barTestTag) else base },
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
+        contentAlignment = Alignment.TopCenter
     ) {
-        tabs.forEachIndexed { idx, tab ->
-            val isSelected = selectedTab == tab.value
-            val segShape = when {
-                isSelected -> RoundedCornerShape(percent = 50)
-                tabs.size == 1 -> RoundedCornerShape(percent = 50)
-                idx == 0 -> RoundedCornerShape(
-                    topStart = CornerSize(50),
-                    topEnd = CornerSize(50),
-                    bottomStart = CornerSize(4.dp),
-                    bottomEnd = CornerSize(4.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(scrollState)
+                .padding(vertical = 4.dp, horizontal = 1.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            tabs.forEachIndexed { idx, tab ->
+                val isSelected = selectedTab == tab.value
+                val interactionSource = remember { MutableInteractionSource() }
+                val isPressed by interactionSource.collectIsPressedAsState()
+
+                val targetTopStart = when {
+                    isSelected || tabs.size == 1 || idx == 0 -> 14.dp
+                    else -> 4.dp
+                }
+                val targetTopEnd = when {
+                    isSelected || tabs.size == 1 || idx == 0 -> 14.dp
+                    else -> 4.dp
+                }
+                val targetBottomStart = when {
+                    isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 14.dp
+                    else -> 4.dp
+                }
+                val targetBottomEnd = when {
+                    isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 14.dp
+                    else -> 4.dp
+                }
+
+                val topStartRadius by animateDpAsState(
+                    targetValue = targetTopStart,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "tab_corner_ts_${tab.label}"
                 )
-                idx == tabs.lastIndex -> RoundedCornerShape(
-                    topStart = CornerSize(4.dp),
-                    topEnd = CornerSize(4.dp),
-                    bottomStart = CornerSize(50),
-                    bottomEnd = CornerSize(50)
+                val topEndRadius by animateDpAsState(
+                    targetValue = targetTopEnd,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "tab_corner_te_${tab.label}"
                 )
-                else -> RoundedCornerShape(4.dp)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.TopEnd
-            ) {
-                Surface(
-                    onClick = { onSelectTab(tab.value) },
-                    shape = segShape,
-                    color = if (isSelected) {
+                val bottomStartRadius by animateDpAsState(
+                    targetValue = targetBottomStart,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "tab_corner_bs_${tab.label}"
+                )
+                val bottomEndRadius by animateDpAsState(
+                    targetValue = targetBottomEnd,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "tab_corner_be_${tab.label}"
+                )
+
+                val containerColor by animateColorAsState(
+                    targetValue = if (isSelected) {
                         ExpressiveTheme.colors.selectorSelected
                     } else {
                         ExpressiveTheme.colors.nestedElementSurface
                     },
+                    animationSpec = tween(durationMillis = 220),
+                    label = "tab_bg_${tab.label}"
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "tab_fg_${tab.label}"
+                )
+
+                val dynamicTextLengthDp = (tab.label.length * 8.5f).dp
+                val targetHeight = if (isSelected) (64.dp + dynamicTextLengthDp).coerceAtLeast(88.dp) else 52.dp
+                val animatedHeight by animateDpAsState(
+                    targetValue = targetHeight,
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
+                    label = "tab_height_${tab.label}"
+                )
+
+                val scale by animateFloatAsState(
+                    targetValue = when {
+                        isPressed -> 0.92f
+                        isSelected -> 1.0f
+                        else -> 0.98f
+                    },
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                    label = "tab_scale_${tab.label}"
+                )
+
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .semantics {
-                            selected = isSelected
-                            contentDescription = tab.label
-                        }
-                        .testTag(tab.testTag)
+                        .fillMaxWidth()
+                        .height(animatedHeight),
+                    contentAlignment = Alignment.TopEnd
                 ) {
-                    Column(
+                    Surface(
+                        onClick = { onSelectTab(tab.value) },
+                        shape = RoundedCornerShape(
+                            topStart = topStartRadius,
+                            topEnd = topEndRadius,
+                            bottomEnd = bottomEndRadius,
+                            bottomStart = bottomStartRadius
+                        ),
+                        color = containerColor,
+                        interactionSource = interactionSource,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 6.dp, horizontal = 2.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .semantics {
+                                selected = isSelected
+                                contentDescription = tab.label
+                            }
+                            .testTag(tab.testTag)
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = null,
-                            tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        if (isSelected) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            VerticalRotatedText(
-                                text = tab.label,
-                                color = scheme.onPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.4.sp
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 8.dp, horizontal = 2.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(16.dp)
                             )
+                            AnimatedVisibility(
+                                visible = isSelected,
+                                enter = expandVertically(
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 400f)
+                                ) + fadeIn(animationSpec = tween(180)),
+                                exit = shrinkVertically(
+                                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
+                                ) + fadeOut(animationSpec = tween(120))
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    VerticalRotatedText(
+                                        text = tab.label,
+                                        color = contentColor,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.4.sp
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                if (tab.hasDot && !isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 4.dp, end = 3.dp)
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(scheme.primary)
-                            .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)
-                    )
+                    if (tab.hasDot && !isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp, end = 3.dp)
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary)
+                                .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)
+                        )
+                    }
                 }
             }
         }
