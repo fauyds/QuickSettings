@@ -287,12 +287,12 @@ class LandscapeSplitEditorAndDecouplingTest {
         val initialPanelBounds = initialGlobalPanel.fetchSemanticsNode().boundsInRoot
         val density = context.resources.displayMetrics.density
         assertTrue(
-            "Expected thinner category rail width (${catRailBounds.width}) <= 32dp (${32f * density})",
-            catRailBounds.width <= 32f * density
+            "Expected thicker category rail width (${catRailBounds.width}) >= 40dp (${40f * density})",
+            catRailBounds.width >= 40f * density
         )
         assertTrue(
-            "Expected thinner tab rail width (${tabRailBounds.width}) <= 32dp (${32f * density})",
-            tabRailBounds.width <= 32f * density
+            "Expected thicker tab rail width (${tabRailBounds.width}) >= 40dp (${40f * density})",
+            tabRailBounds.width >= 40f * density
         )
         val styleTabBounds = composeTestRule.onNodeWithTag("global_tile_tab_style").fetchSemanticsNode().boundsInRoot
         assertTrue(

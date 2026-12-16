@@ -3,11 +3,15 @@ package com.example.ui.overlay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -744,6 +748,18 @@ private fun <T> ExpressivePositionIconGrid(
                         label = "pos_fg"
                     )
 
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = when {
+                            isPressed -> 0.90f
+                            isSelected -> 1.0f
+                            else -> 0.96f
+                        },
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                        label = "pos_scale"
+                    )
+
                     Surface(
                         onClick = { onSelect(pos) },
                         shape = RoundedCornerShape(
@@ -753,9 +769,14 @@ private fun <T> ExpressivePositionIconGrid(
                             bottomEnd = bottomEndDp
                         ),
                         color = containerColor,
+                        interactionSource = interactionSource,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
                             .semantics {
                                 contentDescription = label
                                 selected = isSelected
@@ -797,7 +818,19 @@ private fun PositionAnchorGlyph(
     isSelected: Boolean,
     color: Color
 ) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    val glyphPop by animateFloatAsState(
+        targetValue = if (isSelected) 1.15f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 480f),
+        label = "glyph_pop"
+    )
+    Canvas(
+        modifier = Modifier
+            .size(24.dp)
+            .graphicsLayer {
+                scaleX = glyphPop
+                scaleY = glyphPop
+            }
+    ) {
         val strokePx = 1.6.dp.toPx()
         val inset = strokePx / 2f + 1.dp.toPx()
         val frameW = size.width - inset * 2f
@@ -1018,53 +1051,83 @@ internal fun buildTileInsideCategoryItems(
                         ) {
                             rowStyles.forEach { bgStyle ->
                                 val selected = effectiveIconBgStyle == bgStyle
-                                val chipShape = RoundedCornerShape(12.dp)
-                                Column(
+                                val interactionSource = remember { MutableInteractionSource() }
+                                val isPressed by interactionSource.collectIsPressedAsState()
+                                val scale by animateFloatAsState(
+                                    targetValue = when {
+                                        isPressed -> 0.91f
+                                        selected -> 1.02f
+                                        else -> 0.98f
+                                    },
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                                    label = "bg_style_scale_${bgStyle.id}"
+                                )
+                                val cornerRadius by animateDpAsState(
+                                    targetValue = if (selected) 16.dp else 10.dp,
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+                                    label = "bg_style_corner_${bgStyle.id}"
+                                )
+                                val containerColor by animateColorAsState(
+                                    targetValue = if (selected) scheme.primary.copy(alpha = 0.16f)
+                                    else ExpressiveTheme.colors.nestedElementSurface,
+                                    animationSpec = spring(stiffness = 460f),
+                                    label = "bg_style_color_${bgStyle.id}"
+                                )
+                                val borderColor by animateColorAsState(
+                                    targetValue = if (selected) scheme.primary else Color.Transparent,
+                                    animationSpec = spring(stiffness = 460f),
+                                    label = "bg_style_border_${bgStyle.id}"
+                                )
+
+                                Surface(
+                                    onClick = {
+                                        emitUpdated(
+                                            base.copy(
+                                                iconBgStyle = if (bgStyle == globalIconBgStyle) null else bgStyle
+                                            )
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(cornerRadius),
+                                    color = containerColor,
+                                    border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+                                    interactionSource = interactionSource,
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 52.dp)
-                                        .clip(chipShape)
-                                        .background(
-                                            if (selected) scheme.primary.copy(alpha = 0.16f)
-                                            else ExpressiveTheme.colors.nestedElementSurface
-                                        )
-                                        .border(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) scheme.primary else Color.Transparent,
-                                            shape = chipShape
-                                        )
-                                        .clickable {
-                                            emitUpdated(
-                                                base.copy(
-                                                    iconBgStyle = if (bgStyle == globalIconBgStyle) null else bgStyle
-                                                )
-                                            )
+                                        .graphicsLayer {
+                                            scaleX = scale
+                                            scaleY = scale
                                         }
-                                        .padding(horizontal = 4.dp, vertical = 6.dp)
-                                        .testTag("per_tile_icon_bg_style_${bgStyle.id}"),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        .testTag("per_tile_icon_bg_style_${bgStyle.id}")
                                 ) {
-                                    Box(
-                                        modifier = Modifier.tileIconBackdropModifier(
-                                            enabled = true,
-                                            size = 20.dp,
-                                            shape = RoundedCornerShape(6.dp),
-                                            style = bgStyle,
-                                            fgColor = scheme.primary,
-                                            gradientStart = scheme.primary,
-                                            gradientEnd = scheme.tertiary
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.tileIconBackdropModifier(
+                                                enabled = true,
+                                                size = 20.dp,
+                                                shape = RoundedCornerShape(6.dp),
+                                                style = bgStyle,
+                                                fgColor = scheme.primary,
+                                                gradientStart = scheme.primary,
+                                                gradientEnd = scheme.tertiary
+                                            )
                                         )
-                                    )
-                                    Text(
-                                        text = bgStyle.label,
-                                        fontSize = 10.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) scheme.primary else scheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center
-                                    )
+                                        Text(
+                                            text = bgStyle.label,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) scheme.primary else scheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
                             }
                             repeat(3 - rowStyles.size) {
@@ -1178,32 +1241,56 @@ internal fun buildTileInsideCategoryItems(
                                 "Custom XML (${customXmlShapes.size})"
                             ).forEachIndexed { idx, tabLabel ->
                                 val isSel = shapeTab == idx
-                                val segShape = when {
-                                    isSel -> RoundedCornerShape(percent = 50)
-                                    idx == 0 -> RoundedCornerShape(
-                                        topStart = CornerSize(50),
-                                        bottomStart = CornerSize(50),
-                                        topEnd = CornerSize(4.dp),
-                                        bottomEnd = CornerSize(4.dp)
-                                    )
-                                    else -> RoundedCornerShape(
-                                        topStart = CornerSize(4.dp),
-                                        bottomStart = CornerSize(4.dp),
-                                        topEnd = CornerSize(50),
-                                        bottomEnd = CornerSize(50)
-                                    )
-                                }
-                                Surface(
-                                    onClick = { shapeTab = idx },
-                                    shape = segShape,
-                                    color = if (isSel) {
+                                val interactionSource = remember { MutableInteractionSource() }
+                                val isPressed by interactionSource.collectIsPressedAsState()
+                                val scale by animateFloatAsState(
+                                    targetValue = if (isPressed) 0.93f else 1.0f,
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                                    label = "shape_tab_scale_$idx"
+                                )
+                                val targetStartCorner = if (isSel || idx == 0) 50.dp else 4.dp
+                                val targetEndCorner = if (isSel || idx == 1) 50.dp else 4.dp
+                                val startCornerDp by animateDpAsState(
+                                    targetValue = targetStartCorner,
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+                                    label = "shape_tab_cs_$idx"
+                                )
+                                val endCornerDp by animateDpAsState(
+                                    targetValue = targetEndCorner,
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+                                    label = "shape_tab_ce_$idx"
+                                )
+                                val containerColor by animateColorAsState(
+                                    targetValue = if (isSel) {
                                         ExpressiveTheme.colors.selectorSelected
                                     } else {
                                         ExpressiveTheme.colors.nestedElementSurface
                                     },
+                                    animationSpec = spring(stiffness = 460f),
+                                    label = "shape_tab_bg_$idx"
+                                )
+                                val textColor by animateColorAsState(
+                                    targetValue = if (isSel) scheme.onPrimary else scheme.onSurfaceVariant,
+                                    animationSpec = spring(stiffness = 460f),
+                                    label = "shape_tab_fg_$idx"
+                                )
+                                Surface(
+                                    onClick = { shapeTab = idx },
+                                    shape = RoundedCornerShape(
+                                        topStart = startCornerDp,
+                                        bottomStart = startCornerDp,
+                                        topEnd = endCornerDp,
+                                        bottomEnd = endCornerDp
+                                    ),
+                                    color = containerColor,
+                                    interactionSource = interactionSource,
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 40.dp)
+                                        .graphicsLayer {
+                                            scaleX = scale
+                                            scaleY = scale
+                                        }
                                         .testTag("per_tile_icon_bg_shape_tab_$idx")
                                 ) {
                                     Box(
@@ -1214,7 +1301,7 @@ internal fun buildTileInsideCategoryItems(
                                             text = tabLabel,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSel) scheme.onPrimary else scheme.onSurfaceVariant
+                                            color = textColor
                                         )
                                     }
                                 }
@@ -1252,52 +1339,82 @@ internal fun buildTileInsideCategoryItems(
                                     ) {
                                         rowItems.forEach { shapeItem ->
                                             val isSelected = effectiveIconBgShapeId == shapeItem.id
+                                            val interactionSource = remember { MutableInteractionSource() }
+                                            val isPressed by interactionSource.collectIsPressedAsState()
+                                            val scale by animateFloatAsState(
+                                                targetValue = when {
+                                                    isPressed -> 0.90f
+                                                    isSelected -> 1.04f
+                                                    else -> 1.0f
+                                                },
+                                                animationSpec = spring(dampingRatio = 0.75f, stiffness = 500f),
+                                                label = "shape_scale_${shapeItem.id}"
+                                            )
+                                            val cornerRadius by animateDpAsState(
+                                                targetValue = if (isSelected) 16.dp else 12.dp,
+                                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+                                                label = "shape_corner_${shapeItem.id}"
+                                            )
+                                            val containerColor by animateColorAsState(
+                                                targetValue = if (isSelected) scheme.primary.copy(alpha = 0.16f)
+                                                else ExpressiveTheme.colors.nestedElementSurface,
+                                                animationSpec = spring(stiffness = 460f),
+                                                label = "shape_bg_${shapeItem.id}"
+                                            )
+                                            val borderColor by animateColorAsState(
+                                                targetValue = if (isSelected) scheme.primary else Color.Transparent,
+                                                animationSpec = spring(stiffness = 460f),
+                                                label = "shape_border_${shapeItem.id}"
+                                            )
                                             val previewShape = remember(shapeItem.id) {
                                                 QsShapeManager.getComposeShape(shapeItem.id)
                                             }
-                                            Column(
+                                            Surface(
+                                                onClick = {
+                                                    emitUpdated(
+                                                        base.copy(
+                                                            iconBgShapeId = if (shapeItem.id == globalIconBgShapeId) null else shapeItem.id
+                                                        )
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(cornerRadius),
+                                                color = containerColor,
+                                                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+                                                interactionSource = interactionSource,
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        if (isSelected) scheme.primary.copy(alpha = 0.16f)
-                                                        else ExpressiveTheme.colors.nestedElementSurface
-                                                    )
-                                                    .border(
-                                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                                        color = if (isSelected) scheme.primary else Color.Transparent,
-                                                        shape = RoundedCornerShape(12.dp)
-                                                    )
-                                                    .clickable {
-                                                        emitUpdated(
-                                                            base.copy(
-                                                                iconBgShapeId = if (shapeItem.id == globalIconBgShapeId) null else shapeItem.id
-                                                            )
-                                                        )
+                                                    .graphicsLayer {
+                                                        scaleX = scale
+                                                        scaleY = scale
                                                     }
-                                                    .padding(vertical = 6.dp, horizontal = 3.dp)
-                                                    .testTag("per_tile_icon_bg_shape_${shapeItem.id}"),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    .testTag("per_tile_icon_bg_shape_${shapeItem.id}")
                                             ) {
-                                                Box(
+                                                Column(
                                                     modifier = Modifier
-                                                        .size(28.dp)
-                                                        .clip(previewShape)
-                                                        .background(
-                                                            if (isSelected) scheme.primary
-                                                            else scheme.onSurfaceVariant.copy(alpha = 0.25f)
-                                                        )
-                                                )
-                                                Text(
-                                                    text = shapeItem.label,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSelected) scheme.primary else scheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    textAlign = TextAlign.Center
-                                                )
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 6.dp, horizontal = 3.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(28.dp)
+                                                            .clip(previewShape)
+                                                            .background(
+                                                                if (isSelected) scheme.primary
+                                                                else scheme.onSurfaceVariant.copy(alpha = 0.25f)
+                                                            )
+                                                    )
+                                                    Text(
+                                                        text = shapeItem.label,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) scheme.primary else scheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
                                             }
                                         }
                                         repeat(4 - rowItems.size) {

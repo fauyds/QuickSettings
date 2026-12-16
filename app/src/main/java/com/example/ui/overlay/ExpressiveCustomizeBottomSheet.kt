@@ -1268,7 +1268,7 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                             },
                             barTestTag = categoryBarTestTag,
                             modifier = Modifier
-                                .width(28.dp)
+                                .width(46.dp)
                                 .fillMaxHeight()
                                 .testTag("landscape_category_rail")
                         )
@@ -1287,7 +1287,7 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                 onSelectTab = onSelectTab,
                                 barTestTag = tabBarTestTag,
                                 modifier = Modifier
-                                    .width(28.dp)
+                                    .width(46.dp)
                                     .fillMaxHeight()
                             )
                         }
@@ -1336,7 +1336,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(scrollState)
-                .padding(vertical = 4.dp, horizontal = 1.dp),
+                .padding(vertical = 4.dp, horizontal = 2.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1346,20 +1346,20 @@ internal fun ExpressiveVerticalCategoryIconRail(
                 val isPressed by interactionSource.collectIsPressedAsState()
 
                 val targetTopStart = when {
-                    isSelected || categories.size == 1 || idx == 0 -> 14.dp
-                    else -> 4.dp
+                    isSelected || categories.size == 1 || idx == 0 -> 16.dp
+                    else -> 6.dp
                 }
                 val targetTopEnd = when {
-                    isSelected || categories.size == 1 || idx == 0 -> 14.dp
-                    else -> 4.dp
+                    isSelected || categories.size == 1 || idx == 0 -> 16.dp
+                    else -> 6.dp
                 }
                 val targetBottomStart = when {
-                    isSelected || categories.size == 1 || idx == categories.lastIndex -> 14.dp
-                    else -> 4.dp
+                    isSelected || categories.size == 1 || idx == categories.lastIndex -> 16.dp
+                    else -> 6.dp
                 }
                 val targetBottomEnd = when {
-                    isSelected || categories.size == 1 || idx == categories.lastIndex -> 14.dp
-                    else -> 4.dp
+                    isSelected || categories.size == 1 || idx == categories.lastIndex -> 16.dp
+                    else -> 6.dp
                 }
 
                 val topStartRadius by animateDpAsState(
@@ -1399,7 +1399,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
                 )
 
                 val dynamicTextLengthDp = (category.label.length * 8.5f).dp
-                val targetHeight = if (isSelected) (64.dp + dynamicTextLengthDp).coerceAtLeast(88.dp) else 52.dp
+                val targetHeight = if (isSelected) (70.dp + dynamicTextLengthDp).coerceAtLeast(96.dp) else 56.dp
                 val animatedHeight by animateDpAsState(
                     targetValue = targetHeight,
                     animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
@@ -1447,7 +1447,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 8.dp, horizontal = 2.dp),
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -1455,7 +1455,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
                                 imageVector = category.icon,
                                 contentDescription = null,
                                 tint = contentColor,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                             AnimatedVisibility(
                                 visible = isSelected,
@@ -1471,19 +1471,23 @@ internal fun ExpressiveVerticalCategoryIconRail(
                                     VerticalRotatedText(
                                         text = category.label,
                                         color = contentColor,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.4.sp
+                                        letterSpacing = 0.5.sp
                                     )
                                 }
                             }
                         }
                     }
-                    if (category.hasOverride && !isSelected) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = category.hasOverride && !isSelected,
+                        enter = scaleIn(spring(dampingRatio = 0.72f)) + fadeIn(),
+                        exit = scaleOut(spring(dampingRatio = 0.72f)) + fadeOut()
+                    ) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 4.dp, end = 3.dp)
-                                .size(5.dp)
+                                .padding(top = 5.dp, end = 4.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(scheme.primary)
                                 .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)
@@ -1567,7 +1571,7 @@ internal fun <T> ExpressiveVerticalTabIconRail(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(scrollState)
-                .padding(vertical = 4.dp, horizontal = 1.dp),
+                .padding(vertical = 4.dp, horizontal = 2.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1577,20 +1581,20 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                 val isPressed by interactionSource.collectIsPressedAsState()
 
                 val targetTopStart = when {
-                    isSelected || tabs.size == 1 || idx == 0 -> 14.dp
-                    else -> 4.dp
+                    isSelected || tabs.size == 1 || idx == 0 -> 16.dp
+                    else -> 6.dp
                 }
                 val targetTopEnd = when {
-                    isSelected || tabs.size == 1 || idx == 0 -> 14.dp
-                    else -> 4.dp
+                    isSelected || tabs.size == 1 || idx == 0 -> 16.dp
+                    else -> 6.dp
                 }
                 val targetBottomStart = when {
-                    isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 14.dp
-                    else -> 4.dp
+                    isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 16.dp
+                    else -> 6.dp
                 }
                 val targetBottomEnd = when {
-                    isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 14.dp
-                    else -> 4.dp
+                    isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 16.dp
+                    else -> 6.dp
                 }
 
                 val topStartRadius by animateDpAsState(
@@ -1630,7 +1634,7 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                 )
 
                 val dynamicTextLengthDp = (tab.label.length * 8.5f).dp
-                val targetHeight = if (isSelected) (64.dp + dynamicTextLengthDp).coerceAtLeast(88.dp) else 52.dp
+                val targetHeight = if (isSelected) (70.dp + dynamicTextLengthDp).coerceAtLeast(96.dp) else 56.dp
                 val animatedHeight by animateDpAsState(
                     targetValue = targetHeight,
                     animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
@@ -1678,7 +1682,7 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 8.dp, horizontal = 2.dp),
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -1686,7 +1690,7 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                                 imageVector = tab.icon,
                                 contentDescription = null,
                                 tint = contentColor,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                             AnimatedVisibility(
                                 visible = isSelected,
@@ -1702,19 +1706,23 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                                     VerticalRotatedText(
                                         text = tab.label,
                                         color = contentColor,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.4.sp
+                                        letterSpacing = 0.5.sp
                                     )
                                 }
                             }
                         }
                     }
-                    if (tab.hasDot && !isSelected) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = tab.hasDot && !isSelected,
+                        enter = scaleIn(spring(dampingRatio = 0.72f)) + fadeIn(),
+                        exit = scaleOut(spring(dampingRatio = 0.72f)) + fadeOut()
+                    ) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 4.dp, end = 3.dp)
-                                .size(5.dp)
+                                .padding(top = 5.dp, end = 4.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(scheme.primary)
                                 .border(1.dp, ExpressiveTheme.colors.cardSurface, CircleShape)

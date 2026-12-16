@@ -96,12 +96,24 @@ internal fun GlobalOverridesNoticeBanner(
                     .weight(1f)
                     .padding(end = 6.dp)
             )
+            val applyInteractionSource = remember { MutableInteractionSource() }
+            val applyPressed by applyInteractionSource.collectIsPressedAsState()
+            val applyScale by animateFloatAsState(
+                targetValue = if (applyPressed) 0.92f else 1.0f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                label = "apply_scale"
+            )
             Surface(
                 onClick = onApplyToAll,
                 shape = RoundedCornerShape(percent = 50),
                 color = ExpressiveTheme.colors.buttonPrimary,
+                interactionSource = applyInteractionSource,
                 modifier = Modifier
                     .heightIn(min = 36.dp)
+                    .graphicsLayer {
+                        scaleX = applyScale
+                        scaleY = applyScale
+                    }
                     .testTag(testTag)
             ) {
                 Box(
