@@ -13,6 +13,8 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
@@ -75,6 +77,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -198,6 +203,45 @@ internal fun expressiveGroupedCardShape(
         )
         else -> RoundedCornerShape(innerDp)
     }
+}
+
+/**
+ * Expressive animated switch that adds lively spring scale physics on press and state transitions
+ * while preserving full standard Switch appearance, colors, and accessibility semantics.
+ */
+@Composable
+internal fun ExpressiveAnimatedSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: SwitchColors = SwitchDefaults.colors(
+        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+        checkedTrackColor = MaterialTheme.colorScheme.primary
+    )
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.88f
+            checked -> 1.04f
+            else -> 1.0f
+        },
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 460f),
+        label = "switch_spring_scale"
+    )
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        colors = colors,
+        interactionSource = interactionSource,
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+    )
 }
 
 /**
@@ -541,12 +585,24 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 if (showReset) {
+                                    val resetInteractionSource = remember { MutableInteractionSource() }
+                                    val isResetPressed by resetInteractionSource.collectIsPressedAsState()
+                                    val resetScale by animateFloatAsState(
+                                        targetValue = if (isResetPressed) 0.92f else 1.0f,
+                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                                        label = "reset_scale_portrait"
+                                    )
                                     Surface(
                                         onClick = onReset,
                                         shape = RoundedCornerShape(percent = 50),
                                         color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                                        interactionSource = resetInteractionSource,
                                         modifier = Modifier
                                             .heightIn(min = 36.dp)
+                                            .graphicsLayer {
+                                                scaleX = resetScale
+                                                scaleY = resetScale
+                                            }
                                             .semantics { contentDescription = resetLabel }
                                             .testTag(resetBtnTestTag)
                                     ) {
@@ -572,6 +628,13 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
                                         }
                                     }
                                 }
+                                val doneInteractionSource = remember { MutableInteractionSource() }
+                                val isDonePressed by doneInteractionSource.collectIsPressedAsState()
+                                val doneScale by animateFloatAsState(
+                                    targetValue = if (isDonePressed) 0.92f else 1.0f,
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                                    label = "done_scale_portrait"
+                                )
                                 Button(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(percent = 50),
@@ -579,8 +642,13 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = ExpressiveTheme.colors.buttonPrimary
                                     ),
+                                    interactionSource = doneInteractionSource,
                                     modifier = Modifier
                                         .heightIn(min = 36.dp)
+                                        .graphicsLayer {
+                                            scaleX = doneScale
+                                            scaleY = doneScale
+                                        }
                                         .testTag(doneBtnTestTag)
                                 ) {
                                     Icon(
@@ -916,12 +984,24 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 if (showReset) {
+                                    val resetInteractionSource = remember { MutableInteractionSource() }
+                                    val isResetPressed by resetInteractionSource.collectIsPressedAsState()
+                                    val resetScale by animateFloatAsState(
+                                        targetValue = if (isResetPressed) 0.92f else 1.0f,
+                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                                        label = "reset_scale_landscape"
+                                    )
                                     Surface(
                                         onClick = onReset,
                                         shape = RoundedCornerShape(percent = 50),
                                         color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                                        interactionSource = resetInteractionSource,
                                         modifier = Modifier
                                             .heightIn(min = 36.dp)
+                                            .graphicsLayer {
+                                                scaleX = resetScale
+                                                scaleY = resetScale
+                                            }
                                             .semantics { contentDescription = resetLabel }
                                             .testTag(resetBtnTestTag)
                                     ) {
@@ -947,6 +1027,13 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                         }
                                     }
                                 }
+                                val doneInteractionSource = remember { MutableInteractionSource() }
+                                val isDonePressed by doneInteractionSource.collectIsPressedAsState()
+                                val doneScale by animateFloatAsState(
+                                    targetValue = if (isDonePressed) 0.92f else 1.0f,
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                                    label = "done_scale_landscape"
+                                )
                                 Button(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(percent = 50),
@@ -954,8 +1041,13 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = ExpressiveTheme.colors.buttonPrimary
                                     ),
+                                    interactionSource = doneInteractionSource,
                                     modifier = Modifier
                                         .heightIn(min = 36.dp)
+                                        .graphicsLayer {
+                                            scaleX = doneScale
+                                            scaleY = doneScale
+                                        }
                                         .testTag(doneBtnTestTag)
                                 ) {
                                     Icon(
@@ -1728,6 +1820,18 @@ internal fun ExpressiveMorphingCategoryIconButton(
         label = "category_label_${item.id}"
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.90f
+            isExpanded -> 1.0f
+            else -> 0.98f
+        },
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+        label = "category_scale_${item.id}"
+    )
+
     val morphShape = RoundedCornerShape(cornerRadius)
 
     Column(
@@ -1741,8 +1845,13 @@ internal fun ExpressiveMorphingCategoryIconButton(
                 shape = morphShape,
                 color = containerColor,
                 border = if (borderColor != Color.Transparent) BorderStroke(1.5.dp, borderColor) else null,
+                interactionSource = interactionSource,
                 modifier = Modifier
                     .size(buttonSize)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .semantics {
                         selected = isExpanded
                         contentDescription = "${item.label}${if (isExpanded) ", expanded" else ""}"
@@ -1758,7 +1867,11 @@ internal fun ExpressiveMorphingCategoryIconButton(
                     )
                 }
             }
-            if (item.hasOverride && !isExpanded) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = item.hasOverride && !isExpanded,
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
                 Box(
                     modifier = Modifier
                         .padding(top = 1.dp, end = 1.dp)
@@ -1926,33 +2039,93 @@ internal fun <T> ExpressiveSegmentedTabBar(
     ) {
         tabs.forEachIndexed { idx, tab ->
             val isSelected = selectedTab == tab.value
-            val segShape = when {
-                isSelected -> RoundedCornerShape(percent = 50)
-                idx == 0 -> RoundedCornerShape(
-                    topStart = CornerSize(50),
-                    bottomStart = CornerSize(50),
-                    topEnd = CornerSize(4.dp),
-                    bottomEnd = CornerSize(4.dp)
-                )
-                idx == tabs.lastIndex -> RoundedCornerShape(
-                    topStart = CornerSize(4.dp),
-                    bottomStart = CornerSize(4.dp),
-                    topEnd = CornerSize(50),
-                    bottomEnd = CornerSize(50)
-                )
-                else -> RoundedCornerShape(4.dp)
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+
+            val targetTopStart = when {
+                isSelected || tabs.size == 1 || idx == 0 -> 18.dp
+                else -> 4.dp
             }
-            Surface(
-                onClick = { onSelectTab(tab.value) },
-                shape = segShape,
-                color = if (isSelected) {
+            val targetBottomStart = when {
+                isSelected || tabs.size == 1 || idx == 0 -> 18.dp
+                else -> 4.dp
+            }
+            val targetTopEnd = when {
+                isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 18.dp
+                else -> 4.dp
+            }
+            val targetBottomEnd = when {
+                isSelected || tabs.size == 1 || idx == tabs.lastIndex -> 18.dp
+                else -> 4.dp
+            }
+
+            val topStartRadius by animateDpAsState(
+                targetValue = targetTopStart,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                label = "seg_tab_ts_${tab.label}"
+            )
+            val bottomStartRadius by animateDpAsState(
+                targetValue = targetBottomStart,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                label = "seg_tab_bs_${tab.label}"
+            )
+            val topEndRadius by animateDpAsState(
+                targetValue = targetTopEnd,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                label = "seg_tab_te_${tab.label}"
+            )
+            val bottomEndRadius by animateDpAsState(
+                targetValue = targetBottomEnd,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                label = "seg_tab_be_${tab.label}"
+            )
+
+            val containerColor by animateColorAsState(
+                targetValue = if (isSelected) {
                     ExpressiveTheme.colors.selectorSelected
                 } else {
                     ExpressiveTheme.colors.selectorUnselected
                 },
+                animationSpec = tween(durationMillis = 220),
+                label = "seg_tab_bg_${tab.label}"
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                animationSpec = tween(durationMillis = 220),
+                label = "seg_tab_fg_${tab.label}"
+            )
+            val animatedWeight by animateFloatAsState(
+                targetValue = if (isSelected) 1.22f else 1.0f,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                label = "seg_tab_weight_${tab.label}"
+            )
+            val scale by animateFloatAsState(
+                targetValue = when {
+                    isPressed -> 0.94f
+                    isSelected -> 1.0f
+                    else -> 0.98f
+                },
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                label = "seg_tab_scale_${tab.label}"
+            )
+
+            Surface(
+                onClick = { onSelectTab(tab.value) },
+                shape = RoundedCornerShape(
+                    topStart = topStartRadius,
+                    topEnd = topEndRadius,
+                    bottomEnd = bottomEndRadius,
+                    bottomStart = bottomStartRadius
+                ),
+                color = containerColor,
+                interactionSource = interactionSource,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(animatedWeight)
                     .heightIn(min = 36.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .testTag(tab.testTag)
             ) {
                 Row(
@@ -1963,14 +2136,14 @@ internal fun <T> ExpressiveSegmentedTabBar(
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = null,
-                        tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                        tint = contentColor,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = tab.label,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                        color = contentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

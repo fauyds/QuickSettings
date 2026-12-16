@@ -986,7 +986,7 @@ internal fun buildTileInsideCategoryItems(
                         color = scheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                ExpressiveAnimatedSwitch(
                     checked = effectiveIconBgEnabled,
                     onCheckedChange = { checked ->
                         emitUpdated(
@@ -1096,7 +1096,7 @@ internal fun buildTileInsideCategoryItems(
                             color = scheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    ExpressiveAnimatedSwitch(
                         checked = effectiveIconBgUseRounded,
                         onCheckedChange = { checked ->
                             emitUpdated(
@@ -1342,7 +1342,7 @@ internal fun buildTileInsideCategoryItems(
                         color = scheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                ExpressiveAnimatedSwitch(
                     checked = effectiveHideLabels,
                     onCheckedChange = { checked ->
                         emitUpdated(
@@ -1378,7 +1378,7 @@ internal fun buildTileInsideCategoryItems(
                             color = scheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    ExpressiveAnimatedSwitch(
                         checked = effectiveLabelsInside,
                         onCheckedChange = { checked ->
                             emitUpdated(
@@ -1417,7 +1417,7 @@ internal fun buildTileInsideCategoryItems(
                             color = scheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    ExpressiveAnimatedSwitch(
                         checked = effectiveHideSubtitles,
                         onCheckedChange = { checked ->
                             emitUpdated(
@@ -1457,7 +1457,7 @@ internal fun buildTileInsideCategoryItems(
                                 color = scheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        ExpressiveAnimatedSwitch(
                             checked = effectiveSubtitlesInside,
                             onCheckedChange = { checked ->
                                 emitUpdated(
@@ -1841,7 +1841,7 @@ internal fun PerTileInsideStyleSection(
                                 color = scheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        ExpressiveAnimatedSwitch(
                             checked = effectiveIconBgEnabled,
                             onCheckedChange = { checked ->
                                 emitUpdated(
@@ -1951,7 +1951,7 @@ internal fun PerTileInsideStyleSection(
                                     color = scheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ExpressiveAnimatedSwitch(
                                 checked = effectiveIconBgUseRounded,
                                 onCheckedChange = { checked ->
                                     emitUpdated(
@@ -2212,7 +2212,7 @@ internal fun PerTileInsideStyleSection(
                                 color = scheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        ExpressiveAnimatedSwitch(
                             checked = effectiveHideLabels,
                             onCheckedChange = { checked ->
                                 emitUpdated(
@@ -2249,7 +2249,7 @@ internal fun PerTileInsideStyleSection(
                                     color = scheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ExpressiveAnimatedSwitch(
                                 checked = effectiveLabelsInside,
                                 onCheckedChange = { checked ->
                                     emitUpdated(
@@ -2289,7 +2289,7 @@ internal fun PerTileInsideStyleSection(
                                     color = scheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ExpressiveAnimatedSwitch(
                                 checked = effectiveHideSubtitles,
                                 onCheckedChange = { checked ->
                                     emitUpdated(
@@ -2330,7 +2330,7 @@ internal fun PerTileInsideStyleSection(
                                         color = scheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                ExpressiveAnimatedSwitch(
                                     checked = effectiveSubtitlesInside,
                                     onCheckedChange = { checked ->
                                         emitUpdated(

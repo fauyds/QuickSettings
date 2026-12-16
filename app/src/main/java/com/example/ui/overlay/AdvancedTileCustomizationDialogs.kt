@@ -979,7 +979,7 @@ fun UnifiedTileCustomizePopup(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ExpressiveAnimatedSwitch(
                                 checked = isRemoved,
                                 onCheckedChange = { nextVal ->
                                     val updated = resolvedLargeStyle.copy(removeBackground = nextVal)
@@ -2704,7 +2704,7 @@ internal fun Complication2x1QqsRowControlsContent(
                                 color = scheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        ExpressiveAnimatedSwitch(
                             checked = effectiveConfig.useHorizontalLine,
                             onCheckedChange = { checked ->
                                 val nextVal = if (checked == globalHorizLine) null else checked
@@ -2754,7 +2754,7 @@ internal fun Complication2x1QqsRowControlsContent(
                                 color = scheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        ExpressiveAnimatedSwitch(
                             checked = effectiveConfig.usePerimeterProgress,
                             onCheckedChange = { checked ->
                                 val nextVal = if (checked == globalPerimeter) null else checked
@@ -4086,7 +4086,7 @@ fun PerTileCornerControlsSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                ExpressiveAnimatedSwitch(
                     checked = resolvedReplaceRounded,
                     onCheckedChange = { checked ->
                         val nextOverride: Boolean? = if (checked == globalReplaceXmlWithRounded) null else checked
@@ -4239,7 +4239,7 @@ internal fun PerTileCornerControlsContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                ExpressiveAnimatedSwitch(
                     checked = resolvedReplaceRounded,
                     onCheckedChange = { checked ->
                         val nextOverride: Boolean? = if (checked == globalReplaceXmlWithRounded) null else checked
@@ -4546,7 +4546,7 @@ private fun Media4x1SettingsSection(
                     color = scheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ExpressiveAnimatedSwitch(
                 checked = config.hideArtwork,
                 onCheckedChange = { checked ->
                     onConfigChange(config.copy(hideArtwork = checked))
@@ -4586,7 +4586,7 @@ private fun Media4x1SettingsSection(
                     color = scheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ExpressiveAnimatedSwitch(
                 checked = config.showPrevButton,
                 onCheckedChange = { checked ->
                     onConfigChange(config.copy(showPrevButton = checked))
@@ -4618,7 +4618,7 @@ private fun Media4x1SettingsSection(
                     color = scheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ExpressiveAnimatedSwitch(
                 checked = config.showPlayPauseButton,
                 onCheckedChange = { checked ->
                     onConfigChange(config.copy(showPlayPauseButton = checked))
@@ -4650,7 +4650,7 @@ private fun Media4x1SettingsSection(
                     color = scheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ExpressiveAnimatedSwitch(
                 checked = config.showNextButton,
                 onCheckedChange = { checked ->
                     onConfigChange(config.copy(showNextButton = checked))

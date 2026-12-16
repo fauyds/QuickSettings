@@ -2011,7 +2011,7 @@ private fun ExpressiveGroupedSwitchCard(
                     color = scheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ExpressiveAnimatedSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(

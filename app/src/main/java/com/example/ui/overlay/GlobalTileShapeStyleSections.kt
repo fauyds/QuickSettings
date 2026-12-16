@@ -1,6 +1,14 @@
 package com.example.ui.overlay
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -447,11 +455,24 @@ internal fun buildGlobalShapeCategoryItems(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (!isAutoTileHeight) {
+                                val autoInteractionSource = remember { MutableInteractionSource() }
+                                val isAutoPressed by autoInteractionSource.collectIsPressedAsState()
+                                val autoScale by animateFloatAsState(
+                                    targetValue = if (isAutoPressed) 0.92f else 1.0f,
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                                    label = "auto_btn_scale"
+                                )
                                 Surface(
                                     onClick = { onTileHeightChange(PanelPreferences.AUTO_ADVANCED_TILE_HEIGHT_DP) },
                                     shape = RoundedCornerShape(percent = 50),
                                     color = ExpressiveTheme.colors.nestedElementSurface,
-                                    modifier = Modifier.testTag("global_shape_tile_height_auto_btn")
+                                    interactionSource = autoInteractionSource,
+                                    modifier = Modifier
+                                        .graphicsLayer {
+                                            scaleX = autoScale
+                                            scaleY = autoScale
+                                        }
+                                        .testTag("global_shape_tile_height_auto_btn")
                                 ) {
                                     Text(
                                         text = "Auto",
@@ -622,33 +643,73 @@ internal fun buildGlobalShapeCategoryItems(
                         val targets = GlobalShapeTarget.entries
                         targets.forEachIndexed { idx, target ->
                             val isSelected = shapeTarget == target
-                            val segShape = when {
-                                isSelected -> RoundedCornerShape(percent = 50)
-                                idx == 0 -> RoundedCornerShape(
-                                    topStart = CornerSize(50),
-                                    bottomStart = CornerSize(50),
-                                    topEnd = CornerSize(4.dp),
-                                    bottomEnd = CornerSize(4.dp)
-                                )
-                                idx == targets.lastIndex -> RoundedCornerShape(
-                                    topStart = CornerSize(4.dp),
-                                    bottomStart = CornerSize(4.dp),
-                                    topEnd = CornerSize(50),
-                                    bottomEnd = CornerSize(50)
-                                )
-                                else -> RoundedCornerShape(4.dp)
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val isPressed by interactionSource.collectIsPressedAsState()
+
+                            val targetTopStart = when {
+                                isSelected || idx == 0 -> 20.dp
+                                else -> 4.dp
                             }
+                            val targetBottomStart = when {
+                                isSelected || idx == 0 -> 20.dp
+                                else -> 4.dp
+                            }
+                            val targetTopEnd = when {
+                                isSelected || idx == targets.lastIndex -> 20.dp
+                                else -> 4.dp
+                            }
+                            val targetBottomEnd = when {
+                                isSelected || idx == targets.lastIndex -> 20.dp
+                                else -> 4.dp
+                            }
+
+                            val topStartRadius by animateDpAsState(targetTopStart, spring(0.78f, 420f), label = "target_ts")
+                            val bottomStartRadius by animateDpAsState(targetBottomStart, spring(0.78f, 420f), label = "target_bs")
+                            val topEndRadius by animateDpAsState(targetTopEnd, spring(0.78f, 420f), label = "target_te")
+                            val bottomEndRadius by animateDpAsState(targetBottomEnd, spring(0.78f, 420f), label = "target_be")
+
+                            val containerColor by animateColorAsState(
+                                if (isSelected) ExpressiveTheme.colors.selectorSelected else ExpressiveTheme.colors.nestedElementSurface,
+                                tween(220),
+                                label = "target_bg"
+                            )
+                            val contentColor by animateColorAsState(
+                                if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tween(220),
+                                label = "target_fg"
+                            )
+                            val animatedWeight by animateFloatAsState(
+                                if (isSelected) 1.2f else 1.0f,
+                                spring(0.82f, 380f),
+                                label = "target_weight"
+                            )
+                            val scale by animateFloatAsState(
+                                when {
+                                    isPressed -> 0.94f
+                                    isSelected -> 1.0f
+                                    else -> 0.98f
+                                },
+                                spring(0.72f, 500f),
+                                label = "target_scale"
+                            )
+
                             Surface(
                                 onClick = { onShapeTargetChange(target) },
-                                shape = segShape,
-                                color = if (isSelected) {
-                                    ExpressiveTheme.colors.selectorSelected
-                                } else {
-                                    ExpressiveTheme.colors.nestedElementSurface
-                                },
+                                shape = RoundedCornerShape(
+                                    topStart = topStartRadius,
+                                    topEnd = topEndRadius,
+                                    bottomEnd = bottomEndRadius,
+                                    bottomStart = bottomStartRadius
+                                ),
+                                color = containerColor,
+                                interactionSource = interactionSource,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .weight(animatedWeight)
                                     .heightIn(min = 40.dp)
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                    }
                                     .testTag("global_shape_target_${target.id}")
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -656,11 +717,7 @@ internal fun buildGlobalShapeCategoryItems(
                                         text = target.label,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = contentColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1163,7 +1220,7 @@ private fun GlobalStyleToggleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(
+        ExpressiveAnimatedSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
