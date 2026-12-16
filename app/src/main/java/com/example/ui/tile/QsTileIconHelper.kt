@@ -5,10 +5,15 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CellTower
@@ -18,6 +23,7 @@ import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
@@ -46,6 +52,7 @@ import com.example.R
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
 import com.example.model.TileState
+import com.example.model.complicationBaseId
 
 object QsTileIconHelper {
 
@@ -58,7 +65,7 @@ object QsTileIconHelper {
         }
         tile.iconVector?.let { return it }
 
-        val canonicalId = if (tile.id == "sound_profile") "sound_mode" else tile.id
+        val canonicalId = complicationBaseId(if (tile.id == "sound_profile") "sound_mode" else tile.id)
 
         return when (canonicalId) {
             "wifi" -> Icons.Default.Wifi
@@ -100,6 +107,12 @@ object QsTileIconHelper {
             "comp_stopwatch" -> Icons.Default.AvTimer
             "comp_signal" -> Icons.Default.SignalCellularAlt
             "comp_visualizer" -> Icons.Default.GraphicEq
+            "comp_tile_grid" -> Icons.Default.GridView
+            "comp_notes" -> Icons.Default.Description
+            "comp_checklist" -> Icons.Default.Checklist
+            "comp_app_launcher" -> Icons.Default.Apps
+            "comp_habit_counter" -> Icons.Default.Repeat
+            "comp_goal_progress" -> Icons.Default.Flag
             else -> {
                 if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
                     Icons.Default.Widgets
@@ -119,7 +132,7 @@ object QsTileIconHelper {
 
         if (isThirdParty) return null
 
-        val canonicalId = if (tile.id == "sound_profile") "sound_mode" else tile.id
+        val canonicalId = complicationBaseId(if (tile.id == "sound_profile") "sound_mode" else tile.id)
 
         return when (canonicalId) {
             "wifi" -> R.drawable.ic_qs_wifi

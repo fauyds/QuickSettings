@@ -41,6 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
@@ -50,12 +51,15 @@ import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -65,6 +69,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SignalCellularAlt
@@ -148,13 +153,32 @@ private object MicroCardShapes {
 @Composable
 fun ComplicationMicroWindowSheet(
     type: ComplicationMicroWindowType,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    tileId: String? = null,
+    allTiles: List<com.example.model.QsTileModel> = emptyList()
 ) {
     val context = LocalContext.current
     val snapshot by ComplicationDataHub.snapshot.collectAsState()
     val mediaState by MediaSessionManagerHelper.mediaState.collectAsState()
+    val resolvedTimerId = tileId?.takeIf { it.isNotBlank() } ?: "comp_timer"
+    val resolvedStopwatchId = tileId?.takeIf { it.isNotBlank() } ?: "comp_stopwatch"
+    val resolvedCountdownId = tileId?.takeIf { it.isNotBlank() } ?: "comp_countdown"
+    val resolvedTileGridId = tileId?.takeIf { it.isNotBlank() } ?: "comp_tile_grid"
+    val resolvedNotesId = tileId?.takeIf { it.isNotBlank() } ?: "comp_notes"
+    val resolvedChecklistId = tileId?.takeIf { it.isNotBlank() } ?: "comp_checklist"
+    val resolvedAppLauncherId = tileId?.takeIf { it.isNotBlank() } ?: "comp_app_launcher"
+    val resolvedHabitCounterId = tileId?.takeIf { it.isNotBlank() } ?: "comp_habit_counter"
+    val resolvedGoalProgressId = tileId?.takeIf { it.isNotBlank() } ?: "comp_goal_progress"
+    val instanceTimer = snapshot.timerFor(resolvedTimerId)
+    val instanceStopwatch = snapshot.stopwatchFor(resolvedStopwatchId)
+    val instanceCountdown = snapshot.countdownFor(resolvedCountdownId)
+    val instanceNotes = snapshot.notesFor(resolvedNotesId)
+    val instanceChecklist = snapshot.checklistFor(resolvedChecklistId)
+    val instanceAppLauncher = snapshot.appLauncherFor(resolvedAppLauncherId)
+    val instanceHabitCounter = snapshot.habitCounterFor(resolvedHabitCounterId)
+    val instanceGoalProgress = snapshot.goalProgressFor(resolvedGoalProgressId)
 
-    LaunchedEffect(type) {
+    LaunchedEffect(type, tileId) {
         ComplicationDataHub.refreshTelemetryNow()
     }
 
@@ -171,12 +195,12 @@ fun ComplicationMicroWindowSheet(
         ComplicationMicroWindowType.NETWORK_SPEED -> Triple("Network Speed", "Real-Time Throughput", Icons.Default.Speed)
         ComplicationMicroWindowType.TIMER -> Triple(
             "Timer",
-            if (snapshot.timer.isSyncedExternal) "Synced • ${snapshot.timer.externalAppName ?: "Clock"}" else "Quick Timer",
+            if (instanceTimer.isSyncedExternal) "Synced • ${instanceTimer.externalAppName ?: "Clock"}" else "Quick Timer",
             Icons.Default.Timer
         )
         ComplicationMicroWindowType.STOPWATCH -> Triple(
             "Stopwatch",
-            if (snapshot.stopwatch.isSyncedExternal) "Synced • ${snapshot.stopwatch.externalAppName ?: "Clock"}" else "Quick Stopwatch",
+            if (instanceStopwatch.isSyncedExternal) "Synced • ${instanceStopwatch.externalAppName ?: "Clock"}" else "Quick Stopwatch",
             Icons.Default.AvTimer
         )
         ComplicationMicroWindowType.MEDIA_PROGRESS -> Triple(
@@ -184,7 +208,11 @@ fun ComplicationMicroWindowSheet(
             mediaState?.appName ?: "Playback Control",
             Icons.Default.MusicNote
         )
-        ComplicationMicroWindowType.EVENT_COUNTDOWN -> Triple("Event Countdown", "Target Date & Label", Icons.Default.Event)
+        ComplicationMicroWindowType.EVENT_COUNTDOWN -> Triple(
+            instanceCountdown.eventName.ifBlank { "Event Countdown" },
+            "Target Date & Label",
+            Icons.Default.Event
+        )
         ComplicationMicroWindowType.SIGNAL_QUALITY -> Triple("Signal Quality", snapshot.signal.transportLabel, Icons.Default.SignalCellularAlt)
         ComplicationMicroWindowType.DOWNLOAD_PROGRESS -> Triple("Active Downloads", "System & App Transfers", Icons.Default.Download)
         ComplicationMicroWindowType.LUX_METER -> Triple("Ambient Light", snapshot.lux.sensorName, Icons.Default.WbSunny)
@@ -193,6 +221,12 @@ fun ComplicationMicroWindowSheet(
         ComplicationMicroWindowType.BATTERY_INFO -> Triple("Battery & Power", "Charge Level & Power Saver", Icons.Default.BatteryFull)
         ComplicationMicroWindowType.STORAGE_INFO -> Triple("Device Storage", "Internal Space Overview", Icons.Default.Storage)
         ComplicationMicroWindowType.BLUETOOTH_DEVICE -> Triple("Bluetooth Device", "Connection & Battery Status", Icons.Default.Bluetooth)
+        ComplicationMicroWindowType.TILE_GRID_4_SLOT -> Triple("4-Slot Tile Grid", "Configure 2×2 Quadrant Tiles", Icons.Default.GridView)
+        ComplicationMicroWindowType.NOTES -> Triple(instanceNotes.resolvedTitle, "Quick Text Note", Icons.Default.Description)
+        ComplicationMicroWindowType.CHECKLIST -> Triple(instanceChecklist.resolvedTitle, "${instanceChecklist.completedCount}/${instanceChecklist.totalCount} Completed", Icons.Default.Checklist)
+        ComplicationMicroWindowType.APP_LAUNCHER -> Triple(instanceAppLauncher.resolvedTitle, "Quick App Shortcuts", Icons.Default.Apps)
+        ComplicationMicroWindowType.HABIT_COUNTER -> Triple(instanceHabitCounter.resolvedTitle, "Repetition Counter", Icons.Default.Repeat)
+        ComplicationMicroWindowType.GOAL_PROGRESS -> Triple(instanceGoalProgress.resolvedTitle, "${instanceGoalProgress.percent}% • ${instanceGoalProgress.formattedRatio}", Icons.Default.Flag)
     }
 
     Box(
@@ -251,10 +285,10 @@ fun ComplicationMicroWindowSheet(
                     ComplicationMicroWindowType.CPU_MONITOR -> CpuMicroContent(snapshot, context, onDismissRequest)
                     ComplicationMicroWindowType.RAM_MONITOR -> RamMicroContent(snapshot, context, onDismissRequest)
                     ComplicationMicroWindowType.NETWORK_SPEED -> NetworkSpeedMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.TIMER -> TimerMicroContent(snapshot, context)
-                    ComplicationMicroWindowType.STOPWATCH -> StopwatchMicroContent(snapshot, context)
+                    ComplicationMicroWindowType.TIMER -> TimerMicroContent(resolvedTimerId, snapshot, context)
+                    ComplicationMicroWindowType.STOPWATCH -> StopwatchMicroContent(resolvedStopwatchId, snapshot, context)
                     ComplicationMicroWindowType.MEDIA_PROGRESS -> MediaMicroContent(mediaState, context, onDismissRequest)
-                    ComplicationMicroWindowType.EVENT_COUNTDOWN -> EventCountdownMicroContent(snapshot, onDismissRequest)
+                    ComplicationMicroWindowType.EVENT_COUNTDOWN -> EventCountdownMicroContent(resolvedCountdownId, snapshot, onDismissRequest)
                     ComplicationMicroWindowType.SIGNAL_QUALITY -> SignalQualityMicroContent(snapshot, context, onDismissRequest)
                     ComplicationMicroWindowType.DOWNLOAD_PROGRESS -> DownloadMicroContent(snapshot, context, onDismissRequest)
                     ComplicationMicroWindowType.LUX_METER -> LuxMeterMicroContent(snapshot)
@@ -263,6 +297,37 @@ fun ComplicationMicroWindowSheet(
                     ComplicationMicroWindowType.BATTERY_INFO -> BatteryInfoMicroContent(context, onDismissRequest)
                     ComplicationMicroWindowType.STORAGE_INFO -> StorageInfoMicroContent(context, onDismissRequest)
                     ComplicationMicroWindowType.BLUETOOTH_DEVICE -> BluetoothDeviceMicroContent(context, onDismissRequest)
+                    ComplicationMicroWindowType.TILE_GRID_4_SLOT -> TileGrid4SlotMicroContent(
+                        instanceId = resolvedTileGridId,
+                        snapshot = snapshot,
+                        allTiles = allTiles,
+                        onDismiss = onDismissRequest
+                    )
+                    ComplicationMicroWindowType.NOTES -> NotesMicroContent(
+                        instanceId = resolvedNotesId,
+                        snapshot = snapshot,
+                        onDismiss = onDismissRequest
+                    )
+                    ComplicationMicroWindowType.CHECKLIST -> ChecklistMicroContent(
+                        instanceId = resolvedChecklistId,
+                        snapshot = snapshot,
+                        onDismiss = onDismissRequest
+                    )
+                    ComplicationMicroWindowType.APP_LAUNCHER -> AppLauncherMicroContent(
+                        instanceId = resolvedAppLauncherId,
+                        snapshot = snapshot,
+                        onDismiss = onDismissRequest
+                    )
+                    ComplicationMicroWindowType.HABIT_COUNTER -> HabitCounterMicroContent(
+                        instanceId = resolvedHabitCounterId,
+                        snapshot = snapshot,
+                        onDismiss = onDismissRequest
+                    )
+                    ComplicationMicroWindowType.GOAL_PROGRESS -> GoalProgressMicroContent(
+                        instanceId = resolvedGoalProgressId,
+                        snapshot = snapshot,
+                        onDismiss = onDismissRequest
+                    )
                 }
             }
         }
@@ -756,8 +821,8 @@ private fun NetworkSpeedMicroContent(snapshot: ComplicationSnapshot, context: Co
 // =============================================================================
 
 @Composable
-private fun TimerMicroContent(snapshot: ComplicationSnapshot, context: Context) {
-    val timer = snapshot.timer
+private fun TimerMicroContent(instanceId: String, snapshot: ComplicationSnapshot, context: Context) {
+    val timer = snapshot.timerFor(instanceId)
     MicroCard(shape = MicroCardShapes.Top) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -838,7 +903,7 @@ private fun TimerMicroContent(snapshot: ComplicationSnapshot, context: Context) 
                                 .clickable(
                                     interactionSource = interactionSource,
                                     indication = null
-                                ) { ComplicationDataHub.setTimerDuration(ms) },
+                                ) { ComplicationDataHub.setTimerDuration(ms, instanceId) },
                             shape = shape,
                             color = bgColor
                         ) {
@@ -867,13 +932,13 @@ private fun TimerMicroContent(snapshot: ComplicationSnapshot, context: Context) 
                     text = "-30s",
                     icon = Icons.Default.Remove,
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.adjustTimerSeconds(-30) }
+                    onClick = { ComplicationDataHub.adjustTimerSeconds(-30, instanceId) }
                 )
                 SubtlePillButton(
                     text = "+1m",
                     icon = Icons.Default.Add,
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.adjustTimerSeconds(60) }
+                    onClick = { ComplicationDataHub.adjustTimerSeconds(60, instanceId) }
                 )
             }
             Row(
@@ -892,13 +957,13 @@ private fun TimerMicroContent(snapshot: ComplicationSnapshot, context: Context) 
                         else -> Icons.Default.PlayArrow
                     },
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.toggleTimer(context) }
+                    onClick = { ComplicationDataHub.toggleTimer(context, instanceId) }
                 )
                 SubtlePillButton(
                     text = "Reset",
                     icon = Icons.Default.Replay,
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.resetTimer() }
+                    onClick = { ComplicationDataHub.resetTimer(instanceId) }
                 )
             }
             SubtlePillButton(
@@ -912,8 +977,8 @@ private fun TimerMicroContent(snapshot: ComplicationSnapshot, context: Context) 
 }
 
 @Composable
-private fun StopwatchMicroContent(snapshot: ComplicationSnapshot, context: Context) {
-    val sw = snapshot.stopwatch
+private fun StopwatchMicroContent(instanceId: String, snapshot: ComplicationSnapshot, context: Context) {
+    val sw = snapshot.stopwatchFor(instanceId)
     MicroCard(shape = MicroCardShapes.Top) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -988,13 +1053,13 @@ private fun StopwatchMicroContent(snapshot: ComplicationSnapshot, context: Conte
                     text = if (sw.isRunning) "Pause" else "Start",
                     icon = if (sw.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.toggleStopwatch() }
+                    onClick = { ComplicationDataHub.toggleStopwatch(instanceId) }
                 )
                 SubtlePillButton(
                     text = "Lap",
                     icon = Icons.Default.Flag,
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.lapStopwatch() }
+                    onClick = { ComplicationDataHub.lapStopwatch(instanceId) }
                 )
             }
             Row(
@@ -1005,7 +1070,7 @@ private fun StopwatchMicroContent(snapshot: ComplicationSnapshot, context: Conte
                     text = "Reset",
                     icon = Icons.Default.Replay,
                     modifier = Modifier.weight(1f),
-                    onClick = { ComplicationDataHub.resetStopwatch() }
+                    onClick = { ComplicationDataHub.resetStopwatch(instanceId) }
                 )
                 SubtlePillButton(
                     text = "Open Clock",
@@ -1232,19 +1297,20 @@ private fun MediaMicroContent(
 
 @Composable
 private fun EventCountdownMicroContent(
+    instanceId: String,
     snapshot: ComplicationSnapshot,
     onDismiss: () -> Unit
 ) {
-    val countdown = snapshot.countdown
-    var draftName by remember(countdown.eventName) { mutableStateOf(countdown.eventName) }
-    val initialCal = remember(countdown.targetEpochMs) {
+    val countdown = snapshot.countdownFor(instanceId)
+    var draftName by remember(instanceId, countdown.eventName) { mutableStateOf(countdown.eventName) }
+    val initialCal = remember(instanceId, countdown.targetEpochMs) {
         Calendar.getInstance().apply {
             timeInMillis = if (countdown.targetEpochMs > 0L) countdown.targetEpochMs else System.currentTimeMillis() + 14L * 86_400_000L
         }
     }
-    var selYear by remember(countdown.targetEpochMs) { mutableIntStateOf(initialCal.get(Calendar.YEAR)) }
-    var selMonth by remember(countdown.targetEpochMs) { mutableIntStateOf(initialCal.get(Calendar.MONTH)) } // 0-based
-    var selDay by remember(countdown.targetEpochMs) { mutableIntStateOf(initialCal.get(Calendar.DAY_OF_MONTH)) }
+    var selYear by remember(instanceId, countdown.targetEpochMs) { mutableIntStateOf(initialCal.get(Calendar.YEAR)) }
+    var selMonth by remember(instanceId, countdown.targetEpochMs) { mutableIntStateOf(initialCal.get(Calendar.MONTH)) } // 0-based
+    var selDay by remember(instanceId, countdown.targetEpochMs) { mutableIntStateOf(initialCal.get(Calendar.DAY_OF_MONTH)) }
 
     val draftTargetCal = remember(selYear, selMonth, selDay) {
         Calendar.getInstance().apply {
@@ -1443,7 +1509,7 @@ private fun EventCountdownMicroContent(
                 icon = Icons.Default.Event,
                 modifier = Modifier.weight(1.3f).testTag("event_countdown_save_button"),
                 onClick = {
-                    ComplicationDataHub.updateEventCountdown(draftName, draftTargetCal.timeInMillis)
+                    ComplicationDataHub.updateEventCountdown(draftName, draftTargetCal.timeInMillis, instanceId)
                     onDismiss()
                 }
             )

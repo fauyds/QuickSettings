@@ -22,7 +22,27 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import androidx.compose.ui.graphics.Color
+import com.example.model.AppLauncherComplicationConfig
+import com.example.model.AppLauncherShortcut
+import com.example.model.COMP_APP_LAUNCHER_BASE_ID
+import com.example.model.COMP_CHECKLIST_BASE_ID
+import com.example.model.COMP_COUNTDOWN_BASE_ID
+import com.example.model.COMP_GOAL_PROGRESS_BASE_ID
+import com.example.model.COMP_HABIT_COUNTER_BASE_ID
+import com.example.model.COMP_NOTES_BASE_ID
+import com.example.model.COMP_STOPWATCH_BASE_ID
+import com.example.model.COMP_TILE_GRID_BASE_ID
+import com.example.model.COMP_TIMER_BASE_ID
+import com.example.model.ChecklistComplicationConfig
+import com.example.model.ChecklistItem
+import com.example.model.GoalProgressComplicationConfig
+import com.example.model.HabitCounterComplicationConfig
 import com.example.model.MediaState
+import com.example.model.NotesComplicationConfig
+import com.example.model.TileGridComplicationConfig
+import com.example.model.TileGridComplicationStyle
+import com.example.model.complicationBaseId
+import com.example.model.complicationInstanceNumber
 import com.example.service.MediaSessionManagerHelper
 import com.example.service.QuickPanelAccessibilityService
 import com.example.service.QuickSettingsOverlayService
@@ -39,6 +59,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.roundToInt
@@ -58,7 +79,13 @@ enum class ComplicationMicroWindowType {
     VOLUME_SLIDER,
     BATTERY_INFO,
     STORAGE_INFO,
-    BLUETOOTH_DEVICE
+    BLUETOOTH_DEVICE,
+    TILE_GRID_4_SLOT,
+    NOTES,
+    CHECKLIST,
+    APP_LAUNCHER,
+    HABIT_COUNTER,
+    GOAL_PROGRESS
 }
 
 data class ExternalClockTicker(
@@ -206,8 +233,62 @@ data class ComplicationSnapshot(
     val countdown: EventCountdownState = EventCountdownState(),
     val signal: SignalQualityState = SignalQualityState(),
     val downloads: DownloadProgressState = DownloadProgressState(),
-    val lux: LuxMeterState = LuxMeterState()
-)
+    val lux: LuxMeterState = LuxMeterState(),
+    val countdownInstances: Map<String, EventCountdownState> = emptyMap(),
+    val timerInstances: Map<String, TimerComplicationState> = emptyMap(),
+    val stopwatchInstances: Map<String, StopwatchComplicationState> = emptyMap(),
+    val tileGridConfigs: Map<String, TileGridComplicationConfig> = emptyMap(),
+    val notesConfigs: Map<String, NotesComplicationConfig> = emptyMap(),
+    val checklistConfigs: Map<String, ChecklistComplicationConfig> = emptyMap(),
+    val appLauncherConfigs: Map<String, AppLauncherComplicationConfig> = emptyMap(),
+    val habitCounterConfigs: Map<String, HabitCounterComplicationConfig> = emptyMap(),
+    val goalProgressConfigs: Map<String, GoalProgressComplicationConfig> = emptyMap()
+) {
+    fun countdownFor(tileId: String?): EventCountdownState {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_COUNTDOWN_BASE_ID
+        return countdownInstances[key] ?: if (key == COMP_COUNTDOWN_BASE_ID) countdown else EventCountdownState()
+    }
+
+    fun timerFor(tileId: String?): TimerComplicationState {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_TIMER_BASE_ID
+        return timerInstances[key] ?: if (key == COMP_TIMER_BASE_ID) timer else TimerComplicationState()
+    }
+
+    fun stopwatchFor(tileId: String?): StopwatchComplicationState {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_STOPWATCH_BASE_ID
+        return stopwatchInstances[key] ?: if (key == COMP_STOPWATCH_BASE_ID) stopwatch else StopwatchComplicationState()
+    }
+
+    fun tileGridConfigFor(tileId: String?): TileGridComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        return tileGridConfigs[key] ?: TileGridComplicationConfig()
+    }
+
+    fun notesFor(tileId: String?): NotesComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_NOTES_BASE_ID
+        return notesConfigs[key] ?: NotesComplicationConfig()
+    }
+
+    fun checklistFor(tileId: String?): ChecklistComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        return checklistConfigs[key] ?: ChecklistComplicationConfig()
+    }
+
+    fun appLauncherFor(tileId: String?): AppLauncherComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        return appLauncherConfigs[key] ?: AppLauncherComplicationConfig()
+    }
+
+    fun habitCounterFor(tileId: String?): HabitCounterComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        return habitCounterConfigs[key] ?: HabitCounterComplicationConfig()
+    }
+
+    fun goalProgressFor(tileId: String?): GoalProgressComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        return goalProgressConfigs[key] ?: GoalProgressComplicationConfig()
+    }
+}
 
 object ComplicationDataHub {
 
@@ -215,9 +296,39 @@ object ComplicationDataHub {
     private const val KEY_EVENT_NAME = "event_countdown_name"
     private const val KEY_EVENT_TARGET_MS = "event_countdown_target_ms"
     private const val KEY_EVENT_START_MS = "event_countdown_start_ms"
+    private const val KEY_EVENT_INSTANCES_JSON = "event_countdown_instances_json"
     private const val KEY_TIMER_DURATION_MS = "local_timer_duration_ms"
+    private const val KEY_TIMER_INSTANCES_JSON = "local_timer_instances_json"
+    private const val KEY_TILE_GRID_INSTANCES_JSON = "tile_grid_instances_json"
+    private const val KEY_NOTES_INSTANCES_JSON = "notes_instances_json"
+    private const val KEY_CHECKLIST_INSTANCES_JSON = "checklist_instances_json"
+    private const val KEY_APP_LAUNCHER_INSTANCES_JSON = "app_launcher_instances_json"
+    private const val KEY_HABIT_COUNTER_INSTANCES_JSON = "habit_counter_instances_json"
+    private const val KEY_GOAL_PROGRESS_INSTANCES_JSON = "goal_progress_instances_json"
     private const val KEY_NET_SCALE_MBPS = "net_speed_scale_mbps"
     private const val KEY_LUX_MAX_SCALE = "lux_max_scale"
+
+    private data class CountdownRecord(
+        val eventName: String,
+        val targetEpochMs: Long,
+        val startEpochMs: Long
+    )
+
+    private data class LocalTimerRecord(
+        var configuredDurationMs: Long = 300_000L,
+        var totalMs: Long = 300_000L,
+        var remainingMs: Long = 300_000L,
+        var endElapsedMs: Long = 0L,
+        var isRunning: Boolean = false,
+        var finishedAlerted: Boolean = false
+    )
+
+    private data class LocalStopwatchRecord(
+        var accumulatedMs: Long = 0L,
+        var startElapsedMs: Long = 0L,
+        var isRunning: Boolean = false,
+        var laps: List<Long> = emptyList()
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -232,6 +343,20 @@ object ComplicationDataHub {
 
     private val _activeMicroWindow = MutableStateFlow<ComplicationMicroWindowType?>(null)
     val activeMicroWindow: StateFlow<ComplicationMicroWindowType?> = _activeMicroWindow.asStateFlow()
+
+    private val _activeMicroWindowTileId = MutableStateFlow<String?>(null)
+    val activeMicroWindowTileId: StateFlow<String?> = _activeMicroWindowTileId.asStateFlow()
+
+    // Multi-instance state maps (keyed by full tileId, e.g. "comp_countdown", "comp_countdown__inst_1")
+    private val countdownRecords = ConcurrentHashMap<String, CountdownRecord>()
+    private val extraTimerRecords = ConcurrentHashMap<String, LocalTimerRecord>()
+    private val extraStopwatchRecords = ConcurrentHashMap<String, LocalStopwatchRecord>()
+    private val tileGridRecords = ConcurrentHashMap<String, TileGridComplicationConfig>()
+    private val notesRecords = ConcurrentHashMap<String, NotesComplicationConfig>()
+    private val checklistRecords = ConcurrentHashMap<String, ChecklistComplicationConfig>()
+    private val appLauncherRecords = ConcurrentHashMap<String, AppLauncherComplicationConfig>()
+    private val habitCounterRecords = ConcurrentHashMap<String, HabitCounterComplicationConfig>()
+    private val goalProgressRecords = ConcurrentHashMap<String, GoalProgressComplicationConfig>()
 
     // CPU sampling state
     private var prevProcTotal: Long = -1L
@@ -418,6 +543,231 @@ object ComplicationDataHub {
         localTimerRemainingMs = localTimerTotalMs
         configuredScaleMbps = prefs.getInt(KEY_NET_SCALE_MBPS, 0)
         luxMaxScale = prefs.getFloat(KEY_LUX_MAX_SCALE, 10_000f).coerceIn(500f, 100_000f)
+
+        // Load multi-instance countdown records (base + spawned instances)
+        countdownRecords.clear()
+        countdownRecords[COMP_COUNTDOWN_BASE_ID] = CountdownRecord(
+            eventName = eventName,
+            targetEpochMs = eventTargetMs,
+            startEpochMs = eventStartMs
+        )
+        val rawCountdownJson = prefs.getString(KEY_EVENT_INSTANCES_JSON, null)
+        if (!rawCountdownJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawCountdownJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val recName = obj.optString("name", "Target Event").trim().ifBlank { "Target Event" }
+                    val recTarget = obj.optLong("targetMs", 0L)
+                    val recStart = obj.optLong("startMs", 0L)
+                    if (recTarget > 0L) {
+                        countdownRecords[key] = CountdownRecord(
+                            eventName = recName,
+                            targetEpochMs = recTarget,
+                            startEpochMs = if (recStart > 0L) recStart else (recTarget - 14L * 86_400_000L)
+                        )
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
+
+        // Load multi-instance timer durations
+        extraTimerRecords.clear()
+        val rawTimerJson = prefs.getString(KEY_TIMER_INSTANCES_JSON, null)
+        if (!rawTimerJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawTimerJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    if (key == COMP_TIMER_BASE_ID) continue
+                    val dur = root.optLong(key, 300_000L).coerceIn(10_000L, 36_000_000L)
+                    extraTimerRecords[key] = LocalTimerRecord(
+                        configuredDurationMs = dur,
+                        totalMs = dur,
+                        remainingMs = dur
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+
+        // Load multi-instance 4-Slot Tile Grid configs
+        tileGridRecords.clear()
+        val rawGridJson = prefs.getString(KEY_TILE_GRID_INSTANCES_JSON, null)
+        if (!rawGridJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawGridJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val activeCount = obj.optInt("activeSlotCount", TileGridComplicationConfig.MAX_SLOTS)
+                        .coerceIn(TileGridComplicationConfig.MIN_SLOTS, TileGridComplicationConfig.MAX_SLOTS)
+                    val arr = obj.optJSONArray("slots")
+                    val slots = List(TileGridComplicationConfig.MAX_SLOTS) { i ->
+                        if (arr != null && i < arr.length() && !arr.isNull(i)) {
+                            arr.optString(i, "").takeIf { it.isNotBlank() }
+                        } else null
+                    }
+                    val style = TileGridComplicationStyle.fromId(obj.optString("style", ""))
+                    tileGridRecords[key] = TileGridComplicationConfig(
+                        activeSlotCount = activeCount,
+                        slotTileIds = slots,
+                        style = style
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!tileGridRecords.containsKey(COMP_TILE_GRID_BASE_ID)) {
+            tileGridRecords[COMP_TILE_GRID_BASE_ID] = TileGridComplicationConfig()
+        }
+
+        // Load multi-instance Notes configs
+        notesRecords.clear()
+        val rawNotesJson = prefs.getString(KEY_NOTES_INSTANCES_JSON, null)
+        if (!rawNotesJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawNotesJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    notesRecords[key] = NotesComplicationConfig(
+                        title = obj.optString("title", "Quick Note"),
+                        body = obj.optString("body", ""),
+                        updatedAtMs = obj.optLong("updatedAtMs", 0L)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!notesRecords.containsKey(COMP_NOTES_BASE_ID)) {
+            notesRecords[COMP_NOTES_BASE_ID] = NotesComplicationConfig()
+        }
+
+        // Load multi-instance Checklist configs
+        checklistRecords.clear()
+        val rawChecklistJson = prefs.getString(KEY_CHECKLIST_INSTANCES_JSON, null)
+        if (!rawChecklistJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawChecklistJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val title = obj.optString("title", "Daily Tasks")
+                    val arr = obj.optJSONArray("items")
+                    val items = buildList {
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                val itemObj = arr.optJSONObject(i) ?: continue
+                                val id = itemObj.optString("id", "").ifBlank { "task_${i + 1}" }
+                                val text = itemObj.optString("text", "").trim()
+                                if (text.isNotEmpty()) {
+                                    add(
+                                        ChecklistItem(
+                                            id = id,
+                                            text = text,
+                                            isChecked = itemObj.optBoolean("isChecked", false)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    checklistRecords[key] = ChecklistComplicationConfig(title = title, items = items)
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!checklistRecords.containsKey(COMP_CHECKLIST_BASE_ID)) {
+            checklistRecords[COMP_CHECKLIST_BASE_ID] = ChecklistComplicationConfig()
+        }
+
+        // Load multi-instance App Launcher configs
+        appLauncherRecords.clear()
+        val rawLauncherJson = prefs.getString(KEY_APP_LAUNCHER_INSTANCES_JSON, null)
+        if (!rawLauncherJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawLauncherJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val title = obj.optString("title", "App Launcher")
+                    val arr = obj.optJSONArray("apps")
+                    val apps = buildList {
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                val appObj = arr.optJSONObject(i) ?: continue
+                                val pkg = appObj.optString("packageName", "").trim()
+                                if (pkg.isNotEmpty()) {
+                                    add(
+                                        AppLauncherShortcut(
+                                            packageName = pkg,
+                                            label = appObj.optString("label", pkg).ifBlank { pkg },
+                                            activityClassName = appObj.optString("activityClassName", "")
+                                                .takeIf { it.isNotBlank() }
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }.take(AppLauncherComplicationConfig.MAX_APPS)
+                    appLauncherRecords[key] = AppLauncherComplicationConfig(title = title, apps = apps)
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!appLauncherRecords.containsKey(COMP_APP_LAUNCHER_BASE_ID)) {
+            appLauncherRecords[COMP_APP_LAUNCHER_BASE_ID] = AppLauncherComplicationConfig()
+        }
+
+        // Load multi-instance Habit Counter configs
+        habitCounterRecords.clear()
+        val rawHabitJson = prefs.getString(KEY_HABIT_COUNTER_INSTANCES_JSON, null)
+        if (!rawHabitJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawHabitJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    habitCounterRecords[key] = HabitCounterComplicationConfig(
+                        title = obj.optString("title", "Habit Counter"),
+                        count = obj.optInt("count", 0).coerceAtLeast(0),
+                        step = obj.optInt("step", 1).coerceIn(1, 1000),
+                        unit = obj.optString("unit", "")
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!habitCounterRecords.containsKey(COMP_HABIT_COUNTER_BASE_ID)) {
+            habitCounterRecords[COMP_HABIT_COUNTER_BASE_ID] = HabitCounterComplicationConfig()
+        }
+
+        // Load multi-instance Goal Progress configs
+        goalProgressRecords.clear()
+        val rawGoalJson = prefs.getString(KEY_GOAL_PROGRESS_INSTANCES_JSON, null)
+        if (!rawGoalJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawGoalJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    goalProgressRecords[key] = GoalProgressComplicationConfig(
+                        title = obj.optString("title", "Daily Goal"),
+                        current = obj.optInt("current", 0).coerceAtLeast(0),
+                        target = obj.optInt("target", 10).coerceAtLeast(1),
+                        step = obj.optInt("step", 1).coerceIn(1, 10000),
+                        unit = obj.optString("unit", "")
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!goalProgressRecords.containsKey(COMP_GOAL_PROGRESS_BASE_ID)) {
+            goalProgressRecords[COMP_GOAL_PROGRESS_BASE_ID] = GoalProgressComplicationConfig()
+        }
     }
 
     private fun initLuxSensor(ctx: Context) {
@@ -509,6 +859,15 @@ object ComplicationDataHub {
             val timer = buildTimerState()
             val stopwatch = buildStopwatchState()
             val countdown = buildEventCountdownState()
+            val countdownMap = buildAllCountdownStates(countdown)
+            val timerMap = buildAllTimerStates(timer)
+            val stopwatchMap = buildAllStopwatchStates(stopwatch)
+            val tileGridMap = tileGridRecords.toMap()
+            val notesMap = notesRecords.toMap()
+            val checklistMap = checklistRecords.toMap()
+            val appLauncherMap = appLauncherRecords.toMap()
+            val habitCounterMap = habitCounterRecords.toMap()
+            val goalProgressMap = goalProgressRecords.toMap()
             val signal = sampleSignalQuality(ctx)
             val downloads = sampleDownloadProgress(ctx, net.rxBytesPerSec)
             val lux = buildLuxState(ctx)
@@ -522,7 +881,16 @@ object ComplicationDataHub {
                 countdown = countdown,
                 signal = signal,
                 downloads = downloads,
-                lux = lux
+                lux = lux,
+                countdownInstances = countdownMap,
+                timerInstances = timerMap,
+                stopwatchInstances = stopwatchMap,
+                tileGridConfigs = tileGridMap,
+                notesConfigs = notesMap,
+                checklistConfigs = checklistMap,
+                appLauncherConfigs = appLauncherMap,
+                habitCounterConfigs = habitCounterMap,
+                goalProgressConfigs = goalProgressMap
             )
         } catch (_: Throwable) {
         }
@@ -851,6 +1219,26 @@ object ComplicationDataHub {
         }
     }
 
+    private fun triggerTimerFinishedAlert() {
+        try {
+            val ctx = appContext ?: return
+            stopTimerAlert(ctx)
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = RingtoneManager.getRingtone(ctx, uri)
+            activeTimerRingtone = ringtone
+            ringtone?.play()
+            val vibrator = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(longArrayOf(0, 400, 200, 400), -1)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun buildTimerState(): TimerComplicationState {
         val ext = externalTimerTicker
         if (ext != null) {
@@ -884,24 +1272,7 @@ object ComplicationDataHub {
             if (left == 0L) {
                 if (localTimerRunning && !localTimerFinishedAlerted) {
                     localTimerFinishedAlerted = true
-                    try {
-                        val ctx = appContext
-                        if (ctx != null) {
-                            stopTimerAlert(ctx)
-                            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                            val ringtone = RingtoneManager.getRingtone(ctx, uri)
-                            activeTimerRingtone = ringtone
-                            ringtone?.play()
-                            val vibrator = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                vibrator?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1))
-                            } else {
-                                @Suppress("DEPRECATION")
-                                vibrator?.vibrate(longArrayOf(0, 400, 200, 400), -1)
-                            }
-                        }
-                    } catch (_: Throwable) {}
+                    triggerTimerFinishedAlert()
                 }
                 localTimerRunning = false
                 localTimerRemainingMs = 0L
@@ -970,7 +1341,97 @@ object ComplicationDataHub {
         )
     }
 
-    fun isTimerFinished(): Boolean {
+    private fun buildLocalTimerRecordState(rec: LocalTimerRecord): TimerComplicationState {
+        val rem = if (rec.isRunning) {
+            val left = (rec.endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            if (left == 0L) {
+                rec.isRunning = false
+                rec.remainingMs = 0L
+                if (!rec.finishedAlerted) {
+                    rec.finishedAlerted = true
+                    triggerTimerFinishedAlert()
+                }
+            }
+            left
+        } else {
+            rec.remainingMs.coerceAtLeast(0L)
+        }
+        val finished = !rec.isRunning && rem == 0L
+        val total = rec.totalMs.coerceAtLeast(1_000L)
+        val frac = (rem.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        val formatted = if (finished) "00:00" else formatDurationCompact(rem)
+        val detail = when {
+            finished -> "Time's up!"
+            rec.isRunning -> "Running • $formatted"
+            rem < total -> "Paused • $formatted"
+            else -> "Ready • $formatted"
+        }
+        return TimerComplicationState(
+            totalDurationMs = total,
+            remainingMs = rem,
+            isRunning = rec.isRunning,
+            isFinished = finished,
+            isSyncedExternal = false,
+            externalAppName = null,
+            externalTitle = null,
+            progress = if (finished) 0f else frac,
+            compactSubline = if (finished) "Done" else formatted,
+            detailedSubtitle = detail
+        )
+    }
+
+    private fun buildAllTimerStates(baseTimer: TimerComplicationState): Map<String, TimerComplicationState> {
+        val out = LinkedHashMap<String, TimerComplicationState>(extraTimerRecords.size + 1)
+        out[COMP_TIMER_BASE_ID] = baseTimer
+        for ((id, rec) in extraTimerRecords) {
+            out[id] = buildLocalTimerRecordState(rec)
+        }
+        return out
+    }
+
+    private fun buildLocalStopwatchRecordState(rec: LocalStopwatchRecord): StopwatchComplicationState {
+        val elapsed = if (rec.isRunning) {
+            rec.accumulatedMs + (SystemClock.elapsedRealtime() - rec.startElapsedMs).coerceAtLeast(0L)
+        } else {
+            rec.accumulatedMs
+        }
+        val progress = ((elapsed % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
+        val formatted = formatDurationCompact(elapsed)
+        return StopwatchComplicationState(
+            elapsedMs = elapsed,
+            isRunning = rec.isRunning,
+            isSyncedExternal = false,
+            externalAppName = null,
+            laps = rec.laps,
+            progress = progress,
+            compactSubline = formatted,
+            detailedSubtitle = if (rec.isRunning) "Running • $formatted" else if (elapsed > 0L) "Paused • $formatted" else "Ready"
+        )
+    }
+
+    private fun buildAllStopwatchStates(baseSw: StopwatchComplicationState): Map<String, StopwatchComplicationState> {
+        val out = LinkedHashMap<String, StopwatchComplicationState>(extraStopwatchRecords.size + 1)
+        out[COMP_STOPWATCH_BASE_ID] = baseSw
+        for ((id, rec) in extraStopwatchRecords) {
+            out[id] = buildLocalStopwatchRecordState(rec)
+        }
+        return out
+    }
+
+    private fun persistExtraTimerRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, rec) in extraTimerRecords) {
+            json.put(id, rec.configuredDurationMs)
+        }
+        prefs.edit().putString(KEY_TIMER_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun isTimerFinished(instanceId: String = COMP_TIMER_BASE_ID): Boolean {
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords[instanceId] ?: return false
+            return !rec.isRunning && rec.remainingMs <= 0L
+        }
         val ext = externalTimerTicker
         if (ext != null) {
             val rawRem = if (ext.isFinished) 0L else resolveTickerMillis(ext)
@@ -979,8 +1440,17 @@ object ComplicationDataHub {
         return _snapshot.value.timer.isFinished || (!localTimerRunning && localTimerRemainingMs <= 0L)
     }
 
-    fun dismissFinishedTimer(context: Context) {
+    fun dismissFinishedTimer(context: Context, instanceId: String = COMP_TIMER_BASE_ID) {
         stopTimerAlert(context)
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords.getOrPut(instanceId) { LocalTimerRecord() }
+            rec.isRunning = false
+            rec.finishedAlerted = false
+            rec.totalMs = rec.configuredDurationMs
+            rec.remainingMs = rec.configuredDurationMs
+            refreshTelemetryNow()
+            return
+        }
         val ext = externalTimerTicker
         if (ext != null) {
             val action = ext.dismissAction ?: ext.resetAction ?: ext.toggleAction
@@ -1000,8 +1470,24 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun addOneMinuteToTimer(context: Context) {
+    fun addOneMinuteToTimer(context: Context, instanceId: String = COMP_TIMER_BASE_ID) {
         stopTimerAlert(context)
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords.getOrPut(instanceId) { LocalTimerRecord() }
+            rec.finishedAlerted = false
+            if (rec.isRunning) {
+                rec.endElapsedMs = maxOf(SystemClock.elapsedRealtime() + 1_000L, rec.endElapsedMs + 60_000L)
+                rec.totalMs = maxOf(rec.totalMs, rec.endElapsedMs - SystemClock.elapsedRealtime())
+            } else {
+                val baseRem = if (rec.remainingMs <= 0L) 60_000L else rec.remainingMs + 60_000L
+                rec.remainingMs = baseRem.coerceIn(10_000L, 36_000_000L)
+                rec.totalMs = if (baseRem == 60_000L) 60_000L else maxOf(rec.totalMs, rec.remainingMs)
+                rec.endElapsedMs = SystemClock.elapsedRealtime() + rec.remainingMs
+                rec.isRunning = true
+            }
+            refreshTelemetryNow()
+            return
+        }
         val ext = externalTimerTicker
         if (ext != null) {
             if (ext.plusOneMinAction != null) {
@@ -1018,7 +1504,6 @@ object ComplicationDataHub {
                     return
                 } catch (_: Throwable) {}
             }
-            // Fallback if OEM clock notification has no +1m action: dismiss external alert and run local 1m timer
             val dismissPending = ext.dismissAction ?: ext.resetAction
             if (dismissPending != null) {
                 try {
@@ -1044,9 +1529,25 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun toggleTimer(context: Context) {
-        if (isTimerFinished()) {
-            dismissFinishedTimer(context)
+    fun toggleTimer(context: Context, instanceId: String = COMP_TIMER_BASE_ID) {
+        if (isTimerFinished(instanceId)) {
+            dismissFinishedTimer(context, instanceId)
+            return
+        }
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords.getOrPut(instanceId) { LocalTimerRecord() }
+            if (rec.isRunning) {
+                rec.remainingMs = (rec.endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                rec.isRunning = false
+            } else {
+                if (rec.remainingMs <= 0L) {
+                    rec.remainingMs = rec.totalMs
+                }
+                rec.finishedAlerted = false
+                rec.endElapsedMs = SystemClock.elapsedRealtime() + rec.remainingMs
+                rec.isRunning = true
+            }
+            refreshTelemetryNow()
             return
         }
         val ext = externalTimerTicker
@@ -1081,8 +1582,17 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun resetTimer() {
+    fun resetTimer(instanceId: String = COMP_TIMER_BASE_ID) {
         stopTimerAlert()
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords.getOrPut(instanceId) { LocalTimerRecord() }
+            rec.isRunning = false
+            rec.finishedAlerted = false
+            rec.totalMs = rec.configuredDurationMs
+            rec.remainingMs = rec.configuredDurationMs
+            refreshTelemetryNow()
+            return
+        }
         val ext = externalTimerTicker
         if (ext?.resetAction != null) {
             try {
@@ -1097,9 +1607,20 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun setTimerDuration(durationMs: Long) {
+    fun setTimerDuration(durationMs: Long, instanceId: String = COMP_TIMER_BASE_ID) {
         stopTimerAlert()
         val clamped = durationMs.coerceIn(10_000L, 36_000_000L)
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords.getOrPut(instanceId) { LocalTimerRecord() }
+            rec.configuredDurationMs = clamped
+            rec.totalMs = clamped
+            rec.remainingMs = clamped
+            rec.isRunning = false
+            rec.finishedAlerted = false
+            persistExtraTimerRecords()
+            refreshTelemetryNow()
+            return
+        }
         configuredTimerDurationMs = clamped
         localTimerTotalMs = clamped
         localTimerRemainingMs = clamped
@@ -1111,7 +1632,23 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun adjustTimerSeconds(deltaSeconds: Int) {
+    fun adjustTimerSeconds(deltaSeconds: Int, instanceId: String = COMP_TIMER_BASE_ID) {
+        if (instanceId != COMP_TIMER_BASE_ID) {
+            val rec = extraTimerRecords.getOrPut(instanceId) { LocalTimerRecord() }
+            val deltaMs = deltaSeconds * 1000L
+            if (rec.isRunning) {
+                rec.endElapsedMs = maxOf(SystemClock.elapsedRealtime() + 1000L, rec.endElapsedMs + deltaMs)
+                rec.totalMs = maxOf(rec.totalMs, rec.endElapsedMs - SystemClock.elapsedRealtime())
+            } else {
+                rec.remainingMs = (rec.remainingMs + deltaMs).coerceIn(10_000L, 36_000_000L)
+                rec.totalMs = maxOf(rec.totalMs, rec.remainingMs)
+                if (deltaSeconds < 0 && rec.remainingMs < rec.totalMs) {
+                    rec.totalMs = rec.remainingMs
+                }
+            }
+            refreshTelemetryNow()
+            return
+        }
         val ext = externalTimerTicker
         if (ext != null && deltaSeconds == 60 && ext.plusOneMinAction != null) {
             try {
@@ -1133,7 +1670,19 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun toggleStopwatch() {
+    fun toggleStopwatch(instanceId: String = COMP_STOPWATCH_BASE_ID) {
+        if (instanceId != COMP_STOPWATCH_BASE_ID) {
+            val rec = extraStopwatchRecords.getOrPut(instanceId) { LocalStopwatchRecord() }
+            if (rec.isRunning) {
+                rec.accumulatedMs += (SystemClock.elapsedRealtime() - rec.startElapsedMs).coerceAtLeast(0L)
+                rec.isRunning = false
+            } else {
+                rec.startElapsedMs = SystemClock.elapsedRealtime()
+                rec.isRunning = true
+            }
+            refreshTelemetryNow()
+            return
+        }
         val ext = externalStopwatchTicker
         if (ext != null) {
             if (ext.toggleAction != null) {
@@ -1162,7 +1711,20 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
-    fun lapStopwatch() {
+    fun lapStopwatch(instanceId: String = COMP_STOPWATCH_BASE_ID) {
+        if (instanceId != COMP_STOPWATCH_BASE_ID) {
+            val rec = extraStopwatchRecords.getOrPut(instanceId) { LocalStopwatchRecord() }
+            val current = if (rec.isRunning) {
+                rec.accumulatedMs + (SystemClock.elapsedRealtime() - rec.startElapsedMs).coerceAtLeast(0L)
+            } else {
+                rec.accumulatedMs
+            }
+            if (current > 0L) {
+                rec.laps = (listOf(current) + rec.laps).take(20)
+                refreshTelemetryNow()
+            }
+            return
+        }
         val ext = externalStopwatchTicker
         if (ext?.lapAction != null) {
             try {
@@ -1181,7 +1743,15 @@ object ComplicationDataHub {
         }
     }
 
-    fun resetStopwatch() {
+    fun resetStopwatch(instanceId: String = COMP_STOPWATCH_BASE_ID) {
+        if (instanceId != COMP_STOPWATCH_BASE_ID) {
+            val rec = extraStopwatchRecords.getOrPut(instanceId) { LocalStopwatchRecord() }
+            rec.isRunning = false
+            rec.accumulatedMs = 0L
+            rec.laps = emptyList()
+            refreshTelemetryNow()
+            return
+        }
         val ext = externalStopwatchTicker
         if (ext?.resetAction != null) {
             try {
@@ -1264,16 +1834,16 @@ object ComplicationDataHub {
     // 5. Event Countdown
     // =========================================================================
 
-    private fun buildEventCountdownState(): EventCountdownState {
+    private fun buildCountdownStateFromRecord(record: CountdownRecord): EventCountdownState {
         val now = System.currentTimeMillis()
-        val diff = eventTargetMs - now
+        val diff = record.targetEpochMs - now
         val isPast = diff <= 0L
         val absDiff = abs(diff)
         val days = diff.coerceAtLeast(0L) / 86_400_000L
         val hours = (diff.coerceAtLeast(0L) % 86_400_000L) / 3_600_000L
         val mins = (diff.coerceAtLeast(0L) % 3_600_000L) / 60_000L
 
-        val totalSpan = (eventTargetMs - eventStartMs).coerceAtLeast(86_400_000L)
+        val totalSpan = (record.targetEpochMs - record.startEpochMs).coerceAtLeast(86_400_000L)
         val progress = if (isPast) {
             1f
         } else {
@@ -1289,31 +1859,631 @@ object ComplicationDataHub {
         }
 
         return EventCountdownState(
-            eventName = eventName,
-            targetEpochMs = eventTargetMs,
-            startEpochMs = eventStartMs,
+            eventName = record.eventName,
+            targetEpochMs = record.targetEpochMs,
+            startEpochMs = record.startEpochMs,
             daysLeft = days,
             hoursLeft = hours,
             minutesLeft = mins,
             isPast = isPast,
             progress = progress,
             compactSubline = compact,
-            detailedSubtitle = "$eventName • $compact"
+            detailedSubtitle = "${record.eventName} • $compact"
         )
     }
 
-    fun updateEventCountdown(name: String, targetEpochMs: Long) {
-        val cleanedName = name.trim().ifBlank { "Target Event" }
+    private fun buildEventCountdownState(): EventCountdownState {
+        val baseRecord = countdownRecords[COMP_COUNTDOWN_BASE_ID] ?: CountdownRecord(
+            eventName = eventName,
+            targetEpochMs = eventTargetMs,
+            startEpochMs = eventStartMs
+        )
+        return buildCountdownStateFromRecord(baseRecord)
+    }
+
+    private fun buildAllCountdownStates(baseState: EventCountdownState): Map<String, EventCountdownState> {
+        val out = LinkedHashMap<String, EventCountdownState>(countdownRecords.size + 1)
+        out[COMP_COUNTDOWN_BASE_ID] = baseState
+        for ((id, rec) in countdownRecords) {
+            if (id != COMP_COUNTDOWN_BASE_ID) {
+                out[id] = buildCountdownStateFromRecord(rec)
+            }
+        }
+        return out
+    }
+
+    private fun persistCountdownRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, rec) in countdownRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("name", rec.eventName)
+            obj.put("targetMs", rec.targetEpochMs)
+            obj.put("startMs", rec.startEpochMs)
+            json.put(id, obj)
+        }
+        val editor = prefs.edit().putString(KEY_EVENT_INSTANCES_JSON, json.toString())
+        countdownRecords[COMP_COUNTDOWN_BASE_ID]?.let { base ->
+            editor.putString(KEY_EVENT_NAME, base.eventName)
+            editor.putLong(KEY_EVENT_TARGET_MS, base.targetEpochMs)
+            editor.putLong(KEY_EVENT_START_MS, base.startEpochMs)
+        }
+        editor.apply()
+    }
+
+    fun ensureCountdownInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_COUNTDOWN_BASE_ID
+        if (countdownRecords.containsKey(key)) return
         val now = System.currentTimeMillis()
-        eventName = cleanedName
-        eventTargetMs = targetEpochMs
-        eventStartMs = now
-        appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()
-            ?.putString(KEY_EVENT_NAME, eventName)
-            ?.putLong(KEY_EVENT_TARGET_MS, eventTargetMs)
-            ?.putLong(KEY_EVENT_START_MS, eventStartMs)
-            ?.apply()
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.DAY_OF_YEAR, 14)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val num = complicationInstanceNumber(key)
+        val defaultName = if (num != null) "Day Counter ${num + 1}" else "Target Event"
+        countdownRecords[key] = CountdownRecord(
+            eventName = defaultName,
+            targetEpochMs = cal.timeInMillis,
+            startEpochMs = now
+        )
+        persistCountdownRecords()
         refreshTelemetryNow()
+    }
+
+    fun updateEventCountdown(
+        name: String,
+        targetEpochMs: Long,
+        instanceId: String = COMP_COUNTDOWN_BASE_ID
+    ) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_COUNTDOWN_BASE_ID
+        val num = complicationInstanceNumber(key)
+        val fallbackName = if (num != null) "Day Counter ${num + 1}" else "Target Event"
+        val cleanedName = name.trim().ifBlank { fallbackName }
+        val now = System.currentTimeMillis()
+        countdownRecords[key] = CountdownRecord(
+            eventName = cleanedName,
+            targetEpochMs = targetEpochMs,
+            startEpochMs = now
+        )
+        if (key == COMP_COUNTDOWN_BASE_ID) {
+            eventName = cleanedName
+            eventTargetMs = targetEpochMs
+            eventStartMs = now
+        }
+        persistCountdownRecords()
+        refreshTelemetryNow()
+    }
+
+    // =========================================================================
+    // 5b. 4-Slot Tile Grid Complication (Multi-Instance)
+    // =========================================================================
+
+    private fun persistTileGridRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in tileGridRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("activeSlotCount", cfg.normalizedSlotCount)
+            val arr = org.json.JSONArray()
+            cfg.normalizedSlots.forEach { slotId ->
+                if (slotId != null) arr.put(slotId) else arr.put(org.json.JSONObject.NULL)
+            }
+            obj.put("slots", arr)
+            obj.put("style", cfg.style.id)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_TILE_GRID_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getTileGridConfig(instanceId: String = COMP_TILE_GRID_BASE_ID): TileGridComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        return tileGridRecords[key] ?: TileGridComplicationConfig()
+    }
+
+    fun ensureTileGridInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        if (tileGridRecords.containsKey(key)) return
+        tileGridRecords[key] = TileGridComplicationConfig()
+        persistTileGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTileGridSlotCount(instanceId: String, count: Int) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        val current = tileGridRecords[key] ?: TileGridComplicationConfig()
+        tileGridRecords[key] = current.withSlotCount(count)
+        persistTileGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTileGridSlotTile(instanceId: String, slotIndex: Int, assignedTileId: String?) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        val current = tileGridRecords[key] ?: TileGridComplicationConfig()
+        tileGridRecords[key] = current.withSlotTile(slotIndex, assignedTileId)
+        persistTileGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTileGridStyle(instanceId: String, style: TileGridComplicationStyle) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        val current = tileGridRecords[key] ?: TileGridComplicationConfig()
+        tileGridRecords[key] = current.withStyle(style)
+        persistTileGridRecords()
+        refreshTelemetryNow()
+    }
+
+    // =========================================================================
+    // 5c. Notes Complication (Multi-Instance)
+    // =========================================================================
+
+    private fun persistNotesRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in notesRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("title", cfg.title)
+            obj.put("body", cfg.body)
+            obj.put("updatedAtMs", cfg.updatedAtMs)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_NOTES_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getNotesConfig(instanceId: String = COMP_NOTES_BASE_ID): NotesComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTES_BASE_ID
+        return notesRecords[key] ?: NotesComplicationConfig()
+    }
+
+    fun ensureNotesInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTES_BASE_ID
+        if (notesRecords.containsKey(key)) return
+        val instNum = complicationInstanceNumber(key)
+        val defaultTitle = if (instNum != null) "Note #$instNum" else "Quick Note"
+        notesRecords[key] = NotesComplicationConfig(title = defaultTitle)
+        persistNotesRecords()
+        refreshTelemetryNow()
+    }
+
+    fun updateNote(instanceId: String, title: String, body: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTES_BASE_ID
+        val instNum = complicationInstanceNumber(key)
+        val fallbackTitle = if (instNum != null) "Note #$instNum" else "Quick Note"
+        notesRecords[key] = NotesComplicationConfig(
+            title = title.trim().ifBlank { fallbackTitle },
+            body = body,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        persistNotesRecords()
+        refreshTelemetryNow()
+    }
+
+    // =========================================================================
+    // 5d. Checklist / Daily Tasks Complication (Multi-Instance)
+    // =========================================================================
+
+    private fun persistChecklistRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in checklistRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("title", cfg.title)
+            val arr = org.json.JSONArray()
+            cfg.items.forEach { item ->
+                val itemObj = org.json.JSONObject()
+                itemObj.put("id", item.id)
+                itemObj.put("text", item.text)
+                itemObj.put("isChecked", item.isChecked)
+                arr.put(itemObj)
+            }
+            obj.put("items", arr)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_CHECKLIST_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getChecklistConfig(instanceId: String = COMP_CHECKLIST_BASE_ID): ChecklistComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        return checklistRecords[key] ?: ChecklistComplicationConfig()
+    }
+
+    fun ensureChecklistInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        if (checklistRecords.containsKey(key)) return
+        val instNum = complicationInstanceNumber(key)
+        val defaultTitle = if (instNum != null) "Tasks #$instNum" else "Daily Tasks"
+        checklistRecords[key] = ChecklistComplicationConfig(title = defaultTitle)
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
+    fun updateChecklistTitle(instanceId: String, title: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        val current = checklistRecords[key] ?: ChecklistComplicationConfig()
+        val instNum = complicationInstanceNumber(key)
+        val fallbackTitle = if (instNum != null) "Tasks #$instNum" else "Daily Tasks"
+        checklistRecords[key] = current.copy(title = title.trim().ifBlank { fallbackTitle })
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
+    fun addChecklistItem(instanceId: String, text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        val current = checklistRecords[key] ?: ChecklistComplicationConfig()
+        val newItem = ChecklistItem(
+            id = "task_${System.currentTimeMillis()}_${current.items.size}",
+            text = cleaned,
+            isChecked = false
+        )
+        checklistRecords[key] = current.copy(items = current.items + newItem)
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
+    fun toggleChecklistItem(instanceId: String, itemId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        val current = checklistRecords[key] ?: return
+        val updated = current.items.map { item ->
+            if (item.id == itemId) item.copy(isChecked = !item.isChecked) else item
+        }
+        checklistRecords[key] = current.copy(items = updated)
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
+    fun removeChecklistItem(instanceId: String, itemId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        val current = checklistRecords[key] ?: return
+        checklistRecords[key] = current.copy(items = current.items.filterNot { it.id == itemId })
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
+    fun clearCompletedChecklistItems(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        val current = checklistRecords[key] ?: return
+        checklistRecords[key] = current.copy(items = current.items.filterNot { it.isChecked })
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
+    // =========================================================================
+    // 5e. App Launcher Complication (Multi-Instance)
+    // =========================================================================
+
+    private fun persistAppLauncherRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in appLauncherRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("title", cfg.title)
+            val arr = org.json.JSONArray()
+            cfg.normalizedApps.forEach { app ->
+                val appObj = org.json.JSONObject()
+                appObj.put("packageName", app.packageName)
+                appObj.put("label", app.label)
+                if (!app.activityClassName.isNullOrBlank()) {
+                    appObj.put("activityClassName", app.activityClassName)
+                }
+                arr.put(appObj)
+            }
+            obj.put("apps", arr)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_APP_LAUNCHER_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getAppLauncherConfig(instanceId: String = COMP_APP_LAUNCHER_BASE_ID): AppLauncherComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        return appLauncherRecords[key] ?: AppLauncherComplicationConfig()
+    }
+
+    fun ensureAppLauncherInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        if (appLauncherRecords.containsKey(key)) return
+        val instNum = complicationInstanceNumber(key)
+        val defaultTitle = if (instNum != null) "Apps #$instNum" else "App Launcher"
+        appLauncherRecords[key] = AppLauncherComplicationConfig(title = defaultTitle)
+        persistAppLauncherRecords()
+        refreshTelemetryNow()
+    }
+
+    fun updateAppLauncherTitle(instanceId: String, title: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        val current = appLauncherRecords[key] ?: AppLauncherComplicationConfig()
+        val instNum = complicationInstanceNumber(key)
+        val fallbackTitle = if (instNum != null) "Apps #$instNum" else "App Launcher"
+        appLauncherRecords[key] = current.copy(title = title.trim().ifBlank { fallbackTitle })
+        persistAppLauncherRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setAppLauncherApps(instanceId: String, apps: List<AppLauncherShortcut>) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        val current = appLauncherRecords[key] ?: AppLauncherComplicationConfig()
+        val cleaned = apps.distinctBy { it.packageName }.take(AppLauncherComplicationConfig.MAX_APPS)
+        appLauncherRecords[key] = current.copy(apps = cleaned)
+        persistAppLauncherRecords()
+        refreshTelemetryNow()
+    }
+
+    fun addAppLauncherShortcut(instanceId: String, shortcut: AppLauncherShortcut) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        val current = appLauncherRecords[key] ?: AppLauncherComplicationConfig()
+        if (current.apps.any { it.packageName == shortcut.packageName }) return
+        if (current.apps.size >= AppLauncherComplicationConfig.MAX_APPS) return
+        appLauncherRecords[key] = current.copy(apps = current.apps + shortcut)
+        persistAppLauncherRecords()
+        refreshTelemetryNow()
+    }
+
+    fun removeAppLauncherShortcut(instanceId: String, packageName: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        val current = appLauncherRecords[key] ?: return
+        appLauncherRecords[key] = current.copy(apps = current.apps.filterNot { it.packageName == packageName })
+        persistAppLauncherRecords()
+        refreshTelemetryNow()
+    }
+
+    fun launchAppShortcut(context: Context, shortcut: AppLauncherShortcut, collapsePanel: Boolean = true): Boolean {
+        return try {
+            val pm = context.packageManager
+            val intent = if (!shortcut.activityClassName.isNullOrBlank()) {
+                Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    setClassName(shortcut.packageName, shortcut.activityClassName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                }
+            } else {
+                pm.getLaunchIntentForPackage(shortcut.packageName)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                }
+            }
+            if (intent != null) {
+                context.startActivity(intent)
+                if (collapsePanel) {
+                    QuickPanelAccessibilityService.hideCustomPanel()
+                    QuickSettingsOverlayService.instance?.hideOverlayPanelSmoothly()
+                }
+                true
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    // =========================================================================
+    // 5f. Repetition Counter / Habit Tracker Complication (Multi-Instance)
+    // =========================================================================
+
+    private fun persistHabitCounterRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in habitCounterRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("title", cfg.title)
+            obj.put("count", cfg.safeCount)
+            obj.put("step", cfg.safeStep)
+            obj.put("unit", cfg.unit)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_HABIT_COUNTER_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getHabitCounterConfig(instanceId: String = COMP_HABIT_COUNTER_BASE_ID): HabitCounterComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        return habitCounterRecords[key] ?: HabitCounterComplicationConfig()
+    }
+
+    fun ensureHabitCounterInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        if (habitCounterRecords.containsKey(key)) return
+        val instNum = complicationInstanceNumber(key)
+        val defaultTitle = if (instNum != null) "Habit #$instNum" else "Habit Counter"
+        habitCounterRecords[key] = HabitCounterComplicationConfig(title = defaultTitle)
+        persistHabitCounterRecords()
+        refreshTelemetryNow()
+    }
+
+    fun updateHabitCounterConfig(instanceId: String, title: String, step: Int, unit: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        val current = habitCounterRecords[key] ?: HabitCounterComplicationConfig()
+        val instNum = complicationInstanceNumber(key)
+        val fallbackTitle = if (instNum != null) "Habit #$instNum" else "Habit Counter"
+        habitCounterRecords[key] = current.copy(
+            title = title.trim().ifBlank { fallbackTitle },
+            step = step.coerceIn(1, 1000),
+            unit = unit.trim()
+        )
+        persistHabitCounterRecords()
+        refreshTelemetryNow()
+    }
+
+    fun incrementHabitCounter(instanceId: String, delta: Int? = null) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        val current = habitCounterRecords[key] ?: HabitCounterComplicationConfig()
+        val amount = delta ?: current.safeStep
+        habitCounterRecords[key] = current.copy(count = (current.safeCount + amount).coerceAtLeast(0))
+        persistHabitCounterRecords()
+        refreshTelemetryNow()
+    }
+
+    fun decrementHabitCounter(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        val current = habitCounterRecords[key] ?: HabitCounterComplicationConfig()
+        habitCounterRecords[key] = current.copy(count = (current.safeCount - current.safeStep).coerceAtLeast(0))
+        persistHabitCounterRecords()
+        refreshTelemetryNow()
+    }
+
+    fun resetHabitCounter(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_HABIT_COUNTER_BASE_ID
+        val current = habitCounterRecords[key] ?: HabitCounterComplicationConfig()
+        habitCounterRecords[key] = current.copy(count = 0)
+        persistHabitCounterRecords()
+        refreshTelemetryNow()
+    }
+
+    // =========================================================================
+    // 5g. Progress Bar / Goal Complication (Multi-Instance)
+    // =========================================================================
+
+    private fun persistGoalProgressRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in goalProgressRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("title", cfg.title)
+            obj.put("current", cfg.safeCurrent)
+            obj.put("target", cfg.safeTarget)
+            obj.put("step", cfg.safeStep)
+            obj.put("unit", cfg.unit)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_GOAL_PROGRESS_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getGoalProgressConfig(instanceId: String = COMP_GOAL_PROGRESS_BASE_ID): GoalProgressComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        return goalProgressRecords[key] ?: GoalProgressComplicationConfig()
+    }
+
+    fun ensureGoalProgressInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        if (goalProgressRecords.containsKey(key)) return
+        val instNum = complicationInstanceNumber(key)
+        val defaultTitle = if (instNum != null) "Goal #$instNum" else "Daily Goal"
+        goalProgressRecords[key] = GoalProgressComplicationConfig(title = defaultTitle)
+        persistGoalProgressRecords()
+        refreshTelemetryNow()
+    }
+
+    fun updateGoalProgressConfig(
+        instanceId: String,
+        title: String,
+        target: Int,
+        step: Int,
+        unit: String,
+        currentOverride: Int? = null
+    ) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        val current = goalProgressRecords[key] ?: GoalProgressComplicationConfig()
+        val instNum = complicationInstanceNumber(key)
+        val fallbackTitle = if (instNum != null) "Goal #$instNum" else "Daily Goal"
+        val safeTarget = target.coerceAtLeast(1)
+        val nextCurrent = (currentOverride ?: current.safeCurrent).coerceAtLeast(0)
+        goalProgressRecords[key] = current.copy(
+            title = title.trim().ifBlank { fallbackTitle },
+            current = nextCurrent,
+            target = safeTarget,
+            step = step.coerceIn(1, 10000),
+            unit = unit.trim()
+        )
+        persistGoalProgressRecords()
+        refreshTelemetryNow()
+    }
+
+    fun adjustGoalProgress(instanceId: String, delta: Int) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        val current = goalProgressRecords[key] ?: GoalProgressComplicationConfig()
+        goalProgressRecords[key] = current.copy(current = (current.safeCurrent + delta).coerceAtLeast(0))
+        persistGoalProgressRecords()
+        refreshTelemetryNow()
+    }
+
+    fun incrementGoalProgress(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        val current = goalProgressRecords[key] ?: GoalProgressComplicationConfig()
+        adjustGoalProgress(key, current.safeStep)
+    }
+
+    fun decrementGoalProgress(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        val current = goalProgressRecords[key] ?: GoalProgressComplicationConfig()
+        adjustGoalProgress(key, -current.safeStep)
+    }
+
+    fun resetGoalProgress(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
+        val current = goalProgressRecords[key] ?: GoalProgressComplicationConfig()
+        goalProgressRecords[key] = current.copy(current = 0)
+        persistGoalProgressRecords()
+        refreshTelemetryNow()
+    }
+
+    fun ensureMultiInstanceInitialized(instanceId: String) {
+        when (complicationBaseId(instanceId)) {
+            COMP_COUNTDOWN_BASE_ID -> ensureCountdownInstanceInitialized(instanceId)
+            COMP_TILE_GRID_BASE_ID -> ensureTileGridInstanceInitialized(instanceId)
+            COMP_NOTES_BASE_ID -> ensureNotesInstanceInitialized(instanceId)
+            COMP_CHECKLIST_BASE_ID -> ensureChecklistInstanceInitialized(instanceId)
+            COMP_APP_LAUNCHER_BASE_ID -> ensureAppLauncherInstanceInitialized(instanceId)
+            COMP_HABIT_COUNTER_BASE_ID -> ensureHabitCounterInstanceInitialized(instanceId)
+            COMP_GOAL_PROGRESS_BASE_ID -> ensureGoalProgressInstanceInitialized(instanceId)
+            COMP_TIMER_BASE_ID -> {
+                if (instanceId != COMP_TIMER_BASE_ID && !extraTimerRecords.containsKey(instanceId)) {
+                    extraTimerRecords[instanceId] = LocalTimerRecord()
+                    persistExtraTimerRecords()
+                    refreshTelemetryNow()
+                }
+            }
+            COMP_STOPWATCH_BASE_ID -> {
+                if (instanceId != COMP_STOPWATCH_BASE_ID && !extraStopwatchRecords.containsKey(instanceId)) {
+                    extraStopwatchRecords[instanceId] = LocalStopwatchRecord()
+                    refreshTelemetryNow()
+                }
+            }
+        }
+    }
+
+    fun deleteComplicationInstanceData(instanceId: String) {
+        if (instanceId.isBlank()) return
+        var changed = false
+        if (instanceId != COMP_COUNTDOWN_BASE_ID && countdownRecords.remove(instanceId) != null) {
+            persistCountdownRecords()
+            changed = true
+        }
+        if (instanceId != COMP_TILE_GRID_BASE_ID && tileGridRecords.remove(instanceId) != null) {
+            persistTileGridRecords()
+            changed = true
+        }
+        if (instanceId != COMP_NOTES_BASE_ID && notesRecords.remove(instanceId) != null) {
+            persistNotesRecords()
+            changed = true
+        }
+        if (instanceId != COMP_CHECKLIST_BASE_ID && checklistRecords.remove(instanceId) != null) {
+            persistChecklistRecords()
+            changed = true
+        }
+        if (instanceId != COMP_APP_LAUNCHER_BASE_ID && appLauncherRecords.remove(instanceId) != null) {
+            persistAppLauncherRecords()
+            changed = true
+        }
+        if (instanceId != COMP_HABIT_COUNTER_BASE_ID && habitCounterRecords.remove(instanceId) != null) {
+            persistHabitCounterRecords()
+            changed = true
+        }
+        if (instanceId != COMP_GOAL_PROGRESS_BASE_ID && goalProgressRecords.remove(instanceId) != null) {
+            persistGoalProgressRecords()
+            changed = true
+        }
+        if (instanceId != COMP_TIMER_BASE_ID && extraTimerRecords.remove(instanceId) != null) {
+            persistExtraTimerRecords()
+            changed = true
+        }
+        if (instanceId != COMP_STOPWATCH_BASE_ID && extraStopwatchRecords.remove(instanceId) != null) {
+            changed = true
+        }
+        if (changed) {
+            refreshTelemetryNow()
+        }
     }
 
     // =========================================================================
@@ -1725,7 +2895,7 @@ object ComplicationDataHub {
     // =========================================================================
 
     fun opensMicroWindowOnLongClick(tileId: String): Boolean {
-        return tileId in setOf(
+        return complicationBaseId(tileId) in setOf(
             "comp_cpu",
             "comp_ram",
             "comp_net_speed",
@@ -1741,12 +2911,19 @@ object ComplicationDataHub {
             "comp_battery",
             "comp_storage",
             "comp_bt_battery",
-            "comp_visualizer"
+            "comp_visualizer",
+            COMP_TILE_GRID_BASE_ID,
+            COMP_NOTES_BASE_ID,
+            COMP_CHECKLIST_BASE_ID,
+            COMP_APP_LAUNCHER_BASE_ID,
+            COMP_HABIT_COUNTER_BASE_ID,
+            COMP_GOAL_PROGRESS_BASE_ID
         )
     }
 
     fun openMicroWindowForTile(tileId: String): Boolean {
-        val type = when (tileId) {
+        val baseId = complicationBaseId(tileId)
+        val type = when (baseId) {
             "comp_cpu" -> ComplicationMicroWindowType.CPU_MONITOR
             "comp_ram" -> ComplicationMicroWindowType.RAM_MONITOR
             "comp_net_speed" -> ComplicationMicroWindowType.NETWORK_SPEED
@@ -1763,20 +2940,29 @@ object ComplicationDataHub {
             "comp_storage" -> ComplicationMicroWindowType.STORAGE_INFO
             "comp_bt_battery" -> ComplicationMicroWindowType.BLUETOOTH_DEVICE
             "comp_visualizer" -> ComplicationMicroWindowType.MEDIA_PROGRESS
+            COMP_TILE_GRID_BASE_ID -> ComplicationMicroWindowType.TILE_GRID_4_SLOT
+            COMP_NOTES_BASE_ID -> ComplicationMicroWindowType.NOTES
+            COMP_CHECKLIST_BASE_ID -> ComplicationMicroWindowType.CHECKLIST
+            COMP_APP_LAUNCHER_BASE_ID -> ComplicationMicroWindowType.APP_LAUNCHER
+            COMP_HABIT_COUNTER_BASE_ID -> ComplicationMicroWindowType.HABIT_COUNTER
+            COMP_GOAL_PROGRESS_BASE_ID -> ComplicationMicroWindowType.GOAL_PROGRESS
             else -> null
         } ?: return false
+        _activeMicroWindowTileId.value = tileId
         _activeMicroWindow.value = type
         refreshTelemetryNow()
         return true
     }
 
-    fun openMicroWindow(type: ComplicationMicroWindowType) {
+    fun openMicroWindow(type: ComplicationMicroWindowType, tileId: String? = null) {
+        _activeMicroWindowTileId.value = tileId
         _activeMicroWindow.value = type
         refreshTelemetryNow()
     }
 
     fun closeMicroWindow() {
         _activeMicroWindow.value = null
+        _activeMicroWindowTileId.value = null
     }
 
     fun getActiveMediaState(): MediaState? = MediaSessionManagerHelper.mediaState.value
@@ -1789,7 +2975,15 @@ object ComplicationDataHub {
         json.put(KEY_EVENT_NAME, prefs.getString(KEY_EVENT_NAME, eventName) ?: eventName)
         json.put(KEY_EVENT_TARGET_MS, prefs.getLong(KEY_EVENT_TARGET_MS, eventTargetMs))
         json.put(KEY_EVENT_START_MS, prefs.getLong(KEY_EVENT_START_MS, eventStartMs))
+        prefs.getString(KEY_EVENT_INSTANCES_JSON, null)?.let { json.put(KEY_EVENT_INSTANCES_JSON, it) }
         json.put(KEY_TIMER_DURATION_MS, prefs.getLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs))
+        prefs.getString(KEY_TIMER_INSTANCES_JSON, null)?.let { json.put(KEY_TIMER_INSTANCES_JSON, it) }
+        prefs.getString(KEY_TILE_GRID_INSTANCES_JSON, null)?.let { json.put(KEY_TILE_GRID_INSTANCES_JSON, it) }
+        prefs.getString(KEY_NOTES_INSTANCES_JSON, null)?.let { json.put(KEY_NOTES_INSTANCES_JSON, it) }
+        prefs.getString(KEY_CHECKLIST_INSTANCES_JSON, null)?.let { json.put(KEY_CHECKLIST_INSTANCES_JSON, it) }
+        prefs.getString(KEY_APP_LAUNCHER_INSTANCES_JSON, null)?.let { json.put(KEY_APP_LAUNCHER_INSTANCES_JSON, it) }
+        prefs.getString(KEY_HABIT_COUNTER_INSTANCES_JSON, null)?.let { json.put(KEY_HABIT_COUNTER_INSTANCES_JSON, it) }
+        prefs.getString(KEY_GOAL_PROGRESS_INSTANCES_JSON, null)?.let { json.put(KEY_GOAL_PROGRESS_INSTANCES_JSON, it) }
         json.put(KEY_NET_SCALE_MBPS, prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
         json.put(KEY_LUX_MAX_SCALE, prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
         return json
@@ -1809,11 +3003,35 @@ object ComplicationDataHub {
         if (json.has(KEY_EVENT_START_MS) && !json.isNull(KEY_EVENT_START_MS)) {
             editor.putLong(KEY_EVENT_START_MS, json.optLong(KEY_EVENT_START_MS, 0L))
         }
+        if (json.has(KEY_EVENT_INSTANCES_JSON) && !json.isNull(KEY_EVENT_INSTANCES_JSON)) {
+            editor.putString(KEY_EVENT_INSTANCES_JSON, json.optString(KEY_EVENT_INSTANCES_JSON, ""))
+        }
         if (json.has(KEY_TIMER_DURATION_MS) && !json.isNull(KEY_TIMER_DURATION_MS)) {
             editor.putLong(
                 KEY_TIMER_DURATION_MS,
                 json.optLong(KEY_TIMER_DURATION_MS, 300_000L).coerceIn(10_000L, 36_000_000L)
             )
+        }
+        if (json.has(KEY_TIMER_INSTANCES_JSON) && !json.isNull(KEY_TIMER_INSTANCES_JSON)) {
+            editor.putString(KEY_TIMER_INSTANCES_JSON, json.optString(KEY_TIMER_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_TILE_GRID_INSTANCES_JSON) && !json.isNull(KEY_TILE_GRID_INSTANCES_JSON)) {
+            editor.putString(KEY_TILE_GRID_INSTANCES_JSON, json.optString(KEY_TILE_GRID_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_NOTES_INSTANCES_JSON) && !json.isNull(KEY_NOTES_INSTANCES_JSON)) {
+            editor.putString(KEY_NOTES_INSTANCES_JSON, json.optString(KEY_NOTES_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_CHECKLIST_INSTANCES_JSON) && !json.isNull(KEY_CHECKLIST_INSTANCES_JSON)) {
+            editor.putString(KEY_CHECKLIST_INSTANCES_JSON, json.optString(KEY_CHECKLIST_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_APP_LAUNCHER_INSTANCES_JSON) && !json.isNull(KEY_APP_LAUNCHER_INSTANCES_JSON)) {
+            editor.putString(KEY_APP_LAUNCHER_INSTANCES_JSON, json.optString(KEY_APP_LAUNCHER_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_HABIT_COUNTER_INSTANCES_JSON) && !json.isNull(KEY_HABIT_COUNTER_INSTANCES_JSON)) {
+            editor.putString(KEY_HABIT_COUNTER_INSTANCES_JSON, json.optString(KEY_HABIT_COUNTER_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_GOAL_PROGRESS_INSTANCES_JSON) && !json.isNull(KEY_GOAL_PROGRESS_INSTANCES_JSON)) {
+            editor.putString(KEY_GOAL_PROGRESS_INSTANCES_JSON, json.optString(KEY_GOAL_PROGRESS_INSTANCES_JSON, ""))
         }
         if (json.has(KEY_NET_SCALE_MBPS) && !json.isNull(KEY_NET_SCALE_MBPS)) {
             editor.putInt(KEY_NET_SCALE_MBPS, json.optInt(KEY_NET_SCALE_MBPS, 0).coerceAtLeast(0))

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import com.example.model.LongPressActionType
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatterySaver
@@ -16,12 +17,16 @@ import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CellTower
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DoNotDisturb
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
@@ -29,6 +34,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
@@ -69,6 +75,10 @@ import com.example.model.TileCommandConfig
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
 import com.example.model.TileState
+import com.example.model.complicationBaseId
+import com.example.model.complicationInstanceNumber
+import com.example.model.isComplicationInstanceId
+import com.example.model.nextComplicationInstanceId
 import com.example.service.MediaSessionManagerHelper
 import com.example.service.QuickPanelAccessibilityService
 import com.example.service.QuickSettingsOverlayService
@@ -142,7 +152,13 @@ class TileRegistry(
             TileEntity("comp_download", "Download", "12 MB/s", TileCategory.COMPLICATION.name, 37, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_lux", "Lux Meter", "350 lx", TileCategory.COMPLICATION.name, 38, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_DISPLAY_SETTINGS),
             TileEntity("comp_stopwatch", "Stopwatch", "00:00", TileCategory.COMPLICATION.name, 39, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_DATE_SETTINGS),
-            TileEntity("comp_visualizer", "Visualizer", "Idle", TileCategory.COMPLICATION.name, 40, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SOUND_SETTINGS)
+            TileEntity("comp_visualizer", "Visualizer", "Idle", TileCategory.COMPLICATION.name, 40, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SOUND_SETTINGS),
+            TileEntity("comp_tile_grid", "4-Slot Grid", "0/4 slots", TileCategory.COMPLICATION.name, 41, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_notes", "Notes", "Empty note", TileCategory.COMPLICATION.name, 42, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_checklist", "Checklist", "0/0 done", TileCategory.COMPLICATION.name, 43, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_app_launcher", "App Launcher", "0 apps", TileCategory.COMPLICATION.name, 44, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_habit_counter", "Habit Counter", "0", TileCategory.COMPLICATION.name, 45, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_goal_progress", "Goal Progress", "0/10", TileCategory.COMPLICATION.name, 46, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS)
         )
 
         internal fun resolveWifiSubtitle(
@@ -298,6 +314,24 @@ class TileRegistry(
                     }
                     if (currentList.none { it.tileId == "comp_visualizer" }) {
                         repository.insert(TileEntity("comp_visualizer", "Visualizer", "Idle", TileCategory.COMPLICATION.name, 40, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SOUND_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_tile_grid" }) {
+                        repository.insert(TileEntity("comp_tile_grid", "4-Slot Grid", "0/4 slots", TileCategory.COMPLICATION.name, 41, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_notes" }) {
+                        repository.insert(TileEntity("comp_notes", "Notes", "Empty note", TileCategory.COMPLICATION.name, 42, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_checklist" }) {
+                        repository.insert(TileEntity("comp_checklist", "Checklist", "0/0 done", TileCategory.COMPLICATION.name, 43, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_app_launcher" }) {
+                        repository.insert(TileEntity("comp_app_launcher", "App Launcher", "0 apps", TileCategory.COMPLICATION.name, 44, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_habit_counter" }) {
+                        repository.insert(TileEntity("comp_habit_counter", "Habit Counter", "0", TileCategory.COMPLICATION.name, 45, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_goal_progress" }) {
+                        repository.insert(TileEntity("comp_goal_progress", "Goal Progress", "0/10", TileCategory.COMPLICATION.name, 46, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
                     }
                 }
             }
@@ -455,9 +489,10 @@ class TileRegistry(
                     isQqsFavorite = entity.isQqsFavorite
                 )
             } else {
+                val baseTileId = complicationBaseId(entity.tileId)
                 val config = configsMap[entity.tileId] ?: com.example.model.TileCommandConfig(entity.tileId)
                 val customOn = customStates[entity.tileId] == true
-                var (state, vector, sub) = when (entity.tileId) {
+                var (state, vector, sub) = when (baseTileId) {
                     "wifi" -> {
                         val wifiSubtitle = resolveWifiSubtitle(
                             wifiOn = wifiOn,
@@ -557,11 +592,11 @@ class TileRegistry(
                         Triple(if (net.totalBytesPerSec > 2048L) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.Speed, net.detailedSubtitle)
                     }
                     "comp_timer" -> {
-                        val t = compSnap.timer
+                        val t = compSnap.timerFor(entity.tileId)
                         Triple(if (t.isRunning || t.isFinished) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.Timer, t.detailedSubtitle)
                     }
                     "comp_stopwatch" -> {
-                        val sw = compSnap.stopwatch
+                        val sw = compSnap.stopwatchFor(entity.tileId)
                         Triple(if (sw.isRunning) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.AvTimer, sw.detailedSubtitle)
                     }
                     "comp_media_progress" -> {
@@ -570,7 +605,7 @@ class TileRegistry(
                         Triple(if (activeMedia?.isPlaying == true) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.MusicNote, subText)
                     }
                     "comp_countdown" -> {
-                        val cd = compSnap.countdown
+                        val cd = compSnap.countdownFor(entity.tileId)
                         Triple(if (cd.isPast) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.Event, cd.detailedSubtitle)
                     }
                     "comp_signal" -> {
@@ -594,11 +629,61 @@ class TileRegistry(
                         }
                         Triple(if (isPlaying) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.GraphicEq, visSub)
                     }
+                    "comp_tile_grid" -> {
+                        val cfg = compSnap.tileGridConfigFor(entity.tileId)
+                        val assigned = cfg.assignedActiveCount
+                        val activeSlots = cfg.normalizedSlotCount
+                        Triple(
+                            if (assigned > 0) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.GridView,
+                            "$assigned/$activeSlots slots"
+                        )
+                    }
+                    "comp_notes" -> {
+                        val cfg = compSnap.notesFor(entity.tileId)
+                        Triple(
+                            if (cfg.hasContent) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Description,
+                            cfg.previewLine
+                        )
+                    }
+                    "comp_checklist" -> {
+                        val cfg = compSnap.checklistFor(entity.tileId)
+                        Triple(
+                            if (cfg.isAllDone || cfg.completedCount > 0) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Checklist,
+                            if (cfg.totalCount == 0) "No tasks" else "${cfg.completedCount}/${cfg.totalCount} done"
+                        )
+                    }
+                    "comp_app_launcher" -> {
+                        val cfg = compSnap.appLauncherFor(entity.tileId)
+                        Triple(
+                            if (cfg.normalizedApps.isNotEmpty()) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Apps,
+                            cfg.compactSubline
+                        )
+                    }
+                    "comp_habit_counter" -> {
+                        val cfg = compSnap.habitCounterFor(entity.tileId)
+                        Triple(
+                            if (cfg.safeCount > 0) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Repeat,
+                            cfg.formattedValue
+                        )
+                    }
+                    "comp_goal_progress" -> {
+                        val cfg = compSnap.goalProgressFor(entity.tileId)
+                        Triple(
+                            if (cfg.isCompleted || cfg.safeCurrent > 0) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Flag,
+                            cfg.formattedRatio
+                        )
+                    }
 
                     else -> Triple(if (customOn) TileState.ACTIVE else TileState.INACTIVE, Icons.Default.Wifi, "Toggle")
                 }
 
-                val complicationSpec: ComplicationTileModel? = when (entity.tileId) {
+                val complicationSpec: ComplicationTileModel? = when (baseTileId) {
                     "comp_battery" -> {
                         ComplicationTileModel(
                             id = entity.tileId,
@@ -750,7 +835,7 @@ class TileRegistry(
                         )
                     }
                     "comp_timer" -> {
-                        val t = compSnap.timer
+                        val t = compSnap.timerFor(entity.tileId)
                         ComplicationTileModel(
                             id = entity.tileId,
                             title = if (t.isSyncedExternal) (t.externalTitle?.take(14) ?: entity.label) else entity.label,
@@ -761,12 +846,12 @@ class TileRegistry(
                             isActive = t.isRunning || t.isFinished,
                             sublinePlacement = sublinePlacement,
                             layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                            tapAction = ComplicationAction.Toggle(tileId = "timer_toggle", isActive = t.isRunning || t.isFinished),
+                            tapAction = ComplicationAction.Toggle(tileId = "timer_toggle:${entity.tileId}", isActive = t.isRunning || t.isFinished),
                             settingsAction = entity.settingsAction ?: Settings.ACTION_DATE_SETTINGS
                         )
                     }
                     "comp_stopwatch" -> {
-                        val sw = compSnap.stopwatch
+                        val sw = compSnap.stopwatchFor(entity.tileId)
                         ComplicationTileModel(
                             id = entity.tileId,
                             title = entity.label,
@@ -777,7 +862,7 @@ class TileRegistry(
                             isActive = sw.isRunning,
                             sublinePlacement = sublinePlacement,
                             layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                            tapAction = ComplicationAction.Toggle(tileId = "stopwatch_toggle", isActive = sw.isRunning),
+                            tapAction = ComplicationAction.Toggle(tileId = "stopwatch_toggle:${entity.tileId}", isActive = sw.isRunning),
                             settingsAction = entity.settingsAction ?: Settings.ACTION_DATE_SETTINGS
                         )
                     }
@@ -804,7 +889,7 @@ class TileRegistry(
                         )
                     }
                     "comp_countdown" -> {
-                        val cd = compSnap.countdown
+                        val cd = compSnap.countdownFor(entity.tileId)
                         ComplicationTileModel(
                             id = entity.tileId,
                             title = cd.eventName,
@@ -815,7 +900,7 @@ class TileRegistry(
                             isActive = cd.isPast,
                             sublinePlacement = sublinePlacement,
                             layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:EVENT_COUNTDOWN"),
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:EVENT_COUNTDOWN:${entity.tileId}"),
                             settingsAction = entity.settingsAction ?: Settings.ACTION_DATE_SETTINGS
                         )
                     }
@@ -887,6 +972,104 @@ class TileRegistry(
                             settingsAction = entity.settingsAction ?: Settings.ACTION_SOUND_SETTINGS
                         )
                     }
+                    "comp_tile_grid" -> {
+                        val cfg = compSnap.tileGridConfigFor(entity.tileId)
+                        val assigned = cfg.assignedActiveCount
+                        val activeSlots = cfg.normalizedSlotCount
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = entity.label,
+                            subline = "$assigned/$activeSlots",
+                            progress = (assigned.toFloat() / activeSlots.toFloat()).coerceIn(0f, 1f),
+                            icon = Icons.Default.GridView,
+                            accentColor = null,
+                            isActive = assigned > 0,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TILE_GRID_4_SLOT:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_notes" -> {
+                        val cfg = compSnap.notesFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.compactSubline,
+                            progress = if (cfg.hasContent) 1f else 0f,
+                            icon = Icons.Default.Description,
+                            accentColor = null,
+                            isActive = cfg.hasContent,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:NOTES:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_checklist" -> {
+                        val cfg = compSnap.checklistFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.compactSubline,
+                            progress = cfg.progress,
+                            icon = Icons.Default.Checklist,
+                            accentColor = null,
+                            isActive = cfg.isAllDone || cfg.completedCount > 0,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:CHECKLIST:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_app_launcher" -> {
+                        val cfg = compSnap.appLauncherFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.compactSubline,
+                            progress = (cfg.normalizedApps.size.toFloat() / com.example.model.AppLauncherComplicationConfig.MAX_APPS.toFloat()).coerceIn(0f, 1f),
+                            icon = Icons.Default.Apps,
+                            accentColor = null,
+                            isActive = cfg.normalizedApps.isNotEmpty(),
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:APP_LAUNCHER:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_habit_counter" -> {
+                        val cfg = compSnap.habitCounterFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.compactSubline,
+                            progress = if (cfg.safeCount > 0) 1f else 0f,
+                            icon = Icons.Default.Repeat,
+                            accentColor = null,
+                            isActive = cfg.safeCount > 0,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Toggle(tileId = "habit_increment:${entity.tileId}", isActive = cfg.safeCount > 0),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_goal_progress" -> {
+                        val cfg = compSnap.goalProgressFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.compactSubline,
+                            progress = cfg.progress,
+                            icon = Icons.Default.Flag,
+                            accentColor = null,
+                            isActive = cfg.isCompleted || cfg.safeCurrent > 0,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Toggle(tileId = "goal_increment:${entity.tileId}", isActive = cfg.isCompleted),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
                     else -> null
                 }
 
@@ -911,9 +1094,14 @@ class TileRegistry(
                     sub = "Battery Saver"
                 }
 
-                val resolvedLabel = when (entity.tileId) {
-                    "comp_countdown" -> compSnap.countdown.eventName
+                val resolvedLabel = when (baseTileId) {
+                    "comp_countdown" -> compSnap.countdownFor(entity.tileId).eventName
                     "comp_media_progress" -> activeMedia?.title?.takeIf { it.isNotBlank() } ?: entity.label
+                    "comp_notes" -> compSnap.notesFor(entity.tileId).resolvedTitle
+                    "comp_checklist" -> compSnap.checklistFor(entity.tileId).resolvedTitle
+                    "comp_app_launcher" -> compSnap.appLauncherFor(entity.tileId).resolvedTitle
+                    "comp_habit_counter" -> compSnap.habitCounterFor(entity.tileId).resolvedTitle
+                    "comp_goal_progress" -> compSnap.goalProgressFor(entity.tileId).resolvedTitle
                     else -> entity.label
                 }
 
@@ -1030,9 +1218,9 @@ class TileRegistry(
                         intentPackage = compConfig.tapIntentPackage,
                         intentComponent = compConfig.tapIntentComponent
                     )
-                } else if (tile.id == "comp_timer" && ComplicationDataHub.isTimerFinished()) {
+                } else if (complicationBaseId(tile.id) == "comp_timer" && ComplicationDataHub.isTimerFinished(tile.id)) {
                     withContext(Dispatchers.Main) {
-                        ComplicationDataHub.dismissFinishedTimer(context)
+                        ComplicationDataHub.dismissFinishedTimer(context, tile.id)
                     }
                 } else if (config.isOverrideEnabled) {
                     executeOverriddenTileAction(tile, config)
@@ -1447,8 +1635,8 @@ class TileRegistry(
             return
         }
 
-        if (tile.id == "comp_timer" && ComplicationDataHub.isTimerFinished()) {
-            ComplicationDataHub.addOneMinuteToTimer(context)
+        if (complicationBaseId(tile.id) == "comp_timer" && ComplicationDataHub.isTimerFinished(tile.id)) {
+            ComplicationDataHub.addOneMinuteToTimer(context, tile.id)
             return
         }
 
@@ -1685,6 +1873,299 @@ class TileRegistry(
                 order++
             }
             PanelPreferences.saveActiveTileIds(context, activeTiles.map { it.id })
+
+            val keptIds = buildSet {
+                activeTiles.forEach { add(it.id) }
+                inactiveTiles.forEach { add(it.id) }
+                PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+            }
+            allTiles.value
+                .filter { isComplicationInstanceId(it.id) && it.id !in keptIds }
+                .forEach { orphan ->
+                    ComplicationDataHub.deleteComplicationInstanceData(orphan.id)
+                    PanelPreferences.resetTileStylingOptions(context, orphan.id)
+                    PanelPreferences.resetQqsTileStylingOptions(context, orphan.id)
+                    PanelPreferences.resetQsLandscapeTileStylingOptions(context, orphan.id)
+                    repository.deleteById(orphan.id)
+                }
+        }
+    }
+
+    /**
+     * Spawns a brand-new independent complication instance (e.g. `comp_countdown__inst_1`,
+     * `comp_tile_grid__inst_1`, etc.), initializes its persisted instance state in
+     * [ComplicationDataHub], inserts its [TileEntity] into Room, and returns the immediate
+     * [QsTileModel] so UI editors can place it without waiting for an async reload.
+     */
+    fun createComplicationInstance(
+        baseTileId: String,
+        isVisible: Boolean = true,
+        existingIds: Collection<String> = emptyList()
+    ): QsTileModel {
+        val canonicalBase = complicationBaseId(baseTileId)
+        val combinedIds = buildSet {
+            addAll(allTiles.value.map { it.id })
+            addAll(existingIds)
+        }
+        val newId = nextComplicationInstanceId(canonicalBase, combinedIds)
+        val instanceNum = complicationInstanceNumber(newId)
+        val baseDef = defaultSystemTiles.firstOrNull { it.tileId == canonicalBase }
+        val baseLabel = baseDef?.label ?: when (canonicalBase) {
+            "comp_countdown" -> "Countdown"
+            "comp_tile_grid" -> "4-Slot Grid"
+            "comp_timer" -> "Timer"
+            "comp_stopwatch" -> "Stopwatch"
+            "comp_notes" -> "Notes"
+            "comp_checklist" -> "Checklist"
+            "comp_app_launcher" -> "App Launcher"
+            "comp_habit_counter" -> "Habit Counter"
+            "comp_goal_progress" -> "Goal Progress"
+            else -> "Complication"
+        }
+        val label = if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
+        val settingsAction = baseDef?.settingsAction ?: Settings.ACTION_SETTINGS
+        val orderIndex = (allTiles.value.maxOfOrNull { it.orderIndex } ?: 46) + 1
+
+        ComplicationDataHub.ensureMultiInstanceInitialized(newId)
+
+        val entity = TileEntity(
+            tileId = newId,
+            label = label,
+            subtitle = baseDef?.subtitle ?: "",
+            categoryName = TileCategory.COMPLICATION.name,
+            orderIndex = orderIndex,
+            isVisible = isVisible,
+            isQqsFavorite = false,
+            settingsAction = settingsAction
+        )
+        scope.launch(Dispatchers.IO) {
+            repository.insert(entity)
+        }
+
+        val compSnap = ComplicationDataHub.snapshot.value
+        val iconVec = when (canonicalBase) {
+            "comp_countdown" -> Icons.Default.Event
+            "comp_tile_grid" -> Icons.Default.GridView
+            "comp_timer" -> Icons.Default.Timer
+            "comp_stopwatch" -> Icons.Default.AvTimer
+            "comp_notes" -> Icons.Default.Description
+            "comp_checklist" -> Icons.Default.Checklist
+            "comp_app_launcher" -> Icons.Default.Apps
+            "comp_habit_counter" -> Icons.Default.Repeat
+            "comp_goal_progress" -> Icons.Default.Flag
+            else -> Icons.Default.Widgets
+        }
+        val (resolvedLabel, sub, compSpec) = when (canonicalBase) {
+            "comp_countdown" -> {
+                val cd = compSnap.countdownFor(newId)
+                Triple(
+                    cd.eventName,
+                    cd.detailedSubtitle,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cd.eventName,
+                        subline = cd.compactSubline,
+                        progress = cd.progress,
+                        icon = Icons.Default.Event,
+                        accentColor = null,
+                        isActive = cd.isPast,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:EVENT_COUNTDOWN:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_tile_grid" -> {
+                val cfg = compSnap.tileGridConfigFor(newId)
+                Triple(
+                    label,
+                    "${cfg.assignedActiveCount}/${cfg.normalizedSlotCount} slots",
+                    ComplicationTileModel(
+                        id = newId,
+                        title = label,
+                        subline = "${cfg.assignedActiveCount}/${cfg.normalizedSlotCount}",
+                        progress = 0f,
+                        icon = Icons.Default.GridView,
+                        accentColor = null,
+                        isActive = false,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TILE_GRID_4_SLOT:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_timer" -> {
+                val t = compSnap.timerFor(newId)
+                Triple(
+                    label,
+                    t.detailedSubtitle,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = label,
+                        subline = t.compactSubline,
+                        progress = t.progress,
+                        icon = Icons.Default.Timer,
+                        accentColor = null,
+                        isActive = t.isRunning || t.isFinished,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Toggle(tileId = "timer_toggle:$newId", isActive = false),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_stopwatch" -> {
+                val sw = compSnap.stopwatchFor(newId)
+                Triple(
+                    label,
+                    sw.detailedSubtitle,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = label,
+                        subline = sw.compactSubline,
+                        progress = sw.progress,
+                        icon = Icons.Default.AvTimer,
+                        accentColor = null,
+                        isActive = sw.isRunning,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Toggle(tileId = "stopwatch_toggle:$newId", isActive = false),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_notes" -> {
+                val cfg = compSnap.notesFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    cfg.previewLine,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.compactSubline,
+                        progress = if (cfg.hasContent) 1f else 0f,
+                        icon = Icons.Default.Description,
+                        accentColor = null,
+                        isActive = cfg.hasContent,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:NOTES:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_checklist" -> {
+                val cfg = compSnap.checklistFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    if (cfg.totalCount == 0) "No tasks" else "${cfg.completedCount}/${cfg.totalCount} done",
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.compactSubline,
+                        progress = cfg.progress,
+                        icon = Icons.Default.Checklist,
+                        accentColor = null,
+                        isActive = cfg.isAllDone || cfg.completedCount > 0,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:CHECKLIST:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_app_launcher" -> {
+                val cfg = compSnap.appLauncherFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    cfg.compactSubline,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.compactSubline,
+                        progress = 0f,
+                        icon = Icons.Default.Apps,
+                        accentColor = null,
+                        isActive = cfg.normalizedApps.isNotEmpty(),
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:APP_LAUNCHER:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_habit_counter" -> {
+                val cfg = compSnap.habitCounterFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    cfg.formattedValue,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.compactSubline,
+                        progress = 0f,
+                        icon = Icons.Default.Repeat,
+                        accentColor = null,
+                        isActive = cfg.safeCount > 0,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Toggle(tileId = "habit_increment:$newId", isActive = false),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_goal_progress" -> {
+                val cfg = compSnap.goalProgressFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    cfg.formattedRatio,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.compactSubline,
+                        progress = cfg.progress,
+                        icon = Icons.Default.Flag,
+                        accentColor = null,
+                        isActive = cfg.isCompleted || cfg.safeCurrent > 0,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Toggle(tileId = "goal_increment:$newId", isActive = false),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            else -> Triple(label, "", null)
+        }
+
+        return QsTileModel(
+            id = newId,
+            label = resolvedLabel,
+            subtitle = sub,
+            state = TileState.INACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = iconVec,
+            orderIndex = orderIndex,
+            isVisible = isVisible,
+            isQqsFavorite = false,
+            settingsAction = settingsAction,
+            complicationSpec = compSpec
+        )
+    }
+
+    /**
+     * Permanently deletes a spawned multi-instance complication (e.g. `comp_countdown__inst_1`),
+     * clearing its Room record, per-instance complication state, and per-tile styling overrides.
+     */
+    fun deleteComplicationInstance(tileId: String) {
+        if (!isComplicationInstanceId(tileId)) return
+        ComplicationDataHub.deleteComplicationInstanceData(tileId)
+        PanelPreferences.resetTileStylingOptions(context, tileId)
+        PanelPreferences.resetQqsTileStylingOptions(context, tileId)
+        PanelPreferences.resetQsLandscapeTileStylingOptions(context, tileId)
+        scope.launch(Dispatchers.IO) {
+            repository.deleteById(tileId)
         }
     }
 }

@@ -1,0 +1,445 @@
+package com.example.ui.overlay
+
+import android.content.Context
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.example.model.AppLauncherShortcut
+import com.example.model.COMP_APP_LAUNCHER_BASE_ID
+import com.example.model.COMP_CHECKLIST_BASE_ID
+import com.example.model.COMP_COUNTDOWN_BASE_ID
+import com.example.model.COMP_GOAL_PROGRESS_BASE_ID
+import com.example.model.COMP_HABIT_COUNTER_BASE_ID
+import com.example.model.COMP_NOTES_BASE_ID
+import com.example.model.COMP_TILE_GRID_BASE_ID
+import com.example.model.GoalProgressComplicationConfig
+import com.example.model.HabitCounterComplicationConfig
+import com.example.model.MULTI_INSTANCE_COMPLICATION_BASE_IDS
+import com.example.model.QsTileModel
+import com.example.model.TileCategory
+import com.example.model.TileGridComplicationConfig
+import com.example.model.TileGridComplicationStyle
+import com.example.model.TileState
+import com.example.model.complicationBaseId
+import com.example.model.complicationInstanceNumber
+import com.example.model.isComplicationInstanceId
+import com.example.model.isMultiInstanceSupportedComplication
+import com.example.model.isTileGrid4SlotComplicationId
+import com.example.model.nextComplicationInstanceId
+import com.example.system.ComplicationDataHub
+import com.example.ui.theme.QuickPanelTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class MultiInstanceComplicationsAndTileGridTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun multiInstanceIdHelpers_generateUniqueIdsAndResolveBase() {
+        assertEquals(COMP_COUNTDOWN_BASE_ID, complicationBaseId("comp_countdown__inst_3"))
+        assertEquals(COMP_TILE_GRID_BASE_ID, complicationBaseId("comp_tile_grid__inst_1"))
+        assertTrue(isComplicationInstanceId("comp_countdown__inst_2"))
+        assertFalse(isComplicationInstanceId("comp_countdown"))
+        assertEquals(2, complicationInstanceNumber("comp_countdown__inst_2"))
+        assertNull(complicationInstanceNumber("comp_countdown"))
+        assertTrue(isMultiInstanceSupportedComplication("comp_countdown"))
+        assertTrue(isMultiInstanceSupportedComplication("comp_countdown__inst_5"))
+        assertTrue(isTileGrid4SlotComplicationId("comp_tile_grid"))
+        assertTrue(isTileGrid4SlotComplicationId("comp_tile_grid__inst_2"))
+
+        val first = nextComplicationInstanceId(COMP_COUNTDOWN_BASE_ID, setOf("comp_countdown"))
+        assertEquals("comp_countdown__inst_1", first)
+        val second = nextComplicationInstanceId(
+            COMP_COUNTDOWN_BASE_ID,
+            setOf("comp_countdown", "comp_countdown__inst_1")
+        )
+        assertEquals("comp_countdown__inst_2", second)
+    }
+
+    @Test
+    fun dayCounterMultiInstances_persistIndependentlyWithoutCollision() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        val now = System.currentTimeMillis()
+        val targetBase = now + 5L * 86_400_000L
+        val targetInst1 = now + 20L * 86_400_000L
+        val targetInst2 = now + 45L * 86_400_000L
+
+        ComplicationDataHub.updateEventCountdown("Launch Day", targetBase, "comp_countdown")
+        ComplicationDataHub.updateEventCountdown("Vacation", targetInst1, "comp_countdown__inst_1")
+        ComplicationDataHub.updateEventCountdown("Marathon", targetInst2, "comp_countdown__inst_2")
+
+        val snap = ComplicationDataHub.snapshot.value
+        assertEquals("Launch Day", snap.countdownFor("comp_countdown").eventName)
+        assertEquals("Vacation", snap.countdownFor("comp_countdown__inst_1").eventName)
+        assertEquals("Marathon", snap.countdownFor("comp_countdown__inst_2").eventName)
+        assertEquals(targetBase, snap.countdownFor("comp_countdown").targetEpochMs)
+        assertEquals(targetInst1, snap.countdownFor("comp_countdown__inst_1").targetEpochMs)
+        assertEquals(targetInst2, snap.countdownFor("comp_countdown__inst_2").targetEpochMs)
+
+        // Delete instance 1 and ensure base + instance 2 remain untouched
+        ComplicationDataHub.deleteComplicationInstanceData("comp_countdown__inst_1")
+        val afterDelete = ComplicationDataHub.snapshot.value
+        assertEquals("Launch Day", afterDelete.countdownFor("comp_countdown").eventName)
+        assertEquals("Marathon", afterDelete.countdownFor("comp_countdown__inst_2").eventName)
+        assertFalse(afterDelete.countdownInstances.containsKey("comp_countdown__inst_1"))
+    }
+
+    @Test
+    fun tileGrid4SlotInstances_persistSlotsAndCountsIndependently() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        ComplicationDataHub.setTileGridSlotCount("comp_tile_grid", 3)
+        ComplicationDataHub.setTileGridSlotTile("comp_tile_grid", 0, "wifi")
+        ComplicationDataHub.setTileGridSlotTile("comp_tile_grid", 1, "bluetooth")
+
+        ComplicationDataHub.setTileGridSlotCount("comp_tile_grid__inst_1", 2)
+        ComplicationDataHub.setTileGridSlotTile("comp_tile_grid__inst_1", 0, "torch")
+        ComplicationDataHub.setTileGridSlotTile("comp_tile_grid__inst_1", 1, "dnd")
+
+        val snap = ComplicationDataHub.snapshot.value
+        val cfg0 = snap.tileGridConfigFor("comp_tile_grid")
+        val cfg1 = snap.tileGridConfigFor("comp_tile_grid__inst_1")
+
+        assertEquals(3, cfg0.normalizedSlotCount)
+        assertEquals("wifi", cfg0.slotTileIdAt(0))
+        assertEquals("bluetooth", cfg0.slotTileIdAt(1))
+        assertNull(cfg0.slotTileIdAt(2))
+        assertEquals(2, cfg0.assignedActiveCount)
+
+        assertEquals(2, cfg1.normalizedSlotCount)
+        assertEquals("torch", cfg1.slotTileIdAt(0))
+        assertEquals("dnd", cfg1.slotTileIdAt(1))
+        assertEquals(2, cfg1.assignedActiveCount)
+
+        // Backup & restore round-trip
+        val backup = ComplicationDataHub.exportBackupJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData("comp_tile_grid__inst_1")
+        ComplicationDataHub.importBackupJson(context, backup)
+        val restored = ComplicationDataHub.snapshot.value.tileGridConfigFor("comp_tile_grid__inst_1")
+        assertEquals(2, restored.normalizedSlotCount)
+        assertEquals("torch", restored.slotTileIdAt(0))
+        assertEquals("dnd", restored.slotTileIdAt(1))
+    }
+
+    @Test
+    fun tileGrid4SlotCell_rendersActiveEmptyAndInactiveSlotsAndDispatchesClicks() {
+        val wifiTile = QsTileModel(
+            id = "wifi",
+            label = "Wi-Fi",
+            subtitle = "Home",
+            state = TileState.ACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi
+        )
+        val btTile = QsTileModel(
+            id = "bluetooth",
+            label = "Bluetooth",
+            subtitle = "Off",
+            state = TileState.INACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Bluetooth
+        )
+        val gridTile = QsTileModel(
+            id = "comp_tile_grid__inst_1",
+            label = "4-Slot Grid 1",
+            subtitle = "2/3 slots",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+        val config = TileGridComplicationConfig(
+            activeSlotCount = 3,
+            slotTileIds = listOf("wifi", "bluetooth", null, null)
+        )
+
+        var clickedSlotTileId: String? = null
+        var configureClicked = false
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                TileGrid4SlotComplicationCell(
+                    tile = gridTile,
+                    allTiles = listOf(wifiTile, btTile, gridTile),
+                    cornerDp = 20f,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    isInteractive = true,
+                    tileWidth = 180.dp,
+                    tileHeight = 180.dp,
+                    shapeWidth = 180.dp,
+                    shapeHeight = 180.dp,
+                    configOverride = config,
+                    onSlotTileClick = { clickedSlotTileId = it.id },
+                    onConfigureSlots = { configureClicked = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("tile_grid_4_slot_cell_comp_tile_grid__inst_1").assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__inst_1_0").assertIsDisplayed().performClick()
+        assertEquals("wifi", clickedSlotTileId)
+
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__inst_1_1").assertIsDisplayed().performClick()
+        assertEquals("bluetooth", clickedSlotTileId)
+
+        composeRule.onNodeWithTag("tile_grid_empty_slot_comp_tile_grid__inst_1_2").assertIsDisplayed().performClick()
+        assertTrue(configureClicked)
+
+        composeRule.onNodeWithTag("tile_grid_inactive_slot_comp_tile_grid__inst_1_3").assertIsDisplayed()
+    }
+
+    @Test
+    fun newMultiInstanceTypes_areRegisteredAndGenerateIndependentIds() {
+        val expectedNewBaseIds = listOf(
+            COMP_NOTES_BASE_ID,
+            COMP_CHECKLIST_BASE_ID,
+            COMP_APP_LAUNCHER_BASE_ID,
+            COMP_HABIT_COUNTER_BASE_ID,
+            COMP_GOAL_PROGRESS_BASE_ID
+        )
+        expectedNewBaseIds.forEach { baseId ->
+            assertTrue("$baseId should be multi-instance", baseId in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+            assertTrue(isMultiInstanceSupportedComplication(baseId))
+            val inst1 = nextComplicationInstanceId(baseId, setOf(baseId))
+            assertEquals("${baseId}__inst_1", inst1)
+            assertEquals(baseId, complicationBaseId(inst1))
+            assertTrue(isMultiInstanceSupportedComplication(inst1))
+        }
+    }
+
+    @Test
+    fun fiveNewMultiInstanceTypes_persistAndBackupIndependently() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        // Notes
+        ComplicationDataHub.updateNote("comp_notes", "Groceries", "Milk, Eggs")
+        ComplicationDataHub.updateNote("comp_notes__inst_1", "Work", "Ship release")
+        assertEquals("Groceries", ComplicationDataHub.snapshot.value.notesFor("comp_notes").resolvedTitle)
+        assertEquals("Ship release", ComplicationDataHub.snapshot.value.notesFor("comp_notes__inst_1").body)
+
+        // Checklist
+        ComplicationDataHub.updateChecklistTitle("comp_checklist", "Morning")
+        ComplicationDataHub.addChecklistItem("comp_checklist", "Stretch")
+        ComplicationDataHub.addChecklistItem("comp_checklist", "Hydrate")
+        val firstTaskId = ComplicationDataHub.snapshot.value.checklistFor("comp_checklist").items.first().id
+        ComplicationDataHub.toggleChecklistItem("comp_checklist", firstTaskId)
+
+        ComplicationDataHub.updateChecklistTitle("comp_checklist__inst_1", "Evening")
+        ComplicationDataHub.addChecklistItem("comp_checklist__inst_1", "Read")
+        assertEquals(1, ComplicationDataHub.snapshot.value.checklistFor("comp_checklist").completedCount)
+        assertEquals(0, ComplicationDataHub.snapshot.value.checklistFor("comp_checklist__inst_1").completedCount)
+
+        // App Launcher
+        ComplicationDataHub.updateAppLauncherTitle("comp_app_launcher", "Social")
+        ComplicationDataHub.addAppLauncherShortcut("comp_app_launcher", AppLauncherShortcut("com.chat.app", "Chat"))
+        ComplicationDataHub.updateAppLauncherTitle("comp_app_launcher__inst_1", "Tools")
+        ComplicationDataHub.addAppLauncherShortcut("comp_app_launcher__inst_1", AppLauncherShortcut("com.calc.app", "Calc"))
+        assertEquals(1, ComplicationDataHub.snapshot.value.appLauncherFor("comp_app_launcher").normalizedApps.size)
+        assertEquals("com.calc.app", ComplicationDataHub.snapshot.value.appLauncherFor("comp_app_launcher__inst_1").normalizedApps.first().packageName)
+
+        // Habit Counter
+        ComplicationDataHub.updateHabitCounterConfig("comp_habit_counter", "Pushups", 10, "reps")
+        ComplicationDataHub.incrementHabitCounter("comp_habit_counter")
+        ComplicationDataHub.incrementHabitCounter("comp_habit_counter")
+        ComplicationDataHub.updateHabitCounterConfig("comp_habit_counter__inst_1", "Water", 1, "cups")
+        ComplicationDataHub.incrementHabitCounter("comp_habit_counter__inst_1")
+        assertEquals(20, ComplicationDataHub.snapshot.value.habitCounterFor("comp_habit_counter").safeCount)
+        assertEquals(1, ComplicationDataHub.snapshot.value.habitCounterFor("comp_habit_counter__inst_1").safeCount)
+        ComplicationDataHub.resetHabitCounter("comp_habit_counter")
+        assertEquals(0, ComplicationDataHub.snapshot.value.habitCounterFor("comp_habit_counter").safeCount)
+        assertEquals(1, ComplicationDataHub.snapshot.value.habitCounterFor("comp_habit_counter__inst_1").safeCount)
+
+        // Goal Progress
+        ComplicationDataHub.updateGoalProgressConfig("comp_goal_progress", "Steps", 1000, 250, "steps", currentOverride = 0)
+        ComplicationDataHub.incrementGoalProgress("comp_goal_progress")
+        ComplicationDataHub.incrementGoalProgress("comp_goal_progress")
+        ComplicationDataHub.decrementGoalProgress("comp_goal_progress")
+        ComplicationDataHub.updateGoalProgressConfig("comp_goal_progress__inst_1", "Pages", 20, 5, "pg", currentOverride = 10)
+        assertEquals(250, ComplicationDataHub.snapshot.value.goalProgressFor("comp_goal_progress").safeCurrent)
+        assertEquals(10, ComplicationDataHub.snapshot.value.goalProgressFor("comp_goal_progress__inst_1").safeCurrent)
+        assertEquals(50, ComplicationDataHub.snapshot.value.goalProgressFor("comp_goal_progress__inst_1").percent)
+
+        // Backup & restore round-trip for all 5
+        val backup = ComplicationDataHub.exportBackupJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData("comp_notes__inst_1")
+        ComplicationDataHub.deleteComplicationInstanceData("comp_checklist__inst_1")
+        ComplicationDataHub.deleteComplicationInstanceData("comp_app_launcher__inst_1")
+        ComplicationDataHub.deleteComplicationInstanceData("comp_habit_counter__inst_1")
+        ComplicationDataHub.deleteComplicationInstanceData("comp_goal_progress__inst_1")
+
+        ComplicationDataHub.importBackupJson(context, backup)
+        val restored = ComplicationDataHub.snapshot.value
+        assertEquals("Ship release", restored.notesFor("comp_notes__inst_1").body)
+        assertEquals("Evening", restored.checklistFor("comp_checklist__inst_1").resolvedTitle)
+        assertEquals("com.calc.app", restored.appLauncherFor("comp_app_launcher__inst_1").normalizedApps.first().packageName)
+        assertEquals(1, restored.habitCounterFor("comp_habit_counter__inst_1").safeCount)
+        assertEquals(10, restored.goalProgressFor("comp_goal_progress__inst_1").safeCurrent)
+    }
+
+    @Test
+    fun goalProgressAndHabitCards_dispatchPlusMinusAndResetClicks() {
+        var goalInc = 0
+        var goalDec = 0
+        var habitInc = 0
+        var habitReset = 0
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.foundation.layout.Column {
+                    GoalProgressComplicationCard(
+                        tileId = "comp_goal_progress__inst_1",
+                        config = GoalProgressComplicationConfig(title = "Water", current = 3, target = 8, step = 1, unit = "cups"),
+                        layoutMode = ComplicationWidgetLayoutMode.HORIZONTAL,
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onIncrement = { goalInc++ },
+                        onDecrement = { goalDec++ },
+                        modifier = androidx.compose.ui.Modifier.size(width = 220.dp, height = 84.dp)
+                    )
+                    HabitCounterComplicationCard(
+                        tileId = "comp_habit_counter__inst_1",
+                        config = HabitCounterComplicationConfig(title = "Reps", count = 5, step = 1, unit = "reps"),
+                        layoutMode = ComplicationWidgetLayoutMode.HORIZONTAL,
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onIncrement = { habitInc++ },
+                        onReset = { habitReset++ },
+                        modifier = androidx.compose.ui.Modifier.size(width = 220.dp, height = 84.dp)
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("goal_inc_comp_goal_progress__inst_1").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("goal_dec_comp_goal_progress__inst_1").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("habit_inc_comp_habit_counter__inst_1").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("habit_reset_comp_habit_counter__inst_1").assertIsDisplayed().performClick()
+
+        assertEquals(1, goalInc)
+        assertEquals(1, goalDec)
+        assertEquals(1, habitInc)
+        assertEquals(1, habitReset)
+    }
+
+    @Test
+    fun tileGrid4Slot_squaredSlotsCircleStyle_persistsAndRendersCirclesWithBottomLabels() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        ComplicationDataHub.setTileGridStyle("comp_tile_grid", TileGridComplicationStyle.SPLIT_QUADRANTS)
+        ComplicationDataHub.setTileGridStyle("comp_tile_grid__inst_2", TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE)
+
+        assertEquals(
+            TileGridComplicationStyle.SPLIT_QUADRANTS,
+            ComplicationDataHub.snapshot.value.tileGridConfigFor("comp_tile_grid").style
+        )
+        assertEquals(
+            TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE,
+            ComplicationDataHub.snapshot.value.tileGridConfigFor("comp_tile_grid__inst_2").style
+        )
+
+        val backup = ComplicationDataHub.exportBackupJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData("comp_tile_grid__inst_2")
+        ComplicationDataHub.importBackupJson(context, backup)
+        assertEquals(
+            TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE,
+            ComplicationDataHub.snapshot.value.tileGridConfigFor("comp_tile_grid__inst_2").style
+        )
+
+        val wifiTile = QsTileModel(
+            id = "wifi",
+            label = "Wi-Fi",
+            subtitle = "Home",
+            state = TileState.ACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi
+        )
+        val btTile = QsTileModel(
+            id = "bluetooth",
+            label = "Bluetooth",
+            subtitle = "Off",
+            state = TileState.INACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Bluetooth
+        )
+        val gridTile = QsTileModel(
+            id = "comp_tile_grid__inst_2",
+            label = "4-Slot Grid 2",
+            subtitle = "2/3 slots",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+        val config = TileGridComplicationConfig(
+            activeSlotCount = 3,
+            slotTileIds = listOf("wifi", "bluetooth", null, null),
+            style = TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE
+        )
+
+        var clickedTileId: String? = null
+        var configureTapped = false
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                TileGrid4SlotComplicationCell(
+                    tile = gridTile,
+                    allTiles = listOf(wifiTile, btTile, gridTile),
+                    cornerDp = 20f,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    isInteractive = true,
+                    tileWidth = 180.dp,
+                    tileHeight = 180.dp,
+                    shapeWidth = 180.dp,
+                    shapeHeight = 180.dp,
+                    configOverride = config,
+                    onSlotTileClick = { clickedTileId = it.id },
+                    onConfigureSlots = { configureTapped = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("tile_grid_4_slot_cell_comp_tile_grid__inst_2").assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_circle_tile_comp_tile_grid__inst_2_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_slot_label_comp_tile_grid__inst_2_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__inst_2_0").performClick()
+        assertEquals("wifi", clickedTileId)
+
+        composeRule.onNodeWithTag("tile_grid_circle_tile_comp_tile_grid__inst_2_1", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_slot_label_comp_tile_grid__inst_2_1", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__inst_2_1").performClick()
+        assertEquals("bluetooth", clickedTileId)
+
+        composeRule.onNodeWithTag("tile_grid_empty_slot_comp_tile_grid__inst_2_2").assertIsDisplayed().performClick()
+        assertTrue(configureTapped)
+        composeRule.onNodeWithTag("tile_grid_inactive_slot_comp_tile_grid__inst_2_3").assertIsDisplayed()
+    }
+}

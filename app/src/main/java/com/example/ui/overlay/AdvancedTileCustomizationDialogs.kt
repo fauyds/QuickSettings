@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Layers
@@ -758,6 +759,8 @@ fun UnifiedTileCustomizePopup(
         else -> "${colSpan}×${rowSpan} live preview"
     }
 
+    val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
+
     val qsGlobalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
     val qsGlobalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
     val globalRemoveWidgetBg = when {
@@ -883,6 +886,85 @@ fun UnifiedTileCustomizePopup(
         )
 
         TileCustomizeTab.STYLE -> buildList {
+            if (com.example.model.isTileGrid4SlotComplicationId(tile.id)) {
+                val currentGridStyle = tileGridLiveSnap.tileGridConfigFor(tile.id).style
+                add(
+                    ExpressiveCategoryItem(
+                        id = "tile_grid_style",
+                        label = "Grid Style",
+                        icon = Icons.Default.GridView,
+                        summary = currentGridStyle.label,
+                        hasOverride = currentGridStyle != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS,
+                        testTag = "unified_tile_cat_tile_grid_style"
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val styles = com.example.model.TileGridComplicationStyle.entries
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                styles.forEachIndexed { idx, styleOption ->
+                                    val isSelected = currentGridStyle == styleOption
+                                    val segShape = if (isSelected) {
+                                        RoundedCornerShape(percent = 50)
+                                    } else if (idx == 0) {
+                                        RoundedCornerShape(
+                                            topStart = CornerSize(50),
+                                            bottomStart = CornerSize(50),
+                                            topEnd = CornerSize(4.dp),
+                                            bottomEnd = CornerSize(4.dp)
+                                        )
+                                    } else {
+                                        RoundedCornerShape(
+                                            topStart = CornerSize(4.dp),
+                                            bottomStart = CornerSize(4.dp),
+                                            topEnd = CornerSize(50),
+                                            bottomEnd = CornerSize(50)
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            ComplicationDataHub.setTileGridStyle(tile.id, styleOption)
+                                        },
+                                        shape = segShape,
+                                        color = if (isSelected) {
+                                            ExpressiveTheme.colors.selectorSelected
+                                        } else {
+                                            ExpressiveTheme.colors.nestedElementSurface
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("customizer_tile_grid_style_${styleOption.id}")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = styleOption.label,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = currentGridStyle.description,
+                                fontSize = 11.5.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                )
+            }
             if (isAnyComplication) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
@@ -1773,6 +1855,26 @@ fun UnifiedTileCustomizePopup(
                                         shapeHeight = realisticShapeH
                                     )
                                 }
+                            } else if (com.example.model.isTileGrid4SlotComplicationId(tile.id)) {
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    TileGrid4SlotComplicationCell(
+                                        tile = tile,
+                                        allTiles = LocalAllQsTiles.current,
+                                        cornerDp = effectiveActiveCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = false,
+                                        largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH
+                                    )
+                                }
                             } else if (richCompKind != null) {
                                 ScaledRealTilePreviewBox(
                                     realWidthDp = realisticTileW,
@@ -2223,6 +2325,50 @@ fun UnifiedTileCustomizePopup(
                             shapeHeight = realisticShapeH
                         )
                     }
+                } else if (com.example.model.isTileGrid4SlotComplicationId(tile.id)) {
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        TileGrid4SlotComplicationCell(
+                            tile = tile,
+                            allTiles = LocalAllQsTiles.current,
+                            cornerDp = effectiveActiveCornerDp,
+                            accentColor = previewElementAccent,
+                            inactiveTrackColor = previewInactiveElementColor,
+                            isInteractive = false,
+                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                            tileWidth = renderW,
+                            tileHeight = renderH,
+                            shapeWidth = realisticShapeW,
+                            shapeHeight = realisticShapeH
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            ComplicationDataHub.openMicroWindow(
+                                ComplicationMicroWindowType.TILE_GRID_4_SLOT,
+                                tile.id
+                            )
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("tile_grid_open_config_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Configure 4-Slot Grid",
+                            fontSize = 12.sp
+                        )
+                    }
                 } else if (richCompKind != null) {
                     ScaledRealTilePreviewBox(
                         realWidthDp = realisticTileW,
@@ -2251,17 +2397,22 @@ fun UnifiedTileCustomizePopup(
                         RichComplicationWidgetKind.TARGET_EVENT -> ComplicationMicroWindowType.EVENT_COUNTDOWN
                         RichComplicationWidgetKind.CPU -> ComplicationMicroWindowType.CPU_MONITOR
                         RichComplicationWidgetKind.RAM -> ComplicationMicroWindowType.RAM_MONITOR
+                        RichComplicationWidgetKind.NOTES -> ComplicationMicroWindowType.NOTES
+                        RichComplicationWidgetKind.CHECKLIST -> ComplicationMicroWindowType.CHECKLIST
+                        RichComplicationWidgetKind.APP_LAUNCHER -> ComplicationMicroWindowType.APP_LAUNCHER
+                        RichComplicationWidgetKind.HABIT_COUNTER -> ComplicationMicroWindowType.HABIT_COUNTER
+                        RichComplicationWidgetKind.GOAL_PROGRESS -> ComplicationMicroWindowType.GOAL_PROGRESS
                         else -> null
                     }
                     if (microType != null) {
                         OutlinedButton(
                             onClick = {
                                 onDismiss()
-                                ComplicationDataHub.openMicroWindow(microType)
+                                ComplicationDataHub.openMicroWindow(microType, tile.id)
                             },
                             shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("rich_comp_open_config_btn")
                         ) {
                             Icon(
@@ -2275,6 +2426,11 @@ fun UnifiedTileCustomizePopup(
                                     RichComplicationWidgetKind.TARGET_EVENT -> "Configure Target Event"
                                     RichComplicationWidgetKind.TIMER -> "Open Timer Picker"
                                     RichComplicationWidgetKind.STOPWATCH -> "Open Stopwatch"
+                                    RichComplicationWidgetKind.NOTES -> "Edit Note"
+                                    RichComplicationWidgetKind.CHECKLIST -> "Edit Tasks"
+                                    RichComplicationWidgetKind.APP_LAUNCHER -> "Pick Apps"
+                                    RichComplicationWidgetKind.HABIT_COUNTER -> "Configure Habit"
+                                    RichComplicationWidgetKind.GOAL_PROGRESS -> "Configure Goal"
                                     else -> "Open Monitor"
                                 },
                                 fontSize = 12.sp

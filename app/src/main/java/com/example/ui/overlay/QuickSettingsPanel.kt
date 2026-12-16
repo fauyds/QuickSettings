@@ -130,6 +130,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -361,6 +362,7 @@ val TranslucentBlackBg = Color.Black.copy(alpha = 0.95f)
 
 internal val LocalOnSliderInteractionChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
 internal val LocalIsSliderInteracting = compositionLocalOf { false }
+internal val LocalAllQsTiles = compositionLocalOf<List<QsTileModel>> { emptyList() }
 
 @Composable
 fun QuickSettingsPanel(
@@ -898,7 +900,8 @@ fun QuickSettingsPanel(
 
     CompositionLocalProvider(
         LocalOnSliderInteractionChanged provides onSliderInteractionChanged,
-        LocalIsSliderInteracting provides (activeSliderInteractionCountState.intValue > 0)
+        LocalIsSliderInteracting provides (activeSliderInteractionCountState.intValue > 0),
+        LocalAllQsTiles provides tiles
     ) {
         Box(
             modifier = modifier
@@ -1322,10 +1325,13 @@ fun QuickSettingsPanel(
             }
 
             val activeMicroWindow by com.example.system.ComplicationDataHub.activeMicroWindow.collectAsState()
+            val activeMicroWindowTileId by com.example.system.ComplicationDataHub.activeMicroWindowTileId.collectAsState()
             activeMicroWindow?.let { microType ->
                 com.example.ui.tile.ComplicationMicroWindowSheet(
                     type = microType,
-                    onDismissRequest = { com.example.system.ComplicationDataHub.closeMicroWindow() }
+                    onDismissRequest = { com.example.system.ComplicationDataHub.closeMicroWindow() },
+                    tileId = activeMicroWindowTileId,
+                    allTiles = tiles
                 )
             }
 
@@ -7250,7 +7256,37 @@ fun EditModeTileStudio(
     val editorActive = if (isEditingQqs) localQqsActive else localActive
     val editorInactive = if (isEditingQqs) localQqsInactive else localInactive
     val inactiveQsTiles = remember(editorInactive) { editorInactive.filter { !it.isComplicationTile } }
-    val inactiveComplications = remember(editorInactive) { editorInactive.filter { it.isComplicationTile } }
+    val basicInactiveComplications = remember(editorInactive) {
+        editorInactive.filter {
+            it.isComplicationTile &&
+                !com.example.model.isComplicationInstanceId(it.id) &&
+                !com.example.model.isMultiInstanceSupportedComplication(it.id)
+        }
+    }
+    val multiComplicationTemplates = remember(editorInactive, editorActive, allEditTileMap) {
+        val inactiveById = editorInactive.associateBy { it.id }
+        com.example.model.MULTI_INSTANCE_COMPLICATION_BASE_IDS.mapNotNull { baseId ->
+            val source = inactiveById[baseId]
+                ?: allEditTileMap[baseId]
+                ?: editorActive.firstOrNull { com.example.model.complicationBaseId(it.id) == baseId }
+            source?.copy(
+                id = baseId,
+                label = when (baseId) {
+                    com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
+                    com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
+                    com.example.model.COMP_TIMER_BASE_ID -> "Timer"
+                    com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
+                    com.example.model.COMP_NOTES_BASE_ID -> "Notes"
+                    com.example.model.COMP_CHECKLIST_BASE_ID -> "Checklist"
+                    com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
+                    com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
+                    com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
+                    else -> source.label
+                },
+                isVisible = false
+            )
+        }
+    }
 
     var draggedTileId by remember { mutableStateOf<String?>(null) }
     var dragSourceKind by remember { mutableStateOf<String?>(null) } // "active", "inactive", "comp2x1"
@@ -9861,7 +9897,9 @@ fun EditModeTileStudio(
                                                                                     updatedActive.remove(moved)
                                                                                     val updatedInactive = localInactive.toMutableList().apply {
                                                                                         removeAll { it.id == moved.id }
-                                                                                        add(0, moved.copy(isVisible = false))
+                                                                                        if (!com.example.model.isComplicationInstanceId(moved.id)) {
+                                                                                            add(0, moved.copy(isVisible = false))
+                                                                                        }
                                                                                     }
                                                                                     localActive = updatedActive
                                                                                     localInactive = updatedInactive
@@ -9894,7 +9932,9 @@ fun EditModeTileStudio(
                                                                                     updatedActive.remove(moved)
                                                                                     val updatedInactive = localInactive.toMutableList().apply {
                                                                                         removeAll { it.id == moved.id }
-                                                                                        add(0, moved.copy(isVisible = false))
+                                                                                        if (!com.example.model.isComplicationInstanceId(moved.id)) {
+                                                                                            add(0, moved.copy(isVisible = false))
+                                                                                        }
                                                                                     }
                                                                                     localActive = updatedActive
                                                                                     localInactive = updatedInactive
@@ -10331,6 +10371,26 @@ fun EditModeTileStudio(
                                                                     shapeWidth = shapeW,
                                                                     shapeHeight = shapeH
                                                                 )
+                                                            } else if (com.example.model.isTileGrid4SlotComplicationId(tile.id)) {
+                                                                val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                TileGrid4SlotComplicationCell(
+                                                                    tile = tile,
+                                                                    allTiles = LocalAllQsTiles.current,
+                                                                    cornerDp = widgetCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
+                                                                )
                                                             } else if (liveRichCompKind != null) {
                                                                 val widgetCornerDp = resolveEffectiveTileCornerDp(
                                                                     isActive = tile.state == TileState.ACTIVE,
@@ -10644,7 +10704,9 @@ fun EditModeTileStudio(
                                                                                         updatedActive.remove(moved)
                                                                                         val updatedInactive = localInactive.toMutableList().apply {
                                                                                             removeAll { it.id == moved.id }
-                                                                                            add(0, moved.copy(isVisible = false))
+                                                                                            if (!com.example.model.isComplicationInstanceId(moved.id)) {
+                                                                                                add(0, moved.copy(isVisible = false))
+                                                                                            }
                                                                                         }
                                                                                         localActive = updatedActive
                                                                                         localInactive = updatedInactive
@@ -11299,7 +11361,9 @@ fun EditModeTileStudio(
                                                                         updatedActive.remove(moved)
                                                                         val updatedInactive = localInactive.toMutableList().apply {
                                                                             removeAll { it.id == moved.id }
-                                                                            add(0, moved.copy(isVisible = false))
+                                                                            if (!com.example.model.isComplicationInstanceId(moved.id)) {
+                                                                                add(0, moved.copy(isVisible = false))
+                                                                            }
                                                                         }
                                                                         localActive = updatedActive
                                                                         localInactive = updatedInactive
@@ -11313,7 +11377,9 @@ fun EditModeTileStudio(
                                                                         updatedActive.remove(moved)
                                                                         val updatedInactive = localInactive.toMutableList().apply {
                                                                             removeAll { it.id == moved.id }
-                                                                            add(0, moved.copy(isVisible = false))
+                                                                            if (!com.example.model.isComplicationInstanceId(moved.id)) {
+                                                                                add(0, moved.copy(isVisible = false))
+                                                                            }
                                                                         }
                                                                         localActive = updatedActive
                                                                         localInactive = updatedInactive
@@ -11439,7 +11505,9 @@ fun EditModeTileStudio(
                                                                             updatedActive.remove(moved)
                                                                             val updatedInactive = localInactive.toMutableList().apply {
                                                                                 removeAll { it.id == moved.id }
-                                                                                add(0, moved.copy(isVisible = false))
+                                                                                if (!com.example.model.isComplicationInstanceId(moved.id)) {
+                                                                                    add(0, moved.copy(isVisible = false))
+                                                                                }
                                                                             }
                                                                             localActive = updatedActive
                                                                             localInactive = updatedInactive
@@ -11538,14 +11606,89 @@ fun EditModeTileStudio(
             ) {
                 val handleAddTileToActive: (QsTileModel, Int?, Triple<Int, Int, Int>?) -> Unit = { targetTile, slotIndex, freeCell ->
                     val sourceInactive = if (currentIsEditingQqs) localQqsInactive else localInactive
+                    val targetActiveList = if (currentIsEditingQqs) localQqsActive else localActive
+                    val baseId = com.example.model.complicationBaseId(targetTile.id)
+                    val isMultiSupported = com.example.model.isMultiInstanceSupportedComplication(targetTile.id)
+                    val alreadyInTargetActive = targetActiveList.any { it.id == targetTile.id }
                     val moved = sourceInactive.firstOrNull { it.id == targetTile.id }
-                    if (moved != null) {
+                    val shouldSpawnInstance = isMultiSupported && (alreadyInTargetActive || moved == null)
+
+                    val activated: QsTileModel? = if (shouldSpawnInstance) {
+                        val allKnownIds = buildSet {
+                            localActive.forEach { add(it.id) }
+                            localInactive.forEach { add(it.id) }
+                            localQqsActive.forEach { add(it.id) }
+                            PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+                        }
+                        val newInstanceId = com.example.model.nextComplicationInstanceId(baseId, allKnownIds)
+                        val instanceNum = com.example.model.complicationInstanceNumber(newInstanceId)
+                        com.example.system.ComplicationDataHub.ensureMultiInstanceInitialized(newInstanceId)
+                        val baseLabel = when (baseId) {
+                            com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
+                            com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
+                            com.example.model.COMP_TIMER_BASE_ID -> "Timer"
+                            com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
+                            com.example.model.COMP_NOTES_BASE_ID -> "Notes"
+                            com.example.model.COMP_CHECKLIST_BASE_ID -> "Checklist"
+                            com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
+                            com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
+                            com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
+                            else -> targetTile.label
+                        }
+                        val resolvedLabel = when (baseId) {
+                            com.example.model.COMP_COUNTDOWN_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.countdownFor(newInstanceId).eventName
+                            com.example.model.COMP_NOTES_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.notesFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_CHECKLIST_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.checklistFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_APP_LAUNCHER_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.appLauncherFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_HABIT_COUNTER_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.habitCounterFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.goalProgressFor(newInstanceId).resolvedTitle
+                            else -> if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
+                        }
+                        val updatedSpec = targetTile.complicationSpec?.let { spec ->
+                            val newTapAction = when (baseId) {
+                                com.example.model.COMP_COUNTDOWN_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:EVENT_COUNTDOWN:$newInstanceId")
+                                com.example.model.COMP_TILE_GRID_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:TILE_GRID_4_SLOT:$newInstanceId")
+                                com.example.model.COMP_TIMER_BASE_ID ->
+                                    com.example.model.ComplicationAction.Toggle("timer_toggle:$newInstanceId", false)
+                                com.example.model.COMP_STOPWATCH_BASE_ID ->
+                                    com.example.model.ComplicationAction.Toggle("stopwatch_toggle:$newInstanceId", false)
+                                com.example.model.COMP_NOTES_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:NOTES:$newInstanceId")
+                                com.example.model.COMP_CHECKLIST_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:CHECKLIST:$newInstanceId")
+                                com.example.model.COMP_APP_LAUNCHER_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:APP_LAUNCHER:$newInstanceId")
+                                com.example.model.COMP_HABIT_COUNTER_BASE_ID ->
+                                    com.example.model.ComplicationAction.Toggle("habit_increment:$newInstanceId", false)
+                                com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
+                                    com.example.model.ComplicationAction.Toggle("goal_increment:$newInstanceId", false)
+                                else -> spec.tapAction
+                            }
+                            spec.copy(id = newInstanceId, title = resolvedLabel, tapAction = newTapAction)
+                        }
+                        targetTile.copy(
+                            id = newInstanceId,
+                            label = resolvedLabel,
+                            isVisible = true,
+                            complicationSpec = updatedSpec
+                        )
+                    } else if (moved != null) {
                         val isExt = moved.isExternal || moved.category == TileCategory.THIRD_PARTY || moved.category == TileCategory.EXTERNAL || moved.id.contains("/")
                         val pkg = moved.packageName ?: if (moved.id.contains("/")) moved.id.substringBefore('/') else null
                         val cls = moved.serviceClassName ?: if (moved.id.contains("/")) moved.id.substringAfter('/') else null
                         val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else moved.id
-
-                        val activated = moved.copy(
+                        if (isMultiSupported) {
+                            com.example.system.ComplicationDataHub.ensureMultiInstanceInitialized(compId)
+                        }
+                        moved.copy(
                             id = compId,
                             isVisible = true,
                             isExternal = isExt,
@@ -11553,6 +11696,28 @@ fun EditModeTileStudio(
                             packageName = pkg,
                             serviceClassName = cls
                         )
+                    } else {
+                        null
+                    }
+
+                    if (activated != null) {
+                        // Default 4-Slot Tile Grid to a crisp 2x2 square when in advanced mode
+                        if (com.example.model.isTileGrid4SlotComplicationId(activated.id) &&
+                            isAdvancedEditEnabled &&
+                            currentAdvancedColumns >= 2 &&
+                            currentAdvancedMaxRows >= 2
+                        ) {
+                            if (currentIsEditingQqs) {
+                                if (!localQqsTileSpans.containsKey(activated.id)) {
+                                    localQqsTileSpans = localQqsTileSpans + (activated.id to TileGridSpan(2, 2))
+                                }
+                            } else {
+                                if (!localTileSpans.containsKey(activated.id)) {
+                                    localTileSpans = localTileSpans + (activated.id to TileGridSpan(2, 2))
+                                }
+                            }
+                        }
+
                         if (currentIsEditingQqs) {
                             val updatedQqs = localQqsActive.toMutableList().apply {
                                 if (none { it.id == activated.id }) {
@@ -11566,7 +11731,7 @@ fun EditModeTileStudio(
                             if (currentIsOverlapMode && freeCell != null) {
                                 val cols = currentAdvancedColumns
                                 val maxR = currentAdvancedMaxRows
-                                val span = currentEffectiveTileSpans[activated.id] ?: TileGridSpan(1, 1)
+                                val span = localQqsTileSpans[activated.id] ?: currentEffectiveTileSpans[activated.id] ?: TileGridSpan(1, 1)
                                 val cSpan = span.colSpan.coerceIn(1, cols)
                                 val rSpan = span.rowSpan.coerceIn(1, maxR)
                                 localQqsTilePositions = localQqsTilePositions + (
@@ -11581,7 +11746,11 @@ fun EditModeTileStudio(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
                         } else {
-                            val updatedInactive = localInactive.toMutableList().apply { remove(moved) }
+                            val updatedInactive = if (!shouldSpawnInstance && moved != null) {
+                                localInactive.toMutableList().apply { remove(moved) }
+                            } else {
+                                localInactive
+                            }
                             val updatedActive = localActive.toMutableList().apply {
                                 if (slotIndex != null) {
                                     add(slotIndex.coerceIn(0, size), activated)
@@ -11592,7 +11761,7 @@ fun EditModeTileStudio(
                             if (currentIsOverlapMode && freeCell != null) {
                                 val cols = currentAdvancedColumns
                                 val maxR = currentAdvancedMaxRows
-                                val span = currentEffectiveTileSpans[activated.id] ?: TileGridSpan(1, 1)
+                                val span = localTileSpans[activated.id] ?: currentEffectiveTileSpans[activated.id] ?: TileGridSpan(1, 1)
                                 val cSpan = span.colSpan.coerceIn(1, cols)
                                 val rSpan = span.rowSpan.coerceIn(1, maxR)
                                 localTilePositions = localTilePositions + (
@@ -12101,13 +12270,72 @@ fun EditModeTileStudio(
                     }
                 }
 
+                val isMultiCompExp = isCatExpanded("multi_complications")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { toggleCatExpanded("multi_complications") }
+                        .padding(top = 6.dp, bottom = 4.dp, start = 2.dp, end = 2.dp)
+                        .testTag("available_multi_complications_header"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Layers,
+                            contentDescription = null,
+                            tint = activeAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (isOverInactiveDropZone) {
+                                "DROP TO REMOVE FROM ACTIVE PANEL"
+                            } else {
+                                "MULTI COMPLICATIONS (${multiComplicationTemplates.size})"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = activeAccent
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (isOverInactiveDropZone) "Release to drop" else "Add unlimited",
+                            fontSize = 10.sp,
+                            color = if (isDark) Color.Gray else Color(0xFF666666)
+                        )
+                        Icon(
+                            imageVector = if (isMultiCompExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isMultiCompExp) "Collapse Multi Complications" else "Expand Multi Complications",
+                            tint = activeAccent.copy(alpha = 0.8f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = isMultiCompExp) {
+                    if (multiComplicationTemplates.isNotEmpty()) {
+                        renderInactiveGrid(multiComplicationTemplates)
+                    }
+                }
+
                 val isCompExp = isCatExpanded("complications")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { toggleCatExpanded("complications") }
-                        .padding(top = 6.dp, bottom = 4.dp, start = 2.dp, end = 2.dp),
+                        .padding(top = 6.dp, bottom = 4.dp, start = 2.dp, end = 2.dp)
+                        .testTag("available_basic_complications_header"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -12126,7 +12354,7 @@ fun EditModeTileStudio(
                             text = if (isOverInactiveDropZone) {
                                 "DROP TO REMOVE FROM ACTIVE PANEL"
                             } else {
-                                "COMPLICATIONS (${inactiveComplications.size})"
+                                "BASIC COMPLICATIONS (${basicInactiveComplications.size})"
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -12145,7 +12373,7 @@ fun EditModeTileStudio(
                         )
                         Icon(
                             imageVector = if (isCompExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isCompExp) "Collapse Complications" else "Expand Complications",
+                            contentDescription = if (isCompExp) "Collapse Basic Complications" else "Expand Basic Complications",
                             tint = activeAccent.copy(alpha = 0.8f),
                             modifier = Modifier.size(18.dp)
                         )
@@ -12153,7 +12381,7 @@ fun EditModeTileStudio(
                 }
 
                 AnimatedVisibility(visible = isCompExp) {
-                    if (inactiveComplications.isEmpty()) {
+                    if (basicInactiveComplications.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -12161,13 +12389,13 @@ fun EditModeTileStudio(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "All complications are currently in your active panel",
+                                text = "All basic complications are currently in your active panel",
                                 fontSize = 12.sp,
                                 color = if (isDark) Color.Gray else Color(0xFF888888)
                             )
                         }
                     } else {
-                        renderInactiveGrid(inactiveComplications)
+                        renderInactiveGrid(basicInactiveComplications)
                     }
                 }
             }
@@ -12776,6 +13004,26 @@ fun EditModeTileStudio(
                             BatteryComplicationCell(
                                 tile = draggedTile,
                                 isVertical = isBattery1x2Tile(draggedTile.id, cSpan, rSpan),
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
+                            )
+                        } else if (com.example.model.isTileGrid4SlotComplicationId(draggedTile.id)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            TileGrid4SlotComplicationCell(
+                                tile = draggedTile,
+                                allTiles = LocalAllQsTiles.current,
                                 cornerDp = dragCornerDp,
                                 accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
                                 inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
@@ -17673,6 +17921,36 @@ private fun TilePageGrid(
                                 tileHeight = spanH,
                                 shapeWidth = shapeW,
                                 shapeHeight = shapeH,
+                                onClick = { onTileClick(placed.tile) },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
+                        } else if (com.example.model.isTileGrid4SlotComplicationId(placed.tile.id)) {
+                            val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            TileGrid4SlotComplicationCell(
+                                tile = placed.tile,
+                                allTiles = LocalAllQsTiles.current,
+                                cornerDp = widgetCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onSlotTileClick = { slotTile -> onTileClick(slotTile) },
+                                onSlotTileLongClick = { slotTile -> onTileLongClick(slotTile) },
+                                onConfigureSlots = {
+                                    com.example.system.ComplicationDataHub.openMicroWindow(
+                                        com.example.system.ComplicationMicroWindowType.TILE_GRID_4_SLOT,
+                                        placed.tile.id
+                                    )
+                                },
                                 onClick = { onTileClick(placed.tile) },
                                 onLongClick = { onTileLongClick(placed.tile) }
                             )

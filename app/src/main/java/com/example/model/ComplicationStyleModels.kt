@@ -439,7 +439,8 @@ fun complicationInsideElementsFor(
     tileId: String,
     isVisualizer: Boolean = false
 ): List<ComplicationInsideElementSpec> {
-    if (isVisualizer || tileId == "comp_visualizer") {
+    val baseId = complicationBaseId(tileId)
+    if (isVisualizer || baseId == "comp_visualizer") {
         return listOf(
             ComplicationInsideElementSpec(
                 key = ComplicationElementToggleKey.ICON,
@@ -463,7 +464,42 @@ fun complicationInsideElementsFor(
             )
         )
     }
-    return when (tileId) {
+    return when (baseId) {
+        "comp_tile_grid" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Slot Icons", "Show assigned tile icons inside each quadrant"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Slot Labels", "Show compact tile names inside each quadrant"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Empty Slot Hints", "Show subtle add prompts on unassigned active slots")
+        )
+        "comp_notes" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Note Icon", "Show note emblem inside the complication"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Note Title", "Show note heading inside the card"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Note Preview", "Show note body preview text"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Edit Badge", "Show quick edit cue and subtle divider")
+        )
+        "comp_checklist" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Checklist Icon", "Show checklist emblem in the header"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "List Title", "Show checklist heading inside the card"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Task Items", "Show interactive task rows and completion count"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.INDICATOR, "Completion Bar", "Show task completion progress bar")
+        )
+        "comp_app_launcher" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "App Icons", "Show shortcut app icons inside each slot"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "App Names", "Show shortcut app labels under icons"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Header & Add Cue", "Show group title and add-shortcut prompt")
+        )
+        "comp_habit_counter" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Habit Icon", "Show habit counter glyph"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Habit Title", "Show habit name inside the card"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Counter Readout", "Show live repetition count and unit"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Quick Action Controls", "Show + and reset buttons right on the card")
+        )
+        "comp_goal_progress" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Goal Icon", "Show goal progress glyph"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Goal Title", "Show goal heading inside the card"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Progress Readout", "Show current/target ratio and percentage"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.INDICATOR, "Progress Bar", "Show visual goal completion bar"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "+ / - Controls", "Show quick increment and decrement buttons")
+        )
         "comp_battery" -> listOf(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Battery Icon", "Show battery level or charging icon"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Title Label", "Show Battery title text inside the tile"),

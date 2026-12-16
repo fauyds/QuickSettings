@@ -119,7 +119,28 @@ object ComplicationTileController {
                         }
                     }
                     else -> {
-                        Toast.makeText(context, "Toggled ${action.tileId}", Toast.LENGTH_SHORT).show()
+                        val rawId = action.tileId
+                        when {
+                            rawId.startsWith("timer_toggle:") -> {
+                                val instanceId = rawId.removePrefix("timer_toggle:").ifBlank { "comp_timer" }
+                                ComplicationDataHub.toggleTimer(context, instanceId)
+                            }
+                            rawId.startsWith("stopwatch_toggle:") -> {
+                                val instanceId = rawId.removePrefix("stopwatch_toggle:").ifBlank { "comp_stopwatch" }
+                                ComplicationDataHub.toggleStopwatch(instanceId)
+                            }
+                            rawId.startsWith("habit_increment:") -> {
+                                val instanceId = rawId.removePrefix("habit_increment:").ifBlank { "comp_habit_counter" }
+                                ComplicationDataHub.incrementHabitCounter(instanceId)
+                            }
+                            rawId.startsWith("goal_increment:") -> {
+                                val instanceId = rawId.removePrefix("goal_increment:").ifBlank { "comp_goal_progress" }
+                                ComplicationDataHub.incrementGoalProgress(instanceId)
+                            }
+                            else -> {
+                                Toast.makeText(context, "Toggled ${action.tileId}", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }
             }
@@ -155,10 +176,13 @@ object ComplicationTileController {
                     return
                 }
                 if (action.shortcutId.startsWith("micro:")) {
-                    val typeName = action.shortcutId.removePrefix("micro:")
+                    val payload = action.shortcutId.removePrefix("micro:")
+                    val colonIdx = payload.indexOf(':')
+                    val typeName = if (colonIdx >= 0) payload.substring(0, colonIdx) else payload
+                    val instanceTileId = if (colonIdx >= 0) payload.substring(colonIdx + 1).takeIf { it.isNotBlank() } else null
                     val microType = runCatching { ComplicationMicroWindowType.valueOf(typeName) }.getOrNull()
                     if (microType != null) {
-                        ComplicationDataHub.openMicroWindow(microType)
+                        ComplicationDataHub.openMicroWindow(microType, instanceTileId)
                         return
                     }
                 }

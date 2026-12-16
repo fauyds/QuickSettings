@@ -124,6 +124,29 @@ fun RichComplicationWidgetCell(
             onLongClick = onLongClick,
             modifier = modifier
         )
+
+        RichComplicationWidgetKind.NOTES,
+        RichComplicationWidgetKind.CHECKLIST,
+        RichComplicationWidgetKind.APP_LAUNCHER,
+        RichComplicationWidgetKind.HABIT_COUNTER,
+        RichComplicationWidgetKind.GOAL_PROGRESS -> MultiInstanceComplicationWidgetCell(
+            kind = kind,
+            tile = tile,
+            colSpan = colSpan,
+            rowSpan = rowSpan,
+            cornerDp = cornerDp,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            isInteractive = isInteractive,
+            largeTileStyle = largeTileStyle,
+            tileWidth = tileWidth,
+            tileHeight = tileHeight,
+            shapeWidth = shapeWidth,
+            shapeHeight = shapeHeight,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = modifier
+        )
     }
 }
 
@@ -150,10 +173,14 @@ fun TimeAndSignalComplicationWidgetCell(
     val layoutMode = resolveComplicationWidgetLayoutMode(colSpan, rowSpan)
     val snapshot by ComplicationDataHub.snapshot.collectAsState()
 
+    val instanceTimer = snapshot.timerFor(tile.id)
+    val instanceStopwatch = snapshot.stopwatchFor(tile.id)
+    val instanceCountdown = snapshot.countdownFor(tile.id)
+
     val (fallbackLabel, outsideSub) = when (kind) {
-        RichComplicationWidgetKind.TIMER -> "Timer" to snapshot.timer.compactSubline
-        RichComplicationWidgetKind.STOPWATCH -> "Stopwatch" to snapshot.stopwatch.compactSubline
-        RichComplicationWidgetKind.TARGET_EVENT -> snapshot.countdown.eventName to snapshot.countdown.compactSubline
+        RichComplicationWidgetKind.TIMER -> "Timer" to instanceTimer.compactSubline
+        RichComplicationWidgetKind.STOPWATCH -> "Stopwatch" to instanceStopwatch.compactSubline
+        RichComplicationWidgetKind.TARGET_EVENT -> instanceCountdown.eventName to instanceCountdown.compactSubline
         RichComplicationWidgetKind.SIGNAL -> "Signal" to "${snapshot.signal.networkTypeShort} • ${snapshot.signal.strengthPct}%"
         else -> tile.label to tile.subtitle
     }
@@ -172,7 +199,7 @@ fun TimeAndSignalComplicationWidgetCell(
         val cardMod = Modifier.size(width = cardW, height = cardH)
         when (kind) {
             RichComplicationWidgetKind.TIMER -> TimerComplicationCard(
-                timer = snapshot.timer,
+                timer = instanceTimer,
                 layoutMode = layoutMode,
                 cornerDp = cornerDp,
                 accentColor = accentColor,
@@ -181,22 +208,22 @@ fun TimeAndSignalComplicationWidgetCell(
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
                 onToggle = {
-                    if (isInteractive) ComplicationDataHub.toggleTimer(context) else onClick()
+                    if (isInteractive) ComplicationDataHub.toggleTimer(context, tile.id) else onClick()
                 },
                 onAddOneMin = {
-                    if (isInteractive) ComplicationDataHub.addOneMinuteToTimer(context) else onClick()
+                    if (isInteractive) ComplicationDataHub.addOneMinuteToTimer(context, tile.id) else onClick()
                 },
                 onReset = {
-                    if (isInteractive) ComplicationDataHub.resetTimer() else onClick()
+                    if (isInteractive) ComplicationDataHub.resetTimer(tile.id) else onClick()
                 },
                 onCardClick = {
-                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.TIMER) else onClick()
+                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.TIMER, tile.id) else onClick()
                 },
                 onLongClick = onLongClick,
                 modifier = cardMod
             )
             RichComplicationWidgetKind.STOPWATCH -> StopwatchComplicationCard(
-                sw = snapshot.stopwatch,
+                sw = instanceStopwatch,
                 layoutMode = layoutMode,
                 cornerDp = cornerDp,
                 accentColor = accentColor,
@@ -205,22 +232,22 @@ fun TimeAndSignalComplicationWidgetCell(
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
                 onToggle = {
-                    if (isInteractive) ComplicationDataHub.toggleStopwatch() else onClick()
+                    if (isInteractive) ComplicationDataHub.toggleStopwatch(tile.id) else onClick()
                 },
                 onLap = {
-                    if (isInteractive) ComplicationDataHub.lapStopwatch() else onClick()
+                    if (isInteractive) ComplicationDataHub.lapStopwatch(tile.id) else onClick()
                 },
                 onReset = {
-                    if (isInteractive) ComplicationDataHub.resetStopwatch() else onClick()
+                    if (isInteractive) ComplicationDataHub.resetStopwatch(tile.id) else onClick()
                 },
                 onCardClick = {
-                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.STOPWATCH) else onClick()
+                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.STOPWATCH, tile.id) else onClick()
                 },
                 onLongClick = onLongClick,
                 modifier = cardMod
             )
             RichComplicationWidgetKind.TARGET_EVENT -> TargetEventComplicationCard(
-                cd = snapshot.countdown,
+                cd = instanceCountdown,
                 layoutMode = layoutMode,
                 cornerDp = cornerDp,
                 accentColor = accentColor,
@@ -229,7 +256,7 @@ fun TimeAndSignalComplicationWidgetCell(
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
                 onClick = {
-                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.EVENT_COUNTDOWN) else onClick()
+                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.EVENT_COUNTDOWN, tile.id) else onClick()
                 },
                 onLongClick = onLongClick,
                 modifier = cardMod

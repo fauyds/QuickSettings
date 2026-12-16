@@ -3,15 +3,21 @@ package com.example.data
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BrightnessHigh
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
@@ -22,6 +28,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.model.ComplicationCommandConfig
 import com.example.model.ComplicationTriggerBehavior
+import com.example.model.complicationBaseId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -204,6 +211,66 @@ object ComplicationCommandRepository {
             defaultShellOn = "am start -a android.settings.DISPLAY_SETTINGS",
             defaultShellOff = "",
             defaultIntentAction = Settings.ACTION_DISPLAY_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_tile_grid",
+            title = "4-Slot Grid",
+            icon = Icons.Default.GridView,
+            defaultTapDescription = "Toggles assigned slot tiles or opens slot configurator",
+            defaultLongPressDescription = "Opens 4-Slot Grid configurator",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_notes",
+            title = "Notes",
+            icon = Icons.Default.Description,
+            defaultTapDescription = "Opens Quick Note editor for this instance",
+            defaultLongPressDescription = "Opens Quick Note editor for this instance",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_checklist",
+            title = "Checklist",
+            icon = Icons.Default.Checklist,
+            defaultTapDescription = "Toggles tasks or opens Checklist editor",
+            defaultLongPressDescription = "Opens Checklist editor for this instance",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_app_launcher",
+            title = "App Launcher",
+            icon = Icons.Default.Apps,
+            defaultTapDescription = "Launches configured apps or opens App Launcher editor",
+            defaultLongPressDescription = "Opens App Launcher configurator",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_habit_counter",
+            title = "Habit Counter",
+            icon = Icons.Default.Repeat,
+            defaultTapDescription = "Increments counter or opens Habit Counter editor",
+            defaultLongPressDescription = "Opens Habit Counter editor",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_goal_progress",
+            title = "Goal Progress",
+            icon = Icons.Default.Flag,
+            defaultTapDescription = "Adjusts goal progress or opens Goal editor",
+            defaultLongPressDescription = "Opens Goal Progress editor",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
         )
     )
 
@@ -258,7 +325,8 @@ object ComplicationCommandRepository {
             init(ctx)
             _configs.value[tileId]?.let { return it }
         }
-        val def = knownComplications.firstOrNull { it.id == tileId }
+        val baseId = complicationBaseId(tileId)
+        val def = knownComplications.firstOrNull { it.id == baseId }
         return if (def != null) {
             ComplicationCommandConfig(
                 tileId = tileId,
@@ -298,7 +366,8 @@ object ComplicationCommandRepository {
     }
 
     fun resetConfig(context: Context, tileId: String) {
-        val def = knownComplications.firstOrNull { it.id == tileId }
+        val baseId = complicationBaseId(tileId)
+        val def = knownComplications.firstOrNull { it.id == baseId }
         val reset = ComplicationCommandConfig(
             tileId = tileId,
             tapBehavior = ComplicationTriggerBehavior.DEFAULT,

@@ -1424,7 +1424,12 @@ enum class RichComplicationWidgetKind {
     TARGET_EVENT,
     DOWNLOAD,
     STOPWATCH,
-    SIGNAL
+    SIGNAL,
+    NOTES,
+    CHECKLIST,
+    APP_LAUNCHER,
+    HABIT_COUNTER,
+    GOAL_PROGRESS
 }
 
 fun resolveRichComplicationWidgetKind(
@@ -1433,7 +1438,8 @@ fun resolveRichComplicationWidgetKind(
     rowSpan: Int
 ): RichComplicationWidgetKind? {
     if (colSpan.coerceAtLeast(1) <= 1 && rowSpan.coerceAtLeast(1) <= 1) return null
-    return when (tileId) {
+    val baseId = tileId?.let { com.example.model.complicationBaseId(it) }
+    return when (baseId) {
         "comp_bt_battery" -> RichComplicationWidgetKind.BT_BATTERY
         "comp_cpu" -> RichComplicationWidgetKind.CPU
         "comp_ram" -> RichComplicationWidgetKind.RAM
@@ -1443,6 +1449,11 @@ fun resolveRichComplicationWidgetKind(
         "comp_download" -> RichComplicationWidgetKind.DOWNLOAD
         "comp_stopwatch" -> RichComplicationWidgetKind.STOPWATCH
         "comp_signal" -> RichComplicationWidgetKind.SIGNAL
+        "comp_notes" -> RichComplicationWidgetKind.NOTES
+        "comp_checklist" -> RichComplicationWidgetKind.CHECKLIST
+        "comp_app_launcher" -> RichComplicationWidgetKind.APP_LAUNCHER
+        "comp_habit_counter" -> RichComplicationWidgetKind.HABIT_COUNTER
+        "comp_goal_progress" -> RichComplicationWidgetKind.GOAL_PROGRESS
         else -> null
     }
 }
@@ -1491,6 +1502,7 @@ fun isQqsRow2x1ComplicationStyleEligible(
     isComplication2x1Span(colSpan, rowSpan) &&
         !isAppWidgetTileId(tile.id) &&
         !isVisualizerComplicationId(tile.id) &&
+        !com.example.model.isTileGrid4SlotComplicationId(tile.id) &&
         isComplicationAnyTile(tile)
 
 data class ResolvedQqsRow2x1ComplicationConfig(
