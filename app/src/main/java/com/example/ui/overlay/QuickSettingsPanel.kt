@@ -10527,6 +10527,8 @@ fun EditModeTileStudio(
                                                                     tileHeight = liveHDp,
                                                                     shapeWidth = shapeW,
                                                                     shapeHeight = shapeH,
+                                                                    colSpan = snappedPreviewSpan.colSpan,
+                                                                    rowSpan = snappedPreviewSpan.rowSpan,
                                                                     dragHoldProgress = if (hovered4SlotTargetId == tile.id) hovered4SlotHoldProgress else 0f,
                                                                     dragHoldTileLabel = if (hovered4SlotTargetId == tile.id) draggedTileObj?.label else null
                                                                 )
@@ -13257,7 +13259,9 @@ fun EditModeTileStudio(
                                 tileWidth = dragW,
                                 tileHeight = dragH,
                                 shapeWidth = dragShapeW,
-                                shapeHeight = dragShapeH
+                                shapeHeight = dragShapeH,
+                                colSpan = cSpan,
+                                rowSpan = rSpan
                             )
                         } else if (resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null) {
                             val dragRichKind = resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan)!!
@@ -18179,6 +18183,8 @@ private fun TilePageGrid(
                                 tileHeight = spanH,
                                 shapeWidth = shapeW,
                                 shapeHeight = shapeH,
+                                colSpan = placed.colSpan,
+                                rowSpan = placed.rowSpan,
                                 onSlotTileClick = { slotTile -> onTileClick(slotTile) },
                                 onSlotTileLongClick = { slotTile -> onTileLongClick(slotTile) },
                                 onConfigureSlots = {},

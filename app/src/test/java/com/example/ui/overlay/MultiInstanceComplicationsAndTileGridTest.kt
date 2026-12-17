@@ -751,5 +751,190 @@ class MultiInstanceComplicationsAndTileGridTest {
             )
         }
     }
+
+    @Test
+    fun tileGrid4Slot_horizontalAndVerticalVariants_renderCleanlyAndDispatchClicks() {
+        val wifiTile = QsTileModel(
+            id = "wifi",
+            label = "Wi-Fi",
+            subtitle = "On",
+            state = TileState.ACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi
+        )
+        val btTile = QsTileModel(
+            id = "bluetooth",
+            label = "Bluetooth",
+            subtitle = "Off",
+            state = TileState.INACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Bluetooth
+        )
+        val horizTile = QsTileModel(
+            id = "comp_tile_grid__horiz",
+            label = "4-Slot Horizontal",
+            subtitle = "2/3 slots",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+        val vertTile = QsTileModel(
+            id = "comp_tile_grid__vert",
+            label = "4-Slot Vertical",
+            subtitle = "2/3 slots",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+        val config = TileGridComplicationConfig(
+            activeSlotCount = 3,
+            slotTileIds = listOf("wifi", "bluetooth", null, null),
+            style = TileGridComplicationStyle.SPLIT_QUADRANTS
+        )
+        val clickedIds = mutableListOf<String>()
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column {
+                    TileGrid4SlotComplicationCell(
+                        tile = horizTile,
+                        allTiles = listOf(wifiTile, btTile, horizTile),
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.OUTLINE),
+                        tileWidth = 240.dp,
+                        tileHeight = 76.dp,
+                        shapeWidth = 240.dp,
+                        shapeHeight = 76.dp,
+                        colSpan = 3,
+                        rowSpan = 1,
+                        configOverride = config,
+                        onSlotTileClick = { clickedIds.add("h_${it.id}") }
+                    )
+                    TileGrid4SlotComplicationCell(
+                        tile = vertTile,
+                        allTiles = listOf(wifiTile, btTile, vertTile),
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.GRADIENT),
+                        tileWidth = 84.dp,
+                        tileHeight = 240.dp,
+                        shapeWidth = 84.dp,
+                        shapeHeight = 240.dp,
+                        colSpan = 1,
+                        rowSpan = 3,
+                        configOverride = config,
+                        onSlotTileClick = { clickedIds.add("v_${it.id}") }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("tile_grid_mode_comp_tile_grid__horiz_horizontal", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_mode_comp_tile_grid__vert_vertical", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__horiz_0").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__vert_1").assertIsDisplayed().performClick()
+        assertEquals(listOf("h_wifi", "v_bluetooth"), clickedIds)
+    }
+
+    @Test
+    fun splitQuadrantSlotStyle_matchesTilePresetsForOutlineGradientGlassAndTonal() {
+        var outlineActive: SplitQuadrantSlotStyle? = null
+        var gradientActive: SplitQuadrantSlotStyle? = null
+        var gradientInactive: SplitQuadrantSlotStyle? = null
+        var glassInactive: SplitQuadrantSlotStyle? = null
+        var tonalActive: SplitQuadrantSlotStyle? = null
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                outlineActive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.ACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.OUTLINE),
+                    isDark = true
+                )
+                gradientActive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.ACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.GRADIENT),
+                    isDark = true
+                )
+                gradientInactive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.INACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.GRADIENT),
+                    isDark = true
+                )
+                glassInactive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.INACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.GLASS),
+                    isDark = true
+                )
+                tonalActive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.ACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.TONAL),
+                    isDark = true
+                )
+            }
+        }
+
+        // Outline active tile: transparent fill + outline color + accent foreground
+        assertEquals(Color.Transparent, outlineActive!!.backgroundColor)
+        assertTrue(outlineActive!!.outlineColor != null || outlineActive!!.outlineBrush != null)
+        assertEquals(Color(0xFF4285F4), outlineActive!!.contentColor)
+
+        // Gradient active tile: gradient brush fill; inactive regular tile keeps solid inactive fill
+        assertTrue(gradientActive!!.backgroundBrush != null)
+        assertNull(gradientInactive!!.backgroundBrush)
+        assertEquals(Color(0xFF333333), gradientInactive!!.backgroundColor)
+
+        // Glass & Tonal preserve subtle translucent fill + outline stroke
+        assertTrue(glassInactive!!.outlineColor != null)
+        assertTrue(tonalActive!!.outlineColor != null)
+    }
+
+    @Test
+    fun appLauncherMicroContent_removesGridStyleAndUsesReadableDarkThemeLabels() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+        val instanceId = "comp_app_launcher__microtest"
+        ComplicationDataHub.updateAppLauncherTitle(instanceId, "Quick Apps")
+        ComplicationDataHub.addAppLauncherShortcut(
+            instanceId,
+            AppLauncherShortcut("com.example.camera", "Camera")
+        )
+        val snap = ComplicationDataHub.snapshot.value
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                com.example.ui.tile.AppLauncherMicroContent(
+                    instanceId = instanceId,
+                    snapshot = snap,
+                    onDismiss = {}
+                )
+            }
+        }
+
+        // Grid Style moved to Tile Style Editor UI
+        composeRule.onNodeWithTag("app_launcher_style_split_quadrants").assertDoesNotExist()
+        composeRule.onNodeWithTag("app_launcher_style_squared_slots_circle").assertDoesNotExist()
+        composeRule.onNodeWithText("Grid Style").assertDoesNotExist()
+
+        // Assigned shortcut label is displayed cleanly
+        composeRule.onNodeWithTag("app_launcher_assigned_label_com.example.camera", useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
 }
+
 

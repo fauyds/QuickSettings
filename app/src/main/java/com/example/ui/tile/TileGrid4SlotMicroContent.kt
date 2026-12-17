@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
-import com.example.model.TileGridComplicationStyle
 import com.example.model.isTileGrid4SlotComplicationId
 import com.example.system.ComplicationDataHub
 import com.example.system.ComplicationSnapshot
@@ -180,87 +179,6 @@ internal fun TileGrid4SlotMicroContent(
                         }
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Grid Style",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                val styles = TileGridComplicationStyle.entries
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    styles.forEachIndexed { idx, styleOption ->
-                        val isSelected = config.style == styleOption
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val pressProgress = rememberExpressivePressProgress(interactionSource)
-                        val segScale = lerp(1f, 0.93f, pressProgress).coerceIn(0.84f, 1.07f)
-                        val shape = SegmentedButtonShapes.animateShape(
-                            index = idx,
-                            count = styles.size,
-                            isSelected = isSelected,
-                            pressProgress = pressProgress,
-                            pressedCorner = 10.dp
-                        )
-                        val bgColor by animateColorAsState(
-                            targetValue = if (isSelected) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.nestedElementSurface
-                            },
-                            animationSpec = ExpressiveMotion.effectsFast(),
-                            label = "gridStyleBg_${styleOption.id}"
-                        )
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .graphicsLayer {
-                                    scaleX = segScale
-                                    scaleY = segScale
-                                }
-                                .clip(shape)
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    indication = null
-                                ) {
-                                    ComplicationDataHub.setTileGridStyle(instanceId, styleOption)
-                                }
-                                .testTag("tile_grid_style_${styleOption.id}"),
-                            shape = shape,
-                            color = bgColor
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Text(
-                                    text = styleOption.label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = config.style.description,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

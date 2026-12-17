@@ -505,6 +505,10 @@ fun UnifiedTileCustomizePopup(
                 isMediaComplicationId(tile.id)
         )
 
+    val isTileGrid4Slot = com.example.model.isTileGrid4SlotComplicationId(tile.id)
+    val isAppLauncherComp = com.example.model.isAppLauncherComplicationId(tile.id)
+    val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
+
     val availableTabs = remember(
         isAnyComplication,
         isVisualizerComplication,
@@ -512,6 +516,7 @@ fun UnifiedTileCustomizePopup(
         isMedia4x1,
         isMediaWidget,
         isBatteryWidget,
+        isTileGrid4Slot,
         richCompKind,
         isAppWidget,
         isSquareAspect,
@@ -524,7 +529,7 @@ fun UnifiedTileCustomizePopup(
             } else if (isMedia4x1) {
                 add(TileCustomizeTab.MEDIA_4X1)
                 add(TileCustomizeTab.STYLE)
-            } else if (isVisualizerComplication || isMediaWidget || isBatteryWidget || richCompKind != null || isAppWidget) {
+            } else if (isVisualizerComplication || isMediaWidget || isBatteryWidget || isTileGrid4Slot || richCompKind != null || isAppWidget) {
                 add(TileCustomizeTab.STYLE)
             } else if (isSquareAspect) {
                 add(TileCustomizeTab.SHAPE)
@@ -693,6 +698,9 @@ fun UnifiedTileCustomizePopup(
         isBrightness2x2,
         isMedia2x2,
         isMedia4x2,
+        isTileGrid4Slot,
+        isAppLauncherComp,
+        tileGridLiveSnap,
         richCompKind,
         isAppWidget,
         isVisualizerComplication,
@@ -705,11 +713,14 @@ fun UnifiedTileCustomizePopup(
         val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
             (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER)
         val mediaHasOverride = isMedia4x1 && !currentMedia4x1Config.isDefault
-        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
-            (isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault)
+        val gridStyleHasOverride = (isTileGrid4Slot && tileGridLiveSnap.tileGridConfigFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS) ||
+            (isAppLauncherComp && tileGridLiveSnap.appLauncherFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS)
+        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isTileGrid4Slot && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
+            (isSquareAspect && !isTileGrid4Slot && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val styleHasOverride = !resolvedLargeStyle.isDefault ||
             compStyleHasOverride ||
-            (!isSquareAspect && currentCornerStyle != null && !currentCornerStyle.isDefault) ||
+            gridStyleHasOverride ||
+            ((!isSquareAspect || isTileGrid4Slot) && currentCornerStyle != null && !currentCornerStyle.isDefault) ||
             hasCustomBatteryCorner
         val insideHasOverride = (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
             (isAnyComplication && resolvedLargeStyle.hasComplicationInsideOverride)
@@ -731,7 +742,7 @@ fun UnifiedTileCustomizePopup(
         }
     }
 
-    val isStandardRealTile = !isVisualizerComplication && !isComplicationSlider && !isMediaWidget && !isBatteryWidget && richCompKind == null && !isAppWidget
+    val isStandardRealTile = !isVisualizerComplication && !isComplicationSlider && !isMediaWidget && !isBatteryWidget && !isTileGrid4Slot && richCompKind == null && !isAppWidget
     val activePresetSummary = resolvedLargeStyle.preset
     val previewStatusSubtitle = when {
         isVisualizerComplication -> {
@@ -741,6 +752,14 @@ fun UnifiedTileCustomizePopup(
                 else -> "Idle"
             }
             "${effectiveVisualizerConfig.style.label} • $statusWord"
+        }
+        isTileGrid4Slot -> {
+            val gridStyleLabel = tileGridLiveSnap.tileGridConfigFor(tile.id).style.label
+            "$gridStyleLabel • ${colSpan}×${rowSpan}"
+        }
+        isAppLauncherComp -> {
+            val launcherStyleLabel = tileGridLiveSnap.appLauncherFor(tile.id).style.label
+            "$launcherStyleLabel • ${colSpan}×${rowSpan}"
         }
         qqsRow2x1Config.enabled -> buildString {
             append("QQS Row 2×1")
@@ -758,8 +777,6 @@ fun UnifiedTileCustomizePopup(
         isStandardRealTile -> selectedShapeItem.label
         else -> "${colSpan}×${rowSpan} live preview"
     }
-
-    val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
 
     val qsGlobalRemoveWidgetBg by PanelPreferences.appWidgetRemoveBackground.collectAsState()
     val qsGlobalWidgetPaddingDp by PanelPreferences.appWidgetContentPaddingDp.collectAsState()
@@ -886,7 +903,7 @@ fun UnifiedTileCustomizePopup(
         )
 
         TileCustomizeTab.STYLE -> buildList {
-            if (com.example.model.isTileGrid4SlotComplicationId(tile.id)) {
+            if (isTileGrid4Slot) {
                 val currentGridStyle = tileGridLiveSnap.tileGridConfigFor(tile.id).style
                 add(
                     ExpressiveCategoryItem(
@@ -935,6 +952,7 @@ fun UnifiedTileCustomizePopup(
                                         } else {
                                             ExpressiveTheme.colors.nestedElementSurface
                                         },
+                                        contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
@@ -942,13 +960,13 @@ fun UnifiedTileCustomizePopup(
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = styleOption.label,
                                                 fontSize = 12.5.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                                color = if (isSelected) scheme.onPrimary else scheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -965,7 +983,7 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
-            if (com.example.model.isAppLauncherComplicationId(tile.id)) {
+            if (isAppLauncherComp) {
                 val currentLauncherStyle = tileGridLiveSnap.appLauncherFor(tile.id).style
                 add(
                     ExpressiveCategoryItem(
@@ -1014,6 +1032,7 @@ fun UnifiedTileCustomizePopup(
                                         } else {
                                             ExpressiveTheme.colors.nestedElementSurface
                                         },
+                                        contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
@@ -1021,13 +1040,13 @@ fun UnifiedTileCustomizePopup(
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = styleOption.label,
                                                 fontSize = 12.5.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                                color = if (isSelected) scheme.onPrimary else scheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1044,7 +1063,7 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
-            if (isAnyComplication) {
+            if (isAnyComplication && !isTileGrid4Slot && !isAppLauncherComp) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
                         isVisualizerComplication = isVisualizerComplication,
@@ -1058,7 +1077,7 @@ fun UnifiedTileCustomizePopup(
                     )
                 )
             }
-            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || richCompKind != null || isAppWidget) {
+            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isTileGrid4Slot || richCompKind != null || isAppWidget) {
                 add(
                     ExpressiveCategoryItem(
                         id = "style_corners",
@@ -2056,7 +2075,9 @@ fun UnifiedTileCustomizePopup(
                                         tileWidth = renderW,
                                         tileHeight = renderH,
                                         shapeWidth = realisticShapeW,
-                                        shapeHeight = realisticShapeH
+                                        shapeHeight = realisticShapeH,
+                                        colSpan = colSpan,
+                                        rowSpan = rowSpan
                                     )
                                 }
                             } else if (richCompKind != null) {
@@ -2526,7 +2547,9 @@ fun UnifiedTileCustomizePopup(
                             tileWidth = renderW,
                             tileHeight = renderH,
                             shapeWidth = realisticShapeW,
-                            shapeHeight = realisticShapeH
+                            shapeHeight = realisticShapeH,
+                            colSpan = colSpan,
+                            rowSpan = rowSpan
                         )
                     }
                     OutlinedButton(

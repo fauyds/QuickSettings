@@ -261,6 +261,7 @@ fun ComplicationMicroWindowSheet(
                 .testTag("complication_micro_window_${type.name.lowercase()}"),
             shape = RoundedCornerShape(24.dp),
             color = ExpressiveTheme.colors.appBackground,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 6.dp,
             shadowElevation = 20.dp
         ) {

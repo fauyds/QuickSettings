@@ -259,6 +259,320 @@ fun rememberComplicationWidgetPalette(
     )
 }
 
+/**
+ * Tile-authentic styling tokens for individual quadrant slots inside the 4-Slot Tile Grid
+ * and App Launcher complications (Split Quadrants style), matching regular Quick Settings tiles
+ * across active/inactive/unavailable states, global/per-tile presets (Default, Secondary,
+ * Tertiary, Tonal, Glass, Contrast, Outline, Gradient), custom element colors, tile outline
+ * thickness, and tile top rim.
+ */
+data class SplitQuadrantSlotStyle(
+    val backgroundColor: Color,
+    val backgroundBrush: Brush?,
+    val contentColor: Color,
+    val outlineColor: Color?,
+    val outlineBrush: Brush?,
+    val outlineWidth: Dp,
+    val topRimEnabled: Boolean,
+    val rimBaseColor: Color,
+    val iconContainerBg: Color,
+    val primaryAccent: Color
+)
+
+@Composable
+fun rememberSplitQuadrantSlotStyle(
+    state: com.example.model.TileState,
+    accentColor: Color,
+    inactiveTrackColor: Color,
+    largeTileStyle: LargeTileCustomStyle?,
+    isDark: Boolean,
+    isEmptySlot: Boolean = false,
+    fillGradientWhenPresetGradient: Boolean = false
+): SplitQuadrantSlotStyle {
+    val scheme = MaterialTheme.colorScheme
+    val scope = currentEffectiveTileStylingScope()
+    val isQqsSurface = scope == TileStylingScope.QQS
+    val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val qsGlobalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
+
+    val tileOutlineEnabled = when {
+        isQqsSurface -> qqsGlobal.tileOutlineEnabled
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileOutlineEnabled
+        else -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when {
+        isQqsSurface -> qqsGlobal.tileOutlineThicknessDp
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        else -> qsTileOutlineThicknessDp
+    }
+    val showQsTileGradient = when {
+        isQqsSurface -> qqsGlobal.showTileGradient
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.showTileGradient
+        else -> qsShowQsTileGradient
+    }
+    val enableTileTopRim = when {
+        isQqsSurface -> qqsGlobal.enableTileTopRim
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.enableTileTopRim
+        else -> qsEnableTileTopRim
+    }
+    val globalTileStyle = when {
+        isQqsSurface -> qqsGlobal.globalTileStyle
+        isLandscapeQs -> qsLandscapeLayout.globalSettings.globalTileStyle
+        else -> qsGlobalTileStyle
+    }
+
+    val activeLargeStyle = largeTileStyle?.takeIf { !it.isDefault } ?: globalTileStyle.takeIf { !it.isDefault }
+    val preset = activeLargeStyle?.preset ?: LargeTileStylePreset.DEFAULT
+
+    val isInactiveTilesCustomized = PanelPreferences.getInactiveTilesUseCustom(isDark).collectAsState().value ||
+        PanelPreferences.getInactiveTilesColorMode(isDark).collectAsState().value != com.example.data.ComplicationArcMonetMode.DEFAULT ||
+        PanelPreferences.getInactiveTilesHue(isDark).collectAsState().value != 0f ||
+        PanelPreferences.getInactiveTilesSat(isDark).collectAsState().value != 1f ||
+        PanelPreferences.getInactiveTilesVal(isDark).collectAsState().value != 1f
+    val inactiveOnTileColor = com.example.ui.theme.getInactiveTilesOnElementColor(isDark)
+    val onPrimaryColor = com.example.ui.theme.getQsTilesOnElementColor(isDark)
+
+    val styledPrimaryColor = activeLargeStyle?.let { st ->
+        st.customAccentArgb?.let { Color(it) } ?: when (st.preset) {
+            LargeTileStylePreset.SECONDARY -> scheme.secondary
+            LargeTileStylePreset.TERTIARY -> scheme.tertiary
+            else -> null
+        }
+    } ?: accentColor
+
+    val styledOnPrimaryColor = if (activeLargeStyle?.customAccentArgb != null) {
+        com.example.ui.theme.resolveOnTileAccentColor(styledPrimaryColor)
+    } else when (activeLargeStyle?.preset) {
+        LargeTileStylePreset.SECONDARY -> scheme.onSecondary
+        LargeTileStylePreset.TERTIARY -> scheme.onTertiary
+        else -> onPrimaryColor
+    }
+
+    val useLargeGradient = preset == LargeTileStylePreset.GRADIENT
+    val useAnyGradient = showQsTileGradient || useLargeGradient
+    val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE
+    val effectiveTopRim = (activeLargeStyle?.topRimOverride ?: enableTileTopRim) && !isEffectiveOutline
+
+    val primaryThemeColor = if (activeLargeStyle?.customAccentArgb != null) styledPrimaryColor else scheme.primary
+    val tertiaryThemeColor = scheme.tertiary
+    val tileGradientBrush = remember(primaryThemeColor, tertiaryThemeColor) {
+        Brush.linearGradient(
+            colors = listOf(primaryThemeColor, tertiaryThemeColor),
+            start = Offset.Zero,
+            end = Offset.Infinite
+        )
+    }
+    val avgGradientLuminance = (primaryThemeColor.luminance() + tertiaryThemeColor.luminance()) * 0.5f
+    val isLightGradientFill = avgGradientLuminance > 0.33f ||
+        (activeLargeStyle?.customAccentArgb != null &&
+            com.example.ui.theme.isLightTileAccentColor(styledPrimaryColor) &&
+            tertiaryThemeColor.luminance() > 0.20f)
+
+    val inactiveText = if (!isEffectiveOutline && isInactiveTilesCustomized) {
+        inactiveOnTileColor
+    } else if (isDark) {
+        Color.White.copy(alpha = 0.90f)
+    } else {
+        Color(0xFF1E293B)
+    }
+    val disabledGrayTint = (if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)).copy(alpha = 0.50f)
+    val unavailableBg = (if (isDark) Color(0xFF555555) else Color(0xFFBDBDBD)).copy(alpha = 0.35f)
+    val effectiveOutlineWidth = when {
+        tileOutlineEnabled -> tileOutlineThicknessDp.coerceIn(0.5f, 6.0f).dp
+        preset == LargeTileStylePreset.OUTLINE -> 1.5.dp
+        else -> 1.dp
+    }
+
+    if (isEmptySlot) {
+        val emptyBg = when {
+            isEffectiveOutline -> Color.Transparent
+            preset == LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.08f)
+            preset == LargeTileStylePreset.TONAL -> inactiveTrackColor.copy(alpha = 0.52f)
+            preset == LargeTileStylePreset.CONTRAST -> (if (isDark) Color(0xFF27272A) else Color(0xFFE4E4E7)).copy(alpha = 0.72f)
+            else -> inactiveTrackColor.copy(alpha = 0.68f)
+        }
+        val emptyOutline = when {
+            isEffectiveOutline -> {
+                if (preset == LargeTileStylePreset.OUTLINE && !tileOutlineEnabled) {
+                    styledPrimaryColor.copy(alpha = 0.45f)
+                } else {
+                    inactiveTrackColor.copy(alpha = 0.60f)
+                }
+            }
+            preset == LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.22f)
+            preset == LargeTileStylePreset.TONAL -> styledPrimaryColor.copy(alpha = 0.25f)
+            else -> null
+        }
+        val emptyContent = when {
+            preset == LargeTileStylePreset.CONTRAST -> (if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)).copy(alpha = 0.62f)
+            else -> inactiveText.copy(alpha = 0.68f)
+        }
+        return SplitQuadrantSlotStyle(
+            backgroundColor = emptyBg,
+            backgroundBrush = null,
+            contentColor = emptyContent,
+            outlineColor = emptyOutline,
+            outlineBrush = null,
+            outlineWidth = effectiveOutlineWidth,
+            topRimEnabled = effectiveTopRim,
+            rimBaseColor = if (isEffectiveOutline) Color.Transparent else emptyBg,
+            iconContainerBg = styledPrimaryColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+            primaryAccent = styledPrimaryColor
+        )
+    }
+
+    val isActive = state == com.example.model.TileState.ACTIVE
+    val isUnavailable = state == com.example.model.TileState.UNAVAILABLE
+    val useFilledGradient = !isEffectiveOutline && (
+        (isActive && useAnyGradient) ||
+            (fillGradientWhenPresetGradient && useLargeGradient && !isUnavailable)
+    )
+
+    val rawBg = when {
+        isEffectiveOutline -> Color.Transparent
+        useFilledGradient -> Color.Transparent
+        preset == LargeTileStylePreset.TONAL -> when (state) {
+            com.example.model.TileState.ACTIVE -> styledPrimaryColor.copy(alpha = if (isDark) 0.34f else 0.22f)
+            com.example.model.TileState.INACTIVE -> inactiveTrackColor.copy(alpha = 0.72f)
+            com.example.model.TileState.UNAVAILABLE -> unavailableBg
+        }
+        preset == LargeTileStylePreset.GLASS -> when (state) {
+            com.example.model.TileState.ACTIVE -> styledPrimaryColor.copy(alpha = 0.24f)
+            com.example.model.TileState.INACTIVE -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f)
+            com.example.model.TileState.UNAVAILABLE -> unavailableBg
+        }
+        preset == LargeTileStylePreset.CONTRAST -> when (state) {
+            com.example.model.TileState.ACTIVE -> if (isDark) Color(0xFFF3F4F6) else Color(0xFF18181B)
+            com.example.model.TileState.INACTIVE -> if (isDark) Color(0xFF27272A) else Color(0xFFE4E4E7)
+            com.example.model.TileState.UNAVAILABLE -> unavailableBg
+        }
+        else -> when (state) {
+            com.example.model.TileState.ACTIVE -> styledPrimaryColor
+            com.example.model.TileState.INACTIVE -> inactiveTrackColor
+            com.example.model.TileState.UNAVAILABLE -> unavailableBg
+        }
+    }
+
+    val tonalOrGlassActiveFg = when {
+        isDark -> Color.White
+        com.example.ui.theme.isLightTileAccentColor(styledPrimaryColor) -> Color(0xFF111827)
+        else -> styledPrimaryColor
+    }
+    val gradientFg = if (isLightGradientFill) Color(0xFF111827) else Color.White
+    val solidActiveFg = if (useAnyGradient) gradientFg else styledOnPrimaryColor
+
+    val rawContent = when {
+        isEffectiveOutline -> when (state) {
+            com.example.model.TileState.ACTIVE -> styledPrimaryColor
+            com.example.model.TileState.INACTIVE -> inactiveText
+            com.example.model.TileState.UNAVAILABLE -> disabledGrayTint
+        }
+        useFilledGradient -> gradientFg
+        preset == LargeTileStylePreset.TONAL -> when (state) {
+            com.example.model.TileState.ACTIVE -> tonalOrGlassActiveFg
+            com.example.model.TileState.INACTIVE -> inactiveText
+            com.example.model.TileState.UNAVAILABLE -> disabledGrayTint
+        }
+        preset == LargeTileStylePreset.GLASS -> when (state) {
+            com.example.model.TileState.ACTIVE -> tonalOrGlassActiveFg
+            com.example.model.TileState.INACTIVE -> if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E293B)
+            com.example.model.TileState.UNAVAILABLE -> disabledGrayTint
+        }
+        preset == LargeTileStylePreset.CONTRAST -> when (state) {
+            com.example.model.TileState.ACTIVE -> if (isDark) Color(0xFF111827) else Color(0xFFF9FAFB)
+            com.example.model.TileState.INACTIVE -> if (isDark) Color(0xFFF4F4F5) else Color(0xFF18181B)
+            com.example.model.TileState.UNAVAILABLE -> disabledGrayTint
+        }
+        else -> when (state) {
+            com.example.model.TileState.ACTIVE -> solidActiveFg
+            com.example.model.TileState.INACTIVE -> inactiveText
+            com.example.model.TileState.UNAVAILABLE -> disabledGrayTint
+        }
+    }
+
+    val animatedBg by animateColorAsState(
+        targetValue = rawBg,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "splitQuadrantBg"
+    )
+    val animatedContent by animateColorAsState(
+        targetValue = rawContent,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "splitQuadrantContent"
+    )
+
+    val outlineBrush = if (isEffectiveOutline && isActive && useAnyGradient) {
+        tileGradientBrush
+    } else {
+        null
+    }
+    val outlineColor = when {
+        outlineBrush != null -> null
+        isEffectiveOutline -> when (state) {
+            com.example.model.TileState.ACTIVE -> styledPrimaryColor
+            com.example.model.TileState.UNAVAILABLE -> (if (isDark) Color(0xFF8E918F) else Color(0xFF9E9E9E)).copy(alpha = 0.38f)
+            com.example.model.TileState.INACTIVE ->
+                if (preset == LargeTileStylePreset.OUTLINE && !tileOutlineEnabled) {
+                    styledPrimaryColor.copy(alpha = 0.70f)
+                } else {
+                    inactiveTrackColor
+                }
+        }
+        preset == LargeTileStylePreset.TONAL -> styledPrimaryColor.copy(alpha = 0.35f)
+        preset == LargeTileStylePreset.GLASS -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.28f)
+        else -> null
+    }
+    val rimBaseColor = when {
+        isEffectiveOutline -> Color.Transparent
+        useFilledGradient -> primaryThemeColor
+        else -> animatedBg
+    }
+    val iconContainerBg = if (useFilledGradient) {
+        gradientFg.copy(alpha = 0.22f)
+    } else {
+        styledPrimaryColor.copy(alpha = if (isDark) 0.24f else 0.16f)
+    }
+
+    return SplitQuadrantSlotStyle(
+        backgroundColor = animatedBg,
+        backgroundBrush = if (useFilledGradient) tileGradientBrush else null,
+        contentColor = animatedContent,
+        outlineColor = outlineColor,
+        outlineBrush = outlineBrush,
+        outlineWidth = effectiveOutlineWidth,
+        topRimEnabled = effectiveTopRim,
+        rimBaseColor = rimBaseColor,
+        iconContainerBg = iconContainerBg,
+        primaryAccent = if (useFilledGradient) gradientFg else styledPrimaryColor
+    )
+}
+
+@Composable
+fun Modifier.splitQuadrantTileSurface(
+    style: SplitQuadrantSlotStyle,
+    shape: RoundedCornerShape
+): Modifier = this
+    .panelTopRim(enabled = style.topRimEnabled, shape = shape, baseColor = style.rimBaseColor)
+    .let { m ->
+        when {
+            style.outlineBrush != null -> m.insideShapeBorder(style.outlineWidth, style.outlineBrush, shape)
+            style.outlineColor != null -> m.insideShapeBorder(style.outlineWidth, style.outlineColor, shape)
+            else -> m
+        }
+    }
+    .clip(shape)
+    .let { m ->
+        if (style.backgroundBrush != null) m.background(style.backgroundBrush)
+        else m.background(style.backgroundColor)
+    }
+    .panelTopRimBackground(enabled = style.topRimEnabled, baseColor = style.rimBaseColor)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ComplicationWidgetCardSurface(

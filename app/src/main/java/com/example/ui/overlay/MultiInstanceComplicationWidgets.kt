@@ -1110,8 +1110,8 @@ fun AppLauncherComplicationCard(
         isActive = false
     )
 
-    val outerCorner = cornerDp.coerceIn(10f, 28f).dp
-    val innerCorner = 4.dp
+    val outerCorner = cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp
+    val innerCorner = minOf(4.dp, outerCorner)
     val slotGap = 4.dp
     val isSquaredSlotsStyle = config.style == TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE
     val outerShape = RoundedCornerShape(outerCorner)
@@ -1174,7 +1174,10 @@ fun AppLauncherComplicationCard(
                     slotIndex = slotIndex,
                     app = app,
                     shape = shape,
-                    palette = palette,
+                    accentColor = accentColor,
+                    inactiveTrackColor = inactiveTrackColor,
+                    largeTileStyle = largeTileStyle,
+                    isDark = isDark,
                     compactCell = compactCell,
                     showIcon = compElements.showIcon,
                     showLabel = showSlotLabels,
@@ -1244,16 +1247,28 @@ fun AppLauncherComplicationCard(
                 val pad = if (isSquaredSlotsStyle) containerPad else 0.dp
                 val extraLargeHeader: @Composable () -> Unit = {
                     if (extraLargeEff && compElements.showSecondaryMeta) {
-                        val headerBg = if (isSquaredSlotsStyle) {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        } else {
-                            palette.containerBg
-                        }
+                        val headerShape = RoundedCornerShape(if (isSquaredSlotsStyle) slotCorner else minOf(outerCorner, 14.dp))
+                        val headerSlotStyle = rememberSplitQuadrantSlotStyle(
+                            state = com.example.model.TileState.INACTIVE,
+                            accentColor = accentColor,
+                            inactiveTrackColor = inactiveTrackColor,
+                            largeTileStyle = largeTileStyle,
+                            isDark = isDark,
+                            isEmptySlot = false,
+                            fillGradientWhenPresetGradient = true
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(if (isSquaredSlotsStyle) slotCorner else 14.dp))
-                                .background(headerBg)
+                                .then(
+                                    if (isSquaredSlotsStyle) {
+                                        Modifier
+                                            .clip(headerShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    } else {
+                                        Modifier.splitQuadrantTileSurface(style = headerSlotStyle, shape = headerShape)
+                                    }
+                                )
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1267,7 +1282,7 @@ fun AppLauncherComplicationCard(
                                     Icon(
                                         imageVector = Icons.Default.Apps,
                                         contentDescription = null,
-                                        tint = palette.primaryFill,
+                                        tint = if (isSquaredSlotsStyle) palette.primaryFill else headerSlotStyle.primaryAccent,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -1276,7 +1291,7 @@ fun AppLauncherComplicationCard(
                                         text = config.resolvedTitle,
                                         fontSize = (12.5f * s).coerceIn(10f, 16f).sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (isSquaredSlotsStyle) MaterialTheme.colorScheme.onSurface else headerSlotStyle.contentColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1357,7 +1372,10 @@ private fun AppLauncherQuadrantSlot(
     slotIndex: Int,
     app: AppLauncherShortcut?,
     shape: RoundedCornerShape,
-    palette: ComplicationWidgetPalette,
+    accentColor: Color,
+    inactiveTrackColor: Color,
+    largeTileStyle: LargeTileCustomStyle?,
+    isDark: Boolean,
     compactCell: Boolean,
     showIcon: Boolean,
     showLabel: Boolean,
@@ -1370,15 +1388,17 @@ private fun AppLauncherQuadrantSlot(
     modifier: Modifier = Modifier
 ) {
     if (app == null) {
+        val emptyStyle = rememberSplitQuadrantSlotStyle(
+            state = com.example.model.TileState.INACTIVE,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            largeTileStyle = largeTileStyle,
+            isDark = isDark,
+            isEmptySlot = true
+        )
         Box(
             modifier = modifier
-                .clip(shape)
-                .background(palette.containerBg.copy(alpha = 0.68f))
-                .border(
-                    width = 1.dp,
-                    color = palette.primaryFill.copy(alpha = 0.24f),
-                    shape = shape
-                )
+                .splitQuadrantTileSurface(style = emptyStyle, shape = shape)
                 .then(
                     if (isInteractive) {
                         Modifier.combinedClickable(
@@ -1401,7 +1421,7 @@ private fun AppLauncherQuadrantSlot(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,
-                        tint = palette.subtitleColor.copy(alpha = 0.78f),
+                        tint = emptyStyle.contentColor,
                         modifier = Modifier.size(((if (compactCell) 16f else 20f) * innerScale).coerceIn(14f, 26f).dp)
                     )
                     if (showLabel) {
@@ -1409,7 +1429,7 @@ private fun AppLauncherQuadrantSlot(
                             text = "App ${slotIndex + 1}",
                             fontSize = (9f * innerScale).coerceIn(8f, 12f).sp,
                             fontWeight = FontWeight.Medium,
-                            color = palette.subtitleColor.copy(alpha = 0.75f),
+                            color = emptyStyle.contentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -1421,6 +1441,16 @@ private fun AppLauncherQuadrantSlot(
         return
     }
 
+    val slotStyle = rememberSplitQuadrantSlotStyle(
+        state = com.example.model.TileState.INACTIVE,
+        accentColor = accentColor,
+        inactiveTrackColor = inactiveTrackColor,
+        largeTileStyle = largeTileStyle,
+        isDark = isDark,
+        isEmptySlot = false,
+        fillGradientWhenPresetGradient = true
+    )
+
     val context = LocalContext.current
     val appIconBitmap: ImageBitmap? = remember(app.packageName) {
         runCatching {
@@ -1431,17 +1461,7 @@ private fun AppLauncherQuadrantSlot(
 
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(palette.containerBg)
-            .then(
-                if (palette.containerOutlineColor != null) {
-                    Modifier.border(
-                        width = palette.containerOutlineWidth,
-                        color = palette.containerOutlineColor,
-                        shape = shape
-                    )
-                } else Modifier
-            )
+            .splitQuadrantTileSurface(style = slotStyle, shape = shape)
             .then(
                 if (isInteractive) {
                     Modifier.combinedClickable(
@@ -1475,14 +1495,14 @@ private fun AppLauncherQuadrantSlot(
                         modifier = Modifier
                             .size(iconSizeDp)
                             .clip(CircleShape)
-                            .background(palette.iconContainerBg),
+                            .background(slotStyle.iconContainerBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = app.label.take(1).uppercase(),
                             fontSize = (11f * innerScale).coerceIn(9f, 15f).sp,
                             fontWeight = FontWeight.Bold,
-                            color = palette.primaryFill
+                            color = slotStyle.primaryAccent
                         )
                     }
                 }
@@ -1493,7 +1513,7 @@ private fun AppLauncherQuadrantSlot(
                     fontSize = (9.5f * innerScale).coerceIn(8f, 12.5f).sp,
                     lineHeight = (10.5f * innerScale).sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.titleColor,
+                    color = slotStyle.contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,

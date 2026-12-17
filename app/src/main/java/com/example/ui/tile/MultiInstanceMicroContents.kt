@@ -33,8 +33,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +67,25 @@ private val CardMidShape = RoundedCornerShape(4.dp)
 private val CardBottomShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
 private val CardSingleShape = RoundedCornerShape(16.dp)
 private val PillShape = RoundedCornerShape(percent = 50)
+
+@Composable
+private fun microOutlinedTextFieldColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    val accent = ExpressiveTheme.colors.buttonPrimary
+    return OutlinedTextFieldDefaults.colors(
+        focusedTextColor = scheme.onSurface,
+        unfocusedTextColor = scheme.onSurface,
+        cursorColor = accent,
+        focusedBorderColor = accent,
+        unfocusedBorderColor = scheme.outlineVariant,
+        focusedLabelColor = accent,
+        unfocusedLabelColor = scheme.onSurfaceVariant,
+        focusedLeadingIconColor = scheme.onSurfaceVariant,
+        unfocusedLeadingIconColor = scheme.onSurfaceVariant,
+        focusedPlaceholderColor = scheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = scheme.onSurfaceVariant
+    )
+}
 
 // =============================================================================
 // 1. Notes Micro-Window Editor
@@ -424,6 +445,8 @@ fun AppLauncherMicroContent(
         }.take(24)
     }
 
+    val fieldColors = microOutlinedTextFieldColors()
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -431,7 +454,8 @@ fun AppLauncherMicroContent(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = CardTopShape,
-            color = ExpressiveTheme.colors.cardSurface
+            color = ExpressiveTheme.colors.cardSurface,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -445,77 +469,11 @@ fun AppLauncherMicroContent(
                     },
                     label = { Text("Launcher Group Title") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("app_launcher_title_input")
                 )
-
-                Text(
-                    text = "Grid Style",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                val launcherStyles = com.example.model.TileGridComplicationStyle.entries
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    launcherStyles.forEachIndexed { idx, styleOption ->
-                        val isSelected = config.style == styleOption
-                        val segShape = if (isSelected) {
-                            RoundedCornerShape(percent = 50)
-                        } else if (idx == 0) {
-                            RoundedCornerShape(
-                                topStart = androidx.compose.foundation.shape.CornerSize(50),
-                                bottomStart = androidx.compose.foundation.shape.CornerSize(50),
-                                topEnd = androidx.compose.foundation.shape.CornerSize(4.dp),
-                                bottomEnd = androidx.compose.foundation.shape.CornerSize(4.dp)
-                            )
-                        } else {
-                            RoundedCornerShape(
-                                topStart = androidx.compose.foundation.shape.CornerSize(4.dp),
-                                bottomStart = androidx.compose.foundation.shape.CornerSize(4.dp),
-                                topEnd = androidx.compose.foundation.shape.CornerSize(50),
-                                bottomEnd = androidx.compose.foundation.shape.CornerSize(50)
-                            )
-                        }
-                        Surface(
-                            onClick = {
-                                ComplicationDataHub.setAppLauncherStyle(instanceId, styleOption)
-                            },
-                            shape = segShape,
-                            color = if (isSelected) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.nestedElementSurface
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("app_launcher_style_${styleOption.id}")
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = styleOption.label,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
 
                 Text(
                     text = "Assigned Shortcuts (${config.normalizedApps.size}/${AppLauncherComplicationConfig.MAX_APPS})",
@@ -536,6 +494,7 @@ fun AppLauncherMicroContent(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = ExpressiveTheme.colors.nestedElementSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -566,8 +525,10 @@ fun AppLauncherMicroContent(
                                             text = shortcut.label,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("app_launcher_assigned_label_${shortcut.packageName}")
                                         )
                                     }
                                     IconButton(
@@ -579,6 +540,7 @@ fun AppLauncherMicroContent(
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = "Remove ${shortcut.label}",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -593,7 +555,8 @@ fun AppLauncherMicroContent(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = CardBottomShape,
-            color = ExpressiveTheme.colors.cardSurface
+            color = ExpressiveTheme.colors.cardSurface,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -604,9 +567,14 @@ fun AppLauncherMicroContent(
                     onValueChange = { searchQuery = it },
                     label = { Text("Search installed apps") },
                     leadingIcon = {
-                        Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("app_launcher_search_input")
@@ -631,6 +599,7 @@ fun AppLauncherMicroContent(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = ExpressiveTheme.colors.nestedElementSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
@@ -651,8 +620,10 @@ fun AppLauncherMicroContent(
                                             text = app.label,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("app_launcher_pick_label_${app.packageName}")
                                         )
                                         Text(
                                             text = app.packageName,
