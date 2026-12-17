@@ -515,8 +515,8 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
                                     }
                                 )
                             }
-                            .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(start = 10.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -609,7 +609,7 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.Center,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
@@ -638,7 +638,7 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
                                 Button(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(percent = 50),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = ExpressiveTheme.colors.buttonPrimary
                                     ),
@@ -923,8 +923,8 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1008,7 +1008,7 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.Center,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
@@ -1037,7 +1037,7 @@ private fun <T> ExpressiveLandscapeSplitCustomizerContent(
                                 Button(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(percent = 50),
-                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = ExpressiveTheme.colors.buttonPrimary
                                     ),
@@ -1447,7 +1447,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -1467,7 +1467,7 @@ internal fun ExpressiveVerticalCategoryIconRail(
                                 ) + fadeOut(animationSpec = tween(120))
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     VerticalRotatedText(
                                         text = category.label,
                                         color = contentColor,
@@ -1682,7 +1682,7 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -1702,7 +1702,7 @@ internal fun <T> ExpressiveVerticalTabIconRail(
                                 ) + fadeOut(animationSpec = tween(120))
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     VerticalRotatedText(
                                         text = tab.label,
                                         color = contentColor,
@@ -1845,7 +1845,7 @@ internal fun ExpressiveMorphingCategoryIconButton(
     Column(
         modifier = modifier.let { base -> if (showLabel) base.width(56.dp) else base },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             Surface(
@@ -1929,8 +1929,8 @@ internal fun ExpressivePreviewStageCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1981,7 +1981,7 @@ internal fun ExpressivePreviewStageCard(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = if (isExpanded) "Hide" else "Show",
@@ -2139,7 +2139,7 @@ internal fun <T> ExpressiveSegmentedTabBar(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Icon(
                         imageVector = tab.icon,

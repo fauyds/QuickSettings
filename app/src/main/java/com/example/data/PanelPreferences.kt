@@ -2208,6 +2208,19 @@ object PanelPreferences {
     private const val KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK = "elem_comp_arc_track_use_custom_dark"
     private const val KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT = "elem_comp_arc_track_custom_color_light"
     private const val KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK = "elem_comp_arc_track_custom_color_dark"
+
+    private const val KEY_ELEM_HEADER_INDICATORS_MODE_LIGHT = "elem_header_indicators_mode_light"
+    private const val KEY_ELEM_HEADER_INDICATORS_MODE_DARK = "elem_header_indicators_mode_dark"
+    private const val KEY_ELEM_HEADER_INDICATORS_HUE_LIGHT = "elem_header_indicators_hue_light"
+    private const val KEY_ELEM_HEADER_INDICATORS_SAT_LIGHT = "elem_header_indicators_sat_light"
+    private const val KEY_ELEM_HEADER_INDICATORS_VAL_LIGHT = "elem_header_indicators_val_light"
+    private const val KEY_ELEM_HEADER_INDICATORS_HUE_DARK = "elem_header_indicators_hue_dark"
+    private const val KEY_ELEM_HEADER_INDICATORS_SAT_DARK = "elem_header_indicators_sat_dark"
+    private const val KEY_ELEM_HEADER_INDICATORS_VAL_DARK = "elem_header_indicators_val_dark"
+    private const val KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_LIGHT = "elem_header_indicators_use_custom_light"
+    private const val KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_DARK = "elem_header_indicators_use_custom_dark"
+    private const val KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_LIGHT = "elem_header_indicators_custom_color_light"
+    private const val KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_DARK = "elem_header_indicators_custom_color_dark"
     private const val KEY_QS_BACKGROUND_COLOR = "qs_background_color"
     private const val KEY_QS_PANEL_BACKGROUND_COLOR = "qs_panel_background_color"
     private const val KEY_QS_BACKGROUND_CORNER = "qs_background_corner"
@@ -2725,6 +2738,32 @@ object PanelPreferences {
     private val _compArcTrackCustomColorDark = MutableStateFlow(0xFF334155.toInt())
     val compArcTrackCustomColorDark: StateFlow<Int> = _compArcTrackCustomColorDark.asStateFlow()
 
+    // Header & Indicator Styles Accent StateFlows (Light & Dark, defaults to Monet Primary)
+    private val _headerIndicatorsModeLight = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val headerIndicatorsModeLight: StateFlow<ComplicationArcMonetMode> = _headerIndicatorsModeLight.asStateFlow()
+    private val _headerIndicatorsModeDark = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val headerIndicatorsModeDark: StateFlow<ComplicationArcMonetMode> = _headerIndicatorsModeDark.asStateFlow()
+    private val _headerIndicatorsHueLight = MutableStateFlow(0f)
+    val headerIndicatorsHueLight: StateFlow<Float> = _headerIndicatorsHueLight.asStateFlow()
+    private val _headerIndicatorsSatLight = MutableStateFlow(1f)
+    val headerIndicatorsSatLight: StateFlow<Float> = _headerIndicatorsSatLight.asStateFlow()
+    private val _headerIndicatorsValLight = MutableStateFlow(1f)
+    val headerIndicatorsValLight: StateFlow<Float> = _headerIndicatorsValLight.asStateFlow()
+    private val _headerIndicatorsHueDark = MutableStateFlow(0f)
+    val headerIndicatorsHueDark: StateFlow<Float> = _headerIndicatorsHueDark.asStateFlow()
+    private val _headerIndicatorsSatDark = MutableStateFlow(1f)
+    val headerIndicatorsSatDark: StateFlow<Float> = _headerIndicatorsSatDark.asStateFlow()
+    private val _headerIndicatorsValDark = MutableStateFlow(1f)
+    val headerIndicatorsValDark: StateFlow<Float> = _headerIndicatorsValDark.asStateFlow()
+    private val _headerIndicatorsUseCustomLight = MutableStateFlow(false)
+    val headerIndicatorsUseCustomLight: StateFlow<Boolean> = _headerIndicatorsUseCustomLight.asStateFlow()
+    private val _headerIndicatorsUseCustomDark = MutableStateFlow(false)
+    val headerIndicatorsUseCustomDark: StateFlow<Boolean> = _headerIndicatorsUseCustomDark.asStateFlow()
+    private val _headerIndicatorsCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val headerIndicatorsCustomColorLight: StateFlow<Int> = _headerIndicatorsCustomColorLight.asStateFlow()
+    private val _headerIndicatorsCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val headerIndicatorsCustomColorDark: StateFlow<Int> = _headerIndicatorsCustomColorDark.asStateFlow()
+
     private val _showQsTileGradient = MutableStateFlow(false)
     val showQsTileGradient: StateFlow<Boolean> = _showQsTileGradient.asStateFlow()
 
@@ -3154,6 +3193,9 @@ object PanelPreferences {
                 com.example.model.ResolvedComplicationElementsConfig.MAX_INNER_SCALE
             )
         } else null
+        val batteryGaugeStyleId = if (entry.has("bgs") && !entry.isNull("bgs")) {
+            entry.optString("bgs", "").trim().takeIf { it.isNotEmpty() }
+        } else null
         return LargeTileCustomStyle(
             preset = preset,
             customAccentArgb = accent,
@@ -3178,7 +3220,8 @@ object PanelPreferences {
             compIndicatorThickness = compThickness,
             compFlipArrangement = compFlip,
             compAccentFillStyle = compAccentFill,
-            compInnerScale = compScale
+            compInnerScale = compScale,
+            batteryGaugeStyleId = batteryGaugeStyleId
         )
     }
 
@@ -3238,6 +3281,7 @@ object PanelPreferences {
                     ).toDouble()
                 )
             }
+            if (!style.batteryGaugeStyleId.isNullOrBlank()) put("bgs", style.batteryGaugeStyleId)
         }
 
     private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {
@@ -4706,6 +4750,23 @@ object PanelPreferences {
         _compArcTrackUseCustomDark.value = prefs.getBoolean(KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK, false)
         _compArcTrackCustomColorLight.value = prefs.getInt(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, 0xFFCBD5E1.toInt())
         _compArcTrackCustomColorDark.value = prefs.getInt(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK, 0xFF334155.toInt())
+
+        _headerIndicatorsModeLight.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_HEADER_INDICATORS_MODE_LIGHT, ComplicationArcMonetMode.PRIMARY.id)
+        )
+        _headerIndicatorsModeDark.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_HEADER_INDICATORS_MODE_DARK, ComplicationArcMonetMode.PRIMARY.id)
+        )
+        _headerIndicatorsHueLight.value = prefs.getFloat(KEY_ELEM_HEADER_INDICATORS_HUE_LIGHT, 0f)
+        _headerIndicatorsSatLight.value = prefs.getFloat(KEY_ELEM_HEADER_INDICATORS_SAT_LIGHT, 1f)
+        _headerIndicatorsValLight.value = prefs.getFloat(KEY_ELEM_HEADER_INDICATORS_VAL_LIGHT, 1f)
+        _headerIndicatorsHueDark.value = prefs.getFloat(KEY_ELEM_HEADER_INDICATORS_HUE_DARK, 0f)
+        _headerIndicatorsSatDark.value = prefs.getFloat(KEY_ELEM_HEADER_INDICATORS_SAT_DARK, 1f)
+        _headerIndicatorsValDark.value = prefs.getFloat(KEY_ELEM_HEADER_INDICATORS_VAL_DARK, 1f)
+        _headerIndicatorsUseCustomLight.value = prefs.getBoolean(KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_LIGHT, false)
+        _headerIndicatorsUseCustomDark.value = prefs.getBoolean(KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_DARK, false)
+        _headerIndicatorsCustomColorLight.value = prefs.getInt(KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _headerIndicatorsCustomColorDark.value = prefs.getInt(KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
 
         _disableMonetNotifText.value = prefs.getBoolean(KEY_DISABLE_MONET_NOTIF_TEXT, false)
         _showQsTileGradient.value = prefs.getBoolean(KEY_SHOW_QS_TILE_GRADIENT, false)
@@ -9937,6 +9998,53 @@ object PanelPreferences {
         prefs.edit().putInt(if (isDark) KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK else KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, color).apply()
     }
 
+    // Header & Indicator Styles Getters & Setters (Indicator Icons, Battery Indicator, Header Date, Header Clock)
+    fun getHeaderIndicatorsMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> =
+        if (isDark) headerIndicatorsModeDark else headerIndicatorsModeLight
+    fun getHeaderIndicatorsHue(isDark: Boolean): StateFlow<Float> =
+        if (isDark) headerIndicatorsHueDark else headerIndicatorsHueLight
+    fun getHeaderIndicatorsSat(isDark: Boolean): StateFlow<Float> =
+        if (isDark) headerIndicatorsSatDark else headerIndicatorsSatLight
+    fun getHeaderIndicatorsVal(isDark: Boolean): StateFlow<Float> =
+        if (isDark) headerIndicatorsValDark else headerIndicatorsValLight
+    fun getHeaderIndicatorsUseCustom(isDark: Boolean): StateFlow<Boolean> =
+        if (isDark) headerIndicatorsUseCustomDark else headerIndicatorsUseCustomLight
+    fun getHeaderIndicatorsCustomColor(isDark: Boolean): StateFlow<Int> =
+        if (isDark) headerIndicatorsCustomColorDark else headerIndicatorsCustomColorLight
+
+    fun setHeaderIndicatorsMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        if (isDark) _headerIndicatorsModeDark.value = mode else _headerIndicatorsModeLight.value = mode
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(if (isDark) KEY_ELEM_HEADER_INDICATORS_MODE_DARK else KEY_ELEM_HEADER_INDICATORS_MODE_LIGHT, mode.id).apply()
+    }
+    fun setHeaderIndicatorsHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _headerIndicatorsHueDark.value = hue
+            _headerIndicatorsSatDark.value = sat
+            _headerIndicatorsValDark.value = valFactor
+        } else {
+            _headerIndicatorsHueLight.value = hue
+            _headerIndicatorsSatLight.value = sat
+            _headerIndicatorsValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_HEADER_INDICATORS_HUE_DARK else KEY_ELEM_HEADER_INDICATORS_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_HEADER_INDICATORS_SAT_DARK else KEY_ELEM_HEADER_INDICATORS_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_HEADER_INDICATORS_VAL_DARK else KEY_ELEM_HEADER_INDICATORS_VAL_LIGHT, valFactor)
+            .apply()
+    }
+    fun setHeaderIndicatorsUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _headerIndicatorsUseCustomDark.value = useCustom else _headerIndicatorsUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_DARK else KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setHeaderIndicatorsCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _headerIndicatorsCustomColorDark.value = color else _headerIndicatorsCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_DARK else KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
     fun syncElementColors(context: Context, fromDark: Boolean) {
         val toDark = !fromDark
         setSurfaceBgColorMode(context, toDark, getSurfaceBgColorMode(fromDark).value)
@@ -9988,6 +10096,11 @@ object PanelPreferences {
         setCompArcTrackHsb(context, toDark, getCompArcTrackHue(fromDark).value, getCompArcTrackSat(fromDark).value, getCompArcTrackVal(fromDark).value)
         setCompArcTrackUseCustom(context, toDark, getCompArcTrackUseCustom(fromDark).value)
         setCompArcTrackCustomColor(context, toDark, getCompArcTrackCustomColor(fromDark).value)
+
+        setHeaderIndicatorsMode(context, toDark, getHeaderIndicatorsMode(fromDark).value)
+        setHeaderIndicatorsHsb(context, toDark, getHeaderIndicatorsHue(fromDark).value, getHeaderIndicatorsSat(fromDark).value, getHeaderIndicatorsVal(fromDark).value)
+        setHeaderIndicatorsUseCustom(context, toDark, getHeaderIndicatorsUseCustom(fromDark).value)
+        setHeaderIndicatorsCustomColor(context, toDark, getHeaderIndicatorsCustomColor(fromDark).value)
     }
 
     fun setShowQsTileGradient(context: Context, enabled: Boolean) {
@@ -11315,6 +11428,19 @@ object PanelPreferences {
         settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK, _compArcTrackUseCustomDark.value)
         settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, _compArcTrackCustomColorLight.value)
         settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK, _compArcTrackCustomColorDark.value)
+
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_MODE_LIGHT, _headerIndicatorsModeLight.value.id)
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_MODE_DARK, _headerIndicatorsModeDark.value.id)
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_HUE_LIGHT, _headerIndicatorsHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_SAT_LIGHT, _headerIndicatorsSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_VAL_LIGHT, _headerIndicatorsValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_HUE_DARK, _headerIndicatorsHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_SAT_DARK, _headerIndicatorsSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_VAL_DARK, _headerIndicatorsValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_LIGHT, _headerIndicatorsUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_USE_CUSTOM_DARK, _headerIndicatorsUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_LIGHT, _headerIndicatorsCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_HEADER_INDICATORS_CUSTOM_COLOR_DARK, _headerIndicatorsCustomColorDark.value)
 
         // Ensure all style-scoped QS Design & Tweaks keys in quickpanel_prefs are mirrored into JSON
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

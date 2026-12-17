@@ -175,12 +175,18 @@ object ComplicationTileController {
                     action.onInvoke.invoke()
                     return
                 }
+                if (action.shortcutId == "tile_grid_no_tap") {
+                    return
+                }
                 if (action.shortcutId.startsWith("micro:")) {
                     val payload = action.shortcutId.removePrefix("micro:")
                     val colonIdx = payload.indexOf(':')
                     val typeName = if (colonIdx >= 0) payload.substring(0, colonIdx) else payload
                     val instanceTileId = if (colonIdx >= 0) payload.substring(colonIdx + 1).takeIf { it.isNotBlank() } else null
                     val microType = runCatching { ComplicationMicroWindowType.valueOf(typeName) }.getOrNull()
+                    if (microType == ComplicationMicroWindowType.TILE_GRID_4_SLOT) {
+                        return
+                    }
                     if (microType != null) {
                         ComplicationDataHub.openMicroWindow(microType, instanceTileId)
                         return

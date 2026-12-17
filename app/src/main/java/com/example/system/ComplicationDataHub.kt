@@ -43,6 +43,7 @@ import com.example.model.TileGridComplicationConfig
 import com.example.model.TileGridComplicationStyle
 import com.example.model.complicationBaseId
 import com.example.model.complicationInstanceNumber
+import com.example.model.isTileGrid4SlotComplicationId
 import com.example.service.MediaSessionManagerHelper
 import com.example.service.QuickPanelAccessibilityService
 import com.example.service.QuickSettingsOverlayService
@@ -714,7 +715,12 @@ object ComplicationDataHub {
                             }
                         }
                     }.take(AppLauncherComplicationConfig.MAX_APPS)
-                    appLauncherRecords[key] = AppLauncherComplicationConfig(title = title, apps = apps)
+                    val style = TileGridComplicationStyle.fromId(obj.optString("style", ""))
+                    appLauncherRecords[key] = AppLauncherComplicationConfig(
+                        title = title,
+                        apps = apps,
+                        style = style
+                    )
                 }
             } catch (_: Throwable) {}
         }
@@ -1958,6 +1964,22 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
+    fun adjustEventCountdownDays(instanceId: String = COMP_COUNTDOWN_BASE_ID, deltaDays: Int) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_COUNTDOWN_BASE_ID
+        val existing = countdownRecords[key] ?: CountdownRecord(
+            eventName = eventName,
+            targetEpochMs = eventTargetMs,
+            startEpochMs = eventStartMs
+        )
+        val nextTarget = existing.targetEpochMs + deltaDays.toLong() * 86_400_000L
+        countdownRecords[key] = existing.copy(targetEpochMs = nextTarget)
+        if (key == COMP_COUNTDOWN_BASE_ID) {
+            eventTargetMs = nextTarget
+        }
+        persistCountdownRecords()
+        refreshTelemetryNow()
+    }
+
     // =========================================================================
     // 5b. 4-Slot Tile Grid Complication (Multi-Instance)
     // =========================================================================
@@ -2006,6 +2028,51 @@ object ComplicationDataHub {
         tileGridRecords[key] = current.withSlotTile(slotIndex, assignedTileId)
         persistTileGridRecords()
         refreshTelemetryNow()
+    }
+
+    /**
+     * Adds [assignedTileId] to the 4-slot grid complication identified by [instanceId]
+     * (used by the edit-mode drag-and-hold 2s adding engine).
+     *
+     * - Returns `-1` if [assignedTileId] is blank or is itself a 4-slot grid complication.
+     * - If [assignedTileId] is already assigned to an active slot, returns that existing index.
+     * - Otherwise places it in the first empty active slot.
+     * - If all active slots are full and `activeSlotCount < 4`, expands `activeSlotCount` by 1
+     *   and assigns it to the new slot.
+     * - If all 4 slots are already full, replaces the last slot (index 3).
+     */
+    fun addTileToTileGrid4Slot(instanceId: String, assignedTileId: String): Int {
+        if (assignedTileId.isBlank() || isTileGrid4SlotComplicationId(assignedTileId)) return -1
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
+        val current = tileGridRecords[key] ?: TileGridComplicationConfig()
+        val activeCount = current.normalizedSlotCount
+        val slots = current.normalizedSlots
+
+        val existingIdx = (0 until activeCount).firstOrNull { slots[it] == assignedTileId }
+        if (existingIdx != null) {
+            return existingIdx
+        }
+
+        val firstEmptyActive = (0 until activeCount).firstOrNull { slots[it].isNullOrBlank() }
+        val updatedConfig: TileGridComplicationConfig
+        val targetSlot: Int
+        if (firstEmptyActive != null) {
+            targetSlot = firstEmptyActive
+            updatedConfig = current.withSlotTile(targetSlot, assignedTileId)
+        } else if (activeCount < TileGridComplicationConfig.MAX_SLOTS) {
+            targetSlot = activeCount
+            updatedConfig = current
+                .withSlotCount(activeCount + 1)
+                .withSlotTile(targetSlot, assignedTileId)
+        } else {
+            targetSlot = TileGridComplicationConfig.MAX_SLOTS - 1
+            updatedConfig = current.withSlotTile(targetSlot, assignedTileId)
+        }
+
+        tileGridRecords[key] = updatedConfig
+        persistTileGridRecords()
+        refreshTelemetryNow()
+        return targetSlot
     }
 
     fun setTileGridStyle(instanceId: String, style: TileGridComplicationStyle) {
@@ -2057,6 +2124,14 @@ object ComplicationDataHub {
             body = body,
             updatedAtMs = System.currentTimeMillis()
         )
+        persistNotesRecords()
+        refreshTelemetryNow()
+    }
+
+    fun clearNoteBody(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTES_BASE_ID
+        val current = notesRecords[key] ?: return
+        notesRecords[key] = current.copy(body = "", updatedAtMs = System.currentTimeMillis())
         persistNotesRecords()
         refreshTelemetryNow()
     }
@@ -2152,6 +2227,14 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
+    fun uncheckAllChecklistItems(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CHECKLIST_BASE_ID
+        val current = checklistRecords[key] ?: return
+        checklistRecords[key] = current.copy(items = current.items.map { it.copy(isChecked = false) })
+        persistChecklistRecords()
+        refreshTelemetryNow()
+    }
+
     // =========================================================================
     // 5e. App Launcher Complication (Multi-Instance)
     // =========================================================================
@@ -2173,6 +2256,7 @@ object ComplicationDataHub {
                 arr.put(appObj)
             }
             obj.put("apps", arr)
+            obj.put("style", cfg.style.id)
             json.put(id, obj)
         }
         prefs.edit().putString(KEY_APP_LAUNCHER_INSTANCES_JSON, json.toString()).apply()
@@ -2226,6 +2310,14 @@ object ComplicationDataHub {
         val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
         val current = appLauncherRecords[key] ?: return
         appLauncherRecords[key] = current.copy(apps = current.apps.filterNot { it.packageName == packageName })
+        persistAppLauncherRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setAppLauncherStyle(instanceId: String, style: TileGridComplicationStyle) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_APP_LAUNCHER_BASE_ID
+        val current = appLauncherRecords[key] ?: AppLauncherComplicationConfig()
+        appLauncherRecords[key] = current.withStyle(style)
         persistAppLauncherRecords()
         refreshTelemetryNow()
     }
@@ -2912,7 +3004,6 @@ object ComplicationDataHub {
             "comp_storage",
             "comp_bt_battery",
             "comp_visualizer",
-            COMP_TILE_GRID_BASE_ID,
             COMP_NOTES_BASE_ID,
             COMP_CHECKLIST_BASE_ID,
             COMP_APP_LAUNCHER_BASE_ID,
@@ -2940,7 +3031,6 @@ object ComplicationDataHub {
             "comp_storage" -> ComplicationMicroWindowType.STORAGE_INFO
             "comp_bt_battery" -> ComplicationMicroWindowType.BLUETOOTH_DEVICE
             "comp_visualizer" -> ComplicationMicroWindowType.MEDIA_PROGRESS
-            COMP_TILE_GRID_BASE_ID -> ComplicationMicroWindowType.TILE_GRID_4_SLOT
             COMP_NOTES_BASE_ID -> ComplicationMicroWindowType.NOTES
             COMP_CHECKLIST_BASE_ID -> ComplicationMicroWindowType.CHECKLIST
             COMP_APP_LAUNCHER_BASE_ID -> ComplicationMicroWindowType.APP_LAUNCHER

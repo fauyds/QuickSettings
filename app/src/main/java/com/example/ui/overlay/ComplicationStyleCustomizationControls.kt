@@ -225,63 +225,65 @@ internal fun buildPerTileComplicationStyleCategories(
             }
         )
 
-        val specificSummary = when (effectiveStyle.controlKind) {
-            ComplicationStyleControlKind.QQS_ROW_2X1 -> buildList {
-                if (effectiveQqs2x1Config.useHorizontalLine) add("Line")
-                if (effectiveQqs2x1Config.usePerimeterProgress) add("Around")
-            }.ifEmpty { listOf("Ring") }.joinToString(" • ")
+        if (effectiveStyle != ComplicationLayoutStyle.DEFAULT) {
+            val specificSummary = when (effectiveStyle.controlKind) {
+                ComplicationStyleControlKind.QQS_ROW_2X1 -> buildList {
+                    if (effectiveQqs2x1Config.useHorizontalLine) add("Line")
+                    if (effectiveQqs2x1Config.usePerimeterProgress) add("Around")
+                }.ifEmpty { listOf("Ring") }.joinToString(" • ")
 
-            ComplicationStyleControlKind.LEVEL_FILL ->
-                "${effectiveElements.accentFillStyle.label} • ${effectiveElements.indicatorThickness.label}"
+                ComplicationStyleControlKind.LEVEL_FILL ->
+                    "${effectiveElements.accentFillStyle.label} • ${effectiveElements.indicatorThickness.label}"
 
-            ComplicationStyleControlKind.RING_ARC,
-            ComplicationStyleControlKind.DIAL_BAR,
-            ComplicationStyleControlKind.SPLIT_METER ->
-                buildList {
-                    add(effectiveElements.indicatorThickness.label)
-                    if (effectiveElements.flipArrangement) add("Flipped")
-                }.joinToString(" • ")
+                ComplicationStyleControlKind.RING_ARC,
+                ComplicationStyleControlKind.DIAL_BAR,
+                ComplicationStyleControlKind.SPLIT_METER ->
+                    buildList {
+                        add(effectiveElements.indicatorThickness.label)
+                        if (effectiveElements.flipArrangement) add("Flipped")
+                    }.joinToString(" • ")
 
-            ComplicationStyleControlKind.DEFAULT ->
-                "${effectiveElements.indicatorThickness.label} • ${(effectiveElements.innerScale * 100f).roundToInt()}%"
-        }
-        val specificHasOverride = when (effectiveStyle.controlKind) {
-            ComplicationStyleControlKind.QQS_ROW_2X1 ->
-                resolved.qqsRow2x1HorizontalLine != null ||
-                    resolved.qqsRow2x1PerimeterProgress != null ||
-                    resolved.compIndicatorThickness != null ||
-                    resolved.compFlipArrangement != null
-            ComplicationStyleControlKind.LEVEL_FILL ->
-                resolved.compAccentFillStyle != null ||
-                    resolved.compIndicatorThickness != null ||
-                    resolved.compFlipArrangement != null
-            else ->
-                resolved.compIndicatorThickness != null ||
-                    resolved.compFlipArrangement != null ||
-                    resolved.compAccentFillStyle != null ||
-                    resolved.compInnerScale != null
-        }
-
-        add(
-            ExpressiveCategoryItem(
-                id = "comp_style_specific_${effectiveStyle.id}",
-                label = effectiveStyle.styleButtonLabel,
-                icon = iconForComplicationLayoutStyle(effectiveStyle),
-                summary = specificSummary,
-                hasOverride = specificHasOverride,
-                testTag = "unified_tile_cat_comp_style_specific"
-            ) {
-                ComplicationStyleSpecificControlsContent(
-                    style = effectiveStyle,
-                    bucket = bucket,
-                    resolved = resolved,
-                    effectiveQqs2x1Config = effectiveQqs2x1Config,
-                    effectiveElements = effectiveElements,
-                    globalStyle = globalStyle,
-                    onStyleChange = onStyleChange
-                )
+                ComplicationStyleControlKind.DEFAULT ->
+                    "${effectiveElements.indicatorThickness.label} • ${(effectiveElements.innerScale * 100f).roundToInt()}%"
             }
-        )
+            val specificHasOverride = when (effectiveStyle.controlKind) {
+                ComplicationStyleControlKind.QQS_ROW_2X1 ->
+                    resolved.qqsRow2x1HorizontalLine != null ||
+                        resolved.qqsRow2x1PerimeterProgress != null ||
+                        resolved.compIndicatorThickness != null ||
+                        resolved.compFlipArrangement != null
+                ComplicationStyleControlKind.LEVEL_FILL ->
+                    resolved.compAccentFillStyle != null ||
+                        resolved.compIndicatorThickness != null ||
+                        resolved.compFlipArrangement != null
+                else ->
+                    resolved.compIndicatorThickness != null ||
+                        resolved.compFlipArrangement != null ||
+                        resolved.compAccentFillStyle != null ||
+                        resolved.compInnerScale != null
+            }
+
+            add(
+                ExpressiveCategoryItem(
+                    id = "comp_style_specific_${effectiveStyle.id}",
+                    label = effectiveStyle.styleButtonLabel,
+                    icon = iconForComplicationLayoutStyle(effectiveStyle),
+                    summary = specificSummary,
+                    hasOverride = specificHasOverride,
+                    testTag = "unified_tile_cat_comp_style_specific"
+                ) {
+                    ComplicationStyleSpecificControlsContent(
+                        style = effectiveStyle,
+                        bucket = bucket,
+                        resolved = resolved,
+                        effectiveQqs2x1Config = effectiveQqs2x1Config,
+                        effectiveElements = effectiveElements,
+                        globalStyle = globalStyle,
+                        onStyleChange = onStyleChange
+                    )
+                }
+            )
+        }
     }
 }
 

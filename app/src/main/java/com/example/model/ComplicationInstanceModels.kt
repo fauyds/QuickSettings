@@ -69,6 +69,12 @@ fun isTileGrid4SlotComplicationId(tileId: String?): Boolean =
     complicationBaseId(tileId) == COMP_TILE_GRID_BASE_ID
 
 /**
+ * Returns true if [tileId] refers to any instance of the App Launcher complication.
+ */
+fun isAppLauncherComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_APP_LAUNCHER_BASE_ID
+
+/**
  * Generates a unique, deterministic instance ID for [baseId] that does not collide with [existingIds].
  * Example: "comp_countdown" + {"comp_countdown", "comp_countdown__inst_1"} -> "comp_countdown__inst_2".
  */
@@ -226,7 +232,8 @@ data class AppLauncherShortcut(
 @Immutable
 data class AppLauncherComplicationConfig(
     val title: String = "App Launcher",
-    val apps: List<AppLauncherShortcut> = emptyList()
+    val apps: List<AppLauncherShortcut> = emptyList(),
+    val style: TileGridComplicationStyle = TileGridComplicationStyle.SPLIT_QUADRANTS
 ) {
     val resolvedTitle: String get() = title.trim().ifBlank { "App Launcher" }
     val normalizedApps: List<AppLauncherShortcut>
@@ -237,6 +244,9 @@ data class AppLauncherComplicationConfig(
             1 -> normalizedApps.first().label.take(12)
             else -> "$n apps"
         }
+
+    fun withStyle(nextStyle: TileGridComplicationStyle): AppLauncherComplicationConfig =
+        copy(style = nextStyle)
 
     companion object {
         const val MAX_APPS = 4

@@ -451,6 +451,73 @@ fun AppLauncherMicroContent(
                 )
 
                 Text(
+                    text = "Grid Style",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val launcherStyles = com.example.model.TileGridComplicationStyle.entries
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    launcherStyles.forEachIndexed { idx, styleOption ->
+                        val isSelected = config.style == styleOption
+                        val segShape = if (isSelected) {
+                            RoundedCornerShape(percent = 50)
+                        } else if (idx == 0) {
+                            RoundedCornerShape(
+                                topStart = androidx.compose.foundation.shape.CornerSize(50),
+                                bottomStart = androidx.compose.foundation.shape.CornerSize(50),
+                                topEnd = androidx.compose.foundation.shape.CornerSize(4.dp),
+                                bottomEnd = androidx.compose.foundation.shape.CornerSize(4.dp)
+                            )
+                        } else {
+                            RoundedCornerShape(
+                                topStart = androidx.compose.foundation.shape.CornerSize(4.dp),
+                                bottomStart = androidx.compose.foundation.shape.CornerSize(4.dp),
+                                topEnd = androidx.compose.foundation.shape.CornerSize(50),
+                                bottomEnd = androidx.compose.foundation.shape.CornerSize(50)
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                ComplicationDataHub.setAppLauncherStyle(instanceId, styleOption)
+                            },
+                            shape = segShape,
+                            color = if (isSelected) {
+                                ExpressiveTheme.colors.selectorSelected
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("app_launcher_style_${styleOption.id}")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = styleOption.label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
                     text = "Assigned Shortcuts (${config.normalizedApps.size}/${AppLauncherComplicationConfig.MAX_APPS})",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

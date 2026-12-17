@@ -1,11 +1,12 @@
 package com.example.ui.overlay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,9 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Icon
@@ -36,6 +40,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +81,7 @@ fun SystemComplicationWidgetCell(
 ) {
     val context = LocalContext.current
     val layoutMode = resolveComplicationWidgetLayoutMode(colSpan, rowSpan)
+    val isExtraLarge = colSpan > 2 || rowSpan > 2
     val snapshot by ComplicationDataHub.snapshot.collectAsState()
     val mgr = NativeTileManager.instance
     val btOnFlow = remember(mgr) { mgr?.isBluetoothEnabled ?: MutableStateFlow(false) }
@@ -125,6 +133,8 @@ fun SystemComplicationWidgetCell(
                 isInteractive = isInteractive,
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
+                isExtraLarge = isExtraLarge,
+                onRefresh = { if (isInteractive) ComplicationDataHub.refreshTelemetryNow() },
                 onClick = onClick,
                 onLongClick = onLongClick,
                 modifier = cardMod
@@ -138,6 +148,8 @@ fun SystemComplicationWidgetCell(
                 isInteractive = isInteractive,
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
+                isExtraLarge = isExtraLarge,
+                onRefresh = { if (isInteractive) ComplicationDataHub.refreshTelemetryNow() },
                 onClick = onClick,
                 onLongClick = onLongClick,
                 modifier = cardMod
@@ -151,6 +163,8 @@ fun SystemComplicationWidgetCell(
                 isInteractive = isInteractive,
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
+                isExtraLarge = isExtraLarge,
+                onRefresh = { if (isInteractive) ComplicationDataHub.refreshTelemetryNow() },
                 onClick = onClick,
                 onLongClick = onLongClick,
                 modifier = cardMod
@@ -164,6 +178,9 @@ fun SystemComplicationWidgetCell(
                 isInteractive = isInteractive,
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
+                isExtraLarge = isExtraLarge,
+                onRefresh = { if (isInteractive) ComplicationDataHub.refreshTelemetryNow() },
+                onResetPeak = { if (isInteractive) ComplicationDataHub.resetNetworkPeak() },
                 onClick = onClick,
                 onLongClick = onLongClick,
                 modifier = cardMod
@@ -177,6 +194,8 @@ fun SystemComplicationWidgetCell(
                 isInteractive = isInteractive,
                 showInsideLabel = showInsideLabel,
                 largeTileStyle = largeTileStyle,
+                isExtraLarge = isExtraLarge,
+                onRefresh = { if (isInteractive) ComplicationDataHub.refreshTelemetryNow() },
                 onClick = {
                     if (isInteractive) ComplicationDataHub.openActiveDownloadApp(context)
                     else onClick()
@@ -201,6 +220,8 @@ fun BtBatteryComplicationCard(
     isInteractive: Boolean,
     showInsideLabel: Boolean = true,
     largeTileStyle: LargeTileCustomStyle? = null,
+    isExtraLarge: Boolean = false,
+    onRefresh: () -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -232,6 +253,9 @@ fun BtBatteryComplicationCard(
         metricValue = metricText,
         progress = progress,
         layoutMode = layoutMode,
+        largeTileStyle = largeTileStyle,
+        isExtraLarge = isExtraLarge,
+        onRefresh = onRefresh,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier
@@ -248,6 +272,8 @@ fun CpuComplicationCard(
     isInteractive: Boolean,
     showInsideLabel: Boolean = true,
     largeTileStyle: LargeTileCustomStyle? = null,
+    isExtraLarge: Boolean = false,
+    onRefresh: () -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -279,6 +305,9 @@ fun CpuComplicationCard(
         metricValue = "${cpu.loadPct}%",
         progress = cpu.progress,
         layoutMode = layoutMode,
+        largeTileStyle = largeTileStyle,
+        isExtraLarge = isExtraLarge,
+        onRefresh = onRefresh,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier
@@ -295,6 +324,8 @@ fun RamComplicationCard(
     isInteractive: Boolean,
     showInsideLabel: Boolean = true,
     largeTileStyle: LargeTileCustomStyle? = null,
+    isExtraLarge: Boolean = false,
+    onRefresh: () -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -328,6 +359,9 @@ fun RamComplicationCard(
         metricValue = "${ram.usagePct}%",
         progress = ram.progress,
         layoutMode = layoutMode,
+        largeTileStyle = largeTileStyle,
+        isExtraLarge = isExtraLarge,
+        onRefresh = onRefresh,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier
@@ -344,6 +378,9 @@ fun NetSpeedComplicationCard(
     isInteractive: Boolean,
     showInsideLabel: Boolean = true,
     largeTileStyle: LargeTileCustomStyle? = null,
+    isExtraLarge: Boolean = false,
+    onRefresh: () -> Unit = {},
+    onResetPeak: () -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -357,8 +394,14 @@ fun NetSpeedComplicationCard(
         isDark = isDark,
         isActive = isActive
     )
+    val compElements = remember(largeTileStyle) { resolveComplicationElementsConfig(largeTileStyle, null) }
+    val s = compElements.innerScale
+    val barThickness = compElements.indicatorThickness.barHeightDp
     val rxText = formatSpeedShort(net.rxBytesPerSec)
     val txText = formatSpeedShort(net.txBytesPerSec)
+    val totalSafe = net.totalBytesPerSec.coerceAtLeast(1L).toFloat()
+    val rxRatio = (net.rxBytesPerSec / totalSafe).coerceIn(0f, 1f) * net.progress
+    val txRatio = (net.txBytesPerSec / totalSafe).coerceIn(0f, 1f) * net.progress
 
     ComplicationWidgetCardSurface(
         palette = palette,
@@ -371,6 +414,7 @@ fun NetSpeedComplicationCard(
         modifier = modifier
     ) {
         val compact = maxHeight < 70.dp
+        val spacious = isExtraLarge || (maxWidth >= 230.dp && maxHeight >= 150.dp) || maxHeight >= 230.dp
         when (layoutMode) {
             ComplicationWidgetLayoutMode.VERTICAL -> {
                 val tall = maxHeight >= 210.dp
@@ -382,64 +426,88 @@ fun NetSpeedComplicationCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compactVert) 26.dp else 30.dp)
-                            .clip(CircleShape)
-                            .background(palette.iconContainerBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size(if (compactVert) 14.dp else 16.dp)
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else if (compactVert) 3.dp else 4.dp, Alignment.CenterVertically)
-                    ) {
-                        Text(
-                            text = net.compactSubline,
-                            style = tabularTextStyle(if (tall) 14f else 13f, FontWeight.ExtraBold),
-                            color = palette.titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(if (compactVert) 1.dp else 2.dp)
-                        ) {
-                            Text(
-                                text = "↓ $rxText",
-                                style = tabularTextStyle(9.5f, FontWeight.SemiBold),
-                                color = palette.primaryFill,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "↑ $txText",
-                                style = tabularTextStyle(9.5f, FontWeight.Medium),
-                                color = palette.subtitleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                    val iconBlock: @Composable () -> Unit = {
+                        if (compElements.showIcon) {
+                            SystemIconBadge(
+                                icon = Icons.Default.Speed,
+                                palette = palette,
+                                showChip = compElements.showSecondaryMeta,
+                                boxSize = ((if (compactVert) 26f else 30f) * s).coerceIn(22f, 40f).dp,
+                                iconSize = ((if (compactVert) 14f else 16f) * s).coerceIn(12f, 22f).dp
                             )
                         }
                     }
-                    LinearMetricBar(
-                        progress = net.progress,
-                        fillColor = palette.primaryFill,
-                        trackColor = palette.trackFill,
-                        isVertical = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (tall) 6.dp else 4.5.dp)
-                    )
+                    val metricBlock: @Composable () -> Unit = {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else if (compactVert) 3.dp else 4.dp, Alignment.CenterVertically)
+                        ) {
+                            if (compElements.showValue) {
+                                Text(
+                                    text = net.compactSubline,
+                                    style = tabularTextStyle(((if (tall) 14f else 13f) * s).coerceIn(10f, 20f), FontWeight.ExtraBold),
+                                    color = palette.titleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (compElements.showSecondaryMeta) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(if (compactVert) 1.dp else 2.dp)
+                                ) {
+                                    Text(
+                                        text = "↓ $rxText",
+                                        style = tabularTextStyle((9.5f * s).coerceIn(8f, 13f), FontWeight.SemiBold),
+                                        color = palette.primaryFill,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "↑ $txText",
+                                        style = tabularTextStyle((9.5f * s).coerceIn(8f, 13f), FontWeight.Medium),
+                                        color = palette.subtitleColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (compElements.flipArrangement) {
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { metricBlock() }
+                        iconBlock()
+                    } else {
+                        iconBlock()
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { metricBlock() }
+                    }
+                    if (compElements.showIndicator) {
+                        LinearMetricBar(
+                            progress = net.progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            isVertical = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barThickness.coerceAtLeast(if (tall) 6.dp else 4.5.dp))
+                        )
+                    }
+                    if (spacious) {
+                        SystemQuickActionPill(
+                            icon = Icons.Default.Refresh,
+                            label = "Refresh",
+                            bgColor = palette.iconContainerBg,
+                            contentColor = palette.primaryFill,
+                            isInteractive = isInteractive,
+                            tag = "net_speed_refresh",
+                            onClick = onRefresh,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
             ComplicationWidgetLayoutMode.HORIZONTAL -> {
+                val wideExtra = isExtraLarge || maxWidth >= 240.dp
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -447,54 +515,88 @@ fun NetSpeedComplicationCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compact) 28.dp else 32.dp)
-                            .clip(CircleShape)
-                            .background(palette.iconContainerBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (showInsideLabel) "Net" else "↓ $rxText",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.titleColor,
-                                maxLines = 1,
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                            )
-                            Text(
-                                text = if (showInsideLabel) "↓$rxText ↑$txText" else "↑ $txText",
-                                style = tabularTextStyle(11f, FontWeight.SemiBold),
-                                color = palette.primaryFill,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f)
+                    val iconBlock: @Composable () -> Unit = {
+                        if (compElements.showIcon) {
+                            SystemIconBadge(
+                                icon = Icons.Default.Speed,
+                                palette = palette,
+                                showChip = compElements.showSecondaryMeta,
+                                boxSize = ((if (compact) 28f else 32f) * s).coerceIn(24f, 42f).dp,
+                                iconSize = (16f * s).coerceIn(13f, 22f).dp
                             )
                         }
-                        LinearMetricBar(
-                            progress = net.progress,
-                            fillColor = palette.primaryFill,
-                            trackColor = palette.trackFill,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
+                    }
+                    val infoBlock: @Composable (Modifier) -> Unit = { mod ->
+                        Column(
+                            modifier = mod,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            if (compElements.showTitle || compElements.showValue) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (compElements.showTitle) {
+                                        Text(
+                                            text = if (showInsideLabel) "Net" else "↓ $rxText",
+                                            fontSize = (11.5f * s).coerceIn(9.5f, 16f).sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.titleColor,
+                                            maxLines = 1,
+                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                        )
+                                    }
+                                    if (compElements.showValue) {
+                                        Text(
+                                            text = if (showInsideLabel) "↓$rxText ↑$txText" else "↑ $txText",
+                                            style = tabularTextStyle((11f * s).coerceIn(9f, 15f), FontWeight.SemiBold),
+                                            color = palette.primaryFill,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = if (compElements.showTitle) TextAlign.End else TextAlign.Start,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                            if (compElements.showIndicator) {
+                                LinearMetricBar(
+                                    progress = net.progress,
+                                    fillColor = palette.primaryFill,
+                                    trackColor = palette.trackFill,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(barThickness)
+                                )
+                            }
+                        }
+                    }
+                    if (compElements.flipArrangement) {
+                        infoBlock(Modifier.weight(1f))
+                        iconBlock()
+                    } else {
+                        iconBlock()
+                        infoBlock(Modifier.weight(1f))
+                    }
+                    if (wideExtra) {
+                        SystemIconActionCircle(
+                            icon = Icons.Default.Refresh,
+                            contentDescription = "Refresh network speed",
+                            bgColor = palette.iconContainerBg,
+                            tint = palette.primaryFill,
+                            isInteractive = isInteractive,
+                            tag = "net_speed_refresh",
+                            onClick = onRefresh
+                        )
+                        SystemIconActionCircle(
+                            icon = Icons.Default.RestartAlt,
+                            contentDescription = "Reset peak speed",
+                            bgColor = palette.trackFill,
+                            tint = palette.titleColor,
+                            isInteractive = isInteractive,
+                            tag = "net_speed_reset_peak",
+                            onClick = onResetPeak
                         )
                     }
                 }
@@ -503,7 +605,7 @@ fun NetSpeedComplicationCard(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(12.dp),
+                        .padding(if (spacious) 14.dp else 12.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -511,70 +613,164 @@ fun NetSpeedComplicationCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.iconContainerBg),
-                                contentAlignment = Alignment.Center
+                        val headerLeft: @Composable () -> Unit = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Speed,
-                                    contentDescription = null,
-                                    tint = palette.primaryFill,
-                                    modifier = Modifier.size(15.dp)
-                                )
+                                if (compElements.showIcon) {
+                                    SystemIconBadge(
+                                        icon = Icons.Default.Speed,
+                                        palette = palette,
+                                        showChip = compElements.showSecondaryMeta,
+                                        boxSize = ((if (spacious) 34f else 28f) * s).coerceIn(24f, 44f).dp,
+                                        iconSize = ((if (spacious) 18f else 15f) * s).coerceIn(13f, 24f).dp
+                                    )
+                                }
+                                if (showInsideLabel && compElements.showTitle) {
+                                    Text(
+                                        text = "Net Speed",
+                                        fontSize = ((if (spacious) 14f else 12f) * s).coerceIn(10f, 18f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.titleColor,
+                                        maxLines = 1
+                                    )
+                                }
                             }
-                            if (showInsideLabel) {
+                        }
+                        val headerRight: @Composable () -> Unit = {
+                            if (compElements.showValue) {
                                 Text(
-                                    text = "Net Speed",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.titleColor,
+                                    text = net.compactSubline,
+                                    style = tabularTextStyle(((if (spacious) 20f else 15f) * s).coerceIn(12f, 26f), FontWeight.ExtraBold),
+                                    color = palette.primaryFill,
                                     maxLines = 1
                                 )
                             }
                         }
-                        Text(
-                            text = net.compactSubline,
-                            style = tabularTextStyle(15f, FontWeight.ExtraBold),
-                            color = palette.primaryFill,
-                            maxLines = 1
+                        if (compElements.flipArrangement) {
+                            headerRight()
+                            headerLeft()
+                        } else {
+                            headerLeft()
+                            headerRight()
+                        }
+                    }
+
+                    if (compElements.showSecondaryMeta) {
+                        if (spacious) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Default.ArrowDownward, null, tint = palette.primaryFill, modifier = Modifier.size(14.dp))
+                                        Text("Down $rxText", style = tabularTextStyle((12.5f * s).coerceIn(10f, 16f), FontWeight.SemiBold), color = palette.titleColor)
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Default.ArrowUpward, null, tint = palette.subtitleColor, modifier = Modifier.size(14.dp))
+                                        Text("Up $txText", style = tabularTextStyle((12.5f * s).coerceIn(10f, 16f), FontWeight.SemiBold), color = palette.subtitleColor)
+                                    }
+                                }
+                                if (compElements.showIndicator) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        LinearMetricBar(
+                                            progress = rxRatio,
+                                            fillColor = palette.primaryFill,
+                                            trackColor = palette.trackFill,
+                                            modifier = Modifier.weight(1f).height(barThickness.coerceAtLeast(6.dp))
+                                        )
+                                        LinearMetricBar(
+                                            progress = txRatio,
+                                            fillColor = palette.subtitleColor,
+                                            trackColor = palette.trackFill,
+                                            modifier = Modifier.weight(1f).height(barThickness.coerceAtLeast(6.dp))
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(Icons.Default.ArrowDownward, null, tint = palette.primaryFill, modifier = Modifier.size(13.dp))
+                                    Text(rxText, style = tabularTextStyle((11.5f * s).coerceIn(9.5f, 15f), FontWeight.SemiBold), color = palette.titleColor)
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(Icons.Default.ArrowUpward, null, tint = palette.subtitleColor, modifier = Modifier.size(13.dp))
+                                    Text(txText, style = tabularTextStyle((11.5f * s).coerceIn(9.5f, 15f), FontWeight.SemiBold), color = palette.subtitleColor)
+                                }
+                            }
+                        }
+                    }
+
+                    if (compElements.showIndicator && !spacious) {
+                        LinearMetricBar(
+                            progress = net.progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barThickness.coerceAtLeast(6.dp))
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    if (spacious) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Default.ArrowDownward, null, tint = palette.primaryFill, modifier = Modifier.size(13.dp))
-                            Text(rxText, style = tabularTextStyle(11.5f, FontWeight.SemiBold), color = palette.titleColor)
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(Icons.Default.ArrowUpward, null, tint = palette.subtitleColor, modifier = Modifier.size(13.dp))
-                            Text(txText, style = tabularTextStyle(11.5f, FontWeight.SemiBold), color = palette.subtitleColor)
+                            SystemQuickActionPill(
+                                icon = Icons.Default.Refresh,
+                                label = "Refresh",
+                                bgColor = palette.primaryFill,
+                                contentColor = palette.onFillColor,
+                                isInteractive = isInteractive,
+                                tag = "net_speed_refresh",
+                                onClick = onRefresh,
+                                modifier = Modifier.weight(1f)
+                            )
+                            SystemQuickActionPill(
+                                icon = Icons.Default.RestartAlt,
+                                label = "Peak",
+                                bgColor = palette.iconContainerBg,
+                                contentColor = palette.primaryFill,
+                                isInteractive = isInteractive,
+                                tag = "net_speed_reset_peak",
+                                onClick = onResetPeak,
+                                modifier = Modifier.weight(1f)
+                            )
+                            SystemQuickActionPill(
+                                icon = Icons.Default.OpenInNew,
+                                label = "Details",
+                                bgColor = palette.trackFill,
+                                contentColor = palette.titleColor,
+                                isInteractive = isInteractive,
+                                tag = "net_speed_details",
+                                onClick = onClick,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
-
-                    LinearMetricBar(
-                        progress = net.progress,
-                        fillColor = palette.primaryFill,
-                        trackColor = palette.trackFill,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                    )
                 }
             }
         }
@@ -591,6 +787,8 @@ fun DownloadComplicationCard(
     isInteractive: Boolean,
     showInsideLabel: Boolean = true,
     largeTileStyle: LargeTileCustomStyle? = null,
+    isExtraLarge: Boolean = false,
+    onRefresh: () -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -629,6 +827,9 @@ fun DownloadComplicationCard(
         metricValue = metric,
         progress = if (downloads.isDownloading) downloads.overallProgress.coerceIn(0.08f, 1f) else 0f,
         layoutMode = layoutMode,
+        largeTileStyle = largeTileStyle,
+        isExtraLarge = isExtraLarge,
+        onRefresh = onRefresh,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier
@@ -648,10 +849,17 @@ private fun MetricWidgetCard(
     metricValue: String,
     progress: Float,
     layoutMode: ComplicationWidgetLayoutMode,
+    largeTileStyle: LargeTileCustomStyle? = null,
+    isExtraLarge: Boolean = false,
+    onRefresh: () -> Unit = {},
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val compElements = remember(largeTileStyle) { resolveComplicationElementsConfig(largeTileStyle, null) }
+    val s = compElements.innerScale
+    val barThickness = compElements.indicatorThickness.barHeightDp
+
     ComplicationWidgetCardSurface(
         palette = palette,
         cornerDp = cornerDp,
@@ -663,8 +871,10 @@ private fun MetricWidgetCard(
         modifier = modifier
     ) {
         val compact = maxHeight < 70.dp
+        val spacious = isExtraLarge || (maxWidth >= 230.dp && maxHeight >= 150.dp) || maxHeight >= 230.dp
         when (layoutMode) {
             ComplicationWidgetLayoutMode.HORIZONTAL -> {
+                val wideExtra = isExtraLarge || maxWidth >= 240.dp
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -672,53 +882,78 @@ private fun MetricWidgetCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compact) 28.dp else 32.dp)
-                            .clip(CircleShape)
-                            .background(palette.iconContainerBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = title,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.titleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(end = 6.dp)
-                            )
-                            Text(
-                                text = metricValue,
-                                style = tabularTextStyle(12.5f, FontWeight.ExtraBold),
-                                color = palette.primaryFill,
-                                maxLines = 1
+                    val iconBlock: @Composable () -> Unit = {
+                        if (compElements.showIcon) {
+                            SystemIconBadge(
+                                icon = icon,
+                                palette = palette,
+                                showChip = compElements.showSecondaryMeta,
+                                boxSize = ((if (compact) 28f else 32f) * s).coerceIn(22f, 42f).dp,
+                                iconSize = (16f * s).coerceIn(13f, 22f).dp
                             )
                         }
-                        LinearMetricBar(
-                            progress = progress,
-                            fillColor = palette.primaryFill,
-                            trackColor = palette.trackFill,
-                            isVertical = false,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
+                    }
+                    val metricColumn: @Composable (Modifier) -> Unit = { mod ->
+                        Column(
+                            modifier = mod,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            if (compElements.showTitle || compElements.showValue) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (compElements.showTitle) {
+                                        Text(
+                                            text = title,
+                                            fontSize = (12f * s).coerceIn(9.5f, 17f).sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.titleColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                        )
+                                    }
+                                    if (compElements.showValue) {
+                                        Text(
+                                            text = metricValue,
+                                            style = tabularTextStyle((12.5f * s).coerceIn(10f, 18f), FontWeight.ExtraBold),
+                                            color = palette.primaryFill,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            if (compElements.showIndicator) {
+                                LinearMetricBar(
+                                    progress = progress,
+                                    fillColor = palette.primaryFill,
+                                    trackColor = palette.trackFill,
+                                    isVertical = false,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(barThickness)
+                                )
+                            }
+                        }
+                    }
+                    if (compElements.flipArrangement) {
+                        metricColumn(Modifier.weight(1f))
+                        iconBlock()
+                    } else {
+                        iconBlock()
+                        metricColumn(Modifier.weight(1f))
+                    }
+                    if (wideExtra) {
+                        SystemIconActionCircle(
+                            icon = Icons.Default.Refresh,
+                            contentDescription = "Refresh $title",
+                            bgColor = palette.iconContainerBg,
+                            tint = palette.primaryFill,
+                            isInteractive = isInteractive,
+                            tag = "system_refresh_$tag",
+                            onClick = onRefresh
                         )
                     }
                 }
@@ -732,54 +967,82 @@ private fun MetricWidgetCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compactVert) 26.dp else 30.dp)
-                            .clip(CircleShape)
-                            .background(palette.iconContainerBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = palette.primaryFill,
-                            modifier = Modifier.size(if (compactVert) 14.dp else 16.dp)
-                        )
+                    val iconBlock: @Composable () -> Unit = {
+                        if (compElements.showIcon) {
+                            SystemIconBadge(
+                                icon = icon,
+                                palette = palette,
+                                showChip = compElements.showSecondaryMeta,
+                                boxSize = ((if (compactVert) 26f else 30f) * s).coerceIn(22f, 40f).dp,
+                                iconSize = ((if (compactVert) 14f else 16f) * s).coerceIn(12f, 22f).dp
+                            )
+                        }
                     }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = if (compactVert) 3.dp else 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LinearMetricBar(
-                            progress = progress,
-                            fillColor = palette.primaryFill,
-                            trackColor = palette.trackFill,
-                            isVertical = true,
-                            modifier = Modifier
-                                .width(10.dp)
-                                .fillMaxHeight()
-                        )
+                    val barBlock: @Composable (Modifier) -> Unit = { mod ->
+                        if (compElements.showIndicator) {
+                            Box(
+                                modifier = mod.padding(vertical = if (compactVert) 3.dp else 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LinearMetricBar(
+                                    progress = progress,
+                                    fillColor = palette.primaryFill,
+                                    trackColor = palette.trackFill,
+                                    isVertical = true,
+                                    modifier = Modifier
+                                        .width((barThickness * 1.75f).coerceIn(7.dp, 14.dp))
+                                        .fillMaxHeight()
+                                )
+                            }
+                        } else {
+                            Box(modifier = mod)
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = metricValue,
-                            style = tabularTextStyle(13f, FontWeight.ExtraBold),
-                            color = palette.primaryFill,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = title,
-                            fontSize = 9.5.sp,
-                            lineHeight = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.subtitleColor,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    val textBlock: @Composable () -> Unit = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (compElements.showValue) {
+                                Text(
+                                    text = metricValue,
+                                    style = tabularTextStyle((13f * s).coerceIn(10f, 18f), FontWeight.ExtraBold),
+                                    color = palette.primaryFill,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (compElements.showTitle) {
+                                Text(
+                                    text = title,
+                                    fontSize = (9.5f * s).coerceIn(8f, 14f).sp,
+                                    lineHeight = (11f * s).coerceIn(9.5f, 16f).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.subtitleColor,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                        }
+                    }
+                    if (compElements.flipArrangement) {
+                        textBlock()
+                        barBlock(Modifier.weight(1f))
+                        iconBlock()
+                    } else {
+                        iconBlock()
+                        barBlock(Modifier.weight(1f))
+                        textBlock()
+                    }
+                    if (spacious) {
+                        SystemQuickActionPill(
+                            icon = Icons.Default.Refresh,
+                            label = "Refresh",
+                            bgColor = palette.iconContainerBg,
+                            contentColor = palette.primaryFill,
+                            isInteractive = isInteractive,
+                            tag = "system_refresh_$tag",
+                            onClick = onRefresh,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -788,7 +1051,7 @@ private fun MetricWidgetCard(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(12.dp),
+                        .padding(if (spacious) 14.dp else 12.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -796,68 +1059,218 @@ private fun MetricWidgetCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(palette.iconContainerBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = palette.primaryFill,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        val iconPart: @Composable () -> Unit = {
+                            if (compElements.showIcon) {
+                                SystemIconBadge(
+                                    icon = icon,
+                                    palette = palette,
+                                    showChip = compElements.showSecondaryMeta,
+                                    boxSize = ((if (spacious) 36f else 30f) * s).coerceIn(24f, 46f).dp,
+                                    iconSize = ((if (spacious) 19f else 16f) * s).coerceIn(13f, 25f).dp
+                                )
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(palette.trackFill)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = metricValue,
-                                style = tabularTextStyle(12f, FontWeight.ExtraBold),
-                                color = palette.primaryFill,
-                                maxLines = 1
-                            )
+                        val badgePart: @Composable () -> Unit = {
+                            if (compElements.showValue) {
+                                Box(
+                                    modifier = Modifier
+                                        .let { m ->
+                                            if (compElements.showSecondaryMeta) {
+                                                m.clip(RoundedCornerShape(percent = 50))
+                                                    .background(palette.trackFill)
+                                                    .padding(horizontal = if (spacious) 10.dp else 8.dp, vertical = if (spacious) 4.dp else 3.dp)
+                                            } else m
+                                        }
+                                ) {
+                                    Text(
+                                        text = metricValue,
+                                        style = tabularTextStyle(((if (spacious) 18f else 12f) * s).coerceIn(10f, 24f), FontWeight.ExtraBold),
+                                        color = palette.primaryFill,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        if (compElements.flipArrangement) {
+                            badgePart()
+                            iconPart()
+                        } else {
+                            iconPart()
+                            badgePart()
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = title,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                        )
-                        Text(
-                            text = subtitle,
-                            fontSize = 10.5.sp,
-                            lineHeight = 12.5.sp,
-                            color = palette.subtitleColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    if (compElements.showTitle || compElements.showSecondaryMeta) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (compElements.showTitle) {
+                                Text(
+                                    text = title,
+                                    fontSize = ((if (spacious) 16f else 13f) * s).coerceIn(10f, 22f).sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.titleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                            if (compElements.showSecondaryMeta) {
+                                Text(
+                                    text = subtitle,
+                                    fontSize = ((if (spacious) 12.5f else 10.5f) * s).coerceIn(9f, 16f).sp,
+                                    lineHeight = ((if (spacious) 15f else 12.5f) * s).coerceIn(11f, 19f).sp,
+                                    color = palette.subtitleColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                        }
+                    }
+
+                    if (compElements.showIndicator) {
+                        LinearMetricBar(
+                            progress = progress,
+                            fillColor = palette.primaryFill,
+                            trackColor = palette.trackFill,
+                            isVertical = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barThickness.coerceAtLeast(if (spacious) 8.dp else 6.dp))
                         )
                     }
 
-                    LinearMetricBar(
-                        progress = progress,
-                        fillColor = palette.primaryFill,
-                        trackColor = palette.trackFill,
-                        isVertical = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                    )
+                    if (spacious) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SystemQuickActionPill(
+                                icon = Icons.Default.Refresh,
+                                label = "Refresh",
+                                bgColor = palette.primaryFill,
+                                contentColor = palette.onFillColor,
+                                isInteractive = isInteractive,
+                                tag = "system_refresh_$tag",
+                                onClick = onRefresh,
+                                modifier = Modifier.weight(1f)
+                            )
+                            SystemQuickActionPill(
+                                icon = Icons.Default.OpenInNew,
+                                label = "Details",
+                                bgColor = palette.iconContainerBg,
+                                contentColor = palette.primaryFill,
+                                isInteractive = isInteractive,
+                                tag = "system_details_$tag",
+                                onClick = onClick,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SystemIconBadge(
+    icon: ImageVector,
+    palette: ComplicationWidgetPalette,
+    showChip: Boolean,
+    boxSize: Dp,
+    iconSize: Dp
+) {
+    Box(
+        modifier = Modifier
+            .size(boxSize)
+            .let { m ->
+                if (showChip) m.clip(CircleShape).background(palette.iconContainerBg) else m
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.primaryFill,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
+private fun SystemIconActionCircle(
+    icon: ImageVector,
+    contentDescription: String,
+    bgColor: Color,
+    tint: Color,
+    isInteractive: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .semantics { this.contentDescription = contentDescription }
+            .then(
+                if (isInteractive) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else Modifier
+            )
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun SystemQuickActionPill(
+    icon: ImageVector,
+    label: String,
+    bgColor: Color,
+    contentColor: Color,
+    isInteractive: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(bgColor)
+            .semantics { contentDescription = label }
+            .then(
+                if (isInteractive) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else Modifier
+            )
+            .padding(horizontal = 10.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+    ) {
+        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(15.dp))
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

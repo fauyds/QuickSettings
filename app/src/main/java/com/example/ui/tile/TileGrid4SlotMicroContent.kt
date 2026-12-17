@@ -265,7 +265,15 @@ internal fun TileGrid4SlotMicroContent(
         }
     }
 
-    // Card 2: Interactive 2x2 Quadrant Selector
+    // Card 2: Interactive Dynamic Slot Layout Selector (matches activeSlotCount 1..4)
+    val previewRows = remember(activeSlotCount) {
+        when (activeSlotCount) {
+            1 -> listOf(listOf(0))
+            2 -> listOf(listOf(0, 1))
+            3 -> listOf(listOf(0, 1), listOf(2))
+            else -> listOf(listOf(0, 1), listOf(2, 3))
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(4.dp),
@@ -277,38 +285,47 @@ internal fun TileGrid4SlotMicroContent(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Tap a Slot to Configure",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Tap a Slot to Configure",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Tip: Drag any tile over this grid in edit mode and hold for 2 seconds to add it.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                )
+            }
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                for (rowIdx in 0..1) {
+                previewRows.forEachIndexed { rowIdx, rowSlots ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        for (colIdx in 0..1) {
-                            val slotIndex = rowIdx * 2 + colIdx
-                            val isActive = slotIndex < activeSlotCount
-                            val isSelected = isActive && selectedSlot == slotIndex
-                            val assignedTile = if (isActive) slots.getOrNull(slotIndex)?.let { tilesById[it] } else null
+                        rowSlots.forEachIndexed { colIdx, slotIndex ->
+                            val isSelected = selectedSlot == slotIndex
+                            val assignedTile = slots.getOrNull(slotIndex)?.let { tilesById[it] }
+                            val isTop = rowIdx == 0
+                            val isBottom = rowIdx == previewRows.lastIndex
+                            val isStart = colIdx == 0
+                            val isEnd = colIdx == rowSlots.lastIndex
                             val shape = RoundedCornerShape(
-                                topStart = if (rowIdx == 0 && colIdx == 0) 16.dp else 4.dp,
-                                topEnd = if (rowIdx == 0 && colIdx == 1) 16.dp else 4.dp,
-                                bottomStart = if (rowIdx == 1 && colIdx == 0) 16.dp else 4.dp,
-                                bottomEnd = if (rowIdx == 1 && colIdx == 1) 16.dp else 4.dp
+                                topStart = if (isTop && isStart) 16.dp else 4.dp,
+                                topEnd = if (isTop && isEnd) 16.dp else 4.dp,
+                                bottomStart = if (isBottom && isStart) 16.dp else 4.dp,
+                                bottomEnd = if (isBottom && isEnd) 16.dp else 4.dp
                             )
                             val slotBg by animateColorAsState(
-                                targetValue = when {
-                                    !isActive -> ExpressiveTheme.colors.nestedElementSurface.copy(alpha = 0.42f)
-                                    isSelected -> ExpressiveTheme.colors.buttonPrimary.copy(alpha = 0.16f)
-                                    else -> ExpressiveTheme.colors.nestedElementSurface
+                                targetValue = if (isSelected) {
+                                    ExpressiveTheme.colors.buttonPrimary.copy(alpha = 0.16f)
+                                } else {
+                                    ExpressiveTheme.colors.nestedElementSurface
                                 },
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "editorSlotBg_$slotIndex"
@@ -331,7 +348,7 @@ internal fun TileGrid4SlotMicroContent(
                                             Modifier
                                         }
                                     )
-                                    .clickable(enabled = isActive) {
+                                    .clickable {
                                         selectedSlot = slotIndex
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -362,9 +379,7 @@ internal fun TileGrid4SlotMicroContent(
                                                 Icons.Default.Add
                                             },
                                             contentDescription = null,
-                                            tint = if (!isActive) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                            } else if (assignedTile != null) {
+                                            tint = if (assignedTile != null) {
                                                 ExpressiveTheme.colors.buttonPrimary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -386,24 +401,16 @@ internal fun TileGrid4SlotMicroContent(
                                             maxLines = 1
                                         )
                                         Text(
-                                            text = when {
-                                                !isActive -> "Inactive"
-                                                assignedTile != null -> assignedTile.label
-                                                else -> "Empty"
-                                            },
+                                            text = assignedTile?.label ?: "Empty",
                                             fontSize = 12.sp,
                                             fontWeight = if (assignedTile != null) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (!isActive) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    if (isActive && assignedTile != null) {
+                                    if (assignedTile != null) {
                                         IconButton(
                                             onClick = {
                                                 ComplicationDataHub.setTileGridSlotTile(instanceId, slotIndex, null)

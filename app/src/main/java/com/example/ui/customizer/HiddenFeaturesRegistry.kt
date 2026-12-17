@@ -244,6 +244,7 @@ object HiddenFeatureCatalog {
         "elem_color_active_comp_arc" to CardMeta("9. Active Complication Arcs", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens),
         "elem_color_inactive_comp_arc" to CardMeta("10. Inactive Complication Arcs", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens),
         "elem_color_comp_arc_track" to CardMeta("11. Complication Arc Tracks", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens),
+        "elem_color_header_indicators" to CardMeta("12. Header & Indicator Styles", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens),
         "disable_monet_notif_text_card" to CardMeta("Disable Monet for Notification Text", CustomizeCategory.QS_DESIGN, Icons.Default.ColorLens),
 
         // ABOUT

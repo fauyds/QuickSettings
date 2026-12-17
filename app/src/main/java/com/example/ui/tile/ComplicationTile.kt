@@ -650,8 +650,8 @@ fun ComplicationTileView(
         val resolvedBoxHeight = customBoxHeight ?: ringSize
         val effectiveSquareSide = minOf(resolvedBoxWidth, resolvedBoxHeight)
 
-        val compElements = remember(largeTileStyle) {
-            com.example.ui.overlay.resolveComplicationElementsConfig(largeTileStyle, null)
+        val compElements = remember(activeLargeStyle, largeTileStyle) {
+            com.example.ui.overlay.resolveComplicationElementsConfig(activeLargeStyle ?: largeTileStyle, null)
         }
         val effectiveShowProgressArc = showProgressArc && compElements.showIndicator
         val qsComplicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
@@ -1017,18 +1017,19 @@ fun ComplicationTileView(
                 }
 
                 // Center / Inside-styled content: Icon (+ optional inside subline) & optional inside label/subtitle
-                val hasInsideLabel = !insideLabelText.isNullOrBlank()
-                val hasInsideSubtitle = !insideSubtitleText.isNullOrBlank()
+                val hasInsideLabel = !insideLabelText.isNullOrBlank() && compElements.showTitle
+                val hasInsideSubtitle = !insideSubtitleText.isNullOrBlank() && compElements.showValue
+                val effectiveIconBgEnabled = iconBgEnabled && compElements.showSecondaryMeta
                 val insideMetrics = resolveComplicationInsideMetrics(
                     boxWidthDp = resolvedBoxWidth.value,
                     boxHeightDp = resolvedBoxHeight.value,
                     strokeWidthDp = strokeWidthDp.value,
-                    showProgressArc = showProgressArc && !isOutlineMode,
+                    showProgressArc = effectiveShowProgressArc && !isOutlineMode,
                     sublineText = model.subline,
                     isCompactHeader = isCompactHeader,
                     customIconSizeDp = customIconSize?.value
                 )
-                val useCustomInsideBox = iconBgEnabled ||
+                val useCustomInsideBox = effectiveIconBgEnabled ||
                     insideIconPosition != TileInsideIconPosition.CENTER ||
                     hasInsideLabel ||
                     hasInsideSubtitle ||
@@ -1036,16 +1037,7 @@ fun ComplicationTileView(
                     kotlin.math.abs(insideLabelOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP) > 0.05f
                 if (!useCustomInsideBox) {
                     if (hasInsideSubline) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(
-                                insideMetrics.verticalGapDp.dp,
-                                Alignment.CenterVertically
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = insideMetrics.horizontalInsetDp.dp)
-                        ) {
+                        val iconPart: @Composable () -> Unit = {
                             if (compElements.showIcon) {
                                 ComplicationCenterIcon(
                                     icon = model.icon,
@@ -1055,6 +1047,8 @@ fun ComplicationTileView(
                                     contentDescription = null
                                 )
                             }
+                        }
+                        val valuePart: @Composable () -> Unit = {
                             Text(
                                 text = model.subline,
                                 fontSize = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(8f, 18f).sp,
@@ -1069,6 +1063,24 @@ fun ComplicationTileView(
                                     fontFeatureSettings = "tnum"
                                 )
                             )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(
+                                insideMetrics.verticalGapDp.dp,
+                                Alignment.CenterVertically
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = insideMetrics.horizontalInsetDp.dp)
+                        ) {
+                            if (compElements.flipArrangement) {
+                                valuePart()
+                                iconPart()
+                            } else {
+                                iconPart()
+                                valuePart()
+                            }
                         }
                     } else if (compElements.showIcon) {
                         ComplicationCenterIcon(
@@ -1087,20 +1099,21 @@ fun ComplicationTileView(
                             QsShapeManager.getComposeShape(iconBgShapeId)
                         }
                     }
-                    val effectiveInnerIconSize = when {
+                    val baseInnerIconSize = when {
                         customIconSize != null -> customIconSize
                         (hasInsideLabel || hasInsideSubtitle) && resolvedBoxHeight < 90.dp ->
                             (effectiveSquareSide * 0.36f).coerceIn(18.dp, 24.dp)
                         hasInsideSubline -> insideMetrics.iconSizeDp.dp
                         else -> iconSize
                     }
+                    val effectiveInnerIconSize = (baseInnerIconSize.value * compElements.innerScale).coerceIn(12f, 40f).dp
                     val iconBackdropSize = (effectiveInnerIconSize * 1.45f).coerceIn(22.dp, 56.dp)
                     val safeIconPadDp = insideIconOffsetPaddingDp.coerceIn(0f, 24f).dp
                     val safeLabelPadDp = insideLabelOffsetPaddingDp.coerceIn(0f, 24f).dp
-                    val safeLabelSp = insideLabelFontSizeSp.coerceIn(7f, 18f).sp
-                    val safeSubtitleSp = (insideLabelFontSizeSp * 0.84f).coerceIn(6.5f, 14f).sp
+                    val safeLabelSp = (insideLabelFontSizeSp * compElements.innerScale).coerceIn(7f, 20f).sp
+                    val safeSubtitleSp = (insideLabelFontSizeSp * 0.84f * compElements.innerScale).coerceIn(6.5f, 16f).sp
                     val iconInBgTint = resolveTileIconBgForegroundTint(
-                        iconBgEnabled = iconBgEnabled,
+                        iconBgEnabled = effectiveIconBgEnabled,
                         iconBgStyle = iconBgStyle,
                         baseFgColor = iconTint,
                         gradientStart = animatedAccent,
@@ -1126,7 +1139,7 @@ fun ComplicationTileView(
                     ) {
                         Box(
                             modifier = Modifier.tileIconBackdropModifier(
-                                enabled = iconBgEnabled,
+                                enabled = effectiveIconBgEnabled,
                                 size = iconBackdropSize,
                                 shape = iconBackdropShape,
                                 style = iconBgStyle,
@@ -1139,16 +1152,7 @@ fun ComplicationTileView(
                             contentAlignment = Alignment.Center
                         ) {
                             if (hasInsideSubline && !hasInsideLabel && !hasInsideSubtitle) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(
-                                        insideMetrics.verticalGapDp.dp,
-                                        Alignment.CenterVertically
-                                    ),
-                                    modifier = Modifier.padding(
-                                        horizontal = if (iconBgEnabled) 2.dp else insideMetrics.horizontalInsetDp.dp
-                                    )
-                                ) {
+                                val iconPart: @Composable () -> Unit = {
                                     if (compElements.showIcon) {
                                         ComplicationCenterIcon(
                                             icon = model.icon,
@@ -1158,11 +1162,13 @@ fun ComplicationTileView(
                                             contentDescription = null
                                         )
                                     }
+                                }
+                                val valuePart: @Composable () -> Unit = {
                                     Text(
                                         text = model.subline,
-                                        fontSize = insideMetrics.sublineFontSizeSp.sp,
+                                        fontSize = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(8f, 18f).sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (iconBgEnabled) iconInBgTint else insideSublineColor,
+                                        color = if (effectiveIconBgEnabled) iconInBgTint else insideSublineColor,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -1172,6 +1178,24 @@ fun ComplicationTileView(
                                             fontFeatureSettings = "tnum"
                                         )
                                     )
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(
+                                        insideMetrics.verticalGapDp.dp,
+                                        Alignment.CenterVertically
+                                    ),
+                                    modifier = Modifier.padding(
+                                        horizontal = if (effectiveIconBgEnabled) 2.dp else insideMetrics.horizontalInsetDp.dp
+                                    )
+                                ) {
+                                    if (compElements.flipArrangement) {
+                                        valuePart()
+                                        iconPart()
+                                    } else {
+                                        iconPart()
+                                        valuePart()
+                                    }
                                 }
                             } else if (compElements.showIcon) {
                                 ComplicationCenterIcon(

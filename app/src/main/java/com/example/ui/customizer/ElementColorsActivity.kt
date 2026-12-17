@@ -187,6 +187,14 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
     val compArcTrackUseCustom by PanelPreferences.getCompArcTrackUseCustom(isEditingDark).collectAsState()
     val compArcTrackCustomColor by PanelPreferences.getCompArcTrackCustomColor(isEditingDark).collectAsState()
 
+    // Header & Indicator Styles Accent StateFlows
+    val headerIndicatorsMode by PanelPreferences.getHeaderIndicatorsMode(isEditingDark).collectAsState()
+    val headerIndicatorsHue by PanelPreferences.getHeaderIndicatorsHue(isEditingDark).collectAsState()
+    val headerIndicatorsSat by PanelPreferences.getHeaderIndicatorsSat(isEditingDark).collectAsState()
+    val headerIndicatorsVal by PanelPreferences.getHeaderIndicatorsVal(isEditingDark).collectAsState()
+    val headerIndicatorsUseCustom by PanelPreferences.getHeaderIndicatorsUseCustom(isEditingDark).collectAsState()
+    val headerIndicatorsCustomColor by PanelPreferences.getHeaderIndicatorsCustomColor(isEditingDark).collectAsState()
+
     val hiddenIds by PanelPreferences.hiddenFeatures.collectAsState()
     var showHiddenDialog by remember { mutableStateOf(false) }
 
@@ -792,6 +800,34 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                     })
                 }
 
+                // 12. Header & Indicator Styles (Indicator Icons, Battery Indicator, Header Date, Header Clock)
+                if (!HiddenFeatureCatalog.isCardHidden("elem_color_header_indicators", hiddenIds)) {
+                    visibleColorCards.add("elem_color_header_indicators" to { cardShape ->
+                        ExpandableElementColorCard(
+                            featureId = "elem_color_header_indicators",
+                            title = "12. Header & Indicator Styles",
+                            subtitle = "Custom indicator icons, battery indicator, header date, and header clock styles",
+                            useCustom = headerIndicatorsUseCustom,
+                            onUseCustomChange = { PanelPreferences.setHeaderIndicatorsUseCustom(context, isEditingDark, it) },
+                            customColor = headerIndicatorsCustomColor,
+                            onCustomColorChange = { PanelPreferences.setHeaderIndicatorsCustomColor(context, isEditingDark, it) },
+                            colorMode = headerIndicatorsMode,
+                            onColorModeChange = { PanelPreferences.setHeaderIndicatorsMode(context, isEditingDark, it) },
+                            availableModes = accentModes,
+                            defaultColor = editingColorScheme.primary,
+                            primaryColor = editingColorScheme.primary,
+                            secondaryColor = editingColorScheme.secondary,
+                            tertiaryColor = editingColorScheme.tertiary,
+                            hue = headerIndicatorsHue,
+                            sat = headerIndicatorsSat,
+                            valFactor = headerIndicatorsVal,
+                            onHsbChange = { h, s, v -> PanelPreferences.setHeaderIndicatorsHsb(context, isEditingDark, h, s, v) },
+                            shape = cardShape,
+                            testTag = "activity_header_indicators_color"
+                        )
+                    })
+                }
+
                 visibleColorCards.forEachIndexed { index, (_, renderCard) ->
                     renderCard(CustomizeCardShapes.getShapeForIndex(index, visibleColorCards.size))
                 }
@@ -844,7 +880,8 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                 !HiddenFeatureCatalog.isCardHidden("elem_color_clear_all", hiddenIds) ||
                 !HiddenFeatureCatalog.isCardHidden("elem_color_active_comp_arc", hiddenIds) ||
                 !HiddenFeatureCatalog.isCardHidden("elem_color_inactive_comp_arc", hiddenIds) ||
-                !HiddenFeatureCatalog.isCardHidden("elem_color_comp_arc_track", hiddenIds)
+                !HiddenFeatureCatalog.isCardHidden("elem_color_comp_arc_track", hiddenIds) ||
+                !HiddenFeatureCatalog.isCardHidden("elem_color_header_indicators", hiddenIds)
 
             if (!anyColorCardVisible && !showDisableMonetNotifText) {
                 AllSectionFeaturesHiddenCard(sectionTitle = "Element Colors")

@@ -18,10 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,7 +33,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -204,13 +208,21 @@ fun QqsGridControlsStrip(
     val nestedBg = ExpressiveTheme.colors.nestedElementSurface
     val primaryColor = ExpressiveTheme.colors.buttonPrimary
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    val tightInsetTextStyle = LocalTextStyle.current.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
 
+    CompositionLocalProvider(LocalTextStyle provides tightInsetTextStyle) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
-            .padding(horizontal = 6.dp, vertical = 5.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
             .testTag("edit_studio_qqs_controls_strip"),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -321,6 +333,7 @@ fun QqsGridControlsStrip(
             modifier = Modifier.weight(1f)
         )
     }
+    }
 }
 
 @Composable
@@ -343,7 +356,7 @@ private fun QqsCompactStepperCell(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         Text(
             text = label,
@@ -389,7 +402,7 @@ private fun QqsCompactStepperCell(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .widthIn(min = 24.dp)
-                    .padding(horizontal = 2.dp)
+                    .padding(horizontal = 1.dp)
                     .testTag(valueTag)
             ) {
                 Text(

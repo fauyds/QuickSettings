@@ -7,13 +7,20 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.example.model.AppLauncherComplicationConfig
 import com.example.model.AppLauncherShortcut
+import com.example.model.BatteryComplicationGaugeStyle
 import com.example.model.COMP_APP_LAUNCHER_BASE_ID
 import com.example.model.COMP_CHECKLIST_BASE_ID
 import com.example.model.COMP_COUNTDOWN_BASE_ID
@@ -21,10 +28,14 @@ import com.example.model.COMP_GOAL_PROGRESS_BASE_ID
 import com.example.model.COMP_HABIT_COUNTER_BASE_ID
 import com.example.model.COMP_NOTES_BASE_ID
 import com.example.model.COMP_TILE_GRID_BASE_ID
+import com.example.model.ComplicationLayoutStyle
+import com.example.model.ComplicationSizeBucket
 import com.example.model.GoalProgressComplicationConfig
 import com.example.model.HabitCounterComplicationConfig
+import com.example.model.LargeTileCustomStyle
 import com.example.model.MULTI_INSTANCE_COMPLICATION_BASE_IDS
 import com.example.model.QsTileModel
+import com.example.model.ResolvedVisualizerConfig
 import com.example.model.TileCategory
 import com.example.model.TileGridComplicationConfig
 import com.example.model.TileGridComplicationStyle
@@ -35,7 +46,11 @@ import com.example.model.isComplicationInstanceId
 import com.example.model.isMultiInstanceSupportedComplication
 import com.example.model.isTileGrid4SlotComplicationId
 import com.example.model.nextComplicationInstanceId
+import com.example.model.resolveBatteryComplicationGaugeStyle
 import com.example.system.ComplicationDataHub
+import com.example.system.EventCountdownState
+import com.example.system.StopwatchComplicationState
+import com.example.system.TimerComplicationState
 import com.example.ui.theme.QuickPanelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -205,10 +220,37 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__inst_1_1").assertIsDisplayed().performClick()
         assertEquals("bluetooth", clickedSlotTileId)
 
+        // Live QS has NO one-tap settings action on empty slots; disabled slot 3 is omitted by dynamic layout
         composeRule.onNodeWithTag("tile_grid_empty_slot_comp_tile_grid__inst_1_2").assertIsDisplayed().performClick()
-        assertTrue(configureClicked)
+        assertFalse(configureClicked)
 
-        composeRule.onNodeWithTag("tile_grid_inactive_slot_comp_tile_grid__inst_1_3").assertIsDisplayed()
+        composeRule.onNodeWithTag("tile_grid_inactive_slot_comp_tile_grid__inst_1_3").assertDoesNotExist()
+        composeRule.onNodeWithTag("tile_grid_slot_comp_tile_grid__inst_1_3").assertDoesNotExist()
+        composeRule.onNodeWithTag("tile_grid_empty_slot_comp_tile_grid__inst_1_3").assertDoesNotExist()
+    }
+
+    @Test
+    fun tileGrid4Slot_addTileEngine_fillsEmptySlotsExpandsCountAndSkipsOther4SlotGrids() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        ComplicationDataHub.setTileGridSlotCount("comp_tile_grid__addtest", 2)
+        ComplicationDataHub.setTileGridSlotTile("comp_tile_grid__addtest", 0, "wifi")
+        ComplicationDataHub.setTileGridSlotTile("comp_tile_grid__addtest", 1, null)
+
+        // Cannot add a 4-slot grid complication inside another 4-slot grid
+        assertEquals(-1, ComplicationDataHub.addTileToTileGrid4Slot("comp_tile_grid__addtest", "comp_tile_grid__inst_1"))
+
+        // Fills first empty active slot (index 1)
+        assertEquals(1, ComplicationDataHub.addTileToTileGrid4Slot("comp_tile_grid__addtest", "bluetooth"))
+        // Adding duplicate tile returns existing index without modifying activeSlotCount
+        assertEquals(0, ComplicationDataHub.addTileToTileGrid4Slot("comp_tile_grid__addtest", "wifi"))
+
+        // When active slots are full and count < 4, expands slot count and places into index 2
+        assertEquals(2, ComplicationDataHub.addTileToTileGrid4Slot("comp_tile_grid__addtest", "torch"))
+        val afterExpand = ComplicationDataHub.snapshot.value.tileGridConfigFor("comp_tile_grid__addtest")
+        assertEquals(3, afterExpand.normalizedSlotCount)
+        assertEquals("torch", afterExpand.slotTileIdAt(2))
     }
 
     @Test
@@ -439,7 +481,275 @@ class MultiInstanceComplicationsAndTileGridTest {
         assertEquals("bluetooth", clickedTileId)
 
         composeRule.onNodeWithTag("tile_grid_empty_slot_comp_tile_grid__inst_2_2").assertIsDisplayed().performClick()
-        assertTrue(configureTapped)
-        composeRule.onNodeWithTag("tile_grid_inactive_slot_comp_tile_grid__inst_2_3").assertIsDisplayed()
+        assertFalse(configureTapped)
+        composeRule.onNodeWithTag("tile_grid_inactive_slot_comp_tile_grid__inst_2_3").assertDoesNotExist()
+        composeRule.onNodeWithTag("tile_grid_circle_tile_comp_tile_grid__inst_2_3", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun appLauncher_4SlotGridAndSquaredCircleStyles_persistAndRenderCorrectly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        ComplicationDataHub.setAppLauncherStyle("comp_app_launcher", TileGridComplicationStyle.SPLIT_QUADRANTS)
+        ComplicationDataHub.setAppLauncherStyle("comp_app_launcher__inst_2", TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE)
+
+        assertEquals(
+            TileGridComplicationStyle.SPLIT_QUADRANTS,
+            ComplicationDataHub.snapshot.value.appLauncherFor("comp_app_launcher").style
+        )
+        assertEquals(
+            TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE,
+            ComplicationDataHub.snapshot.value.appLauncherFor("comp_app_launcher__inst_2").style
+        )
+
+        val backup = ComplicationDataHub.exportBackupJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData("comp_app_launcher__inst_2")
+        ComplicationDataHub.importBackupJson(context, backup)
+        assertEquals(
+            TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE,
+            ComplicationDataHub.snapshot.value.appLauncherFor("comp_app_launcher__inst_2").style
+        )
+
+        var launchedPkg: String? = null
+        var configureClicked = false
+        val cfg = AppLauncherComplicationConfig(
+            title = "Favorites",
+            apps = listOf(
+                AppLauncherShortcut("com.example.mail", "Mail"),
+                AppLauncherShortcut("com.example.maps", "Maps")
+            ),
+            style = TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                AppLauncherComplicationCard(
+                    tileId = "comp_app_launcher__inst_2",
+                    config = cfg,
+                    layoutMode = ComplicationWidgetLayoutMode.EXPANDED,
+                    cornerDp = 20f,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    isInteractive = true,
+                    onLaunchApp = { launchedPkg = it.packageName },
+                    onCardClick = { configureClicked = true },
+                    modifier = androidx.compose.ui.Modifier.size(180.dp)
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("app_launcher_circle_tile_comp_app_launcher__inst_2_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("app_launcher_slot_label_comp_app_launcher__inst_2_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("app_launcher_slot_comp_app_launcher__inst_2_0").performClick()
+        assertEquals("com.example.mail", launchedPkg)
+
+        composeRule.onNodeWithTag("app_launcher_empty_slot_comp_app_launcher__inst_2_2").assertIsDisplayed().performClick()
+        assertTrue(configureClicked)
+    }
+
+    @Test
+    fun styleCategories_omitStandardCategoryForDefaultComplicationStyle() {
+        val defaultCategories = buildPerTileComplicationStyleCategories(
+            isVisualizerComplication = false,
+            bucket = ComplicationSizeBucket.SQUARE_2X2,
+            resolved = LargeTileCustomStyle(),
+            effectiveStyle = ComplicationLayoutStyle.DEFAULT,
+            effectiveQqs2x1Config = ResolvedQqsRow2x1ComplicationConfig(),
+            effectiveVisualizerConfig = ResolvedVisualizerConfig(),
+            globalStyle = null,
+            onStyleChange = {}
+        )
+        assertTrue(defaultCategories.none { it.label == "Standard" })
+        assertTrue(defaultCategories.none { it.id == "comp_style_specific_default" })
+
+        val ringCategories = buildPerTileComplicationStyleCategories(
+            isVisualizerComplication = false,
+            bucket = ComplicationSizeBucket.SQUARE_2X2,
+            resolved = LargeTileCustomStyle(
+                complicationSizeStyles = mapOf(
+                    ComplicationSizeBucket.SQUARE_2X2.id to ComplicationLayoutStyle.RING_DASHBOARD.id
+                )
+            ),
+            effectiveStyle = ComplicationLayoutStyle.RING_DASHBOARD,
+            effectiveQqs2x1Config = ResolvedQqsRow2x1ComplicationConfig(),
+            effectiveVisualizerConfig = ResolvedVisualizerConfig(),
+            globalStyle = null,
+            onStyleChange = {}
+        )
+        assertTrue(ringCategories.any { it.id == "comp_style_specific_${ComplicationLayoutStyle.RING_DASHBOARD.id}" })
+    }
+
+    @Test
+    fun standardComplications_applyInsideTabElementOverrides() {
+        val hiddenStyle = LargeTileCustomStyle(
+            compShowTitle = false,
+            compShowValue = false,
+            compShowSecondaryMeta = false
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                HabitCounterComplicationCard(
+                    tileId = "comp_habit_counter__hidden",
+                    config = HabitCounterComplicationConfig(title = "HiddenTitle", count = 42, step = 1, unit = "reps"),
+                    layoutMode = ComplicationWidgetLayoutMode.EXPANDED,
+                    cornerDp = 20f,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    isInteractive = true,
+                    largeTileStyle = hiddenStyle,
+                    modifier = androidx.compose.ui.Modifier.size(180.dp)
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("HiddenTitle").assertDoesNotExist()
+        composeRule.onNodeWithText("42").assertDoesNotExist()
+    }
+
+    @Test
+    fun extraLargeComplications_renderAndDispatchExtraActionButtons() {
+        var timerSub1m = 0
+        var timerPlus5m = 0
+        var timerPresetMs = 0L
+        var swLap = 0
+        var swReset = 0
+        var countdownDelta = 0
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    TimerComplicationCard(
+                        timer = TimerComplicationState(
+                            totalDurationMs = 300_000L,
+                            remainingMs = 180_000L,
+                            isRunning = false,
+                            isFinished = false
+                        ),
+                        layoutMode = ComplicationWidgetLayoutMode.EXPANDED,
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileId = "comp_timer__xl",
+                        isExtraLarge = true,
+                        onSubOneMin = { timerSub1m++ },
+                        onAddFiveMin = { timerPlus5m++ },
+                        onSetDuration = { timerPresetMs = it },
+                        modifier = androidx.compose.ui.Modifier.size(width = 260.dp, height = 220.dp)
+                    )
+                    StopwatchComplicationCard(
+                        sw = StopwatchComplicationState(
+                            elapsedMs = 12_300L,
+                            isRunning = true,
+                            laps = listOf(5_000L)
+                        ),
+                        layoutMode = ComplicationWidgetLayoutMode.EXPANDED,
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileId = "comp_stopwatch__xl",
+                        isExtraLarge = true,
+                        onLap = { swLap++ },
+                        onReset = { swReset++ },
+                        modifier = androidx.compose.ui.Modifier.size(width = 260.dp, height = 220.dp)
+                    )
+                    TargetEventComplicationCard(
+                        cd = EventCountdownState(
+                            eventName = "Launch",
+                            targetEpochMs = System.currentTimeMillis() + 5L * 86_400_000L,
+                            daysLeft = 5,
+                            hoursLeft = 4,
+                            minutesLeft = 20,
+                            isPast = false
+                        ),
+                        layoutMode = ComplicationWidgetLayoutMode.EXPANDED,
+                        cornerDp = 20f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileId = "comp_countdown__xl",
+                        isExtraLarge = true,
+                        onAdjustDays = { countdownDelta += it },
+                        modifier = androidx.compose.ui.Modifier.size(width = 260.dp, height = 220.dp)
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("timer_minus1m_comp_timer__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("timer_plus5m_comp_timer__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("timer_preset_5m_comp_timer__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("stopwatch_lap_comp_stopwatch__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("stopwatch_reset_comp_stopwatch__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("countdown_minus1d_comp_countdown__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("countdown_plus1d_comp_countdown__xl").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("countdown_plus1d_comp_countdown__xl").performClick()
+
+        assertEquals(1, timerSub1m)
+        assertEquals(1, timerPlus5m)
+        assertEquals(300_000L, timerPresetMs)
+        assertEquals(1, swLap)
+        assertEquals(1, swReset)
+        assertEquals(1, countdownDelta)
+    }
+
+    @Test
+    fun batteryComplication_1x2And2x1_renderAllFiveGaugeLayouts() {
+        BatteryComplicationGaugeStyle.entries.forEach { gauge ->
+            val style = LargeTileCustomStyle(batteryGaugeStyleId = gauge.id)
+            assertEquals(gauge, resolveBatteryComplicationGaugeStyle(style, null))
+        }
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.foundation.layout.Column {
+                    BatteryComplicationGaugeStyle.entries.forEach { gauge ->
+                        val style = LargeTileCustomStyle(batteryGaugeStyleId = gauge.id)
+                        androidx.compose.foundation.layout.Row {
+                            Android16BatteryComplicationTile(
+                                batteryPct = 76,
+                                isCharging = true,
+                                isBatterySaver = false,
+                                isVertical = false,
+                                cornerDp = 18f,
+                                accentColor = Color(0xFF4285F4),
+                                inactiveTrackColor = Color(0xFF333333),
+                                isInteractive = true,
+                                largeTileStyle = style,
+                                modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 68.dp)
+                            )
+                            Android16BatteryComplicationTile(
+                                batteryPct = 76,
+                                isCharging = false,
+                                isBatterySaver = false,
+                                isVertical = true,
+                                cornerDp = 18f,
+                                accentColor = Color(0xFF4285F4),
+                                inactiveTrackColor = Color(0xFF333333),
+                                isInteractive = true,
+                                largeTileStyle = style,
+                                modifier = androidx.compose.ui.Modifier.size(width = 72.dp, height = 148.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        BatteryComplicationGaugeStyle.entries.forEach { gauge ->
+            assertEquals(
+                2,
+                composeRule.onAllNodesWithTag(
+                    "battery_gauge_layout_${gauge.id}",
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().size
+            )
+        }
     }
 }
+

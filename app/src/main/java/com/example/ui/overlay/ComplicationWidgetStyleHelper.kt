@@ -409,7 +409,7 @@ fun ComplicationWidgetGridCellWrapper(
         TileStylingScope.LANDSCAPE_QS -> qsLandscapeLayout.tileInsideStyles
         TileStylingScope.PORTRAIT_QS -> portraitInsideStyles
     }
-    val allowInsideStyle = experimentalAdvancedEditMode || isQqsSurface
+    val allowInsideStyle = experimentalAdvancedEditMode || isQqsSurface || isLandscapeQs
     val perTileInside = if (allowInsideStyle) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {

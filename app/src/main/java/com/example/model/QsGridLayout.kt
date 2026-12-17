@@ -89,7 +89,8 @@ data class LargeTileCustomStyle(
     val compIndicatorThickness: Int? = null,
     val compFlipArrangement: Boolean? = null,
     val compAccentFillStyle: Int? = null,
-    val compInnerScale: Float? = null
+    val compInnerScale: Float? = null,
+    val batteryGaugeStyleId: String? = null
 ) {
     val hasComplicationInsideOverride: Boolean
         get() = compShowIcon != null ||
@@ -118,6 +119,7 @@ data class LargeTileCustomStyle(
             visualizerEnergy == null &&
             visualizerRoundedCaps == null &&
             visualizerShowTrackInfo == null &&
+            batteryGaugeStyleId == null &&
             !hasComplicationInsideOverride
 }
 

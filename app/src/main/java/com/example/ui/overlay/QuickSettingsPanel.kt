@@ -245,6 +245,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -431,11 +432,13 @@ fun QuickSettingsPanel(
                 val repo = com.example.data.repository.TileRepository(db.tileDao())
                 val entities = mutableListOf<TileEntity>()
                 var order = 0
+                val activeTileIds = HashSet<String>(activeList.size)
                 for (tile in activeList) {
                     val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
                     val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
                     val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
                     val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
+                    activeTileIds.add(compId)
 
                     val entity = TileEntity(
                         tileId = compId,
@@ -457,6 +460,7 @@ fun QuickSettingsPanel(
                     val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
                     val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
                     val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
+                    if (compId in activeTileIds) continue
 
                     val entity = TileEntity(
                         tileId = compId,
@@ -1658,7 +1662,7 @@ fun HeaderStatusIndicatorIcons(
     val badgeBgColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
     val badgeContentColor = if (badgeBgColor.luminance() > 0.5f) Color(0xFF1F1F1F) else Color.White
     val resolvedTint = if (indicatorBgEnabled) badgeContentColor else tint
-    val resolvedAccent = accentColorOverride ?: MaterialTheme.colorScheme.primary
+    val resolvedAccent = accentColorOverride ?: com.example.ui.theme.getHeaderIndicatorsElementColor(isDark)
     val useBrightColors = resolvedTint.luminance() > 0.5f
 
     Row(
@@ -2001,8 +2005,8 @@ fun OreoTopStatusBar(
                                 isCharging = isBatteryCharging,
                                 style = batteryIndicatorStyle,
                                 contentColor = batteryTextColor,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                onAccentColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                 sizeScale = batteryIndicatorSizeScale,
                                 baseFontSize = 13.sp,
                                 iconFirst = false,
@@ -2162,9 +2166,9 @@ fun QsHeaderBar(
                         is24Hour = is24Hour,
                         style = clockStyle,
                         textColor = resolvedClockTextColor,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        pillPrimaryColor = MaterialTheme.colorScheme.primary,
-                        pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                        accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                        pillPrimaryColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                        pillPrimaryTextColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                         pillSecondaryColor = resolvedClockTextColor.copy(alpha = 0.16f),
                         pillSecondaryTextColor = resolvedClockTextColor,
                         sizeScale = clockSizeScale,
@@ -2196,9 +2200,9 @@ fun QsHeaderBar(
                             date = now,
                             style = dateStyle,
                             textColor = resolvedDateColor,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            pillPrimaryColor = MaterialTheme.colorScheme.primary,
-                            pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                            accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                            pillPrimaryColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                            pillPrimaryTextColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                             pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
                             baseFontSize = 14.sp,
                             baseFontWeight = FontWeight.Medium,
@@ -2238,9 +2242,9 @@ fun QsHeaderBar(
                             date = now,
                             style = dateStyle,
                             textColor = resolvedDateColor,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            pillPrimaryColor = MaterialTheme.colorScheme.primary,
-                            pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                            accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                            pillPrimaryColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                            pillPrimaryTextColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                             pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
                             baseFontSize = 12.sp,
                             baseFontWeight = FontWeight.Medium,
@@ -2294,9 +2298,9 @@ fun QsHeaderBar(
                         date = now,
                         style = dateStyle,
                         textColor = resolvedDateColor,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        pillPrimaryColor = MaterialTheme.colorScheme.primary,
-                        pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                        accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                        pillPrimaryColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                        pillPrimaryTextColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                         pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
                         baseFontSize = 13.sp,
                         baseFontWeight = FontWeight.Medium,
@@ -2376,8 +2380,8 @@ fun QsHeaderBar(
                                         isCharging = batteryInfo.isCharging,
                                         style = batteryIndicatorStyle,
                                         contentColor = resolvedBatteryColor,
-                                        accentColor = MaterialTheme.colorScheme.primary,
-                                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                        accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                        onAccentColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                         chargingColor = chargingTint,
                                         sizeScale = batteryIndicatorSizeScale,
                                         baseFontSize = 11.sp,
@@ -5038,7 +5042,7 @@ fun KitKatEditTileCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(1.dp))
 
             Text(
                 text = tile.label.uppercase(),
@@ -5151,6 +5155,14 @@ fun KitKatTileEditorScreen(
         }
     }
 
+    val kitKatTightInsetTextStyle = LocalTextStyle.current.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
+    CompositionLocalProvider(LocalTextStyle provides kitKatTightInsetTextStyle) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -5771,6 +5783,7 @@ fun KitKatTileEditorScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -5963,6 +5976,14 @@ fun MarshmallowTileEditorScreen(
         }
     }
 
+    val marshmallowTightInsetTextStyle = LocalTextStyle.current.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
+    CompositionLocalProvider(LocalTextStyle provides marshmallowTightInsetTextStyle) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -6059,8 +6080,8 @@ fun MarshmallowTileEditorScreen(
                                 isCharging = batteryInfo.isCharging,
                                 style = batteryIndicatorStyleM,
                                 contentColor = resolvedBatteryColor,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                onAccentColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                 chargingColor = batteryChargingTint,
                                 sizeScale = batteryIndicatorSizeScaleM,
                                 baseFontSize = 13.sp,
@@ -6185,7 +6206,7 @@ fun MarshmallowTileEditorScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
@@ -6705,6 +6726,7 @@ fun MarshmallowTileEditorScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -6795,7 +6817,7 @@ fun MarshmallowEditTileCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Text(
                 text = tile.label,
@@ -7302,6 +7324,13 @@ fun EditModeTileStudio(
     var qqsPageLayerOrders by remember { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
     var sentToBackFeedbackLabel by remember { mutableStateOf<String?>(null) }
     var sentToBackFeedbackNonce by remember { mutableIntStateOf(0) }
+    var hovered4SlotTargetId by remember { mutableStateOf<String?>(null) }
+    var hovered4SlotHoldAnchor by remember { mutableStateOf(Offset.Zero) }
+    var hovered4SlotHoldEpoch by remember { mutableIntStateOf(0) }
+    var hovered4SlotHoldProgress by remember { mutableFloatStateOf(0f) }
+    var hovered4SlotAddedCommitted by remember { mutableStateOf(false) }
+    var addedTo4SlotFeedbackText by remember { mutableStateOf<String?>(null) }
+    var addedTo4SlotFeedbackNonce by remember { mutableIntStateOf(0) }
     var autoScrollDirection by remember { mutableIntStateOf(0) } // -1 = up, 1 = down, 0 = idle
     var resizingTileId by remember { mutableStateOf<String?>(null) }
     var resizeDragOffset by remember { mutableStateOf(Offset.Zero) }
@@ -7310,6 +7339,7 @@ fun EditModeTileStudio(
     val slotBoundsMap = remember { mutableStateMapOf<Int, Rect>() }
     val compSlotBoundsMap = remember { mutableStateMapOf<Int, Rect>() }
     val tileBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+    val inactiveTileBoundsMap = remember { mutableStateMapOf<String, Rect>() }
     val gridCellBoundsMap = remember { mutableStateMapOf<Triple<Int, Int, Int>, Rect>() }
     var compRowContainerBounds by remember { mutableStateOf<Rect?>(null) }
     var activeGridContainerBounds by remember { mutableStateOf<Rect?>(null) }
@@ -7650,6 +7680,93 @@ fun EditModeTileStudio(
         }
     }
 
+    LaunchedEffect(addedTo4SlotFeedbackNonce) {
+        if (addedTo4SlotFeedbackText != null) {
+            delay(2000L)
+            addedTo4SlotFeedbackText = null
+        }
+    }
+
+    val holdStill4SlotSlopPx = with(density) { 18.dp.toPx() }
+    val findHovered4SlotGridId: (Offset, String?) -> String? = { center, dragId ->
+        if (dragId == null ||
+            com.example.model.isTileGrid4SlotComplicationId(dragId) ||
+            isAppWidgetTileId(dragId)
+        ) {
+            null
+        } else {
+            val activeList = if (currentIsEditingQqs) localQqsActive else localActive
+            activeList.firstOrNull { candidate ->
+                candidate.id != dragId &&
+                    com.example.model.isTileGrid4SlotComplicationId(candidate.id) &&
+                    tileBoundsMap[candidate.id]?.contains(center) == true
+            }?.id
+        }
+    }
+    val update4SlotHoverState: (Offset, String?) -> Unit = { center, dragId ->
+        val hitId = findHovered4SlotGridId(center, dragId)
+        if (hitId != hovered4SlotTargetId) {
+            hovered4SlotTargetId = hitId
+            hovered4SlotHoldAnchor = center
+            hovered4SlotHoldProgress = 0f
+            hovered4SlotHoldEpoch++
+        } else if (hitId != null) {
+            if ((center - hovered4SlotHoldAnchor).getDistance() > holdStill4SlotSlopPx) {
+                hovered4SlotHoldAnchor = center
+                hovered4SlotHoldProgress = 0f
+                hovered4SlotHoldEpoch++
+            }
+        }
+    }
+
+    // 4-Slot Tile Grid drag-and-hold adding engine: hold any tile still inside a 4-slot grid for 2 seconds
+    LaunchedEffect(draggedTileId, hovered4SlotTargetId, hovered4SlotHoldEpoch) {
+        val dragId = draggedTileId
+        val targetId = hovered4SlotTargetId
+        if (dragId == null || targetId == null || hovered4SlotAddedCommitted) {
+            hovered4SlotHoldProgress = 0f
+            return@LaunchedEffect
+        }
+        val holdDurationMs = 2000L
+        val startNanos = System.nanoTime()
+        while (isActive &&
+            draggedTileId == dragId &&
+            hovered4SlotTargetId == targetId &&
+            !hovered4SlotAddedCommitted
+        ) {
+            val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+            val progress = (elapsedMs.toFloat() / holdDurationMs.toFloat()).coerceIn(0f, 1f)
+            hovered4SlotHoldProgress = progress
+            if (elapsedMs >= holdDurationMs) {
+                val slotIdx = com.example.system.ComplicationDataHub.addTileToTileGrid4Slot(
+                    instanceId = targetId,
+                    assignedTileId = dragId
+                )
+                if (slotIdx >= 0) {
+                    val dragLabel = allEditTileMap[dragId]?.label
+                        ?: multiComplicationTemplates.firstOrNull { it.id == dragId }?.label
+                        ?: dragId
+                    addedTo4SlotFeedbackText = "Added $dragLabel to Slot ${slotIdx + 1}"
+                    addedTo4SlotFeedbackNonce++
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                hovered4SlotAddedCommitted = true
+                autoScrollDirection = 0
+                draggedTileId = null
+                dragSourceKind = null
+                dragSourceIndex = -1
+                hoveredTargetIndex = -1
+                hoveredCompSlotIndex = -1
+                hoveredFreeCell = null
+                hovered4SlotTargetId = null
+                hovered4SlotHoldProgress = 0f
+                onDragStateChange(false)
+                break
+            }
+            delay(16L)
+        }
+    }
+
     // Edge-Zone Auto-Scroll Engine (top 12% / bottom 12% of visible viewport)
     LaunchedEffect(draggedTileId, autoScrollDirection) {
         if (draggedTileId != null && autoScrollDirection != 0) {
@@ -7718,9 +7835,18 @@ fun EditModeTileStudio(
         else -> 74.dp
     }
 
-    val draggedTileObj = remember(draggedTileId, editorActive, editorInactive) {
+    val draggedTileObj = remember(draggedTileId, dragSourceKind, editorActive, editorInactive, multiComplicationTemplates, qqs2x1EditTiles) {
         draggedTileId?.let { id ->
-            editorActive.firstOrNull { it.id == id } ?: editorInactive.firstOrNull { it.id == id }
+            when (dragSourceKind) {
+                "inactive" -> editorInactive.firstOrNull { it.id == id }
+                    ?: multiComplicationTemplates.firstOrNull { it.id == id }
+                    ?: editorActive.firstOrNull { it.id == id }
+                "comp2x1" -> qqs2x1EditTiles.firstOrNull { it.id == id }
+                    ?: allEditTileMap[id]
+                else -> editorActive.firstOrNull { it.id == id }
+                    ?: editorInactive.firstOrNull { it.id == id }
+                    ?: multiComplicationTemplates.firstOrNull { it.id == id }
+            }
         }
     }
     val canDropInto2x1Row = show2x1ComplicationEditor &&
@@ -8147,7 +8273,7 @@ fun EditModeTileStudio(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Height,
@@ -8502,7 +8628,7 @@ fun EditModeTileStudio(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = label,
@@ -8543,7 +8669,7 @@ fun EditModeTileStudio(
                             color = Color(0xFFEF4444).copy(alpha = 0.55f),
                             shape = RoundedCornerShape(14.dp)
                         )
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                         .testTag("edit_studio_overlap_warning_banner"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -8575,7 +8701,7 @@ fun EditModeTileStudio(
                         modifier = Modifier
                             .clip(RoundedCornerShape(percent = 50))
                             .background(Color(0xFFEF4444))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
                     ) {
                         Text(
                             text = "${liveOverlappingTileIds.size}",
@@ -8610,7 +8736,7 @@ fun EditModeTileStudio(
                             color = legacyAccent.copy(alpha = 0.32f),
                             shape = RoundedCornerShape(16.dp)
                         )
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                         .testTag("edit_studio_copy_paste_bar"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -8671,7 +8797,7 @@ fun EditModeTileStudio(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = if (allTargetsSelected) "Clear" else "Select All",
@@ -8696,7 +8822,7 @@ fun EditModeTileStudio(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "Cancel",
@@ -8731,7 +8857,7 @@ fun EditModeTileStudio(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Tune,
@@ -8775,7 +8901,7 @@ fun EditModeTileStudio(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
@@ -8832,7 +8958,7 @@ fun EditModeTileStudio(
                             color = compHighlightBorder,
                             shape = RoundedCornerShape(16.dp)
                         )
-                        .padding(10.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
                         .testTag("edit_studio_qqs_2x1_row")
                 ) {
                     Row(
@@ -8859,7 +8985,7 @@ fun EditModeTileStudio(
                             text = "Drag any complication tile here for the 2x1 QQS row.",
                             fontSize = 11.5.sp,
                             color = if (isDark) Color.Gray else Color(0xFF777777),
-                            modifier = Modifier.padding(vertical = 4.dp)
+                            modifier = Modifier.padding(vertical = 2.dp)
                         )
                     } else {
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -9172,7 +9298,7 @@ fun EditModeTileStudio(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { isActiveTilesExpanded = !isActiveTilesExpanded }
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                            .padding(vertical = 1.dp, horizontal = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -9296,7 +9422,7 @@ fun EditModeTileStudio(
                                                         Row(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.Default.Close,
@@ -9746,6 +9872,9 @@ fun EditModeTileStudio(
                                                                         hoveredTargetIndex = -1
                                                                         hoveredCompSlotIndex = -1
                                                                         hoveredFreeCell = null
+                                                                        hovered4SlotTargetId = null
+                                                                        hovered4SlotHoldProgress = 0f
+                                                                        hovered4SlotAddedCommitted = false
                                                                         onDragStateChange(true)
                                                                         val myBounds = tileBoundsMap[tile.id] ?: slotBoundsMap[idx] ?: Rect.Zero
                                                                         val startCenter = myBounds.topLeft + offset
@@ -9757,13 +9886,14 @@ fun EditModeTileStudio(
                                                                     },
                                                                     onDrag = { change, dragAmount ->
                                                                         change.consume()
-                                                                        if (dragSentToBack) return@detectDragGesturesAfterLongPress
+                                                                        if (dragSentToBack || hovered4SlotAddedCommitted) return@detectDragGesturesAfterLongPress
                                                                         currentDragCenter += dragAmount
                                                                         if (!dragHasMoved && (currentDragCenter - dragStartCenter).getDistance() > dragMoveSlopPx) {
                                                                             dragHasMoved = true
                                                                         }
                                                                         if (!dragHasMoved) return@detectDragGesturesAfterLongPress
                                                                         checkAutoScroll(currentDragCenter)
+                                                                        update4SlotHoverState(currentDragCenter, draggedTileId)
 
                                                                         if (draggedTileId != null) {
                                                                             val compBounds = compRowContainerBounds
@@ -9835,10 +9965,14 @@ fun EditModeTileStudio(
                                                                         onDragStateChange(false)
                                                                         val activeId = draggedTileId
                                                                         val wasSentToBack = dragSentToBack
+                                                                        val wasAddedTo4Slot = hovered4SlotAddedCommitted
                                                                         val didMove = dragHasMoved
                                                                         dragSentToBack = false
                                                                         dragHasMoved = false
-                                                                        if (wasSentToBack) {
+                                                                        hovered4SlotAddedCommitted = false
+                                                                        hovered4SlotTargetId = null
+                                                                        hovered4SlotHoldProgress = 0f
+                                                                        if (wasSentToBack || wasAddedTo4Slot) {
                                                                             draggedTileId = null
                                                                             dragSourceKind = null
                                                                             dragSourceIndex = -1
@@ -10008,6 +10142,9 @@ fun EditModeTileStudio(
                                                                         onDragStateChange(false)
                                                                         dragSentToBack = false
                                                                         dragHasMoved = false
+                                                                        hovered4SlotAddedCommitted = false
+                                                                        hovered4SlotTargetId = null
+                                                                        hovered4SlotHoldProgress = 0f
                                                                         draggedTileId = null
                                                                         dragSourceKind = null
                                                                         dragSourceIndex = -1
@@ -10389,7 +10526,9 @@ fun EditModeTileStudio(
                                                                     tileWidth = liveWDp,
                                                                     tileHeight = liveHDp,
                                                                     shapeWidth = shapeW,
-                                                                    shapeHeight = shapeH
+                                                                    shapeHeight = shapeH,
+                                                                    dragHoldProgress = if (hovered4SlotTargetId == tile.id) hovered4SlotHoldProgress else 0f,
+                                                                    dragHoldTileLabel = if (hovered4SlotTargetId == tile.id) draggedTileObj?.label else null
                                                                 )
                                                             } else if (liveRichCompKind != null) {
                                                                 val widgetCornerDp = resolveEffectiveTileCornerDp(
@@ -11268,6 +11407,9 @@ fun EditModeTileStudio(
                                                                 dragSourceIndex = idx
                                                                 hoveredTargetIndex = -1
                                                                 hoveredCompSlotIndex = -1
+                                                                hovered4SlotTargetId = null
+                                                                hovered4SlotHoldProgress = 0f
+                                                                hovered4SlotAddedCommitted = false
                                                                 onDragStateChange(true)
                                                                 val myBounds = slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
                                                                 currentDragCenter = myBounds.topLeft + offset
@@ -11275,8 +11417,10 @@ fun EditModeTileStudio(
                                                             },
                                                             onDrag = { change, dragAmount ->
                                                                 change.consume()
+                                                                if (hovered4SlotAddedCommitted) return@detectDragGesturesAfterLongPress
                                                                 currentDragCenter += dragAmount
                                                                 checkAutoScroll(currentDragCenter)
+                                                                update4SlotHoverState(currentDragCenter, draggedTileId)
 
                                                                 if (draggedTileId != null) {
                                                                     val compBounds = compRowContainerBounds
@@ -11333,6 +11477,18 @@ fun EditModeTileStudio(
                                                             onDragEnd = {
                                                                 autoScrollDirection = 0
                                                                 onDragStateChange(false)
+                                                                val wasAddedTo4Slot = hovered4SlotAddedCommitted
+                                                                hovered4SlotAddedCommitted = false
+                                                                hovered4SlotTargetId = null
+                                                                hovered4SlotHoldProgress = 0f
+                                                                if (wasAddedTo4Slot) {
+                                                                    draggedTileId = null
+                                                                    dragSourceKind = null
+                                                                    dragSourceIndex = -1
+                                                                    hoveredTargetIndex = -1
+                                                                    hoveredCompSlotIndex = -1
+                                                                    return@detectDragGesturesAfterLongPress
+                                                                }
                                                                 val activeId = draggedTileId
                                                                 val compBounds = compRowContainerBounds
                                                                 val dropBounds = inactiveDropZoneBounds
@@ -11411,6 +11567,9 @@ fun EditModeTileStudio(
                                                             onDragCancel = {
                                                                 autoScrollDirection = 0
                                                                 onDragStateChange(false)
+                                                                hovered4SlotAddedCommitted = false
+                                                                hovered4SlotTargetId = null
+                                                                hovered4SlotHoldProgress = 0f
                                                                 draggedTileId = null
                                                                 dragSourceKind = null
                                                                 dragSourceIndex = -1
@@ -11655,7 +11814,7 @@ fun EditModeTileStudio(
                                 com.example.model.COMP_COUNTDOWN_BASE_ID ->
                                     com.example.model.ComplicationAction.Shortcut("micro:EVENT_COUNTDOWN:$newInstanceId")
                                 com.example.model.COMP_TILE_GRID_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:TILE_GRID_4_SLOT:$newInstanceId")
+                                    com.example.model.ComplicationAction.Shortcut("tile_grid_no_tap")
                                 com.example.model.COMP_TIMER_BASE_ID ->
                                     com.example.model.ComplicationAction.Toggle("timer_toggle:$newInstanceId", false)
                                 com.example.model.COMP_STOPWATCH_BASE_ID ->
@@ -11801,7 +11960,7 @@ fun EditModeTileStudio(
                                             tile = tile,
                                             targetTileWidth = targetTileWidth,
                                             draggedTileId = if (dragSourceKind == "inactive") draggedTileId else null,
-                                            tileBoundsMap = tileBoundsMap,
+                                            tileBoundsMap = inactiveTileBoundsMap,
                                             isKitKat = isKitKat,
                                             isMarshmallow = isMarshmallow,
                                             columns = gridLayout.columns,
@@ -11812,14 +11971,19 @@ fun EditModeTileStudio(
                                                 hoveredCompSlotIndex = -1
                                                 hoveredTargetIndex = -1
                                                 hoveredFreeCell = null
+                                                hovered4SlotTargetId = null
+                                                hovered4SlotHoldProgress = 0f
+                                                hovered4SlotAddedCommitted = false
                                                 onDragStateChange(true)
-                                                val myBounds = tileBoundsMap[tile.id] ?: Rect.Zero
+                                                val myBounds = inactiveTileBoundsMap[tile.id] ?: Rect.Zero
                                                 currentDragCenter = myBounds.topLeft + offset
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             },
                                             onDrag = { dragAmount ->
+                                                if (hovered4SlotAddedCommitted) return@InactiveTileItem
                                                 currentDragCenter += dragAmount
                                                 checkAutoScroll(currentDragCenter)
+                                                update4SlotHoverState(currentDragCenter, draggedTileId)
                                                 val compBounds = compRowContainerBounds
                                                 val isCompTile = tile.isComplicationTile || tile.complicationSpec != null
                                                 if (show2x1ComplicationEditor && isCompTile && compBounds != null &&
@@ -11852,6 +12016,18 @@ fun EditModeTileStudio(
                                             onDragEnd = {
                                                 autoScrollDirection = 0
                                                 onDragStateChange(false)
+                                                val wasAddedTo4Slot = hovered4SlotAddedCommitted
+                                                hovered4SlotAddedCommitted = false
+                                                hovered4SlotTargetId = null
+                                                hovered4SlotHoldProgress = 0f
+                                                if (wasAddedTo4Slot) {
+                                                    draggedTileId = null
+                                                    dragSourceKind = null
+                                                    hoveredCompSlotIndex = -1
+                                                    hoveredTargetIndex = -1
+                                                    hoveredFreeCell = null
+                                                    return@InactiveTileItem
+                                                }
                                                 val compBounds = compRowContainerBounds
                                                 val dropBounds = inactiveDropZoneBounds
                                                 val activeContainer = activeGridContainerBounds
@@ -11896,6 +12072,9 @@ fun EditModeTileStudio(
                                             onDragCancel = {
                                                 autoScrollDirection = 0
                                                 onDragStateChange(false)
+                                                hovered4SlotAddedCommitted = false
+                                                hovered4SlotTargetId = null
+                                                hovered4SlotHoldProgress = 0f
                                                 draggedTileId = null
                                                 dragSourceKind = null
                                                 hoveredCompSlotIndex = -1
@@ -11923,7 +12102,7 @@ fun EditModeTileStudio(
                                                         PanelPreferences.toggleQqs2x1ComplicationId(context, tile.id)
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     }
-                                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
                                                     .testTag("edit_studio_toggle_2x1_${tile.id}")
                                             ) {
                                                 Text(
@@ -12064,7 +12243,7 @@ fun EditModeTileStudio(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { toggleCatExpanded("widgets") }
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                            .padding(vertical = 1.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -12104,7 +12283,7 @@ fun EditModeTileStudio(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
@@ -12185,7 +12364,7 @@ fun EditModeTileStudio(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { toggleCatExpanded("cat_${cat.name}") }
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                    .padding(vertical = 1.dp, horizontal = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -12234,7 +12413,7 @@ fun EditModeTileStudio(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { toggleCatExpanded("cat_other") }
-                                .padding(vertical = 4.dp, horizontal = 2.dp),
+                                .padding(vertical = 1.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -12276,7 +12455,7 @@ fun EditModeTileStudio(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { toggleCatExpanded("multi_complications") }
-                        .padding(top = 6.dp, bottom = 4.dp, start = 2.dp, end = 2.dp)
+                        .padding(top = 2.dp, bottom = 1.dp, start = 2.dp, end = 2.dp)
                         .testTag("available_multi_complications_header"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -12334,7 +12513,7 @@ fun EditModeTileStudio(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { toggleCatExpanded("complications") }
-                        .padding(top = 6.dp, bottom = 4.dp, start = 2.dp, end = 2.dp)
+                        .padding(top = 2.dp, bottom = 1.dp, start = 2.dp, end = 2.dp)
                         .testTag("available_basic_complications_header"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -12405,6 +12584,14 @@ fun EditModeTileStudio(
         }
     }
 
+    val editorTightInsetTextStyle = LocalTextStyle.current.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+    )
+    CompositionLocalProvider(LocalTextStyle provides editorTightInsetTextStyle) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -12541,7 +12728,7 @@ fun EditModeTileStudio(
                 modifier = Modifier.testTag("edit_studio_sent_to_back_banner")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -12563,10 +12750,48 @@ fun EditModeTileStudio(
             }
         }
 
+        // Non-shifting floating confirmation pill when a tile is added to a 4-slot grid via 2s hold
+        AnimatedVisibility(
+            visible = addedTo4SlotFeedbackText != null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 14.dp, start = 16.dp, end = 16.dp)
+                .zIndex(9998f)
+        ) {
+            val feedbackText = addedTo4SlotFeedbackText ?: ""
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = ExpressiveTheme.colors.cardSurface,
+                border = BorderStroke(1.dp, ExpressiveTheme.colors.buttonPrimary.copy(alpha = 0.55f)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.testTag("edit_studio_added_to_4slot_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GridView,
+                        contentDescription = null,
+                        tint = ExpressiveTheme.colors.buttonPrimary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = feedbackText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
         // Isolated Floating Overlay for Dragged Tile (never resets or shifts position on list recomposition)
         if (draggedTileId != null) {
-            val draggedTile = editorActive.firstOrNull { it.id == draggedTileId }
-                ?: editorInactive.firstOrNull { it.id == draggedTileId }
+            val draggedTile = draggedTileObj
             val currentStudio = studioCoords
             if (draggedTile != null && currentStudio != null && currentStudio.isAttached) {
                 val studioOrigin = currentStudio.boundsInRoot().topLeft
@@ -13400,6 +13625,7 @@ fun EditModeTileStudio(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -13443,11 +13669,19 @@ private fun ResetAdvancedLayoutConfirmPopup(
                     .pointerInput(Unit) { detectTapGestures {} }
                     .testTag("edit_studio_reset_layout_dialog")
             ) {
+                val tightInsetTextStyle = LocalTextStyle.current.copy(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both
+                    )
+                )
+                CompositionLocalProvider(LocalTextStyle provides tightInsetTextStyle) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -13503,7 +13737,7 @@ private fun ResetAdvancedLayoutConfirmPopup(
                             .clip(RoundedCornerShape(16.dp))
                             .background(ExpressiveTheme.colors.nestedElementSurface)
                             .clickable { restoreDefaultOrder = !restoreDefaultOrder }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                             .testTag("edit_studio_reset_order_option_row"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -13547,7 +13781,7 @@ private fun ResetAdvancedLayoutConfirmPopup(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "Cancel",
@@ -13568,7 +13802,7 @@ private fun ResetAdvancedLayoutConfirmPopup(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "Reset Layout",
@@ -13579,6 +13813,7 @@ private fun ResetAdvancedLayoutConfirmPopup(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -14390,8 +14625,8 @@ fun UnifiedQsPanel(
                                                         isCharging = batteryInfo.isCharging,
                                                         style = batteryIndicatorStyleMm,
                                                         contentColor = resolvedMmBatteryColor,
-                                                        accentColor = MaterialTheme.colorScheme.primary,
-                                                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                        accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                                        onAccentColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                                         chargingColor = mmChargingTint,
                                                         showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER || batteryPercentageLocation == BatteryPercentageLocation.QQS_RIGHT,
                                                         sizeScale = batteryIndicatorSizeScaleMm,
@@ -14558,8 +14793,8 @@ fun UnifiedQsPanel(
                                                             isCharging = batteryInfo.isCharging,
                                                             style = batteryIndicatorStyleMmExp,
                                                             contentColor = resolvedMmExpBatteryColor,
-                                                            accentColor = MaterialTheme.colorScheme.primary,
-                                                            onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                            accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                                            onAccentColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                                             chargingColor = mmExpChargingTint,
                                                             showPercentage = batteryPercentageLocation == BatteryPercentageLocation.HEADER,
                                                             sizeScale = batteryIndicatorSizeScaleMmExp,
@@ -15129,9 +15364,9 @@ fun UnifiedQsPanel(
                                         date = oreoNow,
                                         style = dateStyleOreo,
                                         textColor = resolvedOreoDateColor,
-                                        accentColor = MaterialTheme.colorScheme.primary,
-                                        pillPrimaryColor = MaterialTheme.colorScheme.primary,
-                                        pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                                        accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                        pillPrimaryColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                        pillPrimaryTextColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                         pillSecondaryColor = resolvedOreoDateColor.copy(alpha = 0.16f),
                                         baseFontSize = 13.sp,
                                         baseFontWeight = FontWeight.Bold,
@@ -15732,9 +15967,9 @@ fun UnifiedQsPanel(
                                                 date = topDateNow,
                                                 style = dateStyleTop,
                                                 textColor = resolvedDateColor,
-                                                accentColor = MaterialTheme.colorScheme.primary,
-                                                pillPrimaryColor = MaterialTheme.colorScheme.primary,
-                                                pillPrimaryTextColor = MaterialTheme.colorScheme.onPrimary,
+                                                accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                                pillPrimaryColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                                pillPrimaryTextColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                                 pillSecondaryColor = resolvedDateColor.copy(alpha = 0.16f),
                                                 baseFontSize = 13.sp,
                                                 baseFontWeight = FontWeight.SemiBold,
@@ -15835,8 +16070,8 @@ fun UnifiedQsPanel(
                                                         isCharging = batteryInfo.isCharging,
                                                         style = batteryIndicatorStyleRight,
                                                         contentColor = resolvedRightBatteryColor,
-                                                        accentColor = MaterialTheme.colorScheme.primary,
-                                                        onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                                        accentColor = com.example.ui.theme.getHeaderIndicatorsElementColor(isDark),
+                                                        onAccentColor = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDark),
                                                         chargingColor = rightChargingTint,
                                                         sizeScale = batteryIndicatorSizeScaleRight,
                                                         baseFontSize = 12.sp,
@@ -17938,6 +18173,7 @@ private fun TilePageGrid(
                                 accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
                                 inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
                                 isInteractive = true,
+                                allowConfigureOnEmptyTap = false,
                                 largeTileStyle = effectiveLargeStyle,
                                 tileWidth = spanW,
                                 tileHeight = spanH,
@@ -17945,14 +18181,9 @@ private fun TilePageGrid(
                                 shapeHeight = shapeH,
                                 onSlotTileClick = { slotTile -> onTileClick(slotTile) },
                                 onSlotTileLongClick = { slotTile -> onTileLongClick(slotTile) },
-                                onConfigureSlots = {
-                                    com.example.system.ComplicationDataHub.openMicroWindow(
-                                        com.example.system.ComplicationMicroWindowType.TILE_GRID_4_SLOT,
-                                        placed.tile.id
-                                    )
-                                },
-                                onClick = { onTileClick(placed.tile) },
-                                onLongClick = { onTileLongClick(placed.tile) }
+                                onConfigureSlots = {},
+                                onClick = {},
+                                onLongClick = {}
                             )
                         } else if (resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan) != null) {
                             val richKind = resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan)!!
@@ -19684,7 +19915,7 @@ fun CircularQsTile(
         else -> qsEnableTileTopRim
     }
     val baseQqsSize = qqsTileSizeValue.dp.coerceIn(36.dp, 64.dp)
-    val allowAdvancedOrQqs = experimentalAdvancedEditMode || useQqsStyling
+    val allowAdvancedOrQqs = experimentalAdvancedEditMode || useQqsStyling || useLandscapeQsStyling
 
     val isActive = tile.state == TileState.ACTIVE
     val isUnavailable = tile.state == TileState.UNAVAILABLE
@@ -20527,7 +20758,7 @@ fun CircularQsTile(
         }
 
         if (labelAlpha > 0.02f && (showOutsideLabel || showOutsideSubtitle)) {
-            Spacer(modifier = Modifier.height(if (renderShapeBg && compSpec != null && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) 2.dp else 3.dp))
+            Spacer(modifier = Modifier.height(if (renderShapeBg && compSpec != null && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) 1.dp else 2.dp))
 
             val tileLabelColor = when {
                 isUnavailable -> (if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)).copy(alpha = 0.50f)
@@ -20553,6 +20784,10 @@ fun CircularQsTile(
                     style = androidx.compose.ui.text.TextStyle(
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(
                             includeFontPadding = false
+                        ),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
                         )
                     )
                 )
@@ -20577,6 +20812,10 @@ fun CircularQsTile(
                     style = androidx.compose.ui.text.TextStyle(
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(
                             includeFontPadding = false
+                        ),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
                         ),
                         lineHeight = if (isNarrowTallCustomComplication) {
                             (qsTileSubtitleFontSize * 1.16f).sp

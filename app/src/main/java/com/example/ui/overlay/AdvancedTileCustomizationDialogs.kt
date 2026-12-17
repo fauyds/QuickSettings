@@ -942,7 +942,7 @@ fun UnifiedTileCustomizePopup(
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
                                             Text(
                                                 text = styleOption.label,
@@ -958,6 +958,85 @@ fun UnifiedTileCustomizePopup(
                             }
                             Text(
                                 text = currentGridStyle.description,
+                                fontSize = 11.5.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                )
+            }
+            if (com.example.model.isAppLauncherComplicationId(tile.id)) {
+                val currentLauncherStyle = tileGridLiveSnap.appLauncherFor(tile.id).style
+                add(
+                    ExpressiveCategoryItem(
+                        id = "app_launcher_style",
+                        label = "Grid Style",
+                        icon = Icons.Default.GridView,
+                        summary = currentLauncherStyle.label,
+                        hasOverride = currentLauncherStyle != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS,
+                        testTag = "unified_tile_cat_app_launcher_style"
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val styles = com.example.model.TileGridComplicationStyle.entries
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                styles.forEachIndexed { idx, styleOption ->
+                                    val isSelected = currentLauncherStyle == styleOption
+                                    val segShape = if (isSelected) {
+                                        RoundedCornerShape(percent = 50)
+                                    } else if (idx == 0) {
+                                        RoundedCornerShape(
+                                            topStart = CornerSize(50),
+                                            bottomStart = CornerSize(50),
+                                            topEnd = CornerSize(4.dp),
+                                            bottomEnd = CornerSize(4.dp)
+                                        )
+                                    } else {
+                                        RoundedCornerShape(
+                                            topStart = CornerSize(4.dp),
+                                            bottomStart = CornerSize(4.dp),
+                                            topEnd = CornerSize(50),
+                                            bottomEnd = CornerSize(50)
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            ComplicationDataHub.setAppLauncherStyle(tile.id, styleOption)
+                                        },
+                                        shape = segShape,
+                                        color = if (isSelected) {
+                                            ExpressiveTheme.colors.selectorSelected
+                                        } else {
+                                            ExpressiveTheme.colors.nestedElementSurface
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("customizer_app_launcher_style_${styleOption.id}")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = styleOption.label,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = currentLauncherStyle.description,
                                 fontSize = 11.5.sp,
                                 color = scheme.onSurfaceVariant
                             )
@@ -1002,25 +1081,130 @@ fun UnifiedTileCustomizePopup(
                 )
             }
             if (isBatteryWidget) {
+                val activeGaugeStyle = com.example.model.resolveBatteryComplicationGaugeStyle(
+                    largeTileStyle = resolvedLargeStyle,
+                    globalStyle = globalTileStyle
+                )
+                val hasCustomGaugeStyle = resolvedLargeStyle.batteryGaugeStyleId != null
                 add(
                     ExpressiveCategoryItem(
                         id = "battery_corners",
                         label = "Battery",
                         icon = Icons.Default.BatteryChargingFull,
-                        summary = "${batteryInnerCornerDp.roundToInt()} dp",
-                        hasOverride = hasCustomBatteryCorner,
+                        summary = activeGaugeStyle.label,
+                        hasOverride = hasCustomGaugeStyle || hasCustomBatteryCorner,
                         testTag = "unified_tile_cat_battery_corners"
                     ) {
-                        BatteryInnerCornerControlsContent(
-                            cornerDp = batteryInnerCornerDp,
-                            onCornerDpChange = { nextCorner ->
-                                if (isLandscapeQs) {
-                                    PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(context, nextCorner)
-                                } else {
-                                    PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Gauge Layout",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurfaceVariant
+                            )
+                            val gaugeOptions = com.example.model.BatteryComplicationGaugeStyle.entries
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                gaugeOptions.forEachIndexed { idx, option ->
+                                    val isSelected = activeGaugeStyle == option
+                                    val segShape = when {
+                                        isSelected -> RoundedCornerShape(percent = 50)
+                                        idx == 0 -> RoundedCornerShape(
+                                            topStart = 16.dp,
+                                            topEnd = 16.dp,
+                                            bottomStart = 4.dp,
+                                            bottomEnd = 4.dp
+                                        )
+                                        idx == gaugeOptions.lastIndex -> RoundedCornerShape(
+                                            topStart = 4.dp,
+                                            topEnd = 4.dp,
+                                            bottomStart = 16.dp,
+                                            bottomEnd = 16.dp
+                                        )
+                                        else -> RoundedCornerShape(4.dp)
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            val nextId = if (option == com.example.model.BatteryComplicationGaugeStyle.ANDROID_16_PILL) {
+                                                null
+                                            } else {
+                                                option.id
+                                            }
+                                            val updated = resolvedLargeStyle.copy(batteryGaugeStyleId = nextId)
+                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                        },
+                                        shape = segShape,
+                                        color = if (isSelected) {
+                                            ExpressiveTheme.colors.selectorSelected
+                                        } else {
+                                            ExpressiveTheme.colors.nestedElementSurface
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("battery_gauge_style_${option.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                            ) {
+                                                Text(
+                                                    text = option.label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = option.description,
+                                                    fontSize = 10.5.sp,
+                                                    color = if (isSelected) {
+                                                        scheme.onPrimary.copy(alpha = 0.85f)
+                                                    } else {
+                                                        scheme.onSurfaceVariant
+                                                    },
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = scheme.onPrimary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                        )
+                            if (activeGaugeStyle == com.example.model.BatteryComplicationGaugeStyle.ANDROID_16_PILL) {
+                                BatteryInnerCornerControlsContent(
+                                    cornerDp = batteryInnerCornerDp,
+                                    onCornerDpChange = { nextCorner ->
+                                        if (isLandscapeQs) {
+                                            PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(context, nextCorner)
+                                        } else {
+                                            PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
                 )
             }

@@ -1,5 +1,8 @@
 package com.example.model
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
 /**
  * Size-specific proportion buckets for complication tiles.
  * Each bucket exposes its own tailored set of layout-driven styles.
@@ -288,6 +291,12 @@ enum class ComplicationIndicatorThickness(
     THIN(0, "Thin", 0.72f),
     REGULAR(1, "Regular", 1.0f),
     BOLD(2, "Bold", 1.38f);
+
+    val barHeightDp: Dp
+        get() = (5.5f * strokeMultiplier).dp
+
+    val ringStrokeDp: Dp
+        get() = (5.0f * strokeMultiplier).dp
 
     companion object {
         fun fromValue(value: Int?): ComplicationIndicatorThickness =
@@ -593,4 +602,54 @@ fun complicationInsideElementsFor(
         )
     }
 }
+
+/**
+ * Distinct Material 3 gauge layouts for the Battery complication at 1x2 (vertical) and 2x1 (horizontal).
+ */
+enum class BatteryComplicationGaugeStyle(
+    val id: String,
+    val label: String,
+    val description: String
+) {
+    ANDROID_16_PILL(
+        id = "android_16_pill",
+        label = "Android 16 Pill",
+        description = "Expressive battery body with terminal nub and dual-contrast charge readout"
+    ),
+    RING_GAUGE(
+        id = "ring_gauge",
+        label = "Arc Gauge",
+        description = "Circular Material 3 progress arc paired with bold percentage and status"
+    ),
+    SEGMENTED_BAR(
+        id = "segmented_bar",
+        label = "Segmented",
+        description = "Discrete rounded energy cells with crisp percentage and charging badge"
+    ),
+    LEVEL_CAPSULE(
+        id = "level_capsule",
+        label = "Fluid Fill",
+        description = "Full-bleed tonal charge level sweep with leading edge accent and large readout"
+    ),
+    SPEEDOMETER_DIAL(
+        id = "speedometer_dial",
+        label = "Dial Gauge",
+        description = "240-degree instrument dial with calibrated ticks and bold numeric readout"
+    );
+
+    companion object {
+        fun fromId(id: String?): BatteryComplicationGaugeStyle =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: ANDROID_16_PILL
+    }
+}
+
+fun resolveBatteryComplicationGaugeStyle(
+    largeTileStyle: LargeTileCustomStyle?,
+    globalStyle: LargeTileCustomStyle? = null
+): BatteryComplicationGaugeStyle {
+    val rawId = largeTileStyle?.batteryGaugeStyleId?.takeIf { it.isNotBlank() }
+        ?: globalStyle?.batteryGaugeStyleId?.takeIf { it.isNotBlank() }
+    return BatteryComplicationGaugeStyle.fromId(rawId)
+}
+
 

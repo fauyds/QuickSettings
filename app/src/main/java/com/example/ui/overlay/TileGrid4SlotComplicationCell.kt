@@ -3,6 +3,7 @@ package com.example.ui.overlay
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -32,7 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -55,14 +61,19 @@ import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.tile.QsTileIconHelper
 
 /**
- * 2x2 split-square "4-Slot Tile Grid" complication cell.
+ * Dynamic "4-Slot Tile Grid" complication cell.
  *
- * Renders up to 4 interactive QS tile quadrants inside a single complication footprint:
- * - Active assigned slots display the bound QS tile's live active/inactive state, icon, and label,
- *   and dispatch real tile taps via [onSlotTileClick].
- * - Active empty slots display a subtle '+' affordance that opens the slot configurator via [onConfigureSlots].
- * - Inactive/disabled slots (when activeSlotCount < 4) render a clean recessed placeholder that
- *   preserves the balanced 2x2 geometry without clutter.
+ * Dynamically adapts its layout to the number of enabled slots (`activeSlotCount` = 1..4)
+ * rather than rendering disabled placeholder slots:
+ * - 1 slot: Single full-card slot.
+ * - 2 slots: Two equal side-by-side slots.
+ * - 3 slots: Expressive Bento layout (2 slots on one row + 1 full-width slot on the other).
+ * - 4 slots: Classic 2×2 four-quadrant grid.
+ *
+ * Outside edit mode (`isInteractive == true`), tapping assigned slots triggers the bound tile's
+ * action while empty slots and card background have NO one-tap settings action (settings open
+ * exclusively from edit mode). Inside edit mode (`isInteractive == false`), child clickables are
+ * omitted so drag-to-reorder and tap-to-customize gestures pass cleanly to the editor container.
  */
 @Composable
 fun TileGrid4SlotComplicationCell(
@@ -82,6 +93,9 @@ fun TileGrid4SlotComplicationCell(
     onConfigureSlots: () -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
+    allowConfigureOnEmptyTap: Boolean = false,
+    dragHoldProgress: Float = 0f,
+    dragHoldTileLabel: String? = null,
     configOverride: TileGridComplicationConfig? = null,
     modifier: Modifier = Modifier
 ) {
@@ -112,14 +126,14 @@ fun TileGrid4SlotComplicationCell(
             onSlotTileClick = onSlotTileClick,
             onSlotTileLongClick = onSlotTileLongClick,
             onConfigureSlots = onConfigureSlots,
-            onNonInteractiveClick = onClick,
-            onLongClick = onLongClick,
+            allowConfigureOnEmptyTap = allowConfigureOnEmptyTap,
+            dragHoldProgress = dragHoldProgress,
+            dragHoldTileLabel = dragHoldTileLabel,
             modifier = Modifier.size(width = cardW, height = cardH)
         )
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TileGrid4SlotCard(
     tileId: String,
@@ -135,9 +149,16 @@ fun TileGrid4SlotCard(
     onConfigureSlots: () -> Unit = {},
     onNonInteractiveClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
+    allowConfigureOnEmptyTap: Boolean = false,
+    dragHoldProgress: Float = 0f,
+    dragHoldTileLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
+    val compElements = remember(largeTileStyle) {
+        resolveComplicationElementsConfig(largeTileStyle, null)
+    }
+    val innerScale = compElements.innerScale
     val palette = rememberComplicationWidgetPalette(
         accentColor = accentColor,
         inactiveTrackColor = inactiveTrackColor,
@@ -152,18 +173,24 @@ fun TileGrid4SlotCard(
     val activeSlotCount = config.normalizedSlotCount
     val slots = config.normalizedSlots
 
-    val baseClickModifier = if (!isInteractive) {
-        Modifier.combinedClickable(
-            onClick = onNonInteractiveClick,
-            onLongClick = onLongClick
-        )
-    } else {
-        Modifier
-    }
-
     val isSquaredSlotsStyle = config.style == TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE
     val outerShape = RoundedCornerShape(outerCorner)
     val flatOuterSurface = MaterialTheme.colorScheme.surfaceContainer
+
+    // Dynamic layout rows based on activeSlotCount (1..4):
+    // 1 -> [[0]]
+    // 2 -> [[0, 1]]
+    // 3 -> [[0, 1], [2]] (or [[2], [0, 1]] when flipArrangement)
+    // 4 -> [[0, 1], [2, 3]] (or [[2, 3], [0, 1]] when flipArrangement)
+    val layoutRows: List<List<Int>> = remember(activeSlotCount, compElements.flipArrangement) {
+        val base = when (activeSlotCount) {
+            1 -> listOf(listOf(0))
+            2 -> listOf(listOf(0, 1))
+            3 -> listOf(listOf(0, 1), listOf(2))
+            else -> listOf(listOf(0, 1), listOf(2, 3))
+        }
+        if (compElements.flipArrangement && base.size > 1) base.reversed() else base
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -175,14 +202,15 @@ fun TileGrid4SlotCard(
                     Modifier
                 }
             )
-            .then(baseClickModifier)
             .testTag("tile_grid_4_slot_cell_$tileId")
             .semantics {
                 contentDescription = "4-Slot Tile Grid, ${config.assignedActiveCount} of $activeSlotCount slots assigned"
             }
     ) {
         val compactCell = minOf(maxWidth, maxHeight) < 116.dp
-        val showSlotLabels = maxHeight >= 112.dp && maxWidth >= 112.dp
+        val showSlotLabels = compElements.showTitle && (
+            isSquaredSlotsStyle || activeSlotCount <= 2 || (maxHeight >= 112.dp && maxWidth >= 112.dp)
+        )
 
         if (isSquaredSlotsStyle) {
             val containerPad = if (compactCell) 6.dp else 8.dp
@@ -194,36 +222,45 @@ fun TileGrid4SlotCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(containerPad),
+                    .padding(containerPad)
+                    .testTag("tile_grid_layout_${tileId}_count_$activeSlotCount"),
                 verticalArrangement = Arrangement.spacedBy(innerGap)
             ) {
-                for (rowIndex in 0..1) {
+                layoutRows.forEachIndexed { visualRow, rowSlots ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(innerGap)
                     ) {
-                        for (colIndex in 0..1) {
-                            val slotIndex = rowIndex * 2 + colIndex
-                            val isSlotActive = slotIndex < activeSlotCount
-                            val assignedTileId = if (isSlotActive) slots.getOrNull(slotIndex) else null
+                        rowSlots.forEachIndexed { visualCol, slotIndex ->
+                            val assignedTileId = slots.getOrNull(slotIndex)
                             val assignedTile = assignedTileId?.let { tilesById[it] }
-
+                            val shape = dynamicSquaredSlotShape(
+                                rowIndex = visualRow,
+                                rowCount = layoutRows.size,
+                                colIndex = visualCol,
+                                colCount = rowSlots.size,
+                                outer = slotCorner,
+                                inner = innerCorner
+                            )
                             TileGridSquaredSlotWithCircle(
                                 tileId = tileId,
                                 slotIndex = slotIndex,
-                                isSlotActive = isSlotActive,
                                 assignedTile = assignedTile,
-                                slotCorner = slotCorner,
+                                slotShape = shape,
                                 palette = palette,
                                 isDark = isDark,
-                                compactCell = compactCell,
+                                compactCell = compactCell && rowSlots.size > 1 && layoutRows.size > 1,
+                                showIcon = compElements.showIcon,
+                                showLabel = compElements.showTitle,
+                                showEmptyHint = compElements.showSecondaryMeta,
+                                innerScale = innerScale,
                                 isInteractive = isInteractive,
+                                allowConfigureOnEmptyTap = allowConfigureOnEmptyTap,
                                 onSlotTileClick = onSlotTileClick,
                                 onSlotTileLongClick = onSlotTileLongClick,
                                 onConfigureSlots = onConfigureSlots,
-                                onCardLongClick = onLongClick,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -234,42 +271,46 @@ fun TileGrid4SlotCard(
             }
         } else {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("tile_grid_layout_${tileId}_count_$activeSlotCount"),
                 verticalArrangement = Arrangement.spacedBy(slotGap)
             ) {
-                for (rowIndex in 0..1) {
+                layoutRows.forEachIndexed { visualRow, rowSlots ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(slotGap)
                     ) {
-                        for (colIndex in 0..1) {
-                            val slotIndex = rowIndex * 2 + colIndex
-                            val slotShape = quadrantShape(
-                                rowIndex = rowIndex,
-                                colIndex = colIndex,
+                        rowSlots.forEachIndexed { visualCol, slotIndex ->
+                            val slotShape = dynamicSlotShape(
+                                rowIndex = visualRow,
+                                rowCount = layoutRows.size,
+                                colIndex = visualCol,
+                                colCount = rowSlots.size,
                                 outer = outerCorner,
                                 inner = innerCorner
                             )
-                            val isSlotActive = slotIndex < activeSlotCount
-                            val assignedTileId = if (isSlotActive) slots.getOrNull(slotIndex) else null
+                            val assignedTileId = slots.getOrNull(slotIndex)
                             val assignedTile = assignedTileId?.let { tilesById[it] }
 
                             TileGridQuadrantSlot(
                                 tileId = tileId,
                                 slotIndex = slotIndex,
-                                isSlotActive = isSlotActive,
                                 assignedTile = assignedTile,
                                 shape = slotShape,
                                 palette = palette,
-                                compactCell = compactCell,
+                                compactCell = compactCell && rowSlots.size > 1 && layoutRows.size > 1,
+                                showIcon = compElements.showIcon,
                                 showLabel = showSlotLabels,
+                                showEmptyHint = compElements.showSecondaryMeta,
+                                innerScale = innerScale,
                                 isInteractive = isInteractive,
+                                allowConfigureOnEmptyTap = allowConfigureOnEmptyTap,
                                 onSlotTileClick = onSlotTileClick,
                                 onSlotTileLongClick = onSlotTileLongClick,
                                 onConfigureSlots = onConfigureSlots,
-                                onCardLongClick = onLongClick,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -279,84 +320,163 @@ fun TileGrid4SlotCard(
                 }
             }
         }
+
+        // Visual feedback overlay for edit-mode 2-second drag-and-hold adding engine
+        val clampedHold = dragHoldProgress.coerceIn(0f, 1f)
+        if (clampedHold > 0.001f) {
+            val scheme = MaterialTheme.colorScheme
+            val ringColor = palette.primaryFill
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(outerShape)
+                    .background(scheme.surface.copy(alpha = 0.72f))
+                    .border(
+                        width = 2.5.dp,
+                        color = ringColor,
+                        shape = outerShape
+                    )
+                    .testTag("tile_grid_drag_hold_overlay_$tileId"),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(if (compactCell) 34.dp else 44.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeW = (if (compactCell) 3.dp else 4.dp).toPx()
+                            val inset = strokeW / 2f
+                            val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                            drawArc(
+                                color = ringColor.copy(alpha = 0.22f),
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                color = ringColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f * clampedHold,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Hold to add tile",
+                            tint = ringColor,
+                            modifier = Modifier.size(if (compactCell) 16.dp else 20.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = ringColor
+                    ) {
+                        Text(
+                            text = dragHoldTileLabel?.takeIf { it.isNotBlank() }?.let { "Hold • $it" } ?: "Hold to add",
+                            fontSize = if (compactCell) 8.5.sp else 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onFillColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-private fun quadrantShape(
+private fun dynamicSlotShape(
     rowIndex: Int,
+    rowCount: Int,
     colIndex: Int,
+    colCount: Int,
     outer: Dp,
     inner: Dp
-): RoundedCornerShape = RoundedCornerShape(
-    topStart = if (rowIndex == 0 && colIndex == 0) outer else inner,
-    topEnd = if (rowIndex == 0 && colIndex == 1) outer else inner,
-    bottomStart = if (rowIndex == 1 && colIndex == 0) outer else inner,
-    bottomEnd = if (rowIndex == 1 && colIndex == 1) outer else inner
-)
+): RoundedCornerShape {
+    val isTop = rowIndex == 0
+    val isBottom = rowIndex == rowCount - 1
+    val isStart = colIndex == 0
+    val isEnd = colIndex == colCount - 1
+    return RoundedCornerShape(
+        topStart = if (isTop && isStart) outer else inner,
+        topEnd = if (isTop && isEnd) outer else inner,
+        bottomStart = if (isBottom && isStart) outer else inner,
+        bottomEnd = if (isBottom && isEnd) outer else inner
+    )
+}
+
+private fun dynamicSquaredSlotShape(
+    rowIndex: Int,
+    rowCount: Int,
+    colIndex: Int,
+    colCount: Int,
+    outer: Dp,
+    inner: Dp
+): RoundedCornerShape {
+    // Keep concentric outer corners with crisp inner corners when multiple slots meet
+    val isTop = rowIndex == 0
+    val isBottom = rowIndex == rowCount - 1
+    val isStart = colIndex == 0
+    val isEnd = colIndex == colCount - 1
+    val innerVal = if (rowCount == 1 && colCount == 1) outer else maxOf(inner, outer * 0.55f)
+    return RoundedCornerShape(
+        topStart = if (isTop && isStart) outer else innerVal,
+        topEnd = if (isTop && isEnd) outer else innerVal,
+        bottomStart = if (isBottom && isStart) outer else innerVal,
+        bottomEnd = if (isBottom && isEnd) outer else innerVal
+    )
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TileGridQuadrantSlot(
     tileId: String,
     slotIndex: Int,
-    isSlotActive: Boolean,
     assignedTile: QsTileModel?,
     shape: RoundedCornerShape,
     palette: ComplicationWidgetPalette,
     compactCell: Boolean,
+    showIcon: Boolean,
     showLabel: Boolean,
+    showEmptyHint: Boolean,
+    innerScale: Float,
     isInteractive: Boolean,
+    allowConfigureOnEmptyTap: Boolean,
     onSlotTileClick: (QsTileModel) -> Unit,
     onSlotTileLongClick: (QsTileModel) -> Unit,
     onConfigureSlots: () -> Unit,
-    onCardLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!isSlotActive) {
-        // Inactive / removed slot: clean, recessed placeholder maintaining 2x2 balance
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .background(palette.containerBg.copy(alpha = 0.28f))
-                .border(
-                    width = 1.dp,
-                    color = palette.subtitleColor.copy(alpha = 0.14f),
-                    shape = shape
-                )
-                .then(
-                    if (isInteractive) {
-                        Modifier.combinedClickable(
-                            onClick = onConfigureSlots,
-                            onLongClick = onCardLongClick
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .testTag("tile_grid_inactive_slot_${tileId}_$slotIndex")
-                .semantics {
-                    contentDescription = "Slot ${slotIndex + 1} inactive"
-                }
-        )
-        return
-    }
-
     if (assignedTile == null) {
-        // Active but unassigned slot: tap opens slot configurator
+        // Active but unassigned slot: no one-tap settings action outside edit mode
         Box(
             modifier = modifier
                 .clip(shape)
                 .background(palette.containerBg.copy(alpha = 0.68f))
                 .border(
                     width = 1.dp,
-                    color = palette.primaryFill.copy(alpha = 0.28f),
+                    color = palette.primaryFill.copy(alpha = 0.24f),
                     shape = shape
                 )
                 .then(
-                    if (isInteractive) {
+                    if (isInteractive && allowConfigureOnEmptyTap) {
                         Modifier.combinedClickable(
                             onClick = onConfigureSlots,
-                            onLongClick = onCardLongClick
+                            onLongClick = {}
                         )
                     } else {
                         Modifier
@@ -364,30 +484,32 @@ private fun TileGridQuadrantSlot(
                 )
                 .testTag("tile_grid_empty_slot_${tileId}_$slotIndex")
                 .semantics {
-                    contentDescription = "Empty slot ${slotIndex + 1}, tap to assign tile"
+                    contentDescription = "Empty slot ${slotIndex + 1}"
                 },
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = palette.subtitleColor.copy(alpha = 0.78f),
-                    modifier = Modifier.size(if (compactCell) 16.dp else 20.dp)
-                )
-                if (showLabel) {
-                    Text(
-                        text = "Slot ${slotIndex + 1}",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.subtitleColor.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+            if (showEmptyHint) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = palette.subtitleColor.copy(alpha = 0.72f),
+                        modifier = Modifier.size(((if (compactCell) 16f else 20f) * innerScale).coerceIn(13f, 26f).dp)
                     )
+                    if (showLabel) {
+                        Text(
+                            text = "Slot ${slotIndex + 1}",
+                            fontSize = (9f * innerScale).coerceIn(8f, 12f).sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.subtitleColor.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    }
                 }
             }
         }
@@ -454,17 +576,19 @@ private fun TileGridQuadrantSlot(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compactCell) 2.dp else 3.dp, Alignment.CenterVertically)
         ) {
-            Icon(
-                imageVector = iconVector,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(if (compactCell) 16.dp else 20.dp)
-            )
+            if (showIcon) {
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(((if (compactCell) 16f else 20f) * innerScale).coerceIn(13f, 28f).dp)
+                )
+            }
             if (showLabel) {
                 Text(
                     text = assignedTile.label,
-                    fontSize = 9.5.sp,
-                    lineHeight = 10.5.sp,
+                    fontSize = (9.5f * innerScale).coerceIn(8f, 13f).sp,
+                    lineHeight = (10.5f * innerScale).sp,
                     fontWeight = if (isTileOn) FontWeight.Bold else FontWeight.SemiBold,
                     color = contentColor,
                     maxLines = 1,
@@ -482,27 +606,28 @@ private fun TileGridQuadrantSlot(
 private fun TileGridSquaredSlotWithCircle(
     tileId: String,
     slotIndex: Int,
-    isSlotActive: Boolean,
     assignedTile: QsTileModel?,
-    slotCorner: Dp,
+    slotShape: RoundedCornerShape,
     palette: ComplicationWidgetPalette,
     isDark: Boolean,
     compactCell: Boolean,
+    showIcon: Boolean,
+    showLabel: Boolean,
+    showEmptyHint: Boolean,
+    innerScale: Float,
     isInteractive: Boolean,
+    allowConfigureOnEmptyTap: Boolean,
     onSlotTileClick: (QsTileModel) -> Unit,
     onSlotTileLongClick: (QsTileModel) -> Unit,
     onConfigureSlots: () -> Unit,
-    onCardLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val slotShape = RoundedCornerShape(slotCorner)
     val slotPadHorizontal = if (compactCell) 3.dp else 5.dp
     val slotPadVertical = if (compactCell) 4.dp else 5.dp
 
     // Pure flat Material 3 tonal surface tokens (zero borders, zero translucent washes)
     val inactiveSlotBg = scheme.surfaceContainerHigh
-    val disabledSlotBg = lerp(scheme.surfaceContainer, scheme.surfaceContainerHigh, 0.35f)
     val inactiveCircleBg = if (isDark) {
         lerp(scheme.surfaceContainerHigh, scheme.onSurface, 0.11f)
     } else {
@@ -524,134 +649,76 @@ private fun TileGridSquaredSlotWithCircle(
         scheme.onSurface
     }
 
-    if (!isSlotActive) {
-        BoxWithConstraints(
-            modifier = modifier
-                .clip(slotShape)
-                .background(disabledSlotBg)
-                .then(
-                    if (isInteractive) {
-                        Modifier.combinedClickable(
-                            onClick = onConfigureSlots,
-                            onLongClick = onCardLongClick
-                        )
-                    } else Modifier
-                )
-                .padding(horizontal = slotPadHorizontal, vertical = slotPadVertical)
-                .testTag("tile_grid_inactive_slot_${tileId}_$slotIndex")
-                .semantics {
-                    contentDescription = "Slot ${slotIndex + 1} inactive"
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            val availableCircleSpace = minOf(maxWidth, (maxHeight - if (compactCell) 12.dp else 14.dp).coerceAtLeast(18.dp))
-            val circleSize = (availableCircleSpace * 0.68f).coerceIn(16.dp, 36.dp)
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(circleSize)
-                            .aspectRatio(1f)
-                            .clip(CircleShape)
-                            .background(inactiveSlotBg)
-                    )
-                }
-                Text(
-                    text = "Off",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = if (compactCell) 8.sp else 9.5.sp,
-                        lineHeight = if (compactCell) 9.sp else 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("tile_grid_slot_label_${tileId}_$slotIndex")
-                )
-            }
-        }
-        return
-    }
-
     if (assignedTile == null) {
         BoxWithConstraints(
             modifier = modifier
                 .clip(slotShape)
                 .background(inactiveSlotBg)
                 .then(
-                    if (isInteractive) {
+                    if (isInteractive && allowConfigureOnEmptyTap) {
                         Modifier.combinedClickable(
                             onClick = onConfigureSlots,
-                            onLongClick = onCardLongClick
+                            onLongClick = {}
                         )
                     } else Modifier
                 )
                 .padding(horizontal = slotPadHorizontal, vertical = slotPadVertical)
                 .testTag("tile_grid_empty_slot_${tileId}_$slotIndex")
                 .semantics {
-                    contentDescription = "Empty slot ${slotIndex + 1}, tap to assign tile"
+                    contentDescription = "Empty slot ${slotIndex + 1}"
                 },
             contentAlignment = Alignment.Center
         ) {
             val availableCircleSpace = minOf(maxWidth, (maxHeight - if (compactCell) 12.dp else 14.dp).coerceAtLeast(18.dp))
-            val circleSize = (availableCircleSpace * 0.74f).coerceIn(18.dp, 40.dp)
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+            val circleSize = ((availableCircleSpace * 0.74f).value * innerScale).coerceIn(18f, 44f).dp
+            if (showEmptyHint) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(circleSize)
-                            .aspectRatio(1f)
-                            .clip(CircleShape)
-                            .background(inactiveCircleBg)
-                            .testTag("tile_grid_circle_tile_${tileId}_$slotIndex"),
+                            .weight(1f)
+                            .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size((circleSize.value * 0.5f).dp)
+                        Box(
+                            modifier = Modifier
+                                .size(circleSize)
+                                .aspectRatio(1f)
+                                .clip(CircleShape)
+                                .background(inactiveCircleBg)
+                                .testTag("tile_grid_circle_tile_${tileId}_$slotIndex"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size((circleSize.value * 0.5f).dp)
+                            )
+                        }
+                    }
+                    if (showLabel) {
+                        Text(
+                            text = "Slot ${slotIndex + 1}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = ((if (compactCell) 8f else 9.5f) * innerScale).coerceIn(7.5f, 12.5f).sp,
+                                lineHeight = ((if (compactCell) 9f else 10.5f) * innerScale).sp,
+                                fontWeight = FontWeight.Medium,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tile_grid_slot_label_${tileId}_$slotIndex")
                         )
                     }
                 }
-                Text(
-                    text = "Slot ${slotIndex + 1}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = if (compactCell) 8.sp else 9.5.sp,
-                        lineHeight = if (compactCell) 9.sp else 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("tile_grid_slot_label_${tileId}_$slotIndex")
-                )
             }
         }
         return
@@ -715,51 +782,55 @@ private fun TileGridSquaredSlotWithCircle(
         contentAlignment = Alignment.Center
     ) {
         val availableCircleSpace = minOf(maxWidth, (maxHeight - if (compactCell) 12.dp else 14.dp).coerceAtLeast(18.dp))
-        val circleSize = (availableCircleSpace * 0.78f).coerceIn(20.dp, 42.dp)
+        val circleSize = ((availableCircleSpace * 0.78f).value * innerScale).coerceIn(20f, 46f).dp
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
+            if (showIcon) {
                 Box(
                     modifier = Modifier
-                        .size(circleSize)
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .background(circleBg)
-                        .testTag("tile_grid_circle_tile_${tileId}_$slotIndex"),
+                        .weight(1f)
+                        .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = null,
-                        tint = circleIconTint,
-                        modifier = Modifier.size((circleSize.value * 0.52f).dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(circleSize)
+                            .aspectRatio(1f)
+                            .clip(CircleShape)
+                            .background(circleBg)
+                            .testTag("tile_grid_circle_tile_${tileId}_$slotIndex"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = iconVector,
+                            contentDescription = null,
+                            tint = circleIconTint,
+                            modifier = Modifier.size((circleSize.value * 0.52f).dp)
+                        )
+                    }
                 }
             }
-            Text(
-                text = assignedTile.label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = if (compactCell) 8.5.sp else 10.sp,
-                    lineHeight = if (compactCell) 9.5.sp else 11.sp,
-                    fontWeight = if (isTileOn) FontWeight.SemiBold else FontWeight.Medium,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                ),
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("tile_grid_slot_label_${tileId}_$slotIndex")
-            )
+            if (showLabel) {
+                Text(
+                    text = assignedTile.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = ((if (compactCell) 8.5f else 10f) * innerScale).coerceIn(8f, 13f).sp,
+                        lineHeight = ((if (compactCell) 9.5f else 11f) * innerScale).sp,
+                        fontWeight = if (isTileOn) FontWeight.SemiBold else FontWeight.Medium,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tile_grid_slot_label_${tileId}_$slotIndex")
+                )
+            }
         }
     }
 }

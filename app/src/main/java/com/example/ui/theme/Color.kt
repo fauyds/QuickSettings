@@ -434,6 +434,52 @@ fun getClearAllElementColor(isDark: Boolean): Color {
 }
 
 @Composable
+fun getHeaderIndicatorsElementColor(isDark: Boolean): Color {
+    val useCustom = PanelPreferences.getHeaderIndicatorsUseCustom(isDark).collectAsState().value
+    if (useCustom) {
+        val customColor = PanelPreferences.getHeaderIndicatorsCustomColor(isDark).collectAsState().value
+        return Color(customColor)
+    }
+    val mode = PanelPreferences.getHeaderIndicatorsMode(isDark).collectAsState().value
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val baseColor = when (mode) {
+        com.example.data.ComplicationArcMonetMode.SECONDARY -> scheme.secondary
+        com.example.data.ComplicationArcMonetMode.TERTIARY -> scheme.tertiary
+        com.example.data.ComplicationArcMonetMode.PRIMARY,
+        com.example.data.ComplicationArcMonetMode.DEFAULT -> scheme.primary
+    }
+    val hue = PanelPreferences.getHeaderIndicatorsHue(isDark).collectAsState().value
+    val sat = PanelPreferences.getHeaderIndicatorsSat(isDark).collectAsState().value
+    val valFactor = PanelPreferences.getHeaderIndicatorsVal(isDark).collectAsState().value
+    return applyHsvAdjustments(baseColor, hue, sat, valFactor)
+}
+
+@Composable
+fun getHeaderIndicatorsOnElementColor(isDark: Boolean): Color {
+    val useCustom = PanelPreferences.getHeaderIndicatorsUseCustom(isDark).collectAsState().value
+    if (useCustom) {
+        val customColor = PanelPreferences.getHeaderIndicatorsCustomColor(isDark).collectAsState().value
+        return computeContrastForegroundForColor(Color(customColor))
+    }
+    val hue = PanelPreferences.getHeaderIndicatorsHue(isDark).collectAsState().value
+    val sat = PanelPreferences.getHeaderIndicatorsSat(isDark).collectAsState().value
+    val valFactor = PanelPreferences.getHeaderIndicatorsVal(isDark).collectAsState().value
+    val isHsvAdjusted = hue != 0f || sat != 1f || valFactor != 1f
+    if (isHsvAdjusted) {
+        val resolvedBg = getHeaderIndicatorsElementColor(isDark)
+        return computeContrastForegroundForColor(resolvedBg)
+    }
+    val mode = PanelPreferences.getHeaderIndicatorsMode(isDark).collectAsState().value
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    return when (mode) {
+        com.example.data.ComplicationArcMonetMode.SECONDARY -> scheme.onSecondary
+        com.example.data.ComplicationArcMonetMode.TERTIARY -> scheme.onTertiary
+        com.example.data.ComplicationArcMonetMode.PRIMARY,
+        com.example.data.ComplicationArcMonetMode.DEFAULT -> scheme.onPrimary
+    }
+}
+
+@Composable
 fun resolveActiveComplicationArcOverride(isDark: Boolean): Color? {
     val useCustom = PanelPreferences.getActiveCompArcUseCustom(isDark).collectAsState().value
     if (useCustom) {

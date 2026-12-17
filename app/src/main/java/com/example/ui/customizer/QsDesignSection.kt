@@ -9388,10 +9388,13 @@ internal fun TabbedHeaderClockChooser(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
+                                    val isDarkPreviewClock = androidx.compose.foundation.isSystemInDarkTheme()
+                                    val unifiedClockAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreviewClock)
+                                    val unifiedClockOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreviewClock)
                                     val previewAccentColor = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        unifiedClockAccent
                                     }
                                     HeaderClockDisplay(
                                         hours = "12",
@@ -9401,8 +9404,8 @@ internal fun TabbedHeaderClockChooser(
                                         style = style,
                                         textColor = previewTextColor,
                                         accentColor = previewAccentColor,
-                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else unifiedClockAccent,
+                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else unifiedClockOnAccent,
                                         pillSecondaryColor = previewTextColor.copy(alpha = 0.16f),
                                         pillSecondaryTextColor = previewTextColor,
                                         isPreview = true,
@@ -9706,18 +9709,21 @@ internal fun TabbedHeaderDateChooser(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
+                                    val isDarkPreviewDate = androidx.compose.foundation.isSystemInDarkTheme()
+                                    val unifiedDateAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreviewDate)
+                                    val unifiedDateOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreviewDate)
                                     val previewAccentColor = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        unifiedDateAccent
                                     }
                                     HeaderDateDisplay(
                                         date = previewDate,
                                         style = style,
                                         textColor = previewTextColor,
                                         accentColor = previewAccentColor,
-                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else unifiedDateAccent,
+                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else unifiedDateOnAccent,
                                         pillSecondaryColor = previewTextColor.copy(alpha = 0.16f),
                                         baseFontSize = 13.sp,
                                         isPreview = true

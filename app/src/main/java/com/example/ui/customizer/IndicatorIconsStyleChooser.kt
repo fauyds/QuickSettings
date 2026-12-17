@@ -243,15 +243,18 @@ internal fun IndicatorIconsStyleChooser(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
+                                    val isDarkPreview = androidx.compose.foundation.isSystemInDarkTheme()
+                                    val unifiedAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreview)
+                                    val unifiedOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreview)
                                     val previewAccent = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        unifiedAccent
                                     }
                                     val previewOnAccent = if (isSelected) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        unifiedOnAccent
                                     }
 
                                     Box(

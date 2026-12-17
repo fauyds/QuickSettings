@@ -267,15 +267,18 @@ internal fun TabbedBatteryStyleChooser(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
+                                    val isDarkPreview = androidx.compose.foundation.isSystemInDarkTheme()
+                                    val unifiedAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreview)
+                                    val unifiedOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreview)
                                     val previewAccentColor = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        unifiedAccent
                                     }
                                     val previewOnAccentColor = if (isSelected) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        unifiedOnAccent
                                     }
                                     val previewChargingColor = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimary

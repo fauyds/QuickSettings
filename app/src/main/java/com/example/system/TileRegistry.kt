@@ -986,7 +986,7 @@ class TileRegistry(
                             isActive = assigned > 0,
                             sublinePlacement = sublinePlacement,
                             layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TILE_GRID_4_SLOT:${entity.tileId}"),
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "tile_grid_no_tap"),
                             settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
                         )
                     }
@@ -1991,7 +1991,7 @@ class TileRegistry(
                         isActive = false,
                         sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
                         layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TILE_GRID_4_SLOT:$newId"),
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "tile_grid_no_tap"),
                         settingsAction = settingsAction
                     )
                 )
