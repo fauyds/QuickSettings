@@ -18,9 +18,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.BatteryIndicatorCategory
+import com.example.data.BatteryIndicatorStyle
 import com.example.model.AppLauncherComplicationConfig
 import com.example.model.AppLauncherShortcut
-import com.example.model.BatteryComplicationGaugeStyle
 import com.example.model.COMP_APP_LAUNCHER_BASE_ID
 import com.example.model.COMP_CHECKLIST_BASE_ID
 import com.example.model.COMP_COUNTDOWN_BASE_ID
@@ -46,7 +47,8 @@ import com.example.model.isComplicationInstanceId
 import com.example.model.isMultiInstanceSupportedComplication
 import com.example.model.isTileGrid4SlotComplicationId
 import com.example.model.nextComplicationInstanceId
-import com.example.model.resolveBatteryComplicationGaugeStyle
+import com.example.model.resolveBatteryComplicationIndicatorStyle
+import com.example.ui.customizer.TabbedBatteryStyleChooser
 import com.example.system.ComplicationDataHub
 import com.example.system.EventCountdownState
 import com.example.system.StopwatchComplicationState
@@ -699,17 +701,58 @@ class MultiInstanceComplicationsAndTileGridTest {
     }
 
     @Test
-    fun batteryComplication_1x2And2x1_renderAllFiveGaugeLayouts() {
-        BatteryComplicationGaugeStyle.entries.forEach { gauge ->
-            val style = LargeTileCustomStyle(batteryGaugeStyleId = gauge.id)
-            assertEquals(gauge, resolveBatteryComplicationGaugeStyle(style, null))
+    fun batteryComplication_customSizes_renderBatteryHeaderChooserStyles() {
+        // All 44 Battery Header Chooser styles resolve cleanly via batteryGaugeStyleId
+        BatteryIndicatorStyle.entries.forEach { indicatorStyle ->
+            val style = LargeTileCustomStyle(batteryGaugeStyleId = indicatorStyle.id)
+            assertEquals(indicatorStyle, resolveBatteryComplicationIndicatorStyle(style, null))
         }
+        // Deleted legacy style IDs gracefully fall back to DEFAULT
+        assertEquals(
+            BatteryIndicatorStyle.DEFAULT,
+            resolveBatteryComplicationIndicatorStyle(LargeTileCustomStyle(batteryGaugeStyleId = "android_16_pill"), null)
+        )
+        assertEquals(
+            BatteryIndicatorStyle.DEFAULT,
+            resolveBatteryComplicationIndicatorStyle(LargeTileCustomStyle(batteryGaugeStyleId = "speedometer_dial"), null)
+        )
 
+        // Custom-size detection covers 2x1, 1x2, 2x2, 3x2, and excludes 1x1
+        assertFalse(isBatteryWidgetTile("comp_battery", 1, 1))
+        assertTrue(isBatteryWidgetTile("comp_battery", 2, 1))
+        assertTrue(isBatteryWidgetTile("comp_battery", 1, 2))
+        assertTrue(isBatteryWidgetTile("comp_battery", 2, 2))
+        assertTrue(isBatteryWidgetTile("comp_battery", 3, 2))
+
+        val representativeStyles = listOf(
+            BatteryIndicatorStyle.DEFAULT,
+            BatteryIndicatorStyle.HORIZONTAL_CELL,
+            BatteryIndicatorStyle.SOLID_PILL,
+            BatteryIndicatorStyle.ARC_RING,
+            BatteryIndicatorStyle.SEGMENTED_BAR,
+            BatteryIndicatorStyle.WAVE_BAR
+        )
+        assertEquals(
+            BatteryIndicatorCategory.entries.toSet(),
+            representativeStyles.map { it.category }.toSet()
+        )
+
+        var chosenInChooser: BatteryIndicatorStyle? = null
         composeRule.setContent {
             QuickPanelTheme {
-                androidx.compose.foundation.layout.Column {
-                    BatteryComplicationGaugeStyle.entries.forEach { gauge ->
-                        val style = LargeTileCustomStyle(batteryGaugeStyleId = gauge.id)
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    TabbedBatteryStyleChooser(
+                        selectedStyle = BatteryIndicatorStyle.DEFAULT,
+                        onSelectStyle = { chosenInChooser = it },
+                        previewPercentage = 76,
+                        tabTagPrefix = "battery_comp_style_tab",
+                        pagerTag = "battery_comp_style_pager",
+                        itemTagPrefix = "battery_comp_style_item"
+                    )
+                    representativeStyles.forEach { indicatorStyle ->
+                        val style = LargeTileCustomStyle(batteryGaugeStyleId = indicatorStyle.id)
                         androidx.compose.foundation.layout.Row {
                             Android16BatteryComplicationTile(
                                 batteryPct = 76,
@@ -721,7 +764,7 @@ class MultiInstanceComplicationsAndTileGridTest {
                                 inactiveTrackColor = Color(0xFF333333),
                                 isInteractive = true,
                                 largeTileStyle = style,
-                                modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 68.dp)
+                                modifier = androidx.compose.ui.Modifier.size(width = 120.dp, height = 64.dp)
                             )
                             Android16BatteryComplicationTile(
                                 batteryPct = 76,
@@ -733,7 +776,19 @@ class MultiInstanceComplicationsAndTileGridTest {
                                 inactiveTrackColor = Color(0xFF333333),
                                 isInteractive = true,
                                 largeTileStyle = style,
-                                modifier = androidx.compose.ui.Modifier.size(width = 72.dp, height = 148.dp)
+                                modifier = androidx.compose.ui.Modifier.size(width = 64.dp, height = 132.dp)
+                            )
+                            Android16BatteryComplicationTile(
+                                batteryPct = 76,
+                                isCharging = false,
+                                isBatterySaver = true,
+                                isVertical = false,
+                                cornerDp = 18f,
+                                accentColor = Color(0xFF4285F4),
+                                inactiveTrackColor = Color(0xFF333333),
+                                isInteractive = true,
+                                largeTileStyle = style,
+                                modifier = androidx.compose.ui.Modifier.size(width = 112.dp, height = 112.dp)
                             )
                         }
                     }
@@ -741,15 +796,20 @@ class MultiInstanceComplicationsAndTileGridTest {
             }
         }
 
-        BatteryComplicationGaugeStyle.entries.forEach { gauge ->
+        representativeStyles.forEach { indicatorStyle ->
             assertEquals(
-                2,
+                3,
                 composeRule.onAllNodesWithTag(
-                    "battery_gauge_layout_${gauge.id}",
+                    "battery_gauge_layout_${indicatorStyle.id}",
                     useUnmergedTree = true
                 ).fetchSemanticsNodes().size
             )
         }
+
+        composeRule.onNodeWithTag("battery_comp_style_item_${BatteryIndicatorStyle.IOS_PILL.id}")
+            .performClick()
+        composeRule.waitForIdle()
+        assertEquals(BatteryIndicatorStyle.IOS_PILL, chosenInChooser)
     }
 
     @Test
@@ -844,6 +904,9 @@ class MultiInstanceComplicationsAndTileGridTest {
     @Test
     fun splitQuadrantSlotStyle_matchesTilePresetsForOutlineGradientGlassAndTonal() {
         var outlineActive: SplitQuadrantSlotStyle? = null
+        var outlineInactive: SplitQuadrantSlotStyle? = null
+        var emptyInactive: SplitQuadrantSlotStyle? = null
+        var regularInactive: SplitQuadrantSlotStyle? = null
         var gradientActive: SplitQuadrantSlotStyle? = null
         var gradientInactive: SplitQuadrantSlotStyle? = null
         var glassInactive: SplitQuadrantSlotStyle? = null
@@ -855,8 +918,33 @@ class MultiInstanceComplicationsAndTileGridTest {
                     state = TileState.ACTIVE,
                     accentColor = Color(0xFF4285F4),
                     inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = LargeTileCustomStyle(
+                        preset = com.example.model.LargeTileStylePreset.OUTLINE,
+                        topRimOverride = true
+                    ),
+                    isDark = true
+                )
+                outlineInactive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.INACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
                     largeTileStyle = LargeTileCustomStyle(preset = com.example.model.LargeTileStylePreset.OUTLINE),
                     isDark = true
+                )
+                regularInactive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.INACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = null,
+                    isDark = true
+                )
+                emptyInactive = rememberSplitQuadrantSlotStyle(
+                    state = TileState.INACTIVE,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    largeTileStyle = null,
+                    isDark = true,
+                    isEmptySlot = true
                 )
                 gradientActive = rememberSplitQuadrantSlotStyle(
                     state = TileState.ACTIVE,
@@ -889,19 +977,34 @@ class MultiInstanceComplicationsAndTileGridTest {
             }
         }
 
-        // Outline active tile: transparent fill + outline color + accent foreground
+        // Outline active tile: transparent fill + outline color + accent foreground + top rim preserved
         assertEquals(Color.Transparent, outlineActive!!.backgroundColor)
         assertTrue(outlineActive!!.outlineColor != null || outlineActive!!.outlineBrush != null)
         assertEquals(Color(0xFF4285F4), outlineActive!!.contentColor)
+        assertEquals(com.example.data.PanelPreferences.tileOutlineThicknessDp.value.dp, outlineActive!!.outlineWidth)
+        assertTrue(outlineActive!!.topRimEnabled)
+        assertEquals(Color.Transparent, outlineActive!!.rimBaseColor)
+
+        // Outline inactive tile matches CircularQsTile: uses exact inactiveTrackColor for border
+        assertEquals(Color.Transparent, outlineInactive!!.backgroundColor)
+        assertEquals(Color(0xFF333333), outlineInactive!!.outlineColor)
+        assertEquals(com.example.data.PanelPreferences.tileOutlineThicknessDp.value.dp, outlineInactive!!.outlineWidth)
+
+        // Empty slot surface matches regular inactive tile surface 1:1 (only inner hint text is softened)
+        assertEquals(regularInactive!!.backgroundColor, emptyInactive!!.backgroundColor)
+        assertEquals(regularInactive!!.outlineColor, emptyInactive!!.outlineColor)
+        assertTrue(emptyInactive!!.contentColor.alpha < regularInactive!!.contentColor.alpha)
 
         // Gradient active tile: gradient brush fill; inactive regular tile keeps solid inactive fill
         assertTrue(gradientActive!!.backgroundBrush != null)
         assertNull(gradientInactive!!.backgroundBrush)
         assertEquals(Color(0xFF333333), gradientInactive!!.backgroundColor)
 
-        // Glass & Tonal preserve subtle translucent fill + outline stroke
+        // Glass & Tonal preserve subtle translucent fill + 1dp outline stroke
         assertTrue(glassInactive!!.outlineColor != null)
+        assertEquals(1.dp, glassInactive!!.outlineWidth)
         assertTrue(tonalActive!!.outlineColor != null)
+        assertEquals(1.dp, tonalActive!!.outlineWidth)
     }
 
     @Test
@@ -935,6 +1038,76 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.onNodeWithTag("app_launcher_assigned_label_com.example.camera", useUnmergedTree = true)
             .assertIsDisplayed()
     }
+
+    @Test
+    fun buildAvailableMultiComplicationTemplate_stripsLiveStateAndUsesNeutralDefaults() {
+        val activeSource = QsTileModel(
+            id = "comp_goal_progress__inst_7",
+            label = "Read 30 Books",
+            subtitle = "22/30",
+            iconVector = Icons.Default.GridView,
+            state = TileState.ACTIVE,
+            isVisible = true,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = com.example.model.ComplicationTileModel(
+                id = "comp_goal_progress__inst_7",
+                title = "Read 30 Books",
+                subline = "22/30",
+                progress = 0.73f,
+                icon = Icons.Default.GridView,
+                accentColor = Color(0xFF00C853),
+                trackColor = Color(0xFF263238),
+                isActive = true,
+                contentDescription = "Read 30 Books 22/30"
+            )
+        )
+
+        val template = buildAvailableMultiComplicationTemplate(
+            baseId = com.example.model.COMP_GOAL_PROGRESS_BASE_ID,
+            source = activeSource
+        )
+
+        assertEquals(com.example.model.COMP_GOAL_PROGRESS_BASE_ID, template.id)
+        assertEquals("Goal Progress", template.label)
+        assertEquals("", template.subtitle)
+        assertEquals(TileState.INACTIVE, template.state)
+        assertEquals(false, template.isVisible)
+
+        val spec = template.complicationSpec!!
+        assertEquals(com.example.model.COMP_GOAL_PROGRESS_BASE_ID, spec.id)
+        assertEquals("Goal Progress", spec.title)
+        assertEquals("", spec.subline)
+        assertEquals(0f, spec.progress)
+        assertNull(spec.accentColor)
+        assertNull(spec.trackColor)
+        assertEquals(false, spec.isActive)
+        assertEquals("Goal Progress", spec.contentDescription)
+
+        // Verify canonical neutral templates for all multi-instance complication types
+        val expectedLabels = mapOf(
+            com.example.model.COMP_COUNTDOWN_BASE_ID to "Countdown",
+            com.example.model.COMP_TILE_GRID_BASE_ID to "4-Slot Grid",
+            com.example.model.COMP_TIMER_BASE_ID to "Timer",
+            com.example.model.COMP_STOPWATCH_BASE_ID to "Stopwatch",
+            com.example.model.COMP_NOTES_BASE_ID to "Notes",
+            com.example.model.COMP_CHECKLIST_BASE_ID to "Checklist",
+            com.example.model.COMP_APP_LAUNCHER_BASE_ID to "App Launcher",
+            com.example.model.COMP_HABIT_COUNTER_BASE_ID to "Habit Counter",
+            com.example.model.COMP_GOAL_PROGRESS_BASE_ID to "Goal Progress"
+        )
+        expectedLabels.forEach { (baseId, expectedLabel) ->
+            val t = buildAvailableMultiComplicationTemplate(baseId, activeSource)
+            assertEquals(baseId, t.id)
+            assertEquals(expectedLabel, t.label)
+            assertEquals(TileState.INACTIVE, t.state)
+            assertEquals("", t.subtitle)
+            assertEquals(false, t.isVisible)
+            assertEquals(false, t.complicationSpec?.isActive)
+            assertEquals(0f, t.complicationSpec?.progress)
+            assertEquals("", t.complicationSpec?.subline)
+        }
+    }
 }
+
 
 

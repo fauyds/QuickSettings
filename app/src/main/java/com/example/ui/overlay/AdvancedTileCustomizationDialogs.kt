@@ -559,8 +559,6 @@ fun UnifiedTileCustomizePopup(
     var previewMediaState by remember(tile.id, liveMediaForPreview) {
         mutableStateOf(liveMediaForPreview ?: MediaState.Preview.copy(isPlaying = true, progress = 0.42f))
     }
-    val portraitBatteryInnerCornerDp by PanelPreferences.batteryComplicationCornerDp.collectAsState()
-    val batteryInnerCornerDp = if (isLandscapeQs) qsLandscapeLayout.batteryComplicationCornerDp else portraitBatteryInnerCornerDp
     val (liveBatteryPct, liveBatteryCharging, liveBatterySaver) = rememberBatteryComplicationSnapshot(tile)
     var previewBatteryMode by remember(tile.id, liveBatteryCharging, liveBatterySaver) {
         mutableIntStateOf(
@@ -649,18 +647,15 @@ fun UnifiedTileCustomizePopup(
     val previewElementAccent = com.example.ui.theme.getQsTilesElementColor(isDark)
     val previewInactiveElementColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
 
-    val hasCustomBatteryCorner = isBatteryWidget &&
-        kotlin.math.abs(batteryInnerCornerDp - PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP) > 0.05f
     val hasAnyCustomXmlShape = !currentPerTileShapeId.isNullOrBlank() || !currentPerTileInactiveShapeId.isNullOrBlank()
     val hasAnyOverride =
-        (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
+        (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isBatteryWidget && richCompKind == null && !isAppWidget && hasAnyCustomXmlShape) ||
             !resolvedLargeStyle.isDefault ||
             (currentCornerStyle != null && !currentCornerStyle.isDefault) ||
             (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
             (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
             (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER) ||
-            (isMedia4x1 && !currentMedia4x1Config.isDefault) ||
-            hasCustomBatteryCorner
+            (isMedia4x1 && !currentMedia4x1Config.isDefault)
 
     val tileKindLabel = when {
         isAppWidget -> "App Widget"
@@ -704,10 +699,10 @@ fun UnifiedTileCustomizePopup(
         richCompKind,
         isAppWidget,
         isVisualizerComplication,
+        isBatteryWidget,
         hasAnyCustomXmlShape,
         currentCornerStyle,
         resolvedLargeStyle,
-        hasCustomBatteryCorner,
         currentInsideStyle
     ) {
         val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
@@ -715,13 +710,12 @@ fun UnifiedTileCustomizePopup(
         val mediaHasOverride = isMedia4x1 && !currentMedia4x1Config.isDefault
         val gridStyleHasOverride = (isTileGrid4Slot && tileGridLiveSnap.tileGridConfigFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS) ||
             (isAppLauncherComp && tileGridLiveSnap.appLauncherFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS)
-        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isTileGrid4Slot && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
-            (isSquareAspect && !isTileGrid4Slot && currentCornerStyle != null && !currentCornerStyle.isDefault)
+        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isTileGrid4Slot && !isBatteryWidget && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
+            (isSquareAspect && !isTileGrid4Slot && !isBatteryWidget && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val styleHasOverride = !resolvedLargeStyle.isDefault ||
             compStyleHasOverride ||
             gridStyleHasOverride ||
-            ((!isSquareAspect || isTileGrid4Slot) && currentCornerStyle != null && !currentCornerStyle.isDefault) ||
-            hasCustomBatteryCorner
+            ((!isSquareAspect || isTileGrid4Slot || isBatteryWidget) && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val insideHasOverride = (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
             (isAnyComplication && resolvedLargeStyle.hasComplicationInsideOverride)
 
@@ -1063,7 +1057,7 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
-            if (isAnyComplication && !isTileGrid4Slot && !isAppLauncherComp) {
+            if (isAnyComplication && !isTileGrid4Slot && !isAppLauncherComp && !isBatteryWidget) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
                         isVisualizerComplication = isVisualizerComplication,
@@ -1077,7 +1071,7 @@ fun UnifiedTileCustomizePopup(
                     )
                 )
             }
-            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isTileGrid4Slot || richCompKind != null || isAppWidget) {
+            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isTileGrid4Slot || isBatteryWidget || richCompKind != null || isAppWidget) {
                 add(
                     ExpressiveCategoryItem(
                         id = "style_corners",
@@ -1100,18 +1094,18 @@ fun UnifiedTileCustomizePopup(
                 )
             }
             if (isBatteryWidget) {
-                val activeGaugeStyle = com.example.model.resolveBatteryComplicationGaugeStyle(
+                val activeIndicatorStyle = com.example.model.resolveBatteryComplicationIndicatorStyle(
                     largeTileStyle = resolvedLargeStyle,
                     globalStyle = globalTileStyle
                 )
-                val hasCustomGaugeStyle = resolvedLargeStyle.batteryGaugeStyleId != null
+                val hasCustomBatteryStyle = resolvedLargeStyle.batteryGaugeStyleId != null
                 add(
                     ExpressiveCategoryItem(
                         id = "battery_corners",
                         label = "Battery",
                         icon = Icons.Default.BatteryChargingFull,
-                        summary = activeGaugeStyle.label,
-                        hasOverride = hasCustomGaugeStyle || hasCustomBatteryCorner,
+                        summary = activeIndicatorStyle.label,
+                        hasOverride = hasCustomBatteryStyle,
                         testTag = "unified_tile_cat_battery_corners"
                     ) {
                         Column(
@@ -1119,110 +1113,27 @@ fun UnifiedTileCustomizePopup(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Gauge Layout",
+                                text = "Battery Style",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = scheme.onSurfaceVariant
                             )
-                            val gaugeOptions = com.example.model.BatteryComplicationGaugeStyle.entries
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                gaugeOptions.forEachIndexed { idx, option ->
-                                    val isSelected = activeGaugeStyle == option
-                                    val segShape = when {
-                                        isSelected -> RoundedCornerShape(percent = 50)
-                                        idx == 0 -> RoundedCornerShape(
-                                            topStart = 16.dp,
-                                            topEnd = 16.dp,
-                                            bottomStart = 4.dp,
-                                            bottomEnd = 4.dp
-                                        )
-                                        idx == gaugeOptions.lastIndex -> RoundedCornerShape(
-                                            topStart = 4.dp,
-                                            topEnd = 4.dp,
-                                            bottomStart = 16.dp,
-                                            bottomEnd = 16.dp
-                                        )
-                                        else -> RoundedCornerShape(4.dp)
+                            com.example.ui.customizer.TabbedBatteryStyleChooser(
+                                selectedStyle = activeIndicatorStyle,
+                                onSelectStyle = { style ->
+                                    val nextId = if (style == com.example.data.BatteryIndicatorStyle.DEFAULT) {
+                                        null
+                                    } else {
+                                        style.id
                                     }
-                                    Surface(
-                                        onClick = {
-                                            val nextId = if (option == com.example.model.BatteryComplicationGaugeStyle.ANDROID_16_PILL) {
-                                                null
-                                            } else {
-                                                option.id
-                                            }
-                                            val updated = resolvedLargeStyle.copy(batteryGaugeStyleId = nextId)
-                                            onLargeStyleChange(updated.takeIf { !it.isDefault })
-                                        },
-                                        shape = segShape,
-                                        color = if (isSelected) {
-                                            ExpressiveTheme.colors.selectorSelected
-                                        } else {
-                                            ExpressiveTheme.colors.nestedElementSurface
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .testTag("battery_gauge_style_${option.id}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(1.dp)
-                                            ) {
-                                                Text(
-                                                    text = option.label,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                    color = if (isSelected) scheme.onPrimary else scheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = option.description,
-                                                    fontSize = 10.5.sp,
-                                                    color = if (isSelected) {
-                                                        scheme.onPrimary.copy(alpha = 0.85f)
-                                                    } else {
-                                                        scheme.onSurfaceVariant
-                                                    },
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            if (isSelected) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = "Selected",
-                                                    tint = scheme.onPrimary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if (activeGaugeStyle == com.example.model.BatteryComplicationGaugeStyle.ANDROID_16_PILL) {
-                                BatteryInnerCornerControlsContent(
-                                    cornerDp = batteryInnerCornerDp,
-                                    onCornerDpChange = { nextCorner ->
-                                        if (isLandscapeQs) {
-                                            PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(context, nextCorner)
-                                        } else {
-                                            PanelPreferences.setBatteryComplicationCornerDp(context, nextCorner)
-                                        }
-                                    }
-                                )
-                            }
+                                    val updated = resolvedLargeStyle.copy(batteryGaugeStyleId = nextId)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                },
+                                previewPercentage = liveBatteryPct,
+                                tabTagPrefix = "battery_comp_style_tab",
+                                pagerTag = "battery_comp_style_pager",
+                                itemTagPrefix = "battery_comp_style_item"
+                            )
                         }
                     }
                 )
@@ -4694,113 +4605,6 @@ internal fun PerTileCornerControlsContent(
     }
 }
 
-@Composable
-private fun BatteryInnerCornerControlsContent(
-    cornerDp: Float,
-    onCornerDpChange: (Float) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(
-                    text = "Battery Icon Corners",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Adjust corner roundness of the inner battery",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                text = "${cornerDp.roundToInt()} dp",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Slider(
-            value = cornerDp.coerceIn(0f, 20f),
-            onValueChange = { nextVal ->
-                onCornerDpChange(nextVal.roundToInt().toFloat().coerceIn(0f, 20f))
-            },
-            valueRange = 0f..20f,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("battery_inner_corner_slider")
-        )
-    }
-}
-
-@Composable
-private fun BatteryInnerCornerControlsSection(
-    cornerDp: Float,
-    onCornerDpChange: (Float) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(ExpressiveTheme.colors.cardSurface)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(
-                    text = "Battery Icon Corners",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Adjust corner roundness of the inner battery",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                text = "${cornerDp.roundToInt()} dp",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Slider(
-            value = cornerDp.coerceIn(0f, 20f),
-            onValueChange = { nextVal ->
-                onCornerDpChange(nextVal.roundToInt().toFloat().coerceIn(0f, 20f))
-            },
-            valueRange = 0f..20f,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("battery_inner_corner_slider")
-        )
-    }
-}
 
 @Composable
 private fun Volume2x2VariantSection(

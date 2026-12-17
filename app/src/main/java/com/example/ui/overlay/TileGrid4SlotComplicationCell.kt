@@ -8,6 +8,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,12 +54,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.LargeTileCustomStyle
 import com.example.model.QsTileModel
+import com.example.model.TileCategory
 import com.example.model.TileGridComplicationConfig
 import com.example.model.TileGridComplicationStyle
 import com.example.model.TileState
 import com.example.system.ComplicationDataHub
+import com.example.system.ExternalTileIcon
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.tile.QsTileIconHelper
+import com.example.ui.tile.qsTilePressAnimation
+import com.example.ui.tile.qsTileRippleEffect
 
 /**
  * Dynamic "4-Slot Tile Grid" complication cell.
@@ -189,10 +194,11 @@ fun TileGrid4SlotCard(
 
     BoxWithConstraints(
         modifier = modifier
-            .clip(outerShape)
             .then(
                 if (isSquaredSlotsStyle) {
-                    Modifier.background(flatOuterSurface, outerShape)
+                    Modifier
+                        .clip(outerShape)
+                        .background(flatOuterSurface, outerShape)
                 } else {
                     Modifier
                 }
@@ -340,16 +346,22 @@ fun TileGrid4SlotCard(
                         horizontalArrangement = Arrangement.spacedBy(slotGap)
                     ) {
                         rowSlots.forEachIndexed { visualCol, slotIndex ->
+                            val assignedTileId = slots.getOrNull(slotIndex)
+                            val assignedTile = assignedTileId?.let { tilesById[it] }
+                            val slotOuterCorner = rememberSplitQuadrantOuterCornerDp(
+                                tileId = tileId,
+                                isActive = assignedTile?.state == TileState.ACTIVE,
+                                fallbackCornerDp = cornerDp
+                            )
+                            val slotInnerCorner = minOf(4.dp, slotOuterCorner)
                             val slotShape = dynamicSlotShape(
                                 rowIndex = visualRow,
                                 rowCount = layoutRows.size,
                                 colIndex = visualCol,
                                 colCount = rowSlots.size,
-                                outer = outerCorner,
-                                inner = innerCorner
+                                outer = slotOuterCorner,
+                                inner = slotInnerCorner
                             )
-                            val assignedTileId = slots.getOrNull(slotIndex)
-                            val assignedTile = assignedTileId?.let { tilesById[it] }
 
                             TileGridQuadrantSlot(
                                 tileId = tileId,
@@ -532,13 +544,27 @@ private fun TileGridQuadrantSlot(
             isDark = isDark,
             isEmptySlot = true
         )
+        val emptyInteractionSource = remember { MutableInteractionSource() }
+        val emptyClickable = isInteractive && allowConfigureOnEmptyTap
         // Active but unassigned slot: no one-tap settings action outside edit mode
         Box(
             modifier = modifier
+                .qsTilePressAnimation(
+                    interactionSource = emptyInteractionSource,
+                    enabled = emptyClickable
+                )
                 .splitQuadrantTileSurface(style = emptyStyle, shape = shape)
+                .qsTileRippleEffect(
+                    interactionSource = emptyInteractionSource,
+                    enabled = emptyClickable,
+                    rippleShape = if (emptyStyle.renderShapeBg) shape else null,
+                    rippleColor = emptyStyle.contentColor
+                )
                 .then(
-                    if (isInteractive && allowConfigureOnEmptyTap) {
+                    if (emptyClickable) {
                         Modifier.combinedClickable(
+                            interactionSource = emptyInteractionSource,
+                            indication = null,
                             onClick = onConfigureSlots,
                             onLongClick = {}
                         )
@@ -581,6 +607,7 @@ private fun TileGridQuadrantSlot(
     }
 
     val isTileOn = assignedTile.state == TileState.ACTIVE
+    val isUnavailable = assignedTile.state == TileState.UNAVAILABLE
     val slotStyle = rememberSplitQuadrantSlotStyle(
         state = assignedTile.state,
         accentColor = accentColor,
@@ -589,15 +616,35 @@ private fun TileGridQuadrantSlot(
         isDark = isDark,
         isEmptySlot = false
     )
+    val iconBackdrop = rememberSplitQuadrantIconBackdropConfig(tileId)
+    val slotInteractionSource = remember { MutableInteractionSource() }
+    val slotInteractive = isInteractive && !isUnavailable
 
+    val isThirdParty = assignedTile.isExternal ||
+        assignedTile.category == TileCategory.THIRD_PARTY ||
+        assignedTile.category == TileCategory.EXTERNAL ||
+        assignedTile.id.contains("/")
     val iconVector = QsTileIconHelper.getTileImageVector(assignedTile)
 
     Box(
         modifier = modifier
+            .qsTilePressAnimation(
+                interactionSource = slotInteractionSource,
+                enabled = slotInteractive
+            )
             .splitQuadrantTileSurface(style = slotStyle, shape = shape)
+            .qsTileRippleEffect(
+                interactionSource = slotInteractionSource,
+                enabled = slotInteractive,
+                rippleShape = if (slotStyle.renderShapeBg) shape else null,
+                rippleColor = slotStyle.contentColor
+            )
             .then(
                 if (isInteractive) {
                     Modifier.combinedClickable(
+                        interactionSource = slotInteractionSource,
+                        indication = null,
+                        enabled = !isUnavailable,
                         onClick = { onSlotTileClick(assignedTile) },
                         onLongClick = { onSlotTileLongClick(assignedTile) }
                     )
@@ -617,12 +664,62 @@ private fun TileGridQuadrantSlot(
             verticalArrangement = Arrangement.spacedBy(if (compactCell) 2.dp else 3.dp, Alignment.CenterVertically)
         ) {
             if (showIcon) {
-                Icon(
-                    imageVector = iconVector,
-                    contentDescription = null,
-                    tint = slotStyle.contentColor,
-                    modifier = Modifier.size(((if (compactCell) 16f else 20f) * innerScale).coerceIn(13f, 28f).dp)
-                )
+                val iconSizeDp = ((if (compactCell) 16f else 20f) * innerScale).coerceIn(13f, 28f).dp
+                val resolvedIconTint = if (iconBackdrop.enabled) {
+                    resolveTileIconBgForegroundTint(
+                        iconBgEnabled = true,
+                        iconBgStyle = iconBackdrop.style,
+                        baseFgColor = slotStyle.contentColor,
+                        gradientStart = slotStyle.primaryThemeColor,
+                        gradientEnd = slotStyle.tertiaryThemeColor,
+                        isDark = isDark,
+                        isActive = isTileOn
+                    )
+                } else {
+                    slotStyle.contentColor
+                }
+                val renderIcon: @Composable (Color) -> Unit = { tint ->
+                    if (isThirdParty) {
+                        val pkg = assignedTile.packageName ?: if (assignedTile.id.contains("/")) assignedTile.id.substringBefore('/') else null
+                        val cls = assignedTile.serviceClassName ?: if (assignedTile.id.contains("/")) assignedTile.id.substringAfter('/') else null
+                        ExternalTileIcon(
+                            packageName = pkg,
+                            serviceClassName = cls,
+                            tintColor = tint,
+                            contentDescription = assignedTile.label,
+                            fallbackDrawable = assignedTile.externalDrawable,
+                            modifier = Modifier.size(iconSizeDp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = iconVector,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(iconSizeDp)
+                        )
+                    }
+                }
+                if (iconBackdrop.enabled) {
+                    val backdropSize = (iconSizeDp * 1.44f).coerceIn(22.dp, 40.dp)
+                    Box(
+                        modifier = Modifier.tileIconBackdropModifier(
+                            enabled = true,
+                            size = backdropSize,
+                            shape = iconBackdrop.shape,
+                            style = iconBackdrop.style,
+                            fgColor = slotStyle.contentColor,
+                            gradientStart = slotStyle.primaryThemeColor,
+                            gradientEnd = slotStyle.tertiaryThemeColor,
+                            isDark = isDark,
+                            isActive = isTileOn
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        renderIcon(resolvedIconTint)
+                    }
+                } else {
+                    renderIcon(resolvedIconTint)
+                }
             }
             if (showLabel) {
                 Text(

@@ -1407,14 +1407,15 @@ fun isBattery1x2Tile(
 ): Boolean = isBatteryComplicationId(tileId) && colSpan == 1 && rowSpan >= 2
 
 /**
- * Returns true when the Battery complication tile uses its dedicated Android 16 battery widget layout (2x1 or 1x2).
+ * Returns true when the Battery complication tile uses its dedicated custom-size battery widget
+ * layout (any footprint larger than 1x1, such as 2x1, 1x2, 2x2, 3x1, 4x2, etc.).
  */
 fun isBatteryWidgetTile(
     tileId: String?,
     colSpan: Int,
     rowSpan: Int
-): Boolean = isBattery2x1Tile(tileId, colSpan, rowSpan) ||
-    isBattery1x2Tile(tileId, colSpan, rowSpan)
+): Boolean = isBatteryComplicationId(tileId) &&
+    (colSpan.coerceAtLeast(1) > 1 || rowSpan.coerceAtLeast(1) > 1)
 
 enum class RichComplicationWidgetKind {
     BT_BATTERY,

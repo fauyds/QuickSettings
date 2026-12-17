@@ -68,6 +68,7 @@ fun BatteryIndicatorDisplay(
     lowColor: Color = Color(0xFFFF5252),
     showPercentage: Boolean = true,
     sizeScale: Float = 1.0f,
+    maxScale: Float = 1.50f,
     baseFontSize: TextUnit = 12.sp,
     baseFontWeight: FontWeight = FontWeight.Bold,
     iconFirst: Boolean = false,
@@ -77,7 +78,7 @@ fun BatteryIndicatorDisplay(
 ) {
     val pct = percentage.coerceIn(0, 100)
     val fraction = pct / 100f
-    val scale = sizeScale.coerceIn(0.65f, 1.50f)
+    val scale = sizeScale.coerceIn(0.65f, maxScale.coerceAtLeast(0.65f))
     val scaledSp = (baseFontSize.value * scale).sp
     val pctText = if (useSpaceBeforePercent) "$pct %" else "$pct%"
     val stateTint = when {

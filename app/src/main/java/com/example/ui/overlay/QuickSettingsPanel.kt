@@ -6832,6 +6832,42 @@ fun MarshmallowEditTileCard(
     }
 }
 
+internal fun buildAvailableMultiComplicationTemplate(
+    baseId: String,
+    source: QsTileModel
+): QsTileModel {
+    val canonicalLabel = when (baseId) {
+        com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
+        com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
+        com.example.model.COMP_TIMER_BASE_ID -> "Timer"
+        com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
+        com.example.model.COMP_NOTES_BASE_ID -> "Notes"
+        com.example.model.COMP_CHECKLIST_BASE_ID -> "Checklist"
+        com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
+        com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
+        com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
+        else -> source.label
+    }
+    val neutralSpec = source.complicationSpec?.copy(
+        id = baseId,
+        title = canonicalLabel,
+        subline = "",
+        progress = 0f,
+        accentColor = null,
+        trackColor = null,
+        isActive = false,
+        contentDescription = canonicalLabel
+    )
+    return source.copy(
+        id = baseId,
+        label = canonicalLabel,
+        subtitle = "",
+        state = TileState.INACTIVE,
+        isVisible = false,
+        complicationSpec = neutralSpec
+    )
+}
+
 @Composable
 fun EditStudioTileView(
     tile: QsTileModel,
@@ -6849,7 +6885,8 @@ fun EditStudioTileView(
     perTileCustomShapeId: String? = null,
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
-    morphProgress: Float = 1f
+    morphProgress: Float = 1f,
+    ignorePerTileOverrides: Boolean = false
 ) {
     if (isKitKat) {
         KitKatEditTileCard(
@@ -6879,6 +6916,7 @@ fun EditStudioTileView(
             perTileCustomShapeId = perTileCustomShapeId,
             perTileCustomInactiveShapeId = perTileCustomInactiveShapeId,
             largeTileStyle = largeTileStyle,
+            ignorePerTileOverrides = ignorePerTileOverrides,
             onClick = {},
             onLongClick = {}
         )
@@ -7291,22 +7329,7 @@ fun EditModeTileStudio(
             val source = inactiveById[baseId]
                 ?: allEditTileMap[baseId]
                 ?: editorActive.firstOrNull { com.example.model.complicationBaseId(it.id) == baseId }
-            source?.copy(
-                id = baseId,
-                label = when (baseId) {
-                    com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
-                    com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
-                    com.example.model.COMP_TIMER_BASE_ID -> "Timer"
-                    com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
-                    com.example.model.COMP_NOTES_BASE_ID -> "Notes"
-                    com.example.model.COMP_CHECKLIST_BASE_ID -> "Checklist"
-                    com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
-                    com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
-                    com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
-                    else -> source.label
-                },
-                isVisible = false
-            )
+            source?.let { buildAvailableMultiComplicationTemplate(baseId, it) }
         }
     }
 
@@ -7838,8 +7861,8 @@ fun EditModeTileStudio(
     val draggedTileObj = remember(draggedTileId, dragSourceKind, editorActive, editorInactive, multiComplicationTemplates, qqs2x1EditTiles) {
         draggedTileId?.let { id ->
             when (dragSourceKind) {
-                "inactive" -> editorInactive.firstOrNull { it.id == id }
-                    ?: multiComplicationTemplates.firstOrNull { it.id == id }
+                "inactive" -> multiComplicationTemplates.firstOrNull { it.id == id }
+                    ?: editorInactive.firstOrNull { it.id == id }
                     ?: editorActive.firstOrNull { it.id == id }
                 "comp2x1" -> qqs2x1EditTiles.firstOrNull { it.id == id }
                     ?: allEditTileMap[id]
@@ -12835,10 +12858,16 @@ fun EditModeTileStudio(
                         PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
                         PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
                     ).dp
-                    val rawSpan = effectiveTileSpans[draggedTile.id] ?: TileGridSpan(1, 1)
+                    val isInactiveMultiTemplateDrag = dragSourceKind == "inactive" &&
+                        com.example.model.isMultiInstanceSupportedComplication(draggedTile.id)
+                    val rawSpan = if (isInactiveMultiTemplateDrag) {
+                        TileGridSpan(1, 1)
+                    } else {
+                        effectiveTileSpans[draggedTile.id] ?: TileGridSpan(1, 1)
+                    }
                     val cSpan = rawSpan.colSpan.coerceIn(1, cols)
                     val rSpan = rawSpan.rowSpan.coerceIn(1, rows)
-                    val dragPlaced = advancedPlacedPages.asSequence().flatten().firstOrNull { it.tile.id == draggedTile.id }
+                    val dragPlaced = if (isInactiveMultiTemplateDrag) null else advancedPlacedPages.asSequence().flatten().firstOrNull { it.tile.id == draggedTile.id }
                     val dragPageIdx = dragPlaced?.pageIndex ?: 0
                     val dragStartRow = dragPlaced?.row ?: 0
                     val dragRowHeights = resolvePageRowHeightsDp(
@@ -12859,12 +12888,13 @@ fun EditModeTileStudio(
                     val dragH = computeRowSpanHeightDp(dragRowHeights, dragStartRow, rSpan, spacingGap)
                     val dragSingleRowH = dragRowHeights.getOrElse(dragStartRow) { advancedCellHeightDp }
                     val dragCustomAllowed = isTileXmlShapeAllowed(cSpan, rSpan, dragHasCustomHeight)
+                    val dragTileInsideStyles = if (isInactiveMultiTemplateDrag) emptyMap() else tileInsideStyles
                     val dragNoOutsideLabel = isEditingQqs || isTileOutsideLabelHidden(
                         tileId = draggedTile.id,
                         advancedModeEnabled = true,
                         globalDisableLabels = disableLabelsInExpanded,
                         globalLabelsInside = tileLabelsInside,
-                        perTileInsideStyles = tileInsideStyles
+                        perTileInsideStyles = dragTileInsideStyles
                     )
                     val dragHasOutsideSubtitle = !isEditingQqs && isTileOutsideSubtitleShown(
                         tile = draggedTile,
@@ -12874,7 +12904,7 @@ fun EditModeTileStudio(
                         globalDisableLabels = disableLabelsInExpanded,
                         globalHideSubtitles = hideTileSubtitles,
                         globalSubtitlesInside = tileSubtitlesInside,
-                        perTileInsideStyles = tileInsideStyles,
+                        perTileInsideStyles = dragTileInsideStyles,
                         globalHideWidgetSubtitles = hideWidgetSubtitles
                     )
                     val dragNoOutsideText = dragNoOutsideLabel && !dragHasOutsideSubtitle
@@ -12911,11 +12941,12 @@ fun EditModeTileStudio(
                             reserveSubtitleSpace = dragHasOutsideSubtitle
                         )
                     }
+                    val dragStoredLargeStyle = if (isInactiveMultiTemplateDrag) null else largeTileStyles[draggedTile.id]
                     val dragEffectiveLargeStyle = resolveEffectiveLargeTileStyle(
                         advancedModeEnabled = true,
                         colSpan = cSpan,
                         rowSpan = rSpan,
-                        storedStyle = largeTileStyles[draggedTile.id],
+                        storedStyle = dragStoredLargeStyle,
                         globalStyle = globalTileStyle,
                         allow1x1TileStyle = true
                     )
@@ -12952,20 +12983,20 @@ fun EditModeTileStudio(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        val dragPerTileShapeId = if (dragCustomAllowed) tileCustomShapes[draggedTile.id] else null
-                        val dragPerTileInactiveShapeId = if (dragCustomAllowed) tileCustomInactiveShapes[draggedTile.id] else null
+                        val dragPerTileShapeId = if (dragCustomAllowed && !isInactiveMultiTemplateDrag) tileCustomShapes[draggedTile.id] else null
+                        val dragPerTileInactiveShapeId = if (dragCustomAllowed && !isInactiveMultiTemplateDrag) tileCustomInactiveShapes[draggedTile.id] else null
                         val dragQqsRow2x1Config = resolveQqsRow2x1ComplicationConfig(
                             tile = draggedTile,
                             colSpan = cSpan,
                             rowSpan = rSpan,
-                            perTileLargeStyle = largeTileStyles[draggedTile.id],
+                            perTileLargeStyle = dragStoredLargeStyle,
                             globalLargeStyle = globalTileStyle
                         )
                         val dragCompLayoutStyle = resolveEffectiveComplicationLayoutStyle(
                             tile = draggedTile,
                             colSpan = cSpan,
                             rowSpan = rSpan,
-                            perTileLargeStyle = largeTileStyles[draggedTile.id],
+                            perTileLargeStyle = dragStoredLargeStyle,
                             globalLargeStyle = globalTileStyle
                         )
                         val isDragVisualizerComp = isVisualizerComplicationId(draggedTile.id)
@@ -13244,7 +13275,7 @@ fun EditModeTileStudio(
                         } else if (com.example.model.isTileGrid4SlotComplicationId(draggedTile.id)) {
                             val dragCornerDp = resolveEffectiveTileCornerDp(
                                 isActive = draggedTile.state == TileState.ACTIVE,
-                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                perTileCornerStyle = if (isInactiveMultiTemplateDrag) null else tileCornerStyles[draggedTile.id],
                                 globalActiveCornerDp = globalTileActiveCornerDp,
                                 globalInactiveCornerDp = globalTileInactiveCornerDp
                             )
@@ -13261,9 +13292,14 @@ fun EditModeTileStudio(
                                 shapeWidth = dragShapeW,
                                 shapeHeight = dragShapeH,
                                 colSpan = cSpan,
-                                rowSpan = rSpan
+                                rowSpan = rSpan,
+                                configOverride = if (dragSourceKind == "inactive") {
+                                    com.example.model.TileGridComplicationConfig()
+                                } else {
+                                    null
+                                }
                             )
-                        } else if (resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null) {
+                        } else if (!isInactiveMultiTemplateDrag && resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null) {
                             val dragRichKind = resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan)!!
                             val dragCornerDp = resolveEffectiveTileCornerDp(
                                 isActive = draggedTile.state == TileState.ACTIVE,
@@ -13322,7 +13358,8 @@ fun EditModeTileStudio(
                                 perTileCustomShapeId = dragPerTileShapeId,
                                 perTileCustomInactiveShapeId = dragPerTileInactiveShapeId,
                                 largeTileStyle = dragEffectiveLargeStyle,
-                                morphProgress = if (isEditingQqs) 0f else 1f
+                                morphProgress = if (isEditingQqs) 0f else 1f,
+                                ignorePerTileOverrides = isInactiveMultiTemplateDrag
                             )
                         }
 
@@ -19849,6 +19886,7 @@ fun CircularQsTile(
     perTileCustomShapeId: String? = null,
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
+    ignorePerTileOverrides: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
 ) {
@@ -19932,7 +19970,7 @@ fun CircularQsTile(
     val cardContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
     val systemOutlineColor = androidx.compose.material3.MaterialTheme.colorScheme.outline
 
-    val resolvedCornerStyle = if (allowAdvancedOrQqs) tileCornerStyles[tile.id] else null
+    val resolvedCornerStyle = if (allowAdvancedOrQqs && !ignorePerTileOverrides) tileCornerStyles[tile.id] else null
     val useRoundedShape = allowAdvancedOrQqs && resolveTileUsesRoundedShape(
         allowCustomShapeByAspect = allowCustomShape,
         globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
@@ -19947,8 +19985,8 @@ fun CircularQsTile(
 
     val chosenShapeId = resolvePerTileCustomShapeIdForState(
         isActive = isActive,
-        perTileActiveShapeId = perTileCustomShapeId,
-        perTileInactiveShapeId = perTileCustomInactiveShapeId,
+        perTileActiveShapeId = if (ignorePerTileOverrides) null else perTileCustomShapeId,
+        perTileInactiveShapeId = if (ignorePerTileOverrides) null else perTileCustomInactiveShapeId,
         globalActiveShapeId = enabledTileShapeId,
         globalInactiveShapeId = disabledTileShapeId
     )
@@ -19978,7 +20016,7 @@ fun CircularQsTile(
         useLandscapeQsStyling -> qsLandscapeLayout.tileInsideStyles
         else -> qsTileInsideStyles
     }
-    val perTileInside = if (allowAdvancedOrQqs) {
+    val perTileInside = if (allowAdvancedOrQqs && !ignorePerTileOverrides) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
         null
@@ -20590,8 +20628,8 @@ fun CircularQsTile(
                     customBoxHeight = resolvedCompCustomBoxH,
                     forceRoundedRectShape = useRoundedShape,
                     roundedCornerDp = effectiveCornerDp.dp,
-                    customShapeIdOverride = if (!useRoundedShape) perTileCustomShapeId else null,
-                    customInactiveShapeIdOverride = if (!useRoundedShape) perTileCustomInactiveShapeId else null,
+                    customShapeIdOverride = if (!useRoundedShape && !ignorePerTileOverrides) perTileCustomShapeId else null,
+                    customInactiveShapeIdOverride = if (!useRoundedShape && !ignorePerTileOverrides) perTileCustomInactiveShapeId else null,
                     largeTileStyle = activeLargeStyle,
                     insideIconPosition = if (allowInsideInCurrentMode) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER,
                     iconBgEnabled = allowInsideInCurrentMode && effectiveTileIconBgEnabled,
@@ -21439,13 +21477,14 @@ fun InactiveTileItem(
         useLandscapeQsStyling -> qsLandscapeLayout.tileInsideStyles
         else -> qsTileInsideStyles
     }
+    val isMultiTemplate = com.example.model.isMultiInstanceSupportedComplication(tile.id)
     val squareSide = if (forceSquareShape) {
         val noOutsideLabels = isTileOutsideLabelHidden(
             tileId = tile.id,
             advancedModeEnabled = true,
             globalDisableLabels = disableLabelsInExpanded,
             globalLabelsInside = tileLabelsInside,
-            perTileInsideStyles = tileInsideStyles
+            perTileInsideStyles = if (isMultiTemplate) emptyMap() else tileInsideStyles
         )
         computeAvailablePoolSquareSideDp(
             targetTileWidth = targetTileWidth,
@@ -21494,7 +21533,8 @@ fun InactiveTileItem(
                     singleCellWidth = targetTileWidth,
                     customShapeWidth = squareSide,
                     customShapeHeight = squareSide,
-                    allowCustomShape = true
+                    allowCustomShape = true,
+                    ignorePerTileOverrides = isMultiTemplate
                 )
 
                 // Plus add button

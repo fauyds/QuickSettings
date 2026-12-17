@@ -151,7 +151,7 @@ internal fun TabbedBatteryStyleChooser(
                             scaleX = tabScale
                             scaleY = tabScale
                         }
-                        .heightIn(min = 42.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("${tabTagPrefix}_${category.id}")
                 ) {
                     Row(

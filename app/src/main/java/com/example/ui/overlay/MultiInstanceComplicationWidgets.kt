@@ -78,6 +78,8 @@ import com.example.model.TileGridComplicationStyle
 import com.example.system.ComplicationDataHub
 import com.example.system.ComplicationMicroWindowType
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.tile.qsTilePressAnimation
+import com.example.ui.tile.qsTileRippleEffect
 
 @Composable
 fun MultiInstanceComplicationWidgetCell(
@@ -1110,19 +1112,28 @@ fun AppLauncherComplicationCard(
         isActive = false
     )
 
-    val outerCorner = cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp
+    val isSquaredSlotsStyle = config.style == TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE
+    val outerCorner = if (isSquaredSlotsStyle) {
+        cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp
+    } else {
+        rememberSplitQuadrantOuterCornerDp(
+            tileId = tileId,
+            isActive = false,
+            fallbackCornerDp = cornerDp
+        )
+    }
     val innerCorner = minOf(4.dp, outerCorner)
     val slotGap = 4.dp
-    val isSquaredSlotsStyle = config.style == TileGridComplicationStyle.SQUARED_SLOTS_CIRCLE
     val outerShape = RoundedCornerShape(outerCorner)
     val flatOuterSurface = MaterialTheme.colorScheme.surfaceContainer
 
     BoxWithConstraints(
         modifier = modifier
-            .clip(outerShape)
             .then(
                 if (isSquaredSlotsStyle) {
-                    Modifier.background(flatOuterSurface, outerShape)
+                    Modifier
+                        .clip(outerShape)
+                        .background(flatOuterSurface, outerShape)
                 } else {
                     Modifier
                 }
@@ -1254,8 +1265,7 @@ fun AppLauncherComplicationCard(
                             inactiveTrackColor = inactiveTrackColor,
                             largeTileStyle = largeTileStyle,
                             isDark = isDark,
-                            isEmptySlot = false,
-                            fillGradientWhenPresetGradient = true
+                            isEmptySlot = false
                         )
                         Row(
                             modifier = Modifier
@@ -1396,12 +1406,25 @@ private fun AppLauncherQuadrantSlot(
             isDark = isDark,
             isEmptySlot = true
         )
+        val emptyInteractionSource = remember { MutableInteractionSource() }
         Box(
             modifier = modifier
+                .qsTilePressAnimation(
+                    interactionSource = emptyInteractionSource,
+                    enabled = isInteractive
+                )
                 .splitQuadrantTileSurface(style = emptyStyle, shape = shape)
+                .qsTileRippleEffect(
+                    interactionSource = emptyInteractionSource,
+                    enabled = isInteractive,
+                    rippleShape = if (emptyStyle.renderShapeBg) shape else null,
+                    rippleColor = emptyStyle.contentColor
+                )
                 .then(
                     if (isInteractive) {
                         Modifier.combinedClickable(
+                            interactionSource = emptyInteractionSource,
+                            indication = null,
                             onClick = onConfigureApps,
                             onLongClick = onCardLongClick
                         )
@@ -1447,9 +1470,9 @@ private fun AppLauncherQuadrantSlot(
         inactiveTrackColor = inactiveTrackColor,
         largeTileStyle = largeTileStyle,
         isDark = isDark,
-        isEmptySlot = false,
-        fillGradientWhenPresetGradient = true
+        isEmptySlot = false
     )
+    val slotInteractionSource = remember { MutableInteractionSource() }
 
     val context = LocalContext.current
     val appIconBitmap: ImageBitmap? = remember(app.packageName) {
@@ -1461,10 +1484,22 @@ private fun AppLauncherQuadrantSlot(
 
     Box(
         modifier = modifier
+            .qsTilePressAnimation(
+                interactionSource = slotInteractionSource,
+                enabled = isInteractive
+            )
             .splitQuadrantTileSurface(style = slotStyle, shape = shape)
+            .qsTileRippleEffect(
+                interactionSource = slotInteractionSource,
+                enabled = isInteractive,
+                rippleShape = if (slotStyle.renderShapeBg) shape else null,
+                rippleColor = slotStyle.contentColor
+            )
             .then(
                 if (isInteractive) {
                     Modifier.combinedClickable(
+                        interactionSource = slotInteractionSource,
+                        indication = null,
                         onClick = { onLaunchApp(app) },
                         onLongClick = onCardLongClick
                     )
