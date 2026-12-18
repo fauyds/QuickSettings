@@ -1398,13 +1398,13 @@ fun isBattery2x1Tile(
 ): Boolean = isBatteryComplicationId(tileId) && colSpan >= 2 && rowSpan == 1
 
 /**
- * Returns true when the Battery complication tile is vertically oriented (1x2, 1x3, 1x4).
+ * Returns true when the Battery complication tile is vertically oriented (e.g. 1x2, 1x3, 1x4, 2x3).
  */
 fun isBattery1x2Tile(
     tileId: String?,
     colSpan: Int,
     rowSpan: Int
-): Boolean = isBatteryComplicationId(tileId) && colSpan == 1 && rowSpan >= 2
+): Boolean = isBatteryComplicationId(tileId) && rowSpan.coerceAtLeast(1) > colSpan.coerceAtLeast(1)
 
 /**
  * Returns true when the Battery complication tile uses its dedicated custom-size battery widget

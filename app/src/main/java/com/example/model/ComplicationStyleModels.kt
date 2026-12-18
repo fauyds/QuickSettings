@@ -603,6 +603,48 @@ fun complicationInsideElementsFor(
     }
 }
 
+const val BATTERY_COMPLICATION_CLASSIC_PILL_ID = "android_16_pill"
+
+sealed class BatteryComplicationStyleSelection {
+    abstract val id: String
+    abstract val label: String
+
+    data object ClassicAndroid16Pill : BatteryComplicationStyleSelection() {
+        override val id: String = BATTERY_COMPLICATION_CLASSIC_PILL_ID
+        override val label: String = "Android 16 Battery"
+    }
+
+    data class HeaderIndicator(
+        val style: com.example.data.BatteryIndicatorStyle
+    ) : BatteryComplicationStyleSelection() {
+        override val id: String get() = style.id
+        override val label: String get() = style.label
+    }
+}
+
+/**
+ * Resolves the selected battery style for custom-sized Battery complications (2x1, 1x2, 2x2, etc.),
+ * supporting both the classic full-bleed Android 16 Battery complication style and all 44 styles
+ * from the Battery Header Chooser.
+ */
+fun resolveBatteryComplicationStyle(
+    largeTileStyle: LargeTileCustomStyle?,
+    globalStyle: LargeTileCustomStyle? = null
+): BatteryComplicationStyleSelection {
+    val rawId = largeTileStyle?.batteryGaugeStyleId?.takeIf { it.isNotBlank() }
+        ?: globalStyle?.batteryGaugeStyleId?.takeIf { it.isNotBlank() }
+    if (rawId == null || rawId.equals(BATTERY_COMPLICATION_CLASSIC_PILL_ID, ignoreCase = true)) {
+        return BatteryComplicationStyleSelection.ClassicAndroid16Pill
+    }
+    val matched = com.example.data.BatteryIndicatorStyle.entries
+        .firstOrNull { it.id.equals(rawId, ignoreCase = true) }
+    return if (matched != null) {
+        BatteryComplicationStyleSelection.HeaderIndicator(matched)
+    } else {
+        BatteryComplicationStyleSelection.ClassicAndroid16Pill
+    }
+}
+
 /**
  * Resolves the selected [com.example.data.BatteryIndicatorStyle] for custom-sized Battery
  * complications (e.g. 2x1, 1x2, 2x2) using the full Battery Header style catalog.
@@ -615,6 +657,7 @@ fun resolveBatteryComplicationIndicatorStyle(
         ?: globalStyle?.batteryGaugeStyleId?.takeIf { it.isNotBlank() }
     return com.example.data.BatteryIndicatorStyle.fromId(rawId)
 }
+
 
 
 

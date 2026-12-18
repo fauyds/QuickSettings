@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1094,17 +1095,21 @@ fun UnifiedTileCustomizePopup(
                 )
             }
             if (isBatteryWidget) {
-                val activeIndicatorStyle = com.example.model.resolveBatteryComplicationIndicatorStyle(
+                val activeBatteryStyle = com.example.model.resolveBatteryComplicationStyle(
                     largeTileStyle = resolvedLargeStyle,
                     globalStyle = globalTileStyle
                 )
+                val isClassicPillSelected =
+                    activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill
+                val activeHeaderIndicatorStyle =
+                    (activeBatteryStyle as? com.example.model.BatteryComplicationStyleSelection.HeaderIndicator)?.style
                 val hasCustomBatteryStyle = resolvedLargeStyle.batteryGaugeStyleId != null
                 add(
                     ExpressiveCategoryItem(
                         id = "battery_corners",
                         label = "Battery",
                         icon = Icons.Default.BatteryChargingFull,
-                        summary = activeIndicatorStyle.label,
+                        summary = activeBatteryStyle.label,
                         hasOverride = hasCustomBatteryStyle,
                         testTag = "unified_tile_cat_battery_corners"
                     ) {
@@ -1118,15 +1123,82 @@ fun UnifiedTileCustomizePopup(
                                 fontWeight = FontWeight.Bold,
                                 color = scheme.onSurfaceVariant
                             )
-                            com.example.ui.customizer.TabbedBatteryStyleChooser(
-                                selectedStyle = activeIndicatorStyle,
-                                onSelectStyle = { style ->
-                                    val nextId = if (style == com.example.data.BatteryIndicatorStyle.DEFAULT) {
-                                        null
-                                    } else {
-                                        style.id
+                            val classicBg by animateColorAsState(
+                                targetValue = if (isClassicPillSelected) {
+                                    ExpressiveTheme.colors.selectorSelected
+                                } else {
+                                    ExpressiveTheme.colors.nestedElementSurface
+                                },
+                                animationSpec = tween(180),
+                                label = "classic_battery_card_bg"
+                            )
+                            Surface(
+                                onClick = {
+                                    val updated = resolvedLargeStyle.copy(batteryGaugeStyleId = null)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                },
+                                shape = if (isClassicPillSelected) RoundedCornerShape(percent = 50) else RoundedCornerShape(16.dp),
+                                color = classicBg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 60.dp)
+                                    .testTag("battery_comp_style_item_${com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    ClassicAndroid16BatteryMiniPreview(
+                                        percentage = liveBatteryPct,
+                                        isCharging = false,
+                                        isVertical = false,
+                                        fillColor = if (isClassicPillSelected) scheme.onPrimary else scheme.primary,
+                                        trackColor = if (isClassicPillSelected) {
+                                            scheme.onPrimary.copy(alpha = 0.22f)
+                                        } else {
+                                            scheme.onSurface.copy(alpha = 0.14f)
+                                        },
+                                        onFillColor = if (isClassicPillSelected) scheme.primary else scheme.onPrimary,
+                                        onTrackColor = if (isClassicPillSelected) scheme.onPrimary else scheme.onSurface,
+                                        capColor = if (isClassicPillSelected) {
+                                            scheme.onPrimary.copy(alpha = 0.72f)
+                                        } else {
+                                            scheme.primary.copy(alpha = 0.55f)
+                                        }
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "Android 16 Battery",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isClassicPillSelected) scheme.onPrimary else scheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "Classic full-tile charge capsule",
+                                            fontSize = 11.sp,
+                                            color = if (isClassicPillSelected) {
+                                                scheme.onPrimary.copy(alpha = 0.82f)
+                                            } else {
+                                                scheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
-                                    val updated = resolvedLargeStyle.copy(batteryGaugeStyleId = nextId)
+                                }
+                            }
+                            com.example.ui.customizer.TabbedBatteryStyleChooser(
+                                selectedStyle = activeHeaderIndicatorStyle,
+                                onSelectStyle = { style ->
+                                    val updated = resolvedLargeStyle.copy(batteryGaugeStyleId = style.id)
                                     onLargeStyleChange(updated.takeIf { !it.isDefault })
                                 },
                                 previewPercentage = liveBatteryPct,

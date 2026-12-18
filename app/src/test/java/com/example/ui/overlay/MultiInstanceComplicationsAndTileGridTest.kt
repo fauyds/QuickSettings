@@ -702,30 +702,46 @@ class MultiInstanceComplicationsAndTileGridTest {
 
     @Test
     fun batteryComplication_customSizes_renderBatteryHeaderChooserStyles() {
-        // All 44 Battery Header Chooser styles resolve cleanly via batteryGaugeStyleId
+        // Classic Android 16 Battery pill style is restored for null and "android_16_pill"
+        assertEquals(
+            com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill,
+            com.example.model.resolveBatteryComplicationStyle(null, null)
+        )
+        assertEquals(
+            com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill,
+            com.example.model.resolveBatteryComplicationStyle(
+                LargeTileCustomStyle(batteryGaugeStyleId = com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID),
+                null
+            )
+        )
+        // All 44 Battery Header Chooser styles also resolve cleanly via resolveBatteryComplicationStyle
         BatteryIndicatorStyle.entries.forEach { indicatorStyle ->
             val style = LargeTileCustomStyle(batteryGaugeStyleId = indicatorStyle.id)
-            assertEquals(indicatorStyle, resolveBatteryComplicationIndicatorStyle(style, null))
+            assertEquals(
+                com.example.model.BatteryComplicationStyleSelection.HeaderIndicator(indicatorStyle),
+                com.example.model.resolveBatteryComplicationStyle(style, null)
+            )
         }
-        // Deleted legacy style IDs gracefully fall back to DEFAULT
+        // Unknown style IDs gracefully fall back to ClassicAndroid16Pill
         assertEquals(
-            BatteryIndicatorStyle.DEFAULT,
-            resolveBatteryComplicationIndicatorStyle(LargeTileCustomStyle(batteryGaugeStyleId = "android_16_pill"), null)
-        )
-        assertEquals(
-            BatteryIndicatorStyle.DEFAULT,
-            resolveBatteryComplicationIndicatorStyle(LargeTileCustomStyle(batteryGaugeStyleId = "speedometer_dial"), null)
+            com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill,
+            com.example.model.resolveBatteryComplicationStyle(LargeTileCustomStyle(batteryGaugeStyleId = "unknown_legacy"), null)
         )
 
-        // Custom-size detection covers 2x1, 1x2, 2x2, 3x2, and excludes 1x1
+        // Custom-size detection covers 2x1, 1x2, 2x2, 3x2, and excludes 1x1; vertical covers rowSpan > colSpan
         assertFalse(isBatteryWidgetTile("comp_battery", 1, 1))
         assertTrue(isBatteryWidgetTile("comp_battery", 2, 1))
         assertTrue(isBatteryWidgetTile("comp_battery", 1, 2))
         assertTrue(isBatteryWidgetTile("comp_battery", 2, 2))
         assertTrue(isBatteryWidgetTile("comp_battery", 3, 2))
+        assertTrue(isBattery1x2Tile("comp_battery", 1, 2))
+        assertTrue(isBattery1x2Tile("comp_battery", 2, 3))
+        assertFalse(isBattery1x2Tile("comp_battery", 2, 1))
+        assertFalse(isBattery1x2Tile("comp_battery", 2, 2))
 
         val representativeStyles = listOf(
             BatteryIndicatorStyle.DEFAULT,
+            BatteryIndicatorStyle.IOS_PILL,
             BatteryIndicatorStyle.HORIZONTAL_CELL,
             BatteryIndicatorStyle.SOLID_PILL,
             BatteryIndicatorStyle.ARC_RING,
@@ -744,13 +760,41 @@ class MultiInstanceComplicationsAndTileGridTest {
                     modifier = androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())
                 ) {
                     TabbedBatteryStyleChooser(
-                        selectedStyle = BatteryIndicatorStyle.DEFAULT,
+                        selectedStyle = null,
                         onSelectStyle = { chosenInChooser = it },
                         previewPercentage = 76,
                         tabTagPrefix = "battery_comp_style_tab",
                         pagerTag = "battery_comp_style_pager",
                         itemTagPrefix = "battery_comp_style_item"
                     )
+                    // Classic restored Android 16 Battery style (horizontal, vertical, 2x2)
+                    androidx.compose.foundation.layout.Row {
+                        Android16BatteryComplicationTile(
+                            batteryPct = 76,
+                            isCharging = true,
+                            isBatterySaver = false,
+                            isVertical = false,
+                            cornerDp = 18f,
+                            accentColor = Color(0xFF4285F4),
+                            inactiveTrackColor = Color(0xFF333333),
+                            isInteractive = true,
+                            largeTileStyle = null,
+                            modifier = androidx.compose.ui.Modifier.size(width = 120.dp, height = 64.dp)
+                        )
+                        Android16BatteryComplicationTile(
+                            batteryPct = 76,
+                            isCharging = false,
+                            isBatterySaver = false,
+                            isVertical = true,
+                            cornerDp = 18f,
+                            accentColor = Color(0xFF4285F4),
+                            inactiveTrackColor = Color(0xFF333333),
+                            isInteractive = true,
+                            largeTileStyle = LargeTileCustomStyle(batteryGaugeStyleId = com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID),
+                            modifier = androidx.compose.ui.Modifier.size(width = 64.dp, height = 132.dp)
+                        )
+                    }
+                    // Header chooser styles across horizontal, vertical (uses VerticalBatteryIndicatorDisplay), and 2x2
                     representativeStyles.forEach { indicatorStyle ->
                         val style = LargeTileCustomStyle(batteryGaugeStyleId = indicatorStyle.id)
                         androidx.compose.foundation.layout.Row {
@@ -796,11 +840,28 @@ class MultiInstanceComplicationsAndTileGridTest {
             }
         }
 
+        // Verify Classic Android 16 Battery complication rendered in both horizontal & vertical
+        assertEquals(
+            2,
+            composeRule.onAllNodesWithTag(
+                "battery_gauge_layout_${com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID}",
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().size
+        )
+
+        // Verify all representative header styles render in 3 sizes AND vertical uses vertical renderer
         representativeStyles.forEach { indicatorStyle ->
             assertEquals(
                 3,
                 composeRule.onAllNodesWithTag(
                     "battery_gauge_layout_${indicatorStyle.id}",
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().size
+            )
+            assertEquals(
+                1,
+                composeRule.onAllNodesWithTag(
+                    "battery_vertical_indicator_${indicatorStyle.id}",
                     useUnmergedTree = true
                 ).fetchSemanticsNodes().size
             )

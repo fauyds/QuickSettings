@@ -5,7 +5,10 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -14,8 +17,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -26,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatterySaver
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,11 +68,14 @@ import androidx.compose.ui.unit.sp
 import com.example.data.BatteryIndicatorCategory
 import com.example.data.BatteryIndicatorStyle
 import com.example.data.PanelPreferences
+import com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID
+import com.example.model.BatteryComplicationStyleSelection
 import com.example.model.ComplicationAction
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
 import com.example.model.QsTileModel
-import com.example.model.resolveBatteryComplicationIndicatorStyle
+import com.example.model.ResolvedComplicationElementsConfig
+import com.example.model.resolveBatteryComplicationStyle
 import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
@@ -263,9 +279,408 @@ private fun indicatorReferenceBoxDp(
 }
 
 /**
- * Custom-size Battery Complication Tile rendering any of the Battery Header Chooser styles
- * ([BatteryIndicatorStyle]) across 2x1, 1x2, 2x2, and larger footprints with full tile theming
- * and Inside-tab customization.
+ * Compact live preview of the classic full-bleed Android 16 Battery complication style
+ * for use inside the Battery style chooser card.
+ */
+@Composable
+fun ClassicAndroid16BatteryMiniPreview(
+    percentage: Int,
+    isCharging: Boolean,
+    isVertical: Boolean,
+    fillColor: Color,
+    trackColor: Color,
+    onFillColor: Color,
+    onTrackColor: Color,
+    capColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val pct = percentage.coerceIn(0, 100)
+    val fraction = pct / 100f
+    if (isVertical) {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(12.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                    .background(capColor)
+            )
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(trackColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val fillH = size.height * fraction
+                    if (fillH > 0f) {
+                        drawRect(
+                            color = fillColor,
+                            topLeft = Offset(0f, size.height - fillH),
+                            size = Size(size.width, fillH)
+                        )
+                    }
+                }
+                Text(
+                    text = "$pct%",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (fraction > 0.45f) onFillColor else onTrackColor,
+                    maxLines = 1,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(trackColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val fillW = size.width * fraction
+                    if (fillW > 0f) {
+                        drawRect(
+                            color = fillColor,
+                            topLeft = Offset.Zero,
+                            size = Size(fillW, size.height)
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (isCharging) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = if (fraction > 0.45f) onFillColor else onTrackColor,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                    Text(
+                        text = "$pct%",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (fraction > 0.45f) onFillColor else onTrackColor,
+                        maxLines = 1,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(3.5.dp)
+                    .height(11.dp)
+                    .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
+                    .background(capColor)
+            )
+        }
+    }
+}
+
+/**
+ * Restored classic Android 16 Battery complication body: full-bleed rounded battery capsule
+ * with proportional horizontal or vertical charge fill, positive terminal cap, and dual-clip
+ * high-contrast percentage + status icon readout.
+ */
+@Composable
+private fun ClassicAndroid16BatteryContent(
+    batteryPct: Int,
+    isCharging: Boolean,
+    isBatterySaver: Boolean,
+    isVertical: Boolean,
+    outerCornerDp: Float,
+    palette: BatteryComplicationPalette,
+    compElements: ResolvedComplicationElementsConfig,
+    statusText: String,
+    boxMaxWidth: Dp,
+    boxMaxHeight: Dp,
+    modifier: Modifier = Modifier
+) {
+    val clampedPct = batteryPct.coerceIn(0, 100)
+    val animatedFraction by animateFloatAsState(
+        targetValue = clampedPct / 100f,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+        label = "classicBatteryFillFraction"
+    )
+    val bodyShape = RoundedCornerShape(outerCornerDp.dp)
+    val fillTint = when {
+        palette.isSolidGradient -> palette.indicatorAccentColor.copy(alpha = 0.28f)
+        isCharging -> palette.indicatorChargingColor
+        clampedPct <= 15 -> palette.indicatorLowColor
+        else -> palette.indicatorAccentColor
+    }
+    val onFillTextColor = if (palette.isSolidGradient) palette.indicatorContentColor else palette.indicatorOnAccentColor
+    val onTrackTextColor = palette.indicatorContentColor
+    val capColor = (if (palette.isSolidGradient) palette.indicatorContentColor else palette.indicatorAccentColor)
+        .copy(alpha = if (clampedPct >= 98) 0.92f else 0.42f)
+
+    val minSide = minOf(boxMaxWidth, boxMaxHeight)
+    val pctFontSp = (minSide.value * (if (isVertical) 0.28f else 0.34f) * compElements.innerScale)
+        .coerceIn(13f, 34f)
+    val iconSizeDp = (pctFontSp * 0.92f).coerceIn(13f, 28f).dp
+    val showStatusLine = !isVertical && boxMaxHeight >= 100.dp && (compElements.showTitle || compElements.showSecondaryMeta)
+    val statusFontSp = (pctFontSp * 0.54f).coerceIn(10f, 15f)
+
+    @Composable
+    fun ReadoutLayer(textColor: Color) {
+        if (isVertical) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                val showIconNow = compElements.showIcon && (isCharging || isBatterySaver)
+                if (showIconNow && !compElements.flipArrangement) {
+                    Icon(
+                        imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatterySaver,
+                        contentDescription = null,
+                        tint = textColor,
+                        modifier = Modifier.size(iconSizeDp)
+                    )
+                }
+                if (compElements.showValue) {
+                    Text(
+                        text = "$clampedPct%",
+                        fontSize = pctFontSp.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+                if (showIconNow && compElements.flipArrangement) {
+                    Icon(
+                        imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatterySaver,
+                        contentDescription = null,
+                        tint = textColor,
+                        modifier = Modifier.size(iconSizeDp)
+                    )
+                }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                ) {
+                    val showIconNow = compElements.showIcon && (isCharging || isBatterySaver)
+                    if (showIconNow && !compElements.flipArrangement) {
+                        Icon(
+                            imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatterySaver,
+                            contentDescription = null,
+                            tint = textColor,
+                            modifier = Modifier.size(iconSizeDp)
+                        )
+                    }
+                    if (compElements.showValue) {
+                        Text(
+                            text = "$clampedPct%",
+                            fontSize = pctFontSp.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = textColor,
+                            maxLines = 1,
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                    }
+                    if (showIconNow && compElements.flipArrangement) {
+                        Icon(
+                            imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatterySaver,
+                            contentDescription = null,
+                            tint = textColor,
+                            modifier = Modifier.size(iconSizeDp)
+                        )
+                    }
+                }
+                if (showStatusLine) {
+                    Text(
+                        text = statusText,
+                        fontSize = statusFontSp.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun BatteryBodyBox(bodyModifier: Modifier) {
+        Box(
+            modifier = bodyModifier
+                .panelTopRim(enabled = palette.topRimEnabled, shape = bodyShape, baseColor = palette.rimBaseColor)
+                .let { m ->
+                    when {
+                        palette.containerOutlineBrush != null ->
+                            m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, bodyShape)
+                        palette.containerOutlineColor != null ->
+                            m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineColor, bodyShape)
+                        else -> m
+                    }
+                }
+                .clip(bodyShape)
+                .let { m ->
+                    if (palette.containerBrush != null) m.background(palette.containerBrush)
+                    else m.background(palette.containerBg)
+                }
+                .panelTopRimBackground(enabled = palette.topRimEnabled, baseColor = palette.rimBaseColor),
+            contentAlignment = Alignment.Center
+        ) {
+            if (compElements.showIndicator) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (isVertical) {
+                        val fillH = size.height * animatedFraction
+                        if (fillH > 0f) {
+                            drawRect(
+                                color = fillTint,
+                                topLeft = Offset(0f, size.height - fillH),
+                                size = Size(size.width, fillH)
+                            )
+                        }
+                    } else {
+                        val fillW = size.width * animatedFraction
+                        if (fillW > 0f) {
+                            drawRect(
+                                color = fillTint,
+                                topLeft = Offset.Zero,
+                                size = Size(fillW, size.height)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Base readout (visible on unfilled track region)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        if (!compElements.showIndicator) {
+                            drawContent()
+                        } else if (isVertical) {
+                            val splitY = size.height * (1f - animatedFraction)
+                            clipRect(bottom = splitY) { this@drawWithContent.drawContent() }
+                        } else {
+                            val splitX = size.width * animatedFraction
+                            clipRect(left = splitX) { this@drawWithContent.drawContent() }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                ReadoutLayer(textColor = onTrackTextColor)
+            }
+
+            // Inverted contrast readout (visible strictly over filled charge region)
+            if (compElements.showIndicator && animatedFraction > 0.001f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithContent {
+                            if (isVertical) {
+                                val splitY = size.height * (1f - animatedFraction)
+                                clipRect(top = splitY) { this@drawWithContent.drawContent() }
+                            } else {
+                                val splitX = size.width * animatedFraction
+                                clipRect(right = splitX) { this@drawWithContent.drawContent() }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    ReadoutLayer(textColor = onFillTextColor)
+                }
+            }
+        }
+    }
+
+    val capThickness = (minSide * 0.085f).coerceIn(4.dp, 8.dp)
+    val capGap = 3.dp
+    if (isVertical) {
+        val capWidth = (boxMaxWidth * 0.36f).coerceIn(16.dp, 34.dp)
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("battery_gauge_layout_$BATTERY_COMPLICATION_CLASSIC_PILL_ID"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(capGap)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(capWidth)
+                    .height(capThickness)
+                    .clip(RoundedCornerShape(topStart = capThickness, topEnd = capThickness, bottomStart = 2.dp, bottomEnd = 2.dp))
+                    .background(capColor)
+            )
+            BatteryBodyBox(
+                bodyModifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+        }
+    } else {
+        val capHeight = (boxMaxHeight * 0.36f).coerceIn(16.dp, 36.dp)
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("battery_gauge_layout_$BATTERY_COMPLICATION_CLASSIC_PILL_ID"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(capGap)
+        ) {
+            BatteryBodyBox(
+                bodyModifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            Box(
+                modifier = Modifier
+                    .width(capThickness)
+                    .height(capHeight)
+                    .clip(RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = capThickness, bottomEnd = capThickness))
+                    .background(capColor)
+            )
+        }
+    }
+}
+
+/**
+ * Custom-size Battery Complication Tile rendering either the classic full-bleed Android 16 Battery
+ * complication style or any of the 44 Battery Header Chooser styles ([BatteryIndicatorStyle])
+ * across 2x1, 1x2, 2x2, and larger footprints with automatic vertical orientation and full tile theming.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -288,8 +703,8 @@ fun Android16BatteryComplicationTile(
     val isDark = LocalIsDarkTheme.current
     val clampedPct = batteryPct.coerceIn(0, 100)
 
-    val indicatorStyle = remember(largeTileStyle) {
-        resolveBatteryComplicationIndicatorStyle(largeTileStyle, null)
+    val styleSelection = remember(largeTileStyle) {
+        resolveBatteryComplicationStyle(largeTileStyle, null)
     }
     val compElements = remember(largeTileStyle) {
         resolveComplicationElementsConfig(largeTileStyle, null)
@@ -336,114 +751,165 @@ fun Android16BatteryComplicationTile(
         else -> "Battery"
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .semantics { contentDescription = semanticsDesc }
-            .panelTopRim(enabled = palette.topRimEnabled, shape = outerShape, baseColor = palette.rimBaseColor)
-            .let { m ->
-                when {
-                    palette.containerOutlineBrush != null ->
-                        m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, outerShape)
-                    palette.containerOutlineColor != null ->
-                        m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineColor, outerShape)
-                    else -> m
-                }
-            }
-            .clip(outerShape)
-            .let { m ->
-                if (palette.containerBrush != null) m.background(palette.containerBrush)
-                else m.background(palette.containerBg)
-            }
-            .panelTopRimBackground(enabled = palette.topRimEnabled, baseColor = palette.rimBaseColor)
-            .then(clickModifier)
-            .testTag(if (isVertical) "battery_1x2_complication_tile" else "battery_2x1_complication_tile"),
-        contentAlignment = Alignment.Center
-    ) {
-        val boxMaxWidth = maxWidth
-        val boxMaxHeight = maxHeight
-        val padH = (boxMaxWidth * 0.08f).coerceIn(6.dp, 16.dp)
-        val padV = (boxMaxHeight * 0.08f).coerceIn(6.dp, 14.dp)
-        val showStatusLine = boxMaxHeight >= 96.dp && (compElements.showTitle || compElements.showSecondaryMeta)
-        val statusReserveDp = if (showStatusLine) 20f else 0f
-        val availW = (boxMaxWidth - padH * 2).value.coerceAtLeast(36f)
-        val availH = ((boxMaxHeight - padV * 2).value - statusReserveDp).coerceAtLeast(24f)
-
-        val (refW, refH) = remember(indicatorStyle, compElements.showValue) {
-            indicatorReferenceBoxDp(indicatorStyle, compElements.showValue)
-        }
-        val fitScale = minOf(availW / refW, availH / refH) * 0.88f * compElements.innerScale
-        val resolvedScale = fitScale.coerceIn(0.68f, 2.85f)
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = padH, vertical = padV)
-                .testTag("battery_gauge_layout_${indicatorStyle.id}"),
-            contentAlignment = Alignment.Center
-        ) {
-            if (showStatusLine) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
-                ) {
-                    if (compElements.flipArrangement) {
-                        Text(
-                            text = statusText,
-                            fontSize = (11f * compElements.innerScale).coerceIn(9.5f, 15f).sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.statusTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                        )
-                    }
-                    BatteryIndicatorDisplay(
-                        percentage = clampedPct,
-                        isCharging = isCharging,
-                        style = indicatorStyle,
-                        contentColor = palette.indicatorContentColor,
-                        accentColor = palette.indicatorAccentColor,
-                        onAccentColor = palette.indicatorOnAccentColor,
-                        chargingColor = palette.indicatorChargingColor,
-                        lowColor = palette.indicatorLowColor,
-                        showPercentage = compElements.showValue,
-                        sizeScale = resolvedScale,
-                        maxScale = 2.85f,
-                        baseFontSize = 12.sp,
-                        baseFontWeight = FontWeight.Bold,
-                        iconFirst = compElements.flipArrangement
-                    )
-                    if (!compElements.flipArrangement) {
-                        Text(
-                            text = statusText,
-                            fontSize = (11f * compElements.innerScale).coerceIn(9.5f, 15f).sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.statusTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                        )
-                    }
-                }
-            } else {
-                BatteryIndicatorDisplay(
-                    percentage = clampedPct,
+    when (styleSelection) {
+        is BatteryComplicationStyleSelection.ClassicAndroid16Pill -> {
+            BoxWithConstraints(
+                modifier = modifier
+                    .semantics { contentDescription = semanticsDesc }
+                    .then(clickModifier)
+                    .testTag(if (isVertical) "battery_1x2_complication_tile" else "battery_2x1_complication_tile"),
+                contentAlignment = Alignment.Center
+            ) {
+                val effectiveVertical = isVertical || (maxHeight > maxWidth * 1.22f)
+                ClassicAndroid16BatteryContent(
+                    batteryPct = clampedPct,
                     isCharging = isCharging,
-                    style = indicatorStyle,
-                    contentColor = palette.indicatorContentColor,
-                    accentColor = palette.indicatorAccentColor,
-                    onAccentColor = palette.indicatorOnAccentColor,
-                    chargingColor = palette.indicatorChargingColor,
-                    lowColor = palette.indicatorLowColor,
-                    showPercentage = compElements.showValue,
-                    sizeScale = resolvedScale,
-                    maxScale = 2.85f,
-                    baseFontSize = 12.sp,
-                    baseFontWeight = FontWeight.Bold,
-                    iconFirst = compElements.flipArrangement
+                    isBatterySaver = isBatterySaver,
+                    isVertical = effectiveVertical,
+                    outerCornerDp = outerCorner,
+                    palette = palette,
+                    compElements = compElements,
+                    statusText = statusText,
+                    boxMaxWidth = maxWidth,
+                    boxMaxHeight = maxHeight
                 )
+            }
+        }
+
+        is BatteryComplicationStyleSelection.HeaderIndicator -> {
+            val indicatorStyle = styleSelection.style
+            BoxWithConstraints(
+                modifier = modifier
+                    .semantics { contentDescription = semanticsDesc }
+                    .panelTopRim(enabled = palette.topRimEnabled, shape = outerShape, baseColor = palette.rimBaseColor)
+                    .let { m ->
+                        when {
+                            palette.containerOutlineBrush != null ->
+                                m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineBrush, outerShape)
+                            palette.containerOutlineColor != null ->
+                                m.insideShapeBorder(palette.containerOutlineWidth, palette.containerOutlineColor, outerShape)
+                            else -> m
+                        }
+                    }
+                    .clip(outerShape)
+                    .let { m ->
+                        if (palette.containerBrush != null) m.background(palette.containerBrush)
+                        else m.background(palette.containerBg)
+                    }
+                    .panelTopRimBackground(enabled = palette.topRimEnabled, baseColor = palette.rimBaseColor)
+                    .then(clickModifier)
+                    .testTag(if (isVertical) "battery_1x2_complication_tile" else "battery_2x1_complication_tile"),
+                contentAlignment = Alignment.Center
+            ) {
+                val boxMaxWidth = maxWidth
+                val boxMaxHeight = maxHeight
+                val effectiveVertical = isVertical || (boxMaxHeight > boxMaxWidth * 1.22f)
+                val padH = (boxMaxWidth * 0.08f).coerceIn(6.dp, 16.dp)
+                val padV = (boxMaxHeight * 0.08f).coerceIn(6.dp, 14.dp)
+                val showStatusLine = !effectiveVertical && boxMaxHeight >= 96.dp && (compElements.showTitle || compElements.showSecondaryMeta)
+                val statusReserveDp = if (showStatusLine) 20f else 0f
+                val availW = (boxMaxWidth - padH * 2).value.coerceAtLeast(36f)
+                val availH = ((boxMaxHeight - padV * 2).value - statusReserveDp).coerceAtLeast(24f)
+
+                val (refW, refH) = remember(indicatorStyle, compElements.showValue, effectiveVertical) {
+                    if (effectiveVertical) {
+                        verticalIndicatorReferenceBoxDp(indicatorStyle, compElements.showValue)
+                    } else {
+                        indicatorReferenceBoxDp(indicatorStyle, compElements.showValue)
+                    }
+                }
+                val fitScale = minOf(availW / refW, availH / refH) * 0.88f * compElements.innerScale
+                val resolvedScale = fitScale.coerceIn(0.68f, 2.85f)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = padH, vertical = padV)
+                        .testTag("battery_gauge_layout_${indicatorStyle.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (effectiveVertical) {
+                        VerticalBatteryIndicatorDisplay(
+                            percentage = clampedPct,
+                            isCharging = isCharging,
+                            style = indicatorStyle,
+                            contentColor = palette.indicatorContentColor,
+                            accentColor = palette.indicatorAccentColor,
+                            onAccentColor = palette.indicatorOnAccentColor,
+                            chargingColor = palette.indicatorChargingColor,
+                            lowColor = palette.indicatorLowColor,
+                            showPercentage = compElements.showValue,
+                            sizeScale = resolvedScale,
+                            maxScale = 2.85f,
+                            baseFontSize = 12.sp,
+                            baseFontWeight = FontWeight.Bold,
+                            iconFirst = compElements.flipArrangement
+                        )
+                    } else if (showStatusLine) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                        ) {
+                            if (compElements.flipArrangement) {
+                                Text(
+                                    text = statusText,
+                                    fontSize = (11f * compElements.innerScale).coerceIn(9.5f, 15f).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.statusTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                            BatteryIndicatorDisplay(
+                                percentage = clampedPct,
+                                isCharging = isCharging,
+                                style = indicatorStyle,
+                                contentColor = palette.indicatorContentColor,
+                                accentColor = palette.indicatorAccentColor,
+                                onAccentColor = palette.indicatorOnAccentColor,
+                                chargingColor = palette.indicatorChargingColor,
+                                lowColor = palette.indicatorLowColor,
+                                showPercentage = compElements.showValue,
+                                sizeScale = resolvedScale,
+                                maxScale = 2.85f,
+                                baseFontSize = 12.sp,
+                                baseFontWeight = FontWeight.Bold,
+                                iconFirst = compElements.flipArrangement
+                            )
+                            if (!compElements.flipArrangement) {
+                                Text(
+                                    text = statusText,
+                                    fontSize = (11f * compElements.innerScale).coerceIn(9.5f, 15f).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.statusTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                        }
+                    } else {
+                        BatteryIndicatorDisplay(
+                            percentage = clampedPct,
+                            isCharging = isCharging,
+                            style = indicatorStyle,
+                            contentColor = palette.indicatorContentColor,
+                            accentColor = palette.indicatorAccentColor,
+                            onAccentColor = palette.indicatorOnAccentColor,
+                            chargingColor = palette.indicatorChargingColor,
+                            lowColor = palette.indicatorLowColor,
+                            showPercentage = compElements.showValue,
+                            sizeScale = resolvedScale,
+                            maxScale = 2.85f,
+                            baseFontSize = 12.sp,
+                            baseFontWeight = FontWeight.Bold,
+                            iconFirst = compElements.flipArrangement
+                        )
+                    }
+                }
             }
         }
     }

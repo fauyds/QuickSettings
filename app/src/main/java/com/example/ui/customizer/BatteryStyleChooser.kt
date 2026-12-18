@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun TabbedBatteryStyleChooser(
-    selectedStyle: BatteryIndicatorStyle,
+    selectedStyle: BatteryIndicatorStyle?,
     onSelectStyle: (BatteryIndicatorStyle) -> Unit,
     previewPercentage: Int = 85,
     tabTagPrefix: String,
@@ -68,15 +68,19 @@ internal fun TabbedBatteryStyleChooser(
                 .map { cat to it }
         }
     }
-    val initialPage = remember { pages.indexOfFirst { selectedStyle in it.second }.coerceAtLeast(0) }
+    val initialPage = remember {
+        selectedStyle?.let { s -> pages.indexOfFirst { s in it.second }.coerceAtLeast(0) } ?: 0
+    }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     var previewCharging by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedStyle) {
-        val targetPage = pages.indexOfFirst { selectedStyle in it.second }
-        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
-            pagerState.animateScrollToPage(targetPage)
+        if (selectedStyle != null) {
+            val targetPage = pages.indexOfFirst { selectedStyle in it.second }
+            if (targetPage >= 0 && targetPage != pagerState.currentPage) {
+                pagerState.animateScrollToPage(targetPage)
+            }
         }
     }
 
@@ -98,7 +102,7 @@ internal fun TabbedBatteryStyleChooser(
         ) {
             categories.forEachIndexed { idx, category ->
                 val isTabActive = activeCategory == category
-                val ownsSelectedStyle = selectedStyle.category == category
+                val ownsSelectedStyle = selectedStyle?.category == category
                 val tabColor by animateColorAsState(
                     targetValue = if (isTabActive) {
                         ExpressiveTheme.colors.selectorSelected
@@ -135,8 +139,10 @@ internal fun TabbedBatteryStyleChooser(
                                 val curSub = catPages.indexOf(targetPageSafe)
                                 catPages[(curSub + 1) % catPages.size]
                             } else {
-                                // If category already contains selectedStyle, jump to it; otherwise use last active page for this category or first page
-                                val selectedInCat = catPages.firstOrNull { pIdx -> selectedStyle in pages[pIdx].second }
+                                // If category already contains selectedStyle, jump to it; otherwise use first page
+                                val selectedInCat = selectedStyle?.let { s ->
+                                    catPages.firstOrNull { pIdx -> s in pages[pIdx].second }
+                                }
                                 selectedInCat ?: catPages.first()
                             }
                             scope.launch { pagerState.animateScrollToPage(nextTarget) }
@@ -335,7 +341,7 @@ internal fun TabbedBatteryStyleChooser(
             ) {
                 activeCategoryPageIndices.forEachIndexed { subIdx, globalPageIdx ->
                     val isSubActive = targetPageSafe == globalPageIdx
-                    val ownsStyleOnSubPage = selectedStyle in pages[globalPageIdx].second
+                    val ownsStyleOnSubPage = selectedStyle != null && selectedStyle in pages[globalPageIdx].second
                     val subInteraction = remember { MutableInteractionSource() }
                     val subPress = rememberExpressivePressProgress(subInteraction)
                     val subScale = lerp(1f, 0.92f, subPress).coerceIn(0.84f, 1.07f)
