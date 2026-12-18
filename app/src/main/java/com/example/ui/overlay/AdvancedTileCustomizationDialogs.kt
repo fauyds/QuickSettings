@@ -1103,13 +1103,37 @@ fun UnifiedTileCustomizePopup(
                     activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill
                 val activeHeaderIndicatorStyle =
                     (activeBatteryStyle as? com.example.model.BatteryComplicationStyleSelection.HeaderIndicator)?.style
-                val hasCustomBatteryStyle = resolvedLargeStyle.batteryGaugeStyleId != null
+                val effectiveBatteryHeight = com.example.model.resolveBatteryInsideHeightScale(
+                    largeTileStyle = resolvedLargeStyle,
+                    globalStyle = globalTileStyle
+                )
+                val globalBatteryHeight = com.example.model.resolveBatteryInsideHeightScale(
+                    largeTileStyle = globalTileStyle,
+                    globalStyle = null
+                )
+                val maxBatteryHeight = if (isClassicPillSelected) {
+                    LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
+                } else {
+                    LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                }
+                val hasCustomBatteryStyle =
+                    resolvedLargeStyle.batteryGaugeStyleId != null ||
+                        resolvedLargeStyle.batteryInsideHeightScale != null
+                val batteryCategorySummary = if (resolvedLargeStyle.batteryInsideHeightScale != null) {
+                    val pct = (effectiveBatteryHeight.coerceIn(
+                        LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+                        maxBatteryHeight
+                    ) * 100f).roundToInt()
+                    "${activeBatteryStyle.label} • $pct%"
+                } else {
+                    activeBatteryStyle.label
+                }
                 add(
                     ExpressiveCategoryItem(
                         id = "battery_corners",
                         label = "Battery",
                         icon = Icons.Default.BatteryChargingFull,
-                        summary = activeBatteryStyle.label,
+                        summary = batteryCategorySummary,
                         hasOverride = hasCustomBatteryStyle,
                         testTag = "unified_tile_cat_battery_corners"
                     ) {
@@ -1117,6 +1141,17 @@ fun UnifiedTileCustomizePopup(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            BatteryInsideHeightSliderCard(
+                                heightScale = effectiveBatteryHeight,
+                                globalHeightScale = globalBatteryHeight,
+                                hasGlobal = globalTileStyle != null,
+                                isClassicPillSelected = isClassicPillSelected,
+                                sliderTestTag = "battery_inside_height_slider",
+                                onHeightScaleChange = { nextVal ->
+                                    val updated = resolvedLargeStyle.copy(batteryInsideHeightScale = nextVal)
+                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
+                                }
+                            )
                             Text(
                                 text = "Battery Style",
                                 fontSize = 12.sp,
@@ -1524,6 +1559,7 @@ fun UnifiedTileCustomizePopup(
                 tileId = tile.id,
                 tileLabel = tile.label,
                 isVisualizerComplication = isVisualizerComplication,
+                isBatteryWidget = isBatteryWidget,
                 includeClassicIconPosAndBackdrop = !isVisualizerComplication &&
                     isSquareAspect &&
                     effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&

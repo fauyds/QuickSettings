@@ -1154,7 +1154,8 @@ fun resolveEffectiveLargeTileStyle(
         compFlipArrangement = perTile.compFlipArrangement ?: effectiveGlobal.compFlipArrangement,
         compAccentFillStyle = perTile.compAccentFillStyle ?: effectiveGlobal.compAccentFillStyle,
         compInnerScale = perTile.compInnerScale ?: effectiveGlobal.compInnerScale,
-        batteryGaugeStyleId = perTile.batteryGaugeStyleId ?: effectiveGlobal.batteryGaugeStyleId
+        batteryGaugeStyleId = perTile.batteryGaugeStyleId ?: effectiveGlobal.batteryGaugeStyleId,
+        batteryInsideHeightScale = perTile.batteryInsideHeightScale ?: effectiveGlobal.batteryInsideHeightScale
     )
 }
 

@@ -76,6 +76,7 @@ import com.example.model.LargeTileStylePreset
 import com.example.model.QsTileModel
 import com.example.model.ResolvedComplicationElementsConfig
 import com.example.model.resolveBatteryComplicationStyle
+import com.example.model.resolveBatteryInsideHeightScale
 import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
@@ -417,6 +418,7 @@ private fun ClassicAndroid16BatteryContent(
     statusText: String,
     boxMaxWidth: Dp,
     boxMaxHeight: Dp,
+    heightScale: Float = LargeTileCustomStyle.DEFAULT_BATTERY_INSIDE_HEIGHT_SCALE,
     modifier: Modifier = Modifier
 ) {
     val clampedPct = batteryPct.coerceIn(0, 100)
@@ -425,7 +427,13 @@ private fun ClassicAndroid16BatteryContent(
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
         label = "classicBatteryFillFraction"
     )
-    val bodyShape = RoundedCornerShape(outerCornerDp.dp)
+    val effectiveHeightFraction = heightScale.coerceIn(
+        LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+        LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
+    )
+    val effectiveBatteryHeight = (boxMaxHeight * effectiveHeightFraction)
+        .coerceAtLeast(22.dp.coerceAtMost(boxMaxHeight))
+    val bodyShape = RoundedCornerShape(minOf(outerCornerDp.dp, effectiveBatteryHeight * 0.48f))
     val fillTint = when {
         palette.isSolidGradient -> palette.indicatorAccentColor.copy(alpha = 0.28f)
         isCharging -> palette.indicatorChargingColor
@@ -437,11 +445,11 @@ private fun ClassicAndroid16BatteryContent(
     val capColor = (if (palette.isSolidGradient) palette.indicatorContentColor else palette.indicatorAccentColor)
         .copy(alpha = if (clampedPct >= 98) 0.92f else 0.42f)
 
-    val minSide = minOf(boxMaxWidth, boxMaxHeight)
+    val minSide = minOf(boxMaxWidth, effectiveBatteryHeight)
     val pctFontSp = (minSide.value * (if (isVertical) 0.28f else 0.34f) * compElements.innerScale)
-        .coerceIn(13f, 34f)
-    val iconSizeDp = (pctFontSp * 0.92f).coerceIn(13f, 28f).dp
-    val showStatusLine = !isVertical && boxMaxHeight >= 100.dp && (compElements.showTitle || compElements.showSecondaryMeta)
+        .coerceIn(12f, 34f)
+    val iconSizeDp = (pctFontSp * 0.92f).coerceIn(12f, 28f).dp
+    val showStatusLine = !isVertical && effectiveBatteryHeight >= 100.dp && (compElements.showTitle || compElements.showSecondaryMeta)
     val statusFontSp = (pctFontSp * 0.54f).coerceIn(10f, 15f)
 
     @Composable
@@ -634,7 +642,8 @@ private fun ClassicAndroid16BatteryContent(
         val capWidth = (boxMaxWidth * 0.36f).coerceIn(16.dp, 34.dp)
         Column(
             modifier = modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .height(effectiveBatteryHeight)
                 .testTag("battery_gauge_layout_$BATTERY_COMPLICATION_CLASSIC_PILL_ID"),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(capGap)
@@ -653,10 +662,11 @@ private fun ClassicAndroid16BatteryContent(
             )
         }
     } else {
-        val capHeight = (boxMaxHeight * 0.36f).coerceIn(16.dp, 36.dp)
+        val capHeight = (effectiveBatteryHeight * 0.36f).coerceIn(10.dp, 36.dp)
         Row(
             modifier = modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .height(effectiveBatteryHeight)
                 .testTag("battery_gauge_layout_$BATTERY_COMPLICATION_CLASSIC_PILL_ID"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(capGap)
@@ -705,6 +715,9 @@ fun Android16BatteryComplicationTile(
 
     val styleSelection = remember(largeTileStyle) {
         resolveBatteryComplicationStyle(largeTileStyle, null)
+    }
+    val batteryHeightScale = remember(largeTileStyle) {
+        resolveBatteryInsideHeightScale(largeTileStyle, null)
     }
     val compElements = remember(largeTileStyle) {
         resolveComplicationElementsConfig(largeTileStyle, null)
@@ -771,7 +784,8 @@ fun Android16BatteryComplicationTile(
                     compElements = compElements,
                     statusText = statusText,
                     boxMaxWidth = maxWidth,
-                    boxMaxHeight = maxHeight
+                    boxMaxHeight = maxHeight,
+                    heightScale = batteryHeightScale
                 )
             }
         }
@@ -820,6 +834,26 @@ fun Android16BatteryComplicationTile(
                 }
                 val fitScale = minOf(availW / refW, availH / refH) * 0.88f * compElements.innerScale
                 val resolvedScale = fitScale.coerceIn(0.68f, 2.85f)
+                val heightCap = if (refH > 0f && resolvedScale > 0f) {
+                    (availH / (refH * resolvedScale * 0.72f)).coerceIn(
+                        1.0f,
+                        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                    )
+                } else {
+                    LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                }
+                val widthCap = if (indicatorStyle.category == BatteryIndicatorCategory.RINGS && refW > 0f && resolvedScale > 0f) {
+                    (availW / (refW * resolvedScale * 0.85f)).coerceIn(
+                        1.0f,
+                        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                    )
+                } else {
+                    LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                }
+                val effectiveIndicatorHeightScale = batteryHeightScale.coerceIn(
+                    LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+                    minOf(heightCap, widthCap)
+                )
 
                 Box(
                     modifier = Modifier
@@ -841,6 +875,7 @@ fun Android16BatteryComplicationTile(
                             showPercentage = compElements.showValue,
                             sizeScale = resolvedScale,
                             maxScale = 2.85f,
+                            heightScale = effectiveIndicatorHeightScale,
                             baseFontSize = 12.sp,
                             baseFontWeight = FontWeight.Bold,
                             iconFirst = compElements.flipArrangement
@@ -874,6 +909,7 @@ fun Android16BatteryComplicationTile(
                                 showPercentage = compElements.showValue,
                                 sizeScale = resolvedScale,
                                 maxScale = 2.85f,
+                                heightScale = effectiveIndicatorHeightScale,
                                 baseFontSize = 12.sp,
                                 baseFontWeight = FontWeight.Bold,
                                 iconFirst = compElements.flipArrangement
@@ -904,6 +940,7 @@ fun Android16BatteryComplicationTile(
                             showPercentage = compElements.showValue,
                             sizeScale = resolvedScale,
                             maxScale = 2.85f,
+                            heightScale = effectiveIndicatorHeightScale,
                             baseFontSize = 12.sp,
                             baseFontWeight = FontWeight.Bold,
                             iconFirst = compElements.flipArrangement

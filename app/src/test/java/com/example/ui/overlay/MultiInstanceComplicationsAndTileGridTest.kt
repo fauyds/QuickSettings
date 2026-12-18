@@ -1168,6 +1168,160 @@ class MultiInstanceComplicationsAndTileGridTest {
             assertEquals("", t.complicationSpec?.subline)
         }
     }
+
+    @Test
+    fun batteryComplication_insideHeightSlider_persistsAndScalesBatteryHeight() {
+        // 1. Resolver defaults, clamping, and fallback to global
+        assertEquals(
+            LargeTileCustomStyle.DEFAULT_BATTERY_INSIDE_HEIGHT_SCALE,
+            com.example.model.resolveBatteryInsideHeightScale(null, null),
+            0.001f
+        )
+        assertEquals(
+            LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+            com.example.model.resolveBatteryInsideHeightScale(
+                LargeTileCustomStyle(batteryInsideHeightScale = 0.05f),
+                null
+            ),
+            0.001f
+        )
+        assertEquals(
+            LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE,
+            com.example.model.resolveBatteryInsideHeightScale(
+                LargeTileCustomStyle(batteryInsideHeightScale = 4.5f),
+                null
+            ),
+            0.001f
+        )
+        assertEquals(
+            1.42f,
+            com.example.model.resolveBatteryInsideHeightScale(
+                LargeTileCustomStyle(),
+                LargeTileCustomStyle(batteryInsideHeightScale = 1.42f)
+            ),
+            0.001f
+        )
+        assertFalse(LargeTileCustomStyle(batteryInsideHeightScale = 0.65f).isDefault)
+
+        // 2. PanelPreferences JSON round-trip persistence for large tile custom styles
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        com.example.data.PanelPreferences.init(ctx)
+        com.example.data.PanelPreferences.setLargeTileCustomStyle(
+            ctx,
+            "comp_battery",
+            LargeTileCustomStyle(
+                batteryGaugeStyleId = BatteryIndicatorStyle.IOS_PILL.id,
+                batteryInsideHeightScale = 1.46f
+            )
+        )
+        com.example.data.PanelPreferences.init(ctx)
+        val stored = com.example.data.PanelPreferences.largeTileStyles.value["comp_battery"]
+        assertEquals(BatteryIndicatorStyle.IOS_PILL.id, stored?.batteryGaugeStyleId)
+        assertEquals(1.46f, stored?.batteryInsideHeightScale ?: -1f, 0.01f)
+
+        // 3. Render slider card + classic & header indicator battery tiles at 100% vs 50% vs 150%
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.foundation.layout.Column {
+                    BatteryInsideHeightSliderCard(
+                        heightScale = 1.40f,
+                        globalHeightScale = 1.0f,
+                        hasGlobal = false,
+                        isClassicPillSelected = false,
+                        sliderTestTag = "battery_inside_height_slider",
+                        onHeightScaleChange = {}
+                    )
+                    // Full-height Classic Android 16 Battery (100%)
+                    Android16BatteryComplicationTile(
+                        batteryPct = 78,
+                        isCharging = false,
+                        isBatterySaver = false,
+                        isVertical = false,
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        largeTileStyle = LargeTileCustomStyle(
+                            batteryGaugeStyleId = com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID,
+                            batteryInsideHeightScale = 1.0f
+                        ),
+                        modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 80.dp)
+                    )
+                    // Slimmer Classic Android 16 Battery (50%)
+                    Android16BatteryComplicationTile(
+                        batteryPct = 78,
+                        isCharging = false,
+                        isBatterySaver = false,
+                        isVertical = false,
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        largeTileStyle = LargeTileCustomStyle(
+                            batteryGaugeStyleId = com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID,
+                            batteryInsideHeightScale = 0.50f
+                        ),
+                        modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 80.dp)
+                    )
+                    // Header indicator style (horizontal & vertical) with custom height scale
+                    Android16BatteryComplicationTile(
+                        batteryPct = 78,
+                        isCharging = true,
+                        isBatterySaver = false,
+                        isVertical = false,
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        largeTileStyle = LargeTileCustomStyle(
+                            batteryGaugeStyleId = BatteryIndicatorStyle.IOS_PILL.id,
+                            batteryInsideHeightScale = 1.50f
+                        ),
+                        modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 80.dp)
+                    )
+                    Android16BatteryComplicationTile(
+                        batteryPct = 78,
+                        isCharging = false,
+                        isBatterySaver = false,
+                        isVertical = true,
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        largeTileStyle = LargeTileCustomStyle(
+                            batteryGaugeStyleId = BatteryIndicatorStyle.HORIZONTAL_CELL.id,
+                            batteryInsideHeightScale = 0.60f
+                        ),
+                        modifier = androidx.compose.ui.Modifier.size(width = 76.dp, height = 160.dp)
+                    )
+                }
+            }
+        }
+
+        // Verify slider control and percentage readout render
+        composeRule.onNodeWithTag("battery_inside_height_slider").assertExists()
+        composeRule.onNodeWithText("Inside Battery Height").assertExists()
+        composeRule.onNodeWithText("140%").assertExists()
+
+        // Verify Classic Android 16 Battery measured height shrinks proportionally (100% vs 50%)
+        val classicNodes = composeRule.onAllNodesWithTag(
+            "battery_gauge_layout_${com.example.model.BATTERY_COMPLICATION_CLASSIC_PILL_ID}",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes()
+        assertEquals(2, classicNodes.size)
+        val fullHeightPx = classicNodes[0].boundsInRoot.height
+        val slimHeightPx = classicNodes[1].boundsInRoot.height
+        assertTrue(
+            "Expected 50% battery height ($slimHeightPx px) to be visibly shorter than 100% ($fullHeightPx px)",
+            slimHeightPx < fullHeightPx * 0.65f
+        )
+
+        // Verify horizontal & vertical header styles rendered cleanly with custom heightScale
+        composeRule.onNodeWithTag("battery_gauge_layout_${BatteryIndicatorStyle.IOS_PILL.id}", useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithTag("battery_vertical_indicator_${BatteryIndicatorStyle.HORIZONTAL_CELL.id}", useUnmergedTree = true)
+            .assertExists()
+    }
 }
 
 

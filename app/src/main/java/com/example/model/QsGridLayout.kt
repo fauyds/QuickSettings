@@ -90,7 +90,8 @@ data class LargeTileCustomStyle(
     val compFlipArrangement: Boolean? = null,
     val compAccentFillStyle: Int? = null,
     val compInnerScale: Float? = null,
-    val batteryGaugeStyleId: String? = null
+    val batteryGaugeStyleId: String? = null,
+    val batteryInsideHeightScale: Float? = null
 ) {
     val hasComplicationInsideOverride: Boolean
         get() = compShowIcon != null ||
@@ -120,7 +121,15 @@ data class LargeTileCustomStyle(
             visualizerRoundedCaps == null &&
             visualizerShowTrackInfo == null &&
             batteryGaugeStyleId == null &&
+            batteryInsideHeightScale == null &&
             !hasComplicationInsideOverride
+
+    companion object {
+        const val MIN_BATTERY_INSIDE_HEIGHT_SCALE = 0.40f
+        const val MAX_BATTERY_INSIDE_HEIGHT_SCALE = 1.80f
+        const val MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE = 1.00f
+        const val DEFAULT_BATTERY_INSIDE_HEIGHT_SCALE = 1.00f
+    }
 }
 
 data class TileCornerStyle(

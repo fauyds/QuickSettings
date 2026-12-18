@@ -658,6 +658,23 @@ fun resolveBatteryComplicationIndicatorStyle(
     return com.example.data.BatteryIndicatorStyle.fromId(rawId)
 }
 
+/**
+ * Resolves the inside battery height multiplier for custom-sized Battery complications.
+ * Clamped to [LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE]..[LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE].
+ */
+fun resolveBatteryInsideHeightScale(
+    largeTileStyle: LargeTileCustomStyle?,
+    globalStyle: LargeTileCustomStyle? = null
+): Float {
+    val raw = largeTileStyle?.batteryInsideHeightScale
+        ?: globalStyle?.batteryInsideHeightScale
+        ?: LargeTileCustomStyle.DEFAULT_BATTERY_INSIDE_HEIGHT_SCALE
+    return raw.coerceIn(
+        LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+    )
+}
+
 
 
 

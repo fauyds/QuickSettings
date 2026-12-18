@@ -3196,6 +3196,15 @@ object PanelPreferences {
         val batteryGaugeStyleId = if (entry.has("bgs") && !entry.isNull("bgs")) {
             entry.optString("bgs", "").trim().takeIf { it.isNotEmpty() }
         } else null
+        val batteryInsideHeightScale = if (entry.has("bih") && !entry.isNull("bih")) {
+            entry.optDouble(
+                "bih",
+                LargeTileCustomStyle.DEFAULT_BATTERY_INSIDE_HEIGHT_SCALE.toDouble()
+            ).toFloat().coerceIn(
+                LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+                LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+            )
+        } else null
         return LargeTileCustomStyle(
             preset = preset,
             customAccentArgb = accent,
@@ -3221,7 +3230,8 @@ object PanelPreferences {
             compFlipArrangement = compFlip,
             compAccentFillStyle = compAccentFill,
             compInnerScale = compScale,
-            batteryGaugeStyleId = batteryGaugeStyleId
+            batteryGaugeStyleId = batteryGaugeStyleId,
+            batteryInsideHeightScale = batteryInsideHeightScale
         )
     }
 
@@ -3282,6 +3292,15 @@ object PanelPreferences {
                 )
             }
             if (!style.batteryGaugeStyleId.isNullOrBlank()) put("bgs", style.batteryGaugeStyleId)
+            if (style.batteryInsideHeightScale != null) {
+                put(
+                    "bih",
+                    style.batteryInsideHeightScale.coerceIn(
+                        LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+                        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                    ).toDouble()
+                )
+            }
         }
 
     private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {

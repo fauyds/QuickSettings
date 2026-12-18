@@ -303,6 +303,7 @@ internal fun buildComplicationInsideCategoryItems(
     tileId: String,
     tileLabel: String,
     isVisualizerComplication: Boolean,
+    isBatteryWidget: Boolean = false,
     includeClassicIconPosAndBackdrop: Boolean,
     resolvedLargeStyle: LargeTileCustomStyle,
     globalLargeStyle: LargeTileCustomStyle?,
@@ -362,17 +363,33 @@ internal fun buildComplicationInsideCategoryItems(
             icon = Icons.Default.Tune,
             summary = buildList {
                 add("${(effectiveElements.innerScale * 100f).roundToInt()}%")
+                if (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null) {
+                    val activeBatteryStyle = com.example.model.resolveBatteryComplicationStyle(
+                        largeTileStyle = resolvedLargeStyle,
+                        globalStyle = globalLargeStyle
+                    )
+                    val maxH = if (activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill) {
+                        LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
+                    } else {
+                        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                    }
+                    val pct = (com.example.model.resolveBatteryInsideHeightScale(resolvedLargeStyle, globalLargeStyle)
+                        .coerceIn(LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE, maxH) * 100f).roundToInt()
+                    add("H $pct%")
+                }
                 if (effectiveElements.flipArrangement) add("Flip")
             }.joinToString(" • "),
             hasOverride = resolvedLargeStyle.compFlipArrangement != null ||
                 resolvedLargeStyle.compInnerScale != null ||
-                resolvedLargeStyle.compIndicatorThickness != null,
+                resolvedLargeStyle.compIndicatorThickness != null ||
+                (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null),
             testTag = "unified_tile_cat_comp_inside_layout"
         ) {
             ComplicationInsideLayoutControlsContent(
                 resolved = resolvedLargeStyle,
                 effectiveElements = effectiveElements,
                 globalStyle = globalLargeStyle,
+                isBatteryWidget = isBatteryWidget,
                 onStyleChange = onLargeStyleChange
             )
         }
@@ -1562,11 +1579,39 @@ private fun ComplicationInsideLayoutControlsContent(
     resolved: LargeTileCustomStyle,
     effectiveElements: ResolvedComplicationElementsConfig,
     globalStyle: LargeTileCustomStyle?,
+    isBatteryWidget: Boolean = false,
     onStyleChange: (LargeTileCustomStyle?) -> Unit
 ) {
     val globalElements = resolveComplicationElementsConfig(globalStyle, null)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (isBatteryWidget) {
+            val activeBatteryStyle = com.example.model.resolveBatteryComplicationStyle(
+                largeTileStyle = resolved,
+                globalStyle = globalStyle
+            )
+            val isClassicPillSelected =
+                activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill
+            val effectiveBatteryHeight = com.example.model.resolveBatteryInsideHeightScale(
+                largeTileStyle = resolved,
+                globalStyle = globalStyle
+            )
+            val globalBatteryHeight = com.example.model.resolveBatteryInsideHeightScale(
+                largeTileStyle = globalStyle,
+                globalStyle = null
+            )
+            BatteryInsideHeightSliderCard(
+                heightScale = effectiveBatteryHeight,
+                globalHeightScale = globalBatteryHeight,
+                hasGlobal = globalStyle != null,
+                isClassicPillSelected = isClassicPillSelected,
+                sliderTestTag = "comp_inside_battery_height_slider",
+                onHeightScaleChange = { nextVal ->
+                    onStyleChange(resolved.copy(batteryInsideHeightScale = nextVal).takeIf { !it.isDefault })
+                }
+            )
+        }
+
         ExpressiveGroupedSwitchCard(
             title = "Flip Internal Arrangement",
             subtitle = "Mirror icon, gauge, and metric positions inside this complication",
@@ -1900,6 +1945,87 @@ private fun InnerScaleSliderCard(
                     onScaleChange(nextOverride)
                 },
                 valueRange = ResolvedComplicationElementsConfig.MIN_INNER_SCALE..ResolvedComplicationElementsConfig.MAX_INNER_SCALE,
+                colors = SliderDefaults.colors(
+                    thumbColor = scheme.primary,
+                    activeTrackColor = scheme.primary,
+                    inactiveTrackColor = scheme.onSurface.copy(alpha = 0.16f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(sliderTestTag)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BatteryInsideHeightSliderCard(
+    heightScale: Float,
+    globalHeightScale: Float,
+    hasGlobal: Boolean,
+    isClassicPillSelected: Boolean,
+    sliderTestTag: String,
+    onHeightScaleChange: (Float?) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val minScale = LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE
+    val maxScale = if (isClassicPillSelected) {
+        LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
+    } else {
+        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+    }
+    val displayScale = heightScale.coerceIn(minScale, maxScale)
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = ExpressiveTheme.colors.nestedElementSurface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Inside Battery Height",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "Adjust the vertical height of the battery graphic inside the tile",
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = "${(displayScale * 100f).roundToInt()}%",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary
+                )
+            }
+            Slider(
+                value = displayScale,
+                onValueChange = { raw ->
+                    val snapped = ((raw * 50f).roundToInt() / 50f).coerceIn(minScale, maxScale)
+                    val nextOverride = if (hasGlobal && abs(snapped - globalHeightScale) < 0.01f) {
+                        null
+                    } else if (!hasGlobal && abs(snapped - LargeTileCustomStyle.DEFAULT_BATTERY_INSIDE_HEIGHT_SCALE) < 0.01f) {
+                        null
+                    } else {
+                        snapped
+                    }
+                    onHeightScaleChange(nextOverride)
+                },
+                valueRange = minScale..maxScale,
                 colors = SliderDefaults.colors(
                     thumbColor = scheme.primary,
                     activeTrackColor = scheme.primary,

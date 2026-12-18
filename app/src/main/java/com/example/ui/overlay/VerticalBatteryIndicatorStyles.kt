@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -115,6 +116,7 @@ fun VerticalBatteryIndicatorDisplay(
     showPercentage: Boolean = true,
     sizeScale: Float = 1.0f,
     maxScale: Float = 2.85f,
+    heightScale: Float = 1.0f,
     baseFontSize: TextUnit = 12.sp,
     baseFontWeight: FontWeight = FontWeight.Bold,
     iconFirst: Boolean = false,
@@ -123,6 +125,7 @@ fun VerticalBatteryIndicatorDisplay(
     val pct = percentage.coerceIn(0, 100)
     val fraction = pct / 100f
     val scale = sizeScale.coerceIn(0.65f, maxScale.coerceAtLeast(0.65f))
+    val hScale = heightScale.coerceIn(0.40f, 1.80f)
     val scaledSp = (baseFontSize.value * scale).sp
     val pctText = "$pct%"
     val stateTint = when {
@@ -136,6 +139,7 @@ fun VerticalBatteryIndicatorDisplay(
         else -> accentColor
     }
     val d: (Float) -> Dp = { v -> (v * scale).dp }
+    val dh: (Float) -> Dp = { v -> (v * scale * hScale).dp }
 
     @Composable
     fun PctLabel(
@@ -217,6 +221,7 @@ fun VerticalBatteryIndicatorDisplay(
                     showPercentage = showPercentage,
                     sizeScale = scale,
                     maxScale = maxScale,
+                    heightScale = hScale,
                     baseFontSize = baseFontSize,
                     baseFontWeight = baseFontWeight,
                     iconFirst = iconFirst
@@ -232,7 +237,7 @@ fun VerticalBatteryIndicatorDisplay(
                             imageVector = if (isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
                             contentDescription = null,
                             tint = stateTint,
-                            modifier = Modifier.size(d(19f))
+                            modifier = Modifier.size(dh(19f))
                         )
                     }
                 )
@@ -252,7 +257,7 @@ fun VerticalBatteryIndicatorDisplay(
                             .background(contentColor.copy(alpha = 0.55f))
                     )
                     val cellW = d(19f)
-                    val cellH = d(34f)
+                    val cellH = dh(34f)
                     Box(
                         modifier = Modifier
                             .width(cellW)
@@ -310,7 +315,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Box(
                                 modifier = Modifier
                                     .width(d(15f))
-                                    .height(d(28f)),
+                                    .height(dh(28f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -359,7 +364,7 @@ fun VerticalBatteryIndicatorDisplay(
                     Box(
                         modifier = Modifier
                             .width(d(22f))
-                            .height(d(36f)),
+                            .height(dh(36f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.matchParentSize()) {
@@ -419,7 +424,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Box(
                                 modifier = Modifier
                                     .width(d(15.5f))
-                                    .height(d(27f)),
+                                    .height(dh(27f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -470,7 +475,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Canvas(
                                 modifier = Modifier
                                     .width(d(16f))
-                                    .height(d(28f))
+                                    .height(dh(28f))
                             ) {
                                 val r = 3.dp.toPx() * scale
                                 drawRoundRect(
@@ -507,7 +512,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Canvas(
                             modifier = Modifier
                                 .width(d(16.5f))
-                                .height(d(29f))
+                                .height(dh(29f))
                         ) {
                             val c = 2.6.dp.toPx() * scale
                             val nubH = 2.4.dp.toPx() * scale
@@ -566,7 +571,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Box(
                                 modifier = Modifier
                                     .width(d(15.5f))
-                                    .height(d(27f)),
+                                    .height(dh(27f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -621,7 +626,7 @@ fun VerticalBatteryIndicatorDisplay(
                     Box(
                         modifier = Modifier
                             .width(d(21f))
-                            .height(d(32f)),
+                            .height(dh(32f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.matchParentSize()) {
@@ -667,7 +672,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Canvas(
                             modifier = Modifier
                                 .width(d(16.5f))
-                                .height(d(30f))
+                                .height(dh(30f))
                         ) {
                             val skewY = 3.6.dp.toPx() * scale
                             val nubH = 2.4.dp.toPx() * scale
@@ -728,7 +733,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Box(
                                 modifier = Modifier
                                     .width(d(16f))
-                                    .height(d(27f)),
+                                    .height(dh(27f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -775,14 +780,14 @@ fun VerticalBatteryIndicatorDisplay(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(d(5.2f))
+                                .size(dh(5.2f))
                                 .clip(CircleShape)
                                 .background(gaugeFillTint)
                         )
                     }
                     PctLabel(
                         text = if (showPercentage) pctText else "$pct",
-                        sizeFactor = 1.05f,
+                        sizeFactor = 1.05f * hScale.coerceIn(0.70f, 1.35f),
                         weight = FontWeight.ExtraBold,
                         color = if (pct <= 15) lowColor else contentColor
                     )
@@ -793,11 +798,12 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.SOLID_PILL -> {
                 Column(
                     modifier = Modifier
+                        .heightIn(min = dh(42f))
                         .clip(CircleShape)
                         .background(gaugeFillTint)
-                        .padding(horizontal = d(6.5f), vertical = d(9.5f)),
+                        .padding(horizontal = d(6.5f), vertical = dh(9.5f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(d(4.5f))
+                    verticalArrangement = Arrangement.spacedBy(d(4.5f), Alignment.CenterVertically)
                 ) {
                     Icon(
                         imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
@@ -814,11 +820,12 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.OUTLINE_CAPSULE -> {
                 Column(
                     modifier = Modifier
+                        .heightIn(min = dh(42f))
                         .clip(CircleShape)
                         .border(d(1.3f), gaugeFillTint.copy(alpha = 0.85f), CircleShape)
-                        .padding(horizontal = d(6.5f), vertical = d(9.5f)),
+                        .padding(horizontal = d(6.5f), vertical = dh(9.5f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(d(4.5f))
+                    verticalArrangement = Arrangement.spacedBy(d(4.5f), Alignment.CenterVertically)
                 ) {
                     Icon(
                         imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryFull,
@@ -841,7 +848,7 @@ fun VerticalBatteryIndicatorDisplay(
                         modifier = Modifier
                             .clip(RoundedCornerShape(topStart = d(10f), topEnd = d(10f), bottomStart = d(3f), bottomEnd = d(3f)))
                             .background(gaugeFillTint)
-                            .padding(horizontal = d(8f), vertical = d(6f)),
+                            .padding(horizontal = d(8f), vertical = dh(6f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -856,7 +863,7 @@ fun VerticalBatteryIndicatorDisplay(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(topStart = d(3f), topEnd = d(3f), bottomStart = d(10f), bottomEnd = d(10f)))
                                 .background(contentColor.copy(alpha = 0.14f))
-                                .padding(horizontal = d(6f), vertical = d(5.5f)),
+                                .padding(horizontal = d(6f), vertical = dh(5.5f)),
                             contentAlignment = Alignment.Center
                         ) {
                             PctLabel(text = "$pct%", sizeFactor = 0.84f)
@@ -868,11 +875,12 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.DOT_INDICATOR -> {
                 Column(
                     modifier = Modifier
+                        .heightIn(min = dh(42f))
                         .clip(CircleShape)
                         .background(contentColor.copy(alpha = 0.13f))
-                        .padding(horizontal = d(6.5f), vertical = d(9f)),
+                        .padding(horizontal = d(6.5f), vertical = dh(9f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(d(5.5f))
+                    verticalArrangement = Arrangement.spacedBy(d(5.5f), Alignment.CenterVertically)
                 ) {
                     Box(
                         modifier = Modifier
@@ -900,9 +908,10 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.PERCENT_CHIP -> {
                 Column(
                     modifier = Modifier
+                        .heightIn(min = dh(42f))
                         .clip(RoundedCornerShape(d(8f)))
                         .background(contentColor.copy(alpha = 0.11f))
-                        .padding(bottom = d(7f)),
+                        .padding(bottom = dh(7f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(d(5f))
                 ) {
@@ -910,7 +919,7 @@ fun VerticalBatteryIndicatorDisplay(
                     Box(
                         modifier = Modifier
                             .width(d(26f))
-                            .height(d(3.8f))
+                            .height(dh(3.8f))
                             .background(gaugeFillTint)
                     )
                     if (showPercentage) {
@@ -937,14 +946,14 @@ fun VerticalBatteryIndicatorDisplay(
                         .clip(leafShape)
                         .background(gaugeFillTint.copy(alpha = 0.18f))
                         .border(d(1f), gaugeFillTint.copy(alpha = 0.65f), leafShape)
-                        .padding(horizontal = d(6.5f), vertical = d(8.5f)),
+                        .padding(horizontal = d(6.5f), vertical = dh(8.5f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(d(5.5f))
                 ) {
                     Canvas(
                         modifier = Modifier
                             .width(d(5f))
-                            .height(d(16f))
+                            .height(dh(16f))
                     ) {
                         val r = size.width / 2f
                         drawRoundRect(
@@ -973,10 +982,10 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.TERMINAL_BRACKET -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(d(3f))
+                    verticalArrangement = Arrangement.spacedBy(dh(3f))
                 ) {
                     // Top monospace cap bracket
-                    Canvas(modifier = Modifier.width(d(22f)).height(d(5f))) {
+                    Canvas(modifier = Modifier.width(d(22f)).height(dh(5f))) {
                         val sw = 1.8.dp.toPx() * scale
                         val path = Path().apply {
                             moveTo(sw / 2f, size.height)
@@ -995,7 +1004,7 @@ fun VerticalBatteryIndicatorDisplay(
                         fontFamily = FontFamily.Monospace
                     )
                     // Bottom monospace cap bracket
-                    Canvas(modifier = Modifier.width(d(22f)).height(d(5f))) {
+                    Canvas(modifier = Modifier.width(d(22f)).height(dh(5f))) {
                         val sw = 1.8.dp.toPx() * scale
                         val path = Path().apply {
                             moveTo(sw / 2f, 0f)
@@ -1028,7 +1037,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Box(
                             modifier = Modifier
                                 .width(d(3.4f))
-                                .height(d(16f))
+                                .height(dh(16f))
                                 .clip(CircleShape)
                                 .background(contentColor.copy(alpha = 0.22f)),
                             contentAlignment = Alignment.BottomCenter
@@ -1036,7 +1045,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Box(
                                 modifier = Modifier
                                     .width(d(3.4f))
-                                    .height(d(16f * fraction))
+                                    .height(dh(16f * fraction))
                                     .clip(CircleShape)
                                     .background(gaugeFillTint)
                             )
@@ -1048,6 +1057,7 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.PROGRESS_PILL -> {
                 Box(
                     modifier = Modifier
+                        .heightIn(min = dh(42f))
                         .clip(CircleShape)
                         .border(d(1.1f), gaugeFillTint.copy(alpha = 0.78f), CircleShape)
                         .background(contentColor.copy(alpha = 0.11f)),
@@ -1071,7 +1081,7 @@ fun VerticalBatteryIndicatorDisplay(
                         }
                     }
                     Column(
-                        modifier = Modifier.padding(horizontal = d(6.5f), vertical = d(9.5f)),
+                        modifier = Modifier.padding(horizontal = d(6.5f), vertical = dh(9.5f)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(d(4.5f))
                     ) {
@@ -1109,14 +1119,14 @@ fun VerticalBatteryIndicatorDisplay(
                         drawPath(p, color = gaugeFillTint.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx() * scale))
                     }
                     Column(
-                        modifier = Modifier.padding(horizontal = d(6.5f), vertical = d(9f)),
+                        modifier = Modifier.padding(horizontal = d(6.5f), vertical = dh(9f)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(d(4.5f))
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(d(3.8f))
-                                .height(d(15f))
+                                .height(dh(15f))
                                 .clip(CircleShape)
                                 .background(contentColor.copy(alpha = 0.22f)),
                             contentAlignment = Alignment.BottomCenter
@@ -1124,7 +1134,7 @@ fun VerticalBatteryIndicatorDisplay(
                             Box(
                                 modifier = Modifier
                                     .width(d(3.8f))
-                                    .height(d(15f * fraction))
+                                    .height(dh(15f * fraction))
                                     .clip(CircleShape)
                                     .background(gaugeFillTint)
                             )
@@ -1146,7 +1156,7 @@ fun VerticalBatteryIndicatorDisplay(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(d(19f))
+                            .size(dh(19f))
                             .clip(CircleShape)
                             .background(gaugeFillTint),
                         contentAlignment = Alignment.Center
@@ -1163,7 +1173,7 @@ fun VerticalBatteryIndicatorDisplay(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .border(d(1.1f), gaugeFillTint.copy(alpha = 0.65f), CircleShape)
-                                .padding(horizontal = d(6f), vertical = d(2.8f)),
+                                .padding(horizontal = d(6f), vertical = dh(2.8f)),
                             contentAlignment = Alignment.Center
                         ) {
                             PctLabel(text = "$pct%", sizeFactor = 0.82f)
@@ -1175,6 +1185,7 @@ fun VerticalBatteryIndicatorDisplay(
             BatteryIndicatorStyle.GLASS_CHIP -> {
                 Column(
                     modifier = Modifier
+                        .heightIn(min = dh(42f))
                         .clip(CircleShape)
                         .background(
                             Brush.verticalGradient(
@@ -1194,9 +1205,9 @@ fun VerticalBatteryIndicatorDisplay(
                             ),
                             shape = CircleShape
                         )
-                        .padding(horizontal = d(6.5f), vertical = d(9.5f)),
+                        .padding(horizontal = d(6.5f), vertical = dh(9.5f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(d(5.5f))
+                    verticalArrangement = Arrangement.spacedBy(d(5.5f), Alignment.CenterVertically)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1218,7 +1229,7 @@ fun VerticalBatteryIndicatorDisplay(
                 StackedVisualAndPct(
                     spacingDp = 5f,
                     visual = {
-                        Box(modifier = Modifier.size(d(22f)), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(dh(22f)), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val sw = 3.8.dp.toPx() * scale
                                 val pad = sw / 2f
@@ -1251,7 +1262,7 @@ fun VerticalBatteryIndicatorDisplay(
                 StackedVisualAndPct(
                     spacingDp = 5f,
                     visual = {
-                        Box(modifier = Modifier.size(d(23f)), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(dh(23f)), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val sw = 1.8.dp.toPx() * scale
                                 val r = (size.minDimension / 2f) - 2.8.dp.toPx() * scale
@@ -1300,14 +1311,14 @@ fun VerticalBatteryIndicatorDisplay(
                         .clip(exprShape)
                         .background(gaugeFillTint.copy(alpha = 0.16f))
                         .border(d(1.1f), gaugeFillTint.copy(alpha = 0.75f), exprShape)
-                        .padding(horizontal = d(6.5f), vertical = d(9f)),
+                        .padding(horizontal = d(6.5f), vertical = dh(9f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(d(5.5f))
                 ) {
                     Canvas(
                         modifier = Modifier
                             .width(d(5.5f))
-                            .height(d(16f))
+                            .height(dh(16f))
                     ) {
                         val r = size.width / 2f
                         drawRoundRect(
@@ -1337,7 +1348,7 @@ fun VerticalBatteryIndicatorDisplay(
                 StackedVisualAndPct(
                     spacingDp = 5f,
                     visual = {
-                        Box(modifier = Modifier.size(d(22.5f)), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(dh(22.5f)), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val outerSw = 2.2.dp.toPx() * scale
                                 val padOuter = outerSw / 2f
@@ -1359,7 +1370,7 @@ fun VerticalBatteryIndicatorDisplay(
                                     size = Size(size.width - outerSw, size.height - outerSw),
                                     style = Stroke(width = outerSw, cap = StrokeCap.Round)
                                 )
-                                val inset = 5.dp.toPx() * scale
+                                val inset = (5.dp.toPx() * scale * hScale).coerceAtMost(size.minDimension * 0.35f)
                                 val innerSw = 1.6.dp.toPx() * scale
                                 drawArc(
                                     color = gaugeFillTint.copy(alpha = 0.45f),
@@ -1381,7 +1392,7 @@ fun VerticalBatteryIndicatorDisplay(
                 StackedVisualAndPct(
                     spacingDp = 5f,
                     visual = {
-                        Canvas(modifier = Modifier.size(d(20.5f))) {
+                        Canvas(modifier = Modifier.size(dh(20.5f))) {
                             drawCircle(color = contentColor.copy(alpha = 0.20f))
                             drawArc(
                                 color = gaugeFillTint,
@@ -1402,7 +1413,7 @@ fun VerticalBatteryIndicatorDisplay(
                     visual = {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(d(2.4f))
+                            verticalArrangement = Arrangement.spacedBy(dh(2.4f))
                         ) {
                             val barCount = 5
                             val filledBars = ((pct + 10) / 20).coerceIn(if (pct > 0) 1 else 0, barCount)
@@ -1412,7 +1423,7 @@ fun VerticalBatteryIndicatorDisplay(
                                 Box(
                                     modifier = Modifier
                                         .width(w)
-                                        .height(d(3.2f))
+                                        .height(dh(3.2f))
                                         .clip(RoundedCornerShape(d(1.6f)))
                                         .background(if (fromBottom < filledBars) gaugeFillTint else contentColor.copy(alpha = 0.22f))
                                 )
@@ -1430,7 +1441,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Canvas(
                             modifier = Modifier
                                 .width(d(7f))
-                                .height(d(30f))
+                                .height(dh(30f))
                         ) {
                             val r = size.width / 2f
                             drawRoundRect(
@@ -1459,7 +1470,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Canvas(
                             modifier = Modifier
                                 .width(d(10.5f))
-                                .height(d(30f))
+                                .height(dh(30f))
                         ) {
                             val midX = size.width / 2f
                             val amp = size.width * 0.28f
@@ -1519,7 +1530,7 @@ fun VerticalBatteryIndicatorDisplay(
                             )
                         }
                     }
-                    val barH = d(30f)
+                    val barH = dh(30f)
                     Box(
                         modifier = Modifier
                             .width(d(3.8f))
@@ -1545,7 +1556,7 @@ fun VerticalBatteryIndicatorDisplay(
                     visual = {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(d(2.8f))
+                            verticalArrangement = Arrangement.spacedBy(dh(2.8f))
                         ) {
                             val dots = 5
                             val litDots = ((pct + 10) / 20).coerceIn(if (pct > 0) 1 else 0, dots)
@@ -1554,7 +1565,7 @@ fun VerticalBatteryIndicatorDisplay(
                                 val active = fromBottom < litDots
                                 Box(
                                     modifier = Modifier
-                                        .size(d(if (active) 5.8f else 4.6f))
+                                        .size(dh(if (active) 5.8f else 4.6f))
                                         .clip(CircleShape)
                                         .background(if (active) gaugeFillTint else contentColor.copy(alpha = 0.22f))
                                 )
@@ -1572,7 +1583,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Canvas(
                             modifier = Modifier
                                 .width(d(13.5f))
-                                .height(d(30f))
+                                .height(dh(30f))
                         ) {
                             val ticks = 9
                             val lit = ((pct * ticks + 50) / 100).coerceIn(if (pct > 0) 1 else 0, ticks)
@@ -1604,7 +1615,7 @@ fun VerticalBatteryIndicatorDisplay(
                         Canvas(
                             modifier = Modifier
                                 .width(d(14f))
-                                .height(d(29f))
+                                .height(dh(29f))
                         ) {
                             val wedge = Path().apply {
                                 moveTo(size.width, size.height)
@@ -1630,7 +1641,7 @@ fun VerticalBatteryIndicatorDisplay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(d(4f))
                 ) {
-                    val railH = d(32f)
+                    val railH = dh(32f)
                     Box(
                         modifier = Modifier
                             .width(d(2.8f))
