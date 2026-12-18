@@ -114,6 +114,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
@@ -5335,7 +5336,7 @@ fun KitKatTileEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { coords ->
-                            activeGridContainerBounds = coords.boundsInRoot()
+                            activeGridContainerBounds = coords.unclippedBoundsInRoot()
                         }
                 ) {
                     Row(
@@ -5382,13 +5383,16 @@ fun KitKatTileEditorScreen(
                                         val isHoverTarget = draggedTileId != null && hoveredTargetIndex == slotIndex
 
                                         key(tile.id) {
+                                            var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .aspectRatio(1f)
                                                     .onGloballyPositioned { coords ->
-                                                        if (slotIndex >= 0) slotBoundsMap[slotIndex] = coords.boundsInRoot()
-                                                        tileBoundsMap[tile.id] = coords.boundsInRoot()
+                                                        tileCoords = coords
+                                                        val unclipped = coords.unclippedBoundsInRoot()
+                                                        if (slotIndex >= 0) slotBoundsMap[slotIndex] = unclipped
+                                                        tileBoundsMap[tile.id] = unclipped
                                                     }
                                                     .pointerInput(tile.id) {
                                                         detectDragGesturesAfterLongPress(
@@ -5399,13 +5403,15 @@ fun KitKatTileEditorScreen(
                                                                 dragSourceIndex = idx
                                                                 hoveredTargetIndex = -1
                                                                 onDragStateChange(true)
-                                                                val myBounds = slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
-                                                                currentDragCenter = myBounds.topLeft + offset
+                                                                val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                val myBounds = liveCoords?.unclippedBoundsInRoot() ?: slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
+                                                                currentDragCenter = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             },
                                                             onDrag = { change, dragAmount ->
                                                                 change.consume()
-                                                                currentDragCenter += dragAmount
+                                                                val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
 
                                                                 if (draggedTileId != null) {
                                                                     val activeContainer = activeGridContainerBounds
@@ -5563,7 +5569,7 @@ fun KitKatTileEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { coords ->
-                            inactiveDropZoneBounds = coords.boundsInRoot()
+                            inactiveDropZoneBounds = coords.unclippedBoundsInRoot()
                         }
                         .clip(RoundedCornerShape(panelOuterCorner.dp))
                         .background(
@@ -5628,13 +5634,15 @@ fun KitKatTileEditorScreen(
                                         rowTiles.forEach { tile ->
                                             val isThisDragging = draggedTileId == tile.id
                                             key(tile.id) {
+                                                var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .aspectRatio(1f)
                                                         .onGloballyPositioned { coords ->
+                                                            tileCoords = coords
                                                             if (draggedTileId != tile.id) {
-                                                                tileBoundsMap[tile.id] = coords.boundsInRoot()
+                                                                tileBoundsMap[tile.id] = coords.unclippedBoundsInRoot()
                                                             }
                                                         }
                                                         .pointerInput(tile.id) {
@@ -5642,13 +5650,15 @@ fun KitKatTileEditorScreen(
                                                                 onDragStart = { offset ->
                                                                     draggedTileId = tile.id
                                                                     onDragStateChange(true)
-                                                                    val myBounds = tileBoundsMap[tile.id] ?: Rect.Zero
-                                                                    currentDragCenter = myBounds.topLeft + offset
+                                                                    val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                    val myBounds = liveCoords?.unclippedBoundsInRoot() ?: tileBoundsMap[tile.id] ?: Rect.Zero
+                                                                    currentDragCenter = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 },
                                                                 onDrag = { change, dragAmount ->
                                                                     change.consume()
-                                                                    currentDragCenter += dragAmount
+                                                                    val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                    currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
                                                                 },
                                                                 onDragEnd = {
                                                                     onDragStateChange(false)
@@ -5750,11 +5760,7 @@ fun KitKatTileEditorScreen(
                 ?: localInactive.firstOrNull { it.id == draggedTileId }
             val currentStudio = studioCoords
             if (draggedTile != null && currentStudio != null && currentStudio.isAttached) {
-                val studioOrigin = currentStudio.boundsInRoot().topLeft
-                val localX = currentDragCenter.x - studioOrigin.x
-                val localY = currentDragCenter.y - studioOrigin.y
-
-                val studioWidthPx = currentStudio.boundsInRoot().width
+                val studioWidthPx = currentStudio.size.width.toFloat().coerceAtLeast(1f)
                 val gapPx = with(density) { 3.dp.toPx() }
                 val tileWidthPx = (studioWidthPx - (gapPx * (columns - 1))) / columns
                 val tileWidthDp = with(density) { tileWidthPx.toDp() }
@@ -5762,6 +5768,9 @@ fun KitKatTileEditorScreen(
                 Box(
                     modifier = Modifier
                         .offset {
+                            val studioOrigin = currentStudio.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
+                            val localX = currentDragCenter.x - studioOrigin.x
+                            val localY = currentDragCenter.y - studioOrigin.y
                             IntOffset(
                                 (localX - tileWidthPx / 2f).roundToInt(),
                                 (localY - tileWidthPx / 2f).roundToInt()
@@ -6252,7 +6261,7 @@ fun MarshmallowTileEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { coords ->
-                            activeGridContainerBounds = coords.boundsInRoot()
+                            activeGridContainerBounds = coords.unclippedBoundsInRoot()
                         }
                 ) {
                     val renderActiveGroup: @Composable (String, List<QsTileModel>, String) -> Unit = { headerTitle, groupTiles, emptyMsg ->
@@ -6298,13 +6307,16 @@ fun MarshmallowTileEditorScreen(
                                             val isHoverTarget = draggedTileId != null && hoveredTargetIndex == slotIndex
 
                                             key(tile.id) {
+                                                var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .height(86.dp)
                                                         .onGloballyPositioned { coords ->
-                                                            if (slotIndex >= 0) slotBoundsMap[slotIndex] = coords.boundsInRoot()
-                                                            tileBoundsMap[tile.id] = coords.boundsInRoot()
+                                                            tileCoords = coords
+                                                            val unclipped = coords.unclippedBoundsInRoot()
+                                                            if (slotIndex >= 0) slotBoundsMap[slotIndex] = unclipped
+                                                            tileBoundsMap[tile.id] = unclipped
                                                         }
                                                         .pointerInput(tile.id) {
                                                             detectDragGesturesAfterLongPress(
@@ -6315,13 +6327,15 @@ fun MarshmallowTileEditorScreen(
                                                                     dragSourceIndex = idx
                                                                     hoveredTargetIndex = -1
                                                                     onDragStateChange(true)
-                                                                    val myBounds = slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
-                                                                    currentDragCenter = myBounds.topLeft + offset
+                                                                    val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                    val myBounds = liveCoords?.unclippedBoundsInRoot() ?: slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
+                                                                    currentDragCenter = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 },
                                                                 onDrag = { change, dragAmount ->
                                                                     change.consume()
-                                                                    currentDragCenter += dragAmount
+                                                                    val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                    currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
                                                                     checkAutoScroll(currentDragCenter)
 
                                                                     if (draggedTileId != null) {
@@ -6494,7 +6508,7 @@ fun MarshmallowTileEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { coords ->
-                            inactiveDropZoneBounds = coords.boundsInRoot()
+                            inactiveDropZoneBounds = coords.unclippedBoundsInRoot()
                         }
                         .clip(RoundedCornerShape(effectiveCorner))
                         .background(availableBg)
@@ -6565,13 +6579,15 @@ fun MarshmallowTileEditorScreen(
                                         rowTiles.forEach { tile ->
                                             val isThisDragging = draggedTileId == tile.id
                                             key(tile.id) {
+                                                var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .height(86.dp)
                                                         .onGloballyPositioned { coords ->
+                                                            tileCoords = coords
                                                             if (draggedTileId != tile.id) {
-                                                                tileBoundsMap[tile.id] = coords.boundsInRoot()
+                                                                tileBoundsMap[tile.id] = coords.unclippedBoundsInRoot()
                                                             }
                                                         }
                                                         .pointerInput(tile.id) {
@@ -6579,13 +6595,15 @@ fun MarshmallowTileEditorScreen(
                                                                 onDragStart = { offset ->
                                                                     draggedTileId = tile.id
                                                                     onDragStateChange(true)
-                                                                    val myBounds = tileBoundsMap[tile.id] ?: Rect.Zero
-                                                                    currentDragCenter = myBounds.topLeft + offset
+                                                                    val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                    val myBounds = liveCoords?.unclippedBoundsInRoot() ?: tileBoundsMap[tile.id] ?: Rect.Zero
+                                                                    currentDragCenter = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 },
                                                                 onDrag = { change, dragAmount ->
                                                                     change.consume()
-                                                                    currentDragCenter += dragAmount
+                                                                    val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                    currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
                                                                 },
                                                                 onDragEnd = {
                                                                     onDragStateChange(false)
@@ -6691,11 +6709,7 @@ fun MarshmallowTileEditorScreen(
                 ?: localInactive.firstOrNull { it.id == draggedTileId }
             val currentStudio = studioCoords
             if (draggedTile != null && currentStudio != null && currentStudio.isAttached) {
-                val studioOrigin = currentStudio.boundsInRoot().topLeft
-                val localX = currentDragCenter.x - studioOrigin.x
-                val localY = currentDragCenter.y - studioOrigin.y
-
-                val studioWidthPx = currentStudio.boundsInRoot().width
+                val studioWidthPx = currentStudio.size.width.toFloat().coerceAtLeast(1f)
                 val gapPx = with(density) { 8.dp.toPx() }
                 val padPx = with(density) { 28.dp.toPx() }
                 val tileWidthPx = (studioWidthPx - padPx - (gapPx * (columns - 1))) / columns
@@ -6704,6 +6718,9 @@ fun MarshmallowTileEditorScreen(
                 Box(
                     modifier = Modifier
                         .offset {
+                            val studioOrigin = currentStudio.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
+                            val localX = currentDragCenter.x - studioOrigin.x
+                            val localY = currentDragCenter.y - studioOrigin.y
                             IntOffset(
                                 (localX - tileWidthPx / 2f).roundToInt(),
                                 (localY - 43.dp.toPx()).roundToInt()
@@ -7375,6 +7392,7 @@ fun EditModeTileStudio(
     var activeGridContainerBounds by remember { mutableStateOf<Rect?>(null) }
     var inactiveDropZoneBounds by remember { mutableStateOf<Rect?>(null) }
     var studioViewportBounds by remember { mutableStateOf<Rect?>(null) }
+    var studioOriginRoot by remember { mutableStateOf(Offset.Zero) }
     var studioCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var compCardWidthDp by remember { mutableStateOf(140.dp) }
     var advancedCellWidthDp by remember { mutableStateOf(74.dp) }
@@ -8979,7 +8997,7 @@ fun EditModeTileStudio(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { coords ->
-                            compRowContainerBounds = coords.boundsInRoot()
+                            compRowContainerBounds = coords.unclippedBoundsInRoot()
                         }
                         .clip(RoundedCornerShape(16.dp))
                         .background(compContainerBg)
@@ -9041,13 +9059,16 @@ fun EditModeTileStudio(
                                             val isDraggingThis = draggedTileId == tile.id && dragSourceKind == "comp2x1"
                                             val isHoverCompSlot = draggedTileId != null && hoveredCompSlotIndex == compIdx
                                             key("edit_2x1_${tile.id}") {
+                                                var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                                 Box(
                                                     modifier = Modifier
                                                         .width(computedWidth)
                                                         .height(qqs2x1TileHeightDp.dp)
                                                         .onGloballyPositioned { coords ->
-                                                            if (compIdx >= 0) compSlotBoundsMap[compIdx] = coords.boundsInRoot()
-                                                            tileBoundsMap[tile.id] = coords.boundsInRoot()
+                                                            tileCoords = coords
+                                                            val unclipped = coords.unclippedBoundsInRoot()
+                                                            if (compIdx >= 0) compSlotBoundsMap[compIdx] = unclipped
+                                                            tileBoundsMap[tile.id] = unclipped
                                                         }
                                                         .pointerInput(tile.id, qqs2x1EditTiles.size) {
                                                             detectDragGesturesAfterLongPress(
@@ -9060,8 +9081,9 @@ fun EditModeTileStudio(
                                                                     hoveredTargetIndex = -1
                                                                     hoveredCompSlotIndex = -1
                                                                     onDragStateChange(true)
-                                                                    val myBounds = compSlotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
-                                                                    val grabPoint = myBounds.topLeft + offset
+                                                                    val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                    val myBounds = liveCoords?.unclippedBoundsInRoot() ?: compSlotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
+                                                                    val grabPoint = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                     dragTouchOffsetFromCenter = if (myBounds != Rect.Zero) grabPoint - myBounds.center else Offset.Zero
                                                                     dragAnchorToTopLeftCellOffset = Offset.Zero
                                                                     dragTileHalfSizePx = if (myBounds != Rect.Zero) Offset(myBounds.width * 0.5f, myBounds.height * 0.5f) else Offset.Zero
@@ -9070,7 +9092,8 @@ fun EditModeTileStudio(
                                                                 },
                                                                 onDrag = { change, dragAmount ->
                                                                     change.consume()
-                                                                    currentDragCenter += dragAmount
+                                                                    val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                    currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
                                                                     checkAutoScroll(currentDragCenter)
 
                                                                     if (draggedTileId != null) {
@@ -9328,7 +9351,7 @@ fun EditModeTileStudio(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { coords ->
-                        activeGridContainerBounds = coords.boundsInRoot()
+                        activeGridContainerBounds = coords.unclippedBoundsInRoot()
                     }
             ) {
                 var isActiveTilesExpanded by remember { mutableStateOf(true) }
@@ -9580,7 +9603,7 @@ fun EditModeTileStudio(
                                                     .fillMaxWidth()
                                                     .height(resolvedPageHeightDp)
                                                     .onGloballyPositioned { coords ->
-                                                        pageGridOriginMap[pageIndex] = coords.boundsInRoot().topLeft
+                                                        pageGridOriginMap[pageIndex] = coords.positionInRoot()
                                                     }
                                             ) {
                                                 // Subtle background slot guides for all cells in the grid
@@ -9598,7 +9621,7 @@ fun EditModeTileStudio(
                                                                 }
                                                                 .size(width = cellW, height = slotRowHeightDp)
                                                                 .onGloballyPositioned { coords ->
-                                                                    gridCellBoundsMap[Triple(pageIndex, c, r)] = coords.boundsInRoot()
+                                                                    gridCellBoundsMap[Triple(pageIndex, c, r)] = coords.unclippedBoundsInRoot()
                                                                 }
                                                                 .clip(RoundedCornerShape(18.dp))
                                                                 .border(
@@ -9901,10 +9924,9 @@ fun EditModeTileStudio(
                                                         if (matchesNewDrop && settle != null && pageOrigin != null) {
                                                             val startX = (settle.second.x - pageOrigin.x).roundToInt()
                                                             val startY = (settle.second.y - pageOrigin.y).roundToInt()
-                                                            val dx = startX - originXPx
-                                                            val dy = startY - originYPx
-                                                            if (dx * dx + dy * dy <= 2400 * 2400) {
-                                                                pendingDropSettle = null
+                                                            val dx = (startX - originXPx).toLong()
+                                                            val dy = (startY - originYPx).toLong()
+                                                            if (dx * dx + dy * dy <= 2400L * 2400L) {
                                                                 IntOffset(startX, startY) to 1.06f
                                                             } else {
                                                                 targetGridOffset to 1f
@@ -9923,26 +9945,47 @@ fun EditModeTileStudio(
                                                         androidx.compose.animation.core.Animatable(initialOffsetAndScale.second)
                                                     }
                                                     var wasDraggingTile by remember { mutableStateOf(false) }
-                                                    LaunchedEffect(targetGridOffset, isDragging, isResizing, isSpanActivelyRowResizing) {
+                                                    val myPendingSettle = pendingDropSettle?.takeIf { settle ->
+                                                        !isDragging &&
+                                                            (settle.first == tile.id || com.example.model.complicationBaseId(tile.id) == settle.first)
+                                                    }
+                                                    val pendingSettleStartOffset: IntOffset? = myPendingSettle?.let { settle ->
+                                                        val pageOrigin = pageGridOriginMap[pageIndex]
+                                                        val nowMs = android.os.SystemClock.uptimeMillis()
+                                                        if ((nowMs - settle.third) <= 650L && pageOrigin != null) {
+                                                            val startX = (settle.second.x - pageOrigin.x).roundToInt()
+                                                            val startY = (settle.second.y - pageOrigin.y).roundToInt()
+                                                            val dx = (startX - targetGridOffset.x).toLong()
+                                                            val dy = (startY - targetGridOffset.y).toLong()
+                                                            if (dx * dx + dy * dy <= 2400L * 2400L) IntOffset(startX, startY) else null
+                                                        } else {
+                                                            null
+                                                        }
+                                                    }
+                                                    LaunchedEffect(targetGridOffset, isDragging, isResizing, isSpanActivelyRowResizing, myPendingSettle) {
                                                         if (isDragging) {
                                                             wasDraggingTile = true
                                                             return@LaunchedEffect
                                                         }
-                                                        if (wasDraggingTile) {
+                                                        if (wasDraggingTile || myPendingSettle != null) {
                                                             wasDraggingTile = false
-                                                            val settle = pendingDropSettle
+                                                            val settle = myPendingSettle ?: pendingDropSettle
                                                             val pageOrigin = pageGridOriginMap[pageIndex]
                                                             val nowMs = android.os.SystemClock.uptimeMillis()
-                                                            if (settle != null && settle.first == tile.id && (nowMs - settle.third) <= 650L && pageOrigin != null) {
+                                                            val matchesThis = settle != null &&
+                                                                (settle.first == tile.id || com.example.model.complicationBaseId(tile.id) == settle.first)
+                                                            if (matchesThis && settle != null && (nowMs - settle.third) <= 650L && pageOrigin != null) {
                                                                 val startX = (settle.second.x - pageOrigin.x).roundToInt()
                                                                 val startY = (settle.second.y - pageOrigin.y).roundToInt()
-                                                                val dx = startX - targetGridOffset.x
-                                                                val dy = startY - targetGridOffset.y
+                                                                val dx = (startX - targetGridOffset.x).toLong()
+                                                                val dy = (startY - targetGridOffset.y).toLong()
                                                                 pendingDropSettle = null
-                                                                if (dx * dx + dy * dy <= 2400 * 2400) {
+                                                                if (dx * dx + dy * dy <= 2400L * 2400L) {
                                                                     tileOffsetAnim.snapTo(IntOffset(startX, startY))
                                                                     tileScaleAnim.snapTo(1.06f)
                                                                 }
+                                                            } else if (matchesThis) {
+                                                                pendingDropSettle = null
                                                             }
                                                         }
                                                         if (isResizing || isSpanActivelyRowResizing) {
@@ -10006,23 +10049,27 @@ fun EditModeTileStudio(
                                                         isOverlapping = isOverlapping,
                                                         isOutOfBoundsAppWidget = isOutOfBoundsAppWidget,
                                                         hasCustomLayerOrder = hasCustomPageLayerOrder
-                                                    ) + if (tileScaleAnim.value > 1.005f) 50f else 0f
+                                                    ) + if (pendingSettleStartOffset != null || tileScaleAnim.value > 1.005f) 50f else 0f
 
+                                                    var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                                     Box(
                                                         modifier = Modifier
-                                                            .offset { tileOffsetAnim.value }
+                                                            .offset { pendingSettleStartOffset ?: tileOffsetAnim.value }
                                                             .size(width = animatedTileW, height = animatedTileH)
                                                             .zIndex(tileLayerZIndex)
+                                                            .onGloballyPositioned { coords ->
+                                                                tileCoords = coords
+                                                                val unclipped = coords.unclippedBoundsInRoot()
+                                                                if (slotIndex >= 0) slotBoundsMap[slotIndex] = unclipped
+                                                                tileBoundsMap[tile.id] = unclipped
+                                                            }
                                                             .graphicsLayer {
-                                                                val s = tileScaleAnim.value * hoverTargetScale
+                                                                val baseScale = if (pendingSettleStartOffset != null) 1.06f else tileScaleAnim.value
+                                                                val s = baseScale * hoverTargetScale
                                                                 scaleX = s
                                                                 scaleY = s
                                                             }
                                                             .testTag("adv_edit_tile_${tile.id}")
-                                                            .onGloballyPositioned { coords ->
-                                                                if (slotIndex >= 0) slotBoundsMap[slotIndex] = coords.boundsInRoot()
-                                                                tileBoundsMap[tile.id] = coords.boundsInRoot()
-                                                            }
                                                             .pointerInput(tile.id, isEditingQqs) {
                                                                 detectDragGesturesAfterLongPress(
                                                                     onDragStart = { offset ->
@@ -10040,8 +10087,9 @@ fun EditModeTileStudio(
                                                                         hovered4SlotHoldProgress = 0f
                                                                         hovered4SlotAddedCommitted = false
                                                                         onDragStateChange(true)
-                                                                        val myBounds = tileBoundsMap[tile.id] ?: slotBoundsMap[idx] ?: Rect.Zero
-                                                                        val startCenter = myBounds.topLeft + offset
+                                                                        val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                        val myBounds = liveCoords?.unclippedBoundsInRoot() ?: tileBoundsMap[tile.id] ?: slotBoundsMap[idx] ?: Rect.Zero
+                                                                        val startCenter = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                         dragTouchOffsetFromCenter = if (myBounds != Rect.Zero) startCenter - myBounds.center else Offset.Zero
                                                                         dragAnchorToTopLeftCellOffset = if (myBounds != Rect.Zero) {
                                                                             startCenter - (myBounds.topLeft + Offset(currentCellWPxState * 0.5f, currentCellHPxState * 0.5f))
@@ -10062,7 +10110,8 @@ fun EditModeTileStudio(
                                                                     onDrag = { change, dragAmount ->
                                                                         change.consume()
                                                                         if (dragSentToBack || hovered4SlotAddedCommitted) return@detectDragGesturesAfterLongPress
-                                                                        currentDragCenter += dragAmount
+                                                                        val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                        currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
                                                                         if (!dragHasMoved && (currentDragCenter - dragStartCenter).getDistance() > dragMoveSlopPx) {
                                                                             dragHasMoved = true
                                                                         }
@@ -10306,7 +10355,7 @@ fun EditModeTileStudio(
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                             }
                                                                         }
-                                                                        if (activeId != null) {
+                                                                        if (activeId != null && !isDropToAvailable && !isDropToCompRow) {
                                                                             val floatingTopLeftRoot = (currentDragCenter - dragTouchOffsetFromCenter) - dragTileHalfSizePx
                                                                             pendingDropSettle = Triple(activeId, floatingTopLeftRoot, android.os.SystemClock.uptimeMillis())
                                                                         }
@@ -11588,12 +11637,15 @@ fun EditModeTileStudio(
                                         val slotIndex = localActive.indexOfFirst { it.id == tile.id }
                                         val isDragging = draggedTileId == tile.id && dragSourceKind == "active"
                                         key(tile.id) {
+                                            var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                             Box(
                                                 modifier = Modifier
                                                     .width(targetTileWidth)
                                                     .onGloballyPositioned { coords ->
-                                                        if (slotIndex >= 0) slotBoundsMap[slotIndex] = coords.boundsInRoot()
-                                                        tileBoundsMap[tile.id] = coords.boundsInRoot()
+                                                        tileCoords = coords
+                                                        val unclipped = coords.unclippedBoundsInRoot()
+                                                        if (slotIndex >= 0) slotBoundsMap[slotIndex] = unclipped
+                                                        tileBoundsMap[tile.id] = unclipped
                                                     }
                                                     .pointerInput(tile.id) {
                                                         detectDragGesturesAfterLongPress(
@@ -11609,8 +11661,9 @@ fun EditModeTileStudio(
                                                                 hovered4SlotHoldProgress = 0f
                                                                 hovered4SlotAddedCommitted = false
                                                                 onDragStateChange(true)
-                                                                val myBounds = slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
-                                                                val grabPoint = myBounds.topLeft + offset
+                                                                val liveCoords = tileCoords?.takeIf { it.isAttached }
+                                                                val myBounds = liveCoords?.unclippedBoundsInRoot() ?: slotBoundsMap[idx] ?: tileBoundsMap[tile.id] ?: Rect.Zero
+                                                                val grabPoint = liveCoords?.localToRoot(offset) ?: (myBounds.topLeft + offset)
                                                                 dragTouchOffsetFromCenter = if (myBounds != Rect.Zero) grabPoint - myBounds.center else Offset.Zero
                                                                 dragAnchorToTopLeftCellOffset = Offset.Zero
                                                                 dragTileHalfSizePx = if (myBounds != Rect.Zero) Offset(myBounds.width * 0.5f, myBounds.height * 0.5f) else Offset.Zero
@@ -11620,7 +11673,8 @@ fun EditModeTileStudio(
                                                             onDrag = { change, dragAmount ->
                                                                 change.consume()
                                                                 if (hovered4SlotAddedCommitted) return@detectDragGesturesAfterLongPress
-                                                                currentDragCenter += dragAmount
+                                                                val livePointer = tileCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                                                                currentDragCenter = livePointer ?: (currentDragCenter + dragAmount)
                                                                 checkAutoScroll(currentDragCenter)
                                                                 update4SlotHoverState(currentDragCenter, draggedTileId)
 
@@ -11959,7 +12013,7 @@ fun EditModeTileStudio(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { coords ->
-                        inactiveDropZoneBounds = coords.boundsInRoot()
+                        inactiveDropZoneBounds = coords.unclippedBoundsInRoot()
                     }
                     .clip(RoundedCornerShape(availableCornerRadius))
                     .background(availableTilesBg)
@@ -12187,12 +12241,30 @@ fun EditModeTileStudio(
                                                 val grabPoint = myBounds.topLeft + offset
                                                 dragTouchOffsetFromCenter = if (myBounds != Rect.Zero) grabPoint - myBounds.center else Offset.Zero
                                                 dragAnchorToTopLeftCellOffset = Offset.Zero
+                                                val isInactiveMultiTemplate = com.example.model.isMultiInstanceSupportedComplication(tile.id)
+                                                val rawInactiveSpan = if (isInactiveMultiTemplate) {
+                                                    TileGridSpan(1, 1)
+                                                } else {
+                                                    currentEffectiveTileSpans[tile.id] ?: TileGridSpan(1, 1)
+                                                }
+                                                val dragCSpan = rawInactiveSpan.colSpan.coerceIn(1, currentAdvancedColumns)
+                                                val dragRSpan = rawInactiveSpan.rowSpan.coerceIn(1, currentAdvancedMaxRows)
+                                                val dragGapDp = advancedTileSpacingDp.coerceIn(
+                                                    PanelPreferences.MIN_ADVANCED_TILE_SPACING_DP,
+                                                    PanelPreferences.MAX_ADVANCED_TILE_SPACING_DP
+                                                ).dp
+                                                val dragFloatW = (advancedCellWidthDp * dragCSpan) + (dragGapDp * (dragCSpan - 1))
+                                                val dragFloatH = (advancedCellHeightDp * dragRSpan) + (dragGapDp * (dragRSpan - 1))
                                                 dragTileHalfSizePx = Offset(
-                                                    with(density) { (advancedCellWidthDp * 0.5f).toPx() },
-                                                    with(density) { (advancedCellHeightDp * 0.5f).toPx() }
+                                                    with(density) { (dragFloatW * 0.5f).toPx() },
+                                                    with(density) { (dragFloatH * 0.5f).toPx() }
                                                 )
                                                 currentDragCenter = grabPoint
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDragPointerRoot = { livePointerRoot ->
+                                                if (hovered4SlotAddedCommitted) return@InactiveTileItem
+                                                currentDragCenter = livePointerRoot
                                             },
                                             onDrag = { dragAmount ->
                                                 if (hovered4SlotAddedCommitted) return@InactiveTileItem
@@ -12788,11 +12860,12 @@ fun EditModeTileStudio(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 4.dp)
             .onGloballyPositioned { coords ->
                 studioViewportBounds = coords.boundsInRoot()
+                studioOriginRoot = coords.positionInRoot()
                 studioCoords = coords
             }
-            .padding(vertical = 4.dp)
     ) {
         val hasBoundedStudioHeight = constraints.hasBoundedHeight
         if (useLandscapeSplitLayout) {
@@ -12987,10 +13060,16 @@ fun EditModeTileStudio(
             val draggedTile = draggedTileObj
             val currentStudio = studioCoords
             if (draggedTile != null && currentStudio != null && currentStudio.isAttached) {
-                val studioOrigin = currentStudio.boundsInRoot().topLeft
-                val visualDragCenter = currentDragCenter - dragTouchOffsetFromCenter
-                val localX = visualDragCenter.x - studioOrigin.x
-                val localY = visualDragCenter.y - studioOrigin.y
+                fun resolveLocalDragCenter(): Offset {
+                    @Suppress("UNUSED_VARIABLE")
+                    val scrollTrigger = studioOriginRoot
+                    val studioOrigin = currentStudio.takeIf { it.isAttached }?.positionInRoot() ?: studioOriginRoot
+                    val visualDragCenter = currentDragCenter - dragTouchOffsetFromCenter
+                    return Offset(
+                        x = visualDragCenter.x - studioOrigin.x,
+                        y = visualDragCenter.y - studioOrigin.y
+                    )
+                }
                 val dragLiftProgress = remember(draggedTileId, dragSourceKind) {
                     androidx.compose.animation.core.Animatable(0f)
                 }
@@ -13007,14 +13086,16 @@ fun EditModeTileStudio(
                     Box(
                         modifier = Modifier
                             .offset {
+                                val localCenter = resolveLocalDragCenter()
                                 IntOffset(
-                                    (localX - halfW).roundToInt(),
-                                    (localY - halfH).roundToInt()
+                                    (localCenter.x - halfW).roundToInt(),
+                                    (localCenter.y - halfH).roundToInt()
                                 )
                             }
                             .width(compCardWidthDp)
                             .height(qqs2x1TileHeightDp.dp)
                             .zIndex(9999f)
+                            .testTag("edit_studio_floating_drag_overlay")
                             .graphicsLayer {
                                 val s = 1f + 0.05f * dragLiftProgress.value
                                 scaleX = s
@@ -13148,13 +13229,15 @@ fun EditModeTileStudio(
                     Box(
                         modifier = Modifier
                             .offset {
+                                val localCenter = resolveLocalDragCenter()
                                 IntOffset(
-                                    (localX - tileHalfW).roundToInt(),
-                                    (localY - tileHalfH).roundToInt()
+                                    (localCenter.x - tileHalfW).roundToInt(),
+                                    (localCenter.y - tileHalfH).roundToInt()
                                 )
                             }
                             .size(width = dragW, height = dragH)
                             .zIndex(9999f)
+                            .testTag("edit_studio_floating_drag_overlay")
                             .graphicsLayer {
                                 val s = 1f + 0.06f * dragLiftProgress.value
                                 scaleX = s
@@ -13606,13 +13689,15 @@ fun EditModeTileStudio(
                     Box(
                         modifier = Modifier
                             .offset {
+                                val localCenter = resolveLocalDragCenter()
                                 IntOffset(
-                                    (localX - tileHalfW).roundToInt(),
-                                    (localY - tileHalfH).roundToInt()
+                                    (localCenter.x - tileHalfW).roundToInt(),
+                                    (localCenter.y - tileHalfH).roundToInt()
                                 )
                             }
                             .width(targetTileWidth)
                             .zIndex(9999f)
+                            .testTag("edit_studio_floating_drag_overlay")
                             .graphicsLayer {
                                 val s = 1f + 0.08f * dragLiftProgress.value
                                 scaleX = s
@@ -21643,6 +21728,7 @@ fun InactiveTileItem(
     forceSquareShape: Boolean = false,
     onDragStart: (Offset) -> Unit,
     onDrag: (Offset) -> Unit,
+    onDragPointerRoot: ((Offset) -> Unit)? = null,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     onClick: () -> Unit
@@ -21679,12 +21765,14 @@ fun InactiveTileItem(
     } else {
         null
     }
+    var itemCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier = Modifier
             .width(targetTileWidth)
             .onGloballyPositioned { coords ->
+                itemCoords = coords
                 if (draggedTileId != tile.id) {
-                    tileBoundsMap[tile.id] = coords.boundsInRoot()
+                    tileBoundsMap[tile.id] = coords.unclippedBoundsInRoot()
                 }
             }
             .pointerInput(tile.id) {
@@ -21692,7 +21780,13 @@ fun InactiveTileItem(
                     onDragStart = onDragStart,
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        onDrag(dragAmount)
+                        val liveRoot = itemCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                        if (liveRoot != null && onDragPointerRoot != null) {
+                            onDragPointerRoot(liveRoot)
+                            onDrag(Offset.Zero)
+                        } else {
+                            onDrag(dragAmount)
+                        }
                     },
                     onDragEnd = onDragEnd,
                     onDragCancel = onDragCancel
@@ -22245,3 +22339,20 @@ internal fun Modifier.pillSurfaceWithRim(
 } else {
     this.clip(shape)
 }
+
+/**
+ * Returns the unclipped bounding rectangle of this [LayoutCoordinates] in root coordinates.
+ * Unlike [boundsInRoot], this never clips to parent scroll containers or viewports, preventing
+ * dragged tile overlays and drop-settle origins from teleporting upward when the editor is scrolled.
+ */
+internal fun LayoutCoordinates.unclippedBoundsInRoot(): Rect {
+    val topLeft = localToRoot(Offset.Zero)
+    val bottomRight = localToRoot(Offset(size.width.toFloat(), size.height.toFloat()))
+    return Rect(
+        left = minOf(topLeft.x, bottomRight.x),
+        top = minOf(topLeft.y, bottomRight.y),
+        right = maxOf(topLeft.x, bottomRight.x),
+        bottom = maxOf(topLeft.y, bottomRight.y)
+    )
+}
+

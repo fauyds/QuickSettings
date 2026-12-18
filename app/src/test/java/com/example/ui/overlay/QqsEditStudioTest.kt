@@ -1,7 +1,10 @@
 package com.example.ui.overlay
 
 import android.content.Context
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -13,6 +16,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,9 +26,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import kotlinx.coroutines.runBlocking
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.PanelPreferences
 import com.example.model.ComplicationSublinePlacement
@@ -744,10 +750,92 @@ class QqsEditStudioTest {
             isCompactHeader = true
         )
         val safeHeight46 = 46f - (2.6f + 2.5f) * 2f
-        assertTrue("Expected 46dp compact 1x1 complication inside icon >= 19dp, got ${compact46.iconSizeDp}", compact46.iconSizeDp >= 19f)
+        assertTrue(
+            "Expected 46dp compact 1x1 complication inside icon >= 19dp, got ${compact46.iconSizeDp}",
+            compact46.iconSizeDp >= 19f
+        )
         assertTrue(
             "Expected 46dp inside content to stay within arc safe height",
             compact46.iconSizeDp + compact46.sublineFontSizeSp * 1.25f + compact46.verticalGapDp <= safeHeight46 + 0.01f
         )
     }
+
+    @Test
+    fun editModeTileStudio_scrolledDragOverlayStaysAlignedWithPointerWithoutTeleportingUp() {
+        val activeList = listOf(wifi, bluetooth, flashlight, location, compBattery)
+        val inactiveList = listOf(hotspot, widgetTile)
+        lateinit var scrollStateRef: ScrollState
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides false) {
+                    val scrollState = rememberScrollState()
+                    scrollStateRef = scrollState
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(520.dp)
+                            .verticalScroll(scrollState)
+                    ) {
+                        EditModeTileStudio(
+                            activeTiles = activeList,
+                            inactiveTiles = inactiveList,
+                            gridLayout = QsGridLayout.GRID_4X3,
+                            editScrollState = scrollState,
+                            onTilesUpdated = { _, _ -> },
+                            onDone = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        // Scroll EditModeTileStudio upward past the viewport top so boundsInRoot() would be clipped
+        val targetScrollPx = 220.coerceAtMost(scrollStateRef.maxValue)
+        assertTrue("Expected scrollable editor content, maxValue=${scrollStateRef.maxValue}", targetScrollPx >= 120)
+        composeRule.runOnIdle {
+            runBlocking { scrollStateRef.scrollTo(targetScrollPx) }
+        }
+        composeRule.waitForIdle()
+        assertEquals(targetScrollPx, scrollStateRef.value)
+
+        // Start a long-press drag on the battery complication while scrolled and move downward by 48dp
+        val compNode = composeRule.onNodeWithTag("adv_edit_tile_comp_battery", useUnmergedTree = true)
+        val beforeBounds = compNode.getUnclippedBoundsInRoot()
+        val beforeCenterYDp = (beforeBounds.top.value + beforeBounds.bottom.value) * 0.5f
+        val dragDeltaYDp = 48f
+        val dragDeltaYPx = with(composeRule.density) { dragDeltaYDp.dp.toPx() }
+
+        compNode.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 80L)
+            moveBy(Offset(0f, dragDeltaYPx))
+        }
+        composeRule.waitForIdle()
+
+        val overlayBounds = composeRule
+            .onNodeWithTag("edit_studio_floating_drag_overlay", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val overlayCenterYDp = (overlayBounds.top.value + overlayBounds.bottom.value) * 0.5f
+        val expectedCenterYDp = beforeCenterYDp + dragDeltaYDp
+
+        // Previously, boundsInRoot().topLeft clipped to the viewport top and teleported the overlay
+        // upward by the entire scroll distance (~73dp+). With positionInRoot(), it stays aligned.
+        assertTrue(
+            "Expected floating drag overlay centerY (~$expectedCenterYDp dp) to match dragged pointer " +
+                "without teleporting up (actual=$overlayCenterYDp dp, scrollPx=$targetScrollPx)",
+            abs(overlayCenterYDp - expectedCenterYDp) <= 10f
+        )
+
+        // Release drag cleanly
+        compNode.performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertTrue(
+            composeRule.onAllNodesWithTag("edit_studio_floating_drag_overlay", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isEmpty()
+        )
+    }
 }
+
