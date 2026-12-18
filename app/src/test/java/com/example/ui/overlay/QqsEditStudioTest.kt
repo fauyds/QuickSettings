@@ -290,7 +290,16 @@ class QqsEditStudioTest {
                 .isEmpty()
         )
 
-        composeRule.onNodeWithTag("available_add_app_widget_btn").performScrollTo().assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithTag("available_add_app_widget_btn")
+                .fetchSemanticsNodes()
+                .isEmpty()
+        )
+        assertTrue(
+            composeRule.onAllNodesWithText("Add unlimited")
+                .fetchSemanticsNodes()
+                .isEmpty()
+        )
 
         // Increment QQS grid rows to 2
         composeRule.onNodeWithTag("qqs_editor_rows_inc").performScrollTo().performClick()

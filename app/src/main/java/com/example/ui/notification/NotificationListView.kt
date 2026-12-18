@@ -151,9 +151,9 @@ class NotificationListView @JvmOverloads constructor(
         rvNotifications.isNestedScrollingEnabled = false
         rvNotifications.overScrollMode = View.OVER_SCROLL_NEVER
         rvNotifications.clipToPadding = false
-        rvNotifications.clipChildren = false
-        this.clipToPadding = false
-        this.clipChildren = false
+        rvNotifications.clipChildren = true
+        this.clipToPadding = true
+        this.clipChildren = true
         flPermissionCard.clipChildren = false
         flPermissionCard.clipToPadding = false
         flPermissionCard.clipToOutline = false
@@ -169,8 +169,8 @@ class NotificationListView @JvmOverloads constructor(
         btnFloatingClearAllFab.clipToOutline = false
         btnFloatingClearAllFab.outlineProvider = null
         root.findViewById<ViewGroup>(R.id.ll_notif_list_container)?.apply {
-            clipChildren = false
-            clipToPadding = false
+            clipChildren = true
+            clipToPadding = true
             if (PanelPreferences.isAndroidOreoStyle(context) || PanelPreferences.isAndroidMarshmallowStyle(context) || PanelPreferences.isAndroidKitKatStyle(context)) {
                 setPadding(0, 0, 0, 0)
             }
@@ -205,20 +205,8 @@ class NotificationListView @JvmOverloads constructor(
         }
     }
 
-    private fun ensureParentsDoNotClip() {
-        var current: android.view.ViewParent? = parent
-        var depth = 0
-        while (current is ViewGroup && depth < 4) {
-            current.clipChildren = false
-            current.clipToPadding = false
-            current = current.parent
-            depth++
-        }
-    }
-
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        ensureParentsDoNotClip()
         updatePreDrawListenerRegistration()
     }
 
@@ -739,7 +727,6 @@ class NotificationListView @JvmOverloads constructor(
         adapter?.isDark = isDark
         adapter?.customPrimaryColor = primaryAccent
         adapter?.customCardBackgroundColor = panelCardBackgroundColor
-        ensureParentsDoNotClip()
         adapter?.disableMonetNotifText = disableNotifMonet
         adapter?.mediaSessions = mediaSessions
         adapter?.isMediaCardShown = hasMediaCards
