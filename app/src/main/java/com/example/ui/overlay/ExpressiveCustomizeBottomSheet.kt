@@ -283,7 +283,8 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
     tabBarTestTag: String = "",
     embeddedInSplitPane: Boolean = false,
     landscapePreviewCategory: ExpressiveCategoryItem? = null,
-    openTrigger: Int = 0
+    openTrigger: Int = 0,
+    expandCategoryTrigger: Int = 0
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -312,6 +313,12 @@ internal fun <T> ExpressiveCustomizeBottomSheetShell(
 
     LaunchedEffect(openTrigger, embeddedInSplitPane) {
         if (embeddedInSplitPane && openTrigger > 0) {
+            expandedCategoryId = defaultSplitCategoryId
+        }
+    }
+
+    LaunchedEffect(expandCategoryTrigger) {
+        if (expandCategoryTrigger > 0) {
             expandedCategoryId = defaultSplitCategoryId
         }
     }

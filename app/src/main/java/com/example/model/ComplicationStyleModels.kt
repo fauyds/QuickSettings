@@ -516,6 +516,14 @@ fun complicationInsideElementsFor(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.INDICATOR, "Progress Bar", "Show visual goal completion bar"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "+ / - Controls", "Show quick increment and decrement buttons")
         )
+        "comp_photo" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Empty State Icon", "Show photo placeholder icon before an image is picked"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Empty Hint", "Show setup hint label when no photo is selected")
+        )
+        "comp_text_name" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Badge Avatar", "Show circular avatar image when Combined Badge mode is enabled"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Custom Text", "Show styled text or name inside the complication")
+        )
         "comp_battery" -> listOf(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Battery Icon", "Show battery level or charging icon"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Title Label", "Show Battery title text inside the tile"),

@@ -17,10 +17,12 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WbSunny
@@ -278,6 +280,26 @@ object ComplicationCommandRepository {
             icon = Icons.Default.Flag,
             defaultTapDescription = "Adjusts goal progress or opens Goal editor",
             defaultLongPressDescription = "Opens Goal Progress editor",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_photo",
+            title = "Photo",
+            icon = Icons.Default.Photo,
+            defaultTapDescription = "Opens Photo complication settings",
+            defaultLongPressDescription = "Opens Photo complication settings",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_text_name",
+            title = "Text / Name",
+            icon = Icons.Default.TextFields,
+            defaultTapDescription = "Opens Text / Name & Font settings",
+            defaultLongPressDescription = "Opens Text / Name & Font settings",
             defaultShellOn = "",
             defaultShellOff = "",
             defaultIntentAction = Settings.ACTION_SETTINGS

@@ -62,7 +62,8 @@ internal fun TileGrid4SlotMicroContent(
     instanceId: String,
     snapshot: ComplicationSnapshot,
     allTiles: List<QsTileModel>,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    showDoneFooter: Boolean = true
 ) {
     val config = snapshot.tileGridConfigFor(instanceId)
     val activeSlotCount = config.normalizedSlotCount
@@ -480,25 +481,27 @@ internal fun TileGrid4SlotMicroContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            if (showDoneFooter) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .clickable(onClick = onDismiss)
-                    .testTag("tile_grid_done_button"),
-                shape = RoundedCornerShape(percent = 50),
-                color = ExpressiveTheme.colors.buttonPrimary
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Done",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable(onClick = onDismiss)
+                        .testTag("tile_grid_done_button"),
+                    shape = RoundedCornerShape(percent = 50),
+                    color = ExpressiveTheme.colors.buttonPrimary
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Done",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
                 }
             }
         }

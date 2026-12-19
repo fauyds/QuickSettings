@@ -13,8 +13,10 @@ import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.DarkMode
@@ -114,6 +116,8 @@ object QsTileIconHelper {
             "comp_app_launcher" -> Icons.Default.Apps
             "comp_habit_counter" -> Icons.Default.Repeat
             "comp_goal_progress" -> Icons.Default.Flag
+            "comp_photo" -> Icons.Default.Photo
+            "comp_text_name" -> Icons.Default.TextFields
             else -> {
                 if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
                     Icons.Default.Widgets

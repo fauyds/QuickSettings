@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewQuilt
 import androidx.compose.material.icons.filled.Visibility
@@ -191,6 +192,7 @@ private enum class TileCustomizeTab(
     MEDIA_4X1("media_4x1", "Media 4×1", "Media", Icons.Default.PlayArrow),
     SHAPE("shape", "Shape & Corners", "Shape", Icons.Default.Widgets),
     STYLE("style", "Tile Style", "Style", Icons.Default.Palette),
+    OPTIONS("options", "Options", "Options", Icons.Default.Settings),
     INSIDE("inside", "Inside", "Inside", Icons.Default.Layers)
 }
 
@@ -510,6 +512,19 @@ fun UnifiedTileCustomizePopup(
     val isComplicationGrid = com.example.model.isComplicationGridComplicationId(tile.id)
     val isAppLauncherComp = com.example.model.isAppLauncherComplicationId(tile.id)
     val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
+    val complicationOptionsMicroType = remember(tile.id) {
+        com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(tile.id)
+    }
+    val supportsComplicationActions = remember(tile.id) {
+        com.example.ui.tile.supportsComplicationActionCustomization(tile.id)
+    }
+    val hasComplicationOptionsTab = complicationOptionsMicroType != null || supportsComplicationActions
+    if (hasComplicationOptionsTab) {
+        LaunchedEffect(context) {
+            com.example.data.ComplicationCommandRepository.init(context)
+        }
+    }
+    val complicationCmdConfigs by com.example.data.ComplicationCommandRepository.configs.collectAsState()
 
     val availableTabs = remember(
         isAnyComplication,
@@ -523,7 +538,8 @@ fun UnifiedTileCustomizePopup(
         richCompKind,
         isAppWidget,
         isSquareAspect,
-        hideInsideTabForStandardCustomComp
+        hideInsideTabForStandardCustomComp,
+        hasComplicationOptionsTab
     ) {
         buildList {
             if (isComplicationSlider) {
@@ -540,6 +556,9 @@ fun UnifiedTileCustomizePopup(
             } else {
                 add(TileCustomizeTab.STYLE)
             }
+            if (hasComplicationOptionsTab) {
+                add(TileCustomizeTab.OPTIONS)
+            }
             if (!hideInsideTabForStandardCustomComp) {
                 add(TileCustomizeTab.INSIDE)
             }
@@ -551,6 +570,7 @@ fun UnifiedTileCustomizePopup(
     if (selectedTab !in availableTabs) {
         selectedTab = availableTabs.first()
     }
+    var optionsExpandTrigger by remember(tile.id) { mutableIntStateOf(0) }
 
     var previewSliderValue by remember(tile.id, isVolumeSlider, isVolume2x2) {
         mutableIntStateOf(if (isVolumeSlider || isVolume2x2) 650 else 1280)
@@ -707,7 +727,8 @@ fun UnifiedTileCustomizePopup(
         hasAnyCustomXmlShape,
         currentCornerStyle,
         resolvedLargeStyle,
-        currentInsideStyle
+        currentInsideStyle,
+        complicationCmdConfigs
     ) {
         val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
             (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER)
@@ -727,6 +748,7 @@ fun UnifiedTileCustomizePopup(
             compStyleHasOverride ||
             gridStyleHasOverride ||
             ((!isSquareAspect || isTileGrid4Slot || isComplicationGrid || isBatteryWidget) && currentCornerStyle != null && !currentCornerStyle.isDefault)
+        val optionsHasOverride = com.example.ui.tile.hasCustomComplicationActionConfig(tile.id, complicationCmdConfigs)
         val insideHasOverride = (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
             (isAnyComplication && resolvedLargeStyle.hasComplicationInsideOverride)
 
@@ -740,6 +762,7 @@ fun UnifiedTileCustomizePopup(
                     TileCustomizeTab.MEDIA_4X1 -> mediaHasOverride
                     TileCustomizeTab.SHAPE -> shapeHasOverride
                     TileCustomizeTab.STYLE -> styleHasOverride
+                    TileCustomizeTab.OPTIONS -> optionsHasOverride
                     TileCustomizeTab.INSIDE -> insideHasOverride
                 },
                 testTag = "unified_tile_tab_${tab.id}"
@@ -1829,6 +1852,52 @@ fun UnifiedTileCustomizePopup(
                 onInsideStyleChange = onInsideStyleChange
             )
         }
+        TileCustomizeTab.OPTIONS -> buildList {
+            if (complicationOptionsMicroType != null) {
+                val meta = com.example.ui.tile.resolveComplicationOptionCategoryMeta(
+                    type = complicationOptionsMicroType,
+                    tileId = tile.id,
+                    snapshot = tileGridLiveSnap
+                )
+                add(
+                    ExpressiveCategoryItem(
+                        id = "comp_options_main",
+                        label = meta.label,
+                        icon = meta.icon,
+                        summary = meta.summary,
+                        hasOverride = false,
+                        testTag = "unified_tile_cat_comp_options_main"
+                    ) {
+                        com.example.ui.tile.ComplicationMicroWindowBody(
+                            type = complicationOptionsMicroType,
+                            tileId = tile.id,
+                            snapshot = tileGridLiveSnap,
+                            allTiles = LocalAllQsTiles.current,
+                            onDismissRequest = {},
+                            embeddedInCustomizer = true
+                        )
+                    }
+                )
+            }
+            if (supportsComplicationActions) {
+                val actionsCustomized = com.example.ui.tile.hasCustomComplicationActionConfig(
+                    tileId = tile.id,
+                    configs = complicationCmdConfigs
+                )
+                add(
+                    ExpressiveCategoryItem(
+                        id = "comp_options_actions",
+                        label = "Actions",
+                        icon = Icons.Default.TouchApp,
+                        summary = if (actionsCustomized) "Custom" else "Default",
+                        hasOverride = actionsCustomized,
+                        testTag = "unified_tile_cat_comp_options_actions"
+                    ) {
+                        com.example.ui.tile.ComplicationActionsCustomizerSection(tileId = tile.id)
+                    }
+                )
+            }
+        }
     }
 
     ExpressiveCustomizeBottomSheetShell(
@@ -1916,6 +1985,7 @@ fun UnifiedTileCustomizePopup(
         },
         tabBarTestTag = "unified_tile_customize_tabs",
         embeddedInSplitPane = embeddedInSplitPane,
+        expandCategoryTrigger = optionsExpandTrigger,
         landscapePreviewCategory = run {
             val renderActionChip: @Composable (Boolean) -> Unit = { forceVisible ->
                 if (isVisualizerComplication && (forceVisible || isPreviewExpanded) && !liveVisualizerFrame.hasPermission) {
@@ -2811,11 +2881,8 @@ fun UnifiedTileCustomizePopup(
                     }
                     OutlinedButton(
                         onClick = {
-                            onDismiss()
-                            ComplicationDataHub.openMicroWindow(
-                                ComplicationMicroWindowType.TILE_GRID_4_SLOT,
-                                tile.id
-                            )
+                            selectedTab = TileCustomizeTab.OPTIONS
+                            optionsExpandTrigger += 1
                         },
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier
@@ -2857,11 +2924,8 @@ fun UnifiedTileCustomizePopup(
                     }
                     OutlinedButton(
                         onClick = {
-                            onDismiss()
-                            ComplicationDataHub.openMicroWindow(
-                                ComplicationMicroWindowType.COMPLICATION_GRID,
-                                tile.id
-                            )
+                            selectedTab = TileCustomizeTab.OPTIONS
+                            optionsExpandTrigger += 1
                         },
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier
@@ -2912,13 +2976,15 @@ fun UnifiedTileCustomizePopup(
                         RichComplicationWidgetKind.APP_LAUNCHER -> ComplicationMicroWindowType.APP_LAUNCHER
                         RichComplicationWidgetKind.HABIT_COUNTER -> ComplicationMicroWindowType.HABIT_COUNTER
                         RichComplicationWidgetKind.GOAL_PROGRESS -> ComplicationMicroWindowType.GOAL_PROGRESS
+                        RichComplicationWidgetKind.PHOTO -> ComplicationMicroWindowType.PHOTO
+                        RichComplicationWidgetKind.TEXT_NAME -> ComplicationMicroWindowType.TEXT_NAME
                         else -> null
                     }
                     if (microType != null) {
                         OutlinedButton(
                             onClick = {
-                                onDismiss()
-                                ComplicationDataHub.openMicroWindow(microType, tile.id)
+                                selectedTab = TileCustomizeTab.OPTIONS
+                                optionsExpandTrigger += 1
                             },
                             shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier
@@ -2941,6 +3007,8 @@ fun UnifiedTileCustomizePopup(
                                     RichComplicationWidgetKind.APP_LAUNCHER -> "Pick Apps"
                                     RichComplicationWidgetKind.HABIT_COUNTER -> "Configure Habit"
                                     RichComplicationWidgetKind.GOAL_PROGRESS -> "Configure Goal"
+                                    RichComplicationWidgetKind.PHOTO -> "Configure Photo"
+                                    RichComplicationWidgetKind.TEXT_NAME -> "Edit Text & Font"
                                     else -> "Open Monitor"
                                 },
                                 fontSize = 12.sp

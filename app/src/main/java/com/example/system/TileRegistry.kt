@@ -34,11 +34,13 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VolumeOff
@@ -159,7 +161,9 @@ class TileRegistry(
             TileEntity("comp_checklist", "Checklist", "0/0 done", TileCategory.COMPLICATION.name, 43, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_app_launcher", "App Launcher", "0 apps", TileCategory.COMPLICATION.name, 44, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_habit_counter", "Habit Counter", "0", TileCategory.COMPLICATION.name, 45, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
-            TileEntity("comp_goal_progress", "Goal Progress", "0/10", TileCategory.COMPLICATION.name, 46, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS)
+            TileEntity("comp_goal_progress", "Goal Progress", "0/10", TileCategory.COMPLICATION.name, 46, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_photo", "Photo", "Tap to pick", TileCategory.COMPLICATION.name, 48, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS)
         )
 
         internal fun resolveWifiSubtitle(
@@ -336,6 +340,12 @@ class TileRegistry(
                     }
                     if (currentList.none { it.tileId == "comp_comp_grid" }) {
                         repository.insert(TileEntity("comp_comp_grid", "Complication Grid", "0/4 active", TileCategory.COMPLICATION.name, 47, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_photo" }) {
+                        repository.insert(TileEntity("comp_photo", "Photo", "Tap to pick", TileCategory.COMPLICATION.name, 48, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_text_name" }) {
+                        repository.insert(TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
                     }
                 }
             }
@@ -690,6 +700,22 @@ class TileRegistry(
                             if (cfg.isCompleted || cfg.safeCurrent > 0) TileState.ACTIVE else TileState.INACTIVE,
                             Icons.Default.Flag,
                             cfg.formattedRatio
+                        )
+                    }
+                    "comp_photo" -> {
+                        val cfg = compSnap.photoFor(entity.tileId)
+                        Triple(
+                            if (cfg.hasImage) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Photo,
+                            cfg.compactSubline
+                        )
+                    }
+                    "comp_text_name" -> {
+                        val cfg = compSnap.textNameFor(entity.tileId)
+                        Triple(
+                            if (cfg.text.isNotBlank()) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.TextFields,
+                            cfg.compactSubline
                         )
                     }
 
@@ -1100,6 +1126,38 @@ class TileRegistry(
                             settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
                         )
                     }
+                    "comp_photo" -> {
+                        val cfg = compSnap.photoFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = entity.label,
+                            subline = cfg.compactSubline,
+                            progress = if (cfg.hasImage) 1f else 0f,
+                            icon = Icons.Default.Photo,
+                            accentColor = null,
+                            isActive = cfg.hasImage,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:PHOTO:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_text_name" -> {
+                        val cfg = compSnap.textNameFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedText,
+                            subline = cfg.compactSubline,
+                            progress = 1f,
+                            icon = Icons.Default.TextFields,
+                            accentColor = null,
+                            isActive = true,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TEXT_NAME:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
                     else -> null
                 }
 
@@ -1132,6 +1190,7 @@ class TileRegistry(
                     "comp_app_launcher" -> compSnap.appLauncherFor(entity.tileId).resolvedTitle
                     "comp_habit_counter" -> compSnap.habitCounterFor(entity.tileId).resolvedTitle
                     "comp_goal_progress" -> compSnap.goalProgressFor(entity.tileId).resolvedTitle
+                    "comp_text_name" -> compSnap.textNameFor(entity.tileId).resolvedText
                     else -> entity.label
                 }
 
@@ -1951,11 +2010,13 @@ class TileRegistry(
             "comp_app_launcher" -> "App Launcher"
             "comp_habit_counter" -> "Habit Counter"
             "comp_goal_progress" -> "Goal Progress"
+            "comp_photo" -> "Photo"
+            "comp_text_name" -> "Text / Name"
             else -> "Complication"
         }
         val label = if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
         val settingsAction = baseDef?.settingsAction ?: Settings.ACTION_SETTINGS
-        val orderIndex = (allTiles.value.maxOfOrNull { it.orderIndex } ?: 47) + 1
+        val orderIndex = (allTiles.value.maxOfOrNull { it.orderIndex } ?: 49) + 1
 
         ComplicationDataHub.ensureMultiInstanceInitialized(newId)
 
@@ -1985,6 +2046,8 @@ class TileRegistry(
             "comp_app_launcher" -> Icons.Default.Apps
             "comp_habit_counter" -> Icons.Default.Repeat
             "comp_goal_progress" -> Icons.Default.Flag
+            "comp_photo" -> Icons.Default.Photo
+            "comp_text_name" -> Icons.Default.TextFields
             else -> Icons.Default.Widgets
         }
         val (resolvedLabel, sub, compSpec) = when (canonicalBase) {
@@ -2184,6 +2247,46 @@ class TileRegistry(
                         sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
                         layoutMode = ComplicationLayoutMode.ADAPTIVE,
                         tapAction = ComplicationAction.Toggle(tileId = "goal_increment:$newId", isActive = false),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_photo" -> {
+                val cfg = compSnap.photoFor(newId)
+                Triple(
+                    label,
+                    cfg.compactSubline,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = label,
+                        subline = cfg.compactSubline,
+                        progress = if (cfg.hasImage) 1f else 0f,
+                        icon = Icons.Default.Photo,
+                        accentColor = null,
+                        isActive = cfg.hasImage,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:PHOTO:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_text_name" -> {
+                val cfg = compSnap.textNameFor(newId)
+                Triple(
+                    cfg.resolvedText,
+                    cfg.compactSubline,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedText,
+                        subline = cfg.compactSubline,
+                        progress = 1f,
+                        icon = Icons.Default.TextFields,
+                        accentColor = null,
+                        isActive = true,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TEXT_NAME:$newId"),
                         settingsAction = settingsAction
                     )
                 )

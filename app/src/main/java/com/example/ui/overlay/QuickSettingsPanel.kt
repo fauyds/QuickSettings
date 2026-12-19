@@ -6866,6 +6866,8 @@ internal fun buildAvailableMultiComplicationTemplate(
         com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
         com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
         com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
+        com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
+        com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
         else -> source.label
     }
     val neutralSpec = source.complicationSpec?.copy(
@@ -12095,6 +12097,8 @@ fun EditModeTileStudio(
                             com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
                             com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
                             com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
+                            com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
+                            com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
                             else -> targetTile.label
                         }
                         val resolvedLabel = when (baseId) {
@@ -12110,6 +12114,8 @@ fun EditModeTileStudio(
                                 com.example.system.ComplicationDataHub.snapshot.value.habitCounterFor(newInstanceId).resolvedTitle
                             com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
                                 com.example.system.ComplicationDataHub.snapshot.value.goalProgressFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_TEXT_NAME_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.textNameFor(newInstanceId).resolvedText
                             else -> if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
                         }
                         val updatedSpec = targetTile.complicationSpec?.let { spec ->
@@ -12134,6 +12140,10 @@ fun EditModeTileStudio(
                                     com.example.model.ComplicationAction.Toggle("habit_increment:$newInstanceId", false)
                                 com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
                                     com.example.model.ComplicationAction.Toggle("goal_increment:$newInstanceId", false)
+                                com.example.model.COMP_PHOTO_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:PHOTO:$newInstanceId")
+                                com.example.model.COMP_TEXT_NAME_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("micro:TEXT_NAME:$newInstanceId")
                                 else -> spec.tapAction
                             }
                             spec.copy(id = newInstanceId, title = resolvedLabel, tapAction = newTapAction)

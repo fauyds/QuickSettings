@@ -110,6 +110,8 @@ fun MultiInstanceComplicationWidgetCell(
     val launcherCfg = snapshot.appLauncherFor(tile.id)
     val habitCfg = snapshot.habitCounterFor(tile.id)
     val goalCfg = snapshot.goalProgressFor(tile.id)
+    val photoCfg = snapshot.photoFor(tile.id)
+    val textNameCfg = snapshot.textNameFor(tile.id)
 
     val (fallbackLabel, outsideSub) = when (kind) {
         RichComplicationWidgetKind.NOTES -> notesCfg.resolvedTitle to notesCfg.previewLine
@@ -117,6 +119,8 @@ fun MultiInstanceComplicationWidgetCell(
         RichComplicationWidgetKind.APP_LAUNCHER -> launcherCfg.resolvedTitle to launcherCfg.compactSubline
         RichComplicationWidgetKind.HABIT_COUNTER -> habitCfg.resolvedTitle to habitCfg.formattedValue
         RichComplicationWidgetKind.GOAL_PROGRESS -> goalCfg.resolvedTitle to goalCfg.formattedRatio
+        RichComplicationWidgetKind.PHOTO -> "Photo" to photoCfg.compactSubline
+        RichComplicationWidgetKind.TEXT_NAME -> textNameCfg.resolvedText to textNameCfg.compactSubline
         else -> tile.label to tile.subtitle
     }
 
@@ -253,6 +257,35 @@ fun MultiInstanceComplicationWidgetCell(
                 },
                 onCardClick = {
                     if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.GOAL_PROGRESS, tile.id) else onClick()
+                },
+                onLongClick = onLongClick,
+                modifier = cardMod
+            )
+            RichComplicationWidgetKind.PHOTO -> PhotoComplicationCard(
+                tileId = tile.id,
+                config = photoCfg,
+                cornerDp = cornerDp,
+                accentColor = accentColor,
+                inactiveTrackColor = inactiveTrackColor,
+                isInteractive = isInteractive,
+                showInsideLabel = showInsideLabel,
+                largeTileStyle = largeTileStyle,
+                onCardClick = {
+                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.PHOTO, tile.id) else onClick()
+                },
+                onLongClick = onLongClick,
+                modifier = cardMod
+            )
+            RichComplicationWidgetKind.TEXT_NAME -> TextNameComplicationCard(
+                tileId = tile.id,
+                config = textNameCfg,
+                cornerDp = cornerDp,
+                accentColor = accentColor,
+                inactiveTrackColor = inactiveTrackColor,
+                isInteractive = isInteractive,
+                largeTileStyle = largeTileStyle,
+                onCardClick = {
+                    if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.TEXT_NAME, tile.id) else onClick()
                 },
                 onLongClick = onLongClick,
                 modifier = cardMod

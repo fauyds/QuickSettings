@@ -1158,7 +1158,9 @@ class MultiInstanceComplicationsAndTileGridTest {
             com.example.model.COMP_CHECKLIST_BASE_ID to "Checklist",
             com.example.model.COMP_APP_LAUNCHER_BASE_ID to "App Launcher",
             com.example.model.COMP_HABIT_COUNTER_BASE_ID to "Habit Counter",
-            com.example.model.COMP_GOAL_PROGRESS_BASE_ID to "Goal Progress"
+            com.example.model.COMP_GOAL_PROGRESS_BASE_ID to "Goal Progress",
+            com.example.model.COMP_PHOTO_BASE_ID to "Photo",
+            com.example.model.COMP_TEXT_NAME_BASE_ID to "Text / Name"
         )
         expectedLabels.forEach { (baseId, expectedLabel) ->
             val t = buildAvailableMultiComplicationTemplate(baseId, activeSource)
@@ -1571,7 +1573,398 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.onNodeWithTag("comp_grid_slot_cg_list_2").performClick()
         assertEquals(listOf("comp_battery", "comp_battery", "comp_ram"), clickedIds)
     }
+
+    @Test
+    fun photoComplication_multiInstancePersistenceAndCleanupOnlyOnDelete() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        val id1 = "comp_photo__inst_1"
+        val id2 = "comp_photo__inst_2"
+        assertTrue(com.example.model.isPhotoComplicationId(id1))
+        assertTrue(com.example.model.isMultiInstanceSupportedComplication(id1))
+        assertEquals(RichComplicationWidgetKind.PHOTO, resolveRichComplicationWidgetKind(id1, 1, 1))
+        assertEquals(RichComplicationWidgetKind.PHOTO, resolveRichComplicationWidgetKind(id1, 2, 2))
+
+        val file1 = java.io.File(context.filesDir, "comp_img_comp_photo__inst_1.png").apply {
+            writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
+        }
+        val file2 = java.io.File(context.filesDir, "comp_img_comp_photo__inst_2.png").apply {
+            writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
+        }
+
+        ComplicationDataHub.setPhotoComplicationImage(id1, file1.absolutePath)
+        ComplicationDataHub.setPhotoComplicationScaleType(id1, com.example.model.PhotoComplicationScaleType.FIT)
+        ComplicationDataHub.setPhotoComplicationShape(id1, com.example.model.PhotoComplicationShape.PILL_CIRCLE)
+        ComplicationDataHub.setPhotoComplicationTintAlpha(id1, 0.25f)
+        ComplicationDataHub.setPhotoComplicationBorderOverlay(id1, true)
+
+        ComplicationDataHub.setPhotoComplicationImage(id2, file2.absolutePath)
+        ComplicationDataHub.setPhotoComplicationScaleType(id2, com.example.model.PhotoComplicationScaleType.CROP)
+        ComplicationDataHub.setPhotoComplicationShape(id2, com.example.model.PhotoComplicationShape.SHARP)
+
+        val snap = ComplicationDataHub.snapshot.value
+        val cfg1 = snap.photoFor(id1)
+        val cfg2 = snap.photoFor(id2)
+        assertEquals(file1.absolutePath, cfg1.imagePath)
+        assertEquals(com.example.model.PhotoComplicationScaleType.FIT, cfg1.scaleType)
+        assertEquals(com.example.model.PhotoComplicationShape.PILL_CIRCLE, cfg1.shape)
+        assertEquals(0.25f, cfg1.safeTintAlpha, 0.001f)
+        assertTrue(cfg1.showBorderOverlay)
+
+        assertEquals(file2.absolutePath, cfg2.imagePath)
+        assertEquals(com.example.model.PhotoComplicationScaleType.CROP, cfg2.scaleType)
+        assertEquals(com.example.model.PhotoComplicationShape.SHARP, cfg2.shape)
+        assertFalse(cfg2.showBorderOverlay)
+
+        // Deleting instance 1 deletes ONLY file1 and leaves file2 untouched
+        ComplicationDataHub.deleteComplicationInstanceData(id1)
+        assertFalse(file1.exists())
+        assertTrue(file2.exists())
+        assertEquals(file2.absolutePath, ComplicationDataHub.snapshot.value.photoFor(id2).imagePath)
+
+        // Clean up instance 2
+        ComplicationDataHub.deleteComplicationInstanceData(id2)
+        assertFalse(file2.exists())
+    }
+
+    @Test
+    fun textNameComplication_bundledFontsCustomValidationAndCombinedBadge() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        // Verify Default + all 10 clean bundled Google Fonts (total 11 entries) resolve cleanly
+        assertEquals(11, com.example.model.BundledComplicationFont.entries.size)
+        com.example.model.BundledComplicationFont.entries.forEach { font ->
+            val resolved = com.example.system.DecorativeComplicationStorage.resolveBundledFontFamily(
+                font = font,
+                weight = com.example.model.TextComplicationWeight.MEDIUM
+            )
+            if (font == com.example.model.BundledComplicationFont.DEFAULT) {
+                assertEquals(androidx.compose.ui.text.font.FontFamily.Default, resolved)
+            } else {
+                assertFalse("Font ${font.label} should not fall back to Default", resolved == androidx.compose.ui.text.font.FontFamily.Default)
+            }
+        }
+
+        // Corrupt font file must fail validation
+        val fontsDir = java.io.File(context.filesDir, "fonts").apply { mkdirs() }
+        val corruptFont = java.io.File(fontsDir, "corrupt_test.ttf").apply {
+            writeText("NOT_A_VALID_TTF_OR_OTF_FILE")
+        }
+        assertFalse(com.example.system.DecorativeComplicationStorage.validateFontFile(corruptFont))
+        corruptFont.delete()
+
+        val id1 = "comp_text_name__inst_1"
+        val id2 = "comp_text_name__inst_2"
+        assertTrue(com.example.model.isTextNameComplicationId(id1))
+        assertEquals(RichComplicationWidgetKind.TEXT_NAME, resolveRichComplicationWidgetKind(id1, 1, 1))
+
+        val badgeFile1 = java.io.File(context.filesDir, "comp_badge_img_comp_text_name__inst_1.png").apply {
+            writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
+        }
+        val fakeCustomFont = java.io.File(fontsDir, "font_inst1_123_custom.ttf").apply {
+            writeBytes(byteArrayOf(0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00))
+        }
+
+        ComplicationDataHub.setTextNameText(id1, "Alex Rivera")
+        ComplicationDataHub.setTextNameBundledFont(id1, com.example.model.BundledComplicationFont.JETBRAINS_MONO)
+        ComplicationDataHub.setTextNameFontWeight(id1, com.example.model.TextComplicationWeight.MEDIUM)
+        ComplicationDataHub.setTextNameFontSizeSp(id1, 22)
+        ComplicationDataHub.setTextNameAlignment(id1, com.example.model.TextComplicationAlignment.START)
+        ComplicationDataHub.setTextNameColorMode(id1, com.example.model.TextComplicationColorMode.MONET_ACCENT)
+        ComplicationDataHub.setTextNameBackgroundMode(id1, com.example.model.TextComplicationBackgroundMode.TRANSLUCENT)
+        ComplicationDataHub.setTextNameBadgeModeEnabled(id1, true)
+        ComplicationDataHub.setTextNameBadgeImage(id1, badgeFile1.absolutePath)
+
+        ComplicationDataHub.setTextNameText(id2, "Focus Mode")
+        ComplicationDataHub.setTextNameCustomFont(id2, fakeCustomFont.absolutePath, "MySans.ttf")
+        ComplicationDataHub.setTextNameBackgroundMode(id2, com.example.model.TextComplicationBackgroundMode.TRANSPARENT)
+
+        val snap = ComplicationDataHub.snapshot.value
+        val c1 = snap.textNameFor(id1)
+        val c2 = snap.textNameFor(id2)
+        assertEquals("Alex Rivera", c1.resolvedText)
+        assertEquals(com.example.model.BundledComplicationFont.JETBRAINS_MONO.id, c1.fontId)
+        assertEquals(com.example.model.TextComplicationWeight.MEDIUM, c1.fontWeight)
+        assertEquals(22, c1.safeFontSizeSp)
+        assertEquals(com.example.model.TextComplicationAlignment.START, c1.alignment)
+        assertEquals(com.example.model.TextComplicationColorMode.MONET_ACCENT, c1.colorMode)
+        assertEquals(com.example.model.TextComplicationBackgroundMode.TRANSLUCENT, c1.backgroundMode)
+        assertTrue(c1.badgeModeEnabled)
+        assertEquals(badgeFile1.absolutePath, c1.badgeImagePath)
+
+        assertEquals("Focus Mode", c2.resolvedText)
+        assertTrue(c2.usingCustomFont)
+        assertEquals("MySans.ttf", c2.activeFontDisplayName)
+        assertEquals(com.example.model.TextComplicationBackgroundMode.TRANSPARENT, c2.backgroundMode)
+
+        // Removing custom font resets to default and deletes the unused font file
+        ComplicationDataHub.clearTextNameCustomFont(id2)
+        assertFalse(ComplicationDataHub.snapshot.value.textNameFor(id2).usingCustomFont)
+        assertFalse(fakeCustomFont.exists())
+
+        // Deleting instance 1 cleans up its badge avatar file
+        ComplicationDataHub.deleteComplicationInstanceData(id1)
+        assertFalse(badgeFile1.exists())
+        ComplicationDataHub.deleteComplicationInstanceData(id2)
+    }
+
+    @Test
+    fun decorativeComplications_renderPhotoTextAndCombinedBadgeLayouts() {
+        var photoClicked = 0
+        var textClicked = 0
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column {
+                    PhotoComplicationCard(
+                        tileId = "photo_card_1",
+                        config = com.example.model.PhotoComplicationConfig(
+                            shape = com.example.model.PhotoComplicationShape.PILL_CIRCLE,
+                            showBorderOverlay = true
+                        ),
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onCardClick = { photoClicked++ },
+                        modifier = androidx.compose.ui.Modifier.size(width = 140.dp, height = 84.dp)
+                    )
+                    TextNameComplicationCard(
+                        tileId = "text_plain_1",
+                        config = com.example.model.TextNameComplicationConfig(
+                            text = "Studio Pro",
+                            fontId = com.example.model.BundledComplicationFont.INTER.id,
+                            fontWeight = com.example.model.TextComplicationWeight.BOLD,
+                            fontSizeSp = 20,
+                            backgroundMode = com.example.model.TextComplicationBackgroundMode.SOLID
+                        ),
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onCardClick = { textClicked++ },
+                        modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 64.dp)
+                    )
+                    TextNameComplicationCard(
+                        tileId = "badge_wide_1",
+                        config = com.example.model.TextNameComplicationConfig(
+                            text = "Jordan",
+                            fontId = com.example.model.BundledComplicationFont.OUTFIT.id,
+                            badgeModeEnabled = true
+                        ),
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        modifier = androidx.compose.ui.Modifier.size(width = 180.dp, height = 68.dp)
+                    )
+                    TextNameComplicationCard(
+                        tileId = "badge_tall_1",
+                        config = com.example.model.TextNameComplicationConfig(
+                            text = "Taylor",
+                            fontId = com.example.model.BundledComplicationFont.SPACE_GROTESK.id,
+                            badgeModeEnabled = true
+                        ),
+                        cornerDp = 18f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        modifier = androidx.compose.ui.Modifier.size(width = 96.dp, height = 128.dp)
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("photo_complication_photo_card_1").assertExists().performClick()
+        composeRule.onNodeWithTag("text_name_complication_text_plain_1").assertExists().performClick()
+        composeRule.onNodeWithText("Studio Pro").assertIsDisplayed()
+        composeRule.onNodeWithTag("text_name_badge_row_badge_wide_1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("text_name_badge_col_badge_tall_1", useUnmergedTree = true).assertExists()
+        assertEquals(1, photoClicked)
+        assertEquals(1, textClicked)
+    }
+
+    @Test
+    fun complicationCustomizerMapper_coversEveryKnownComplicationAndExcludesRegularTiles() {
+        com.example.data.ComplicationCommandRepository.knownComplications.forEach { def ->
+            org.junit.Assert.assertNotNull(
+                "Expected embedded options type for ${def.id}",
+                com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(def.id)
+            )
+            assertTrue(
+                "Expected action customization support for ${def.id}",
+                com.example.ui.tile.supportsComplicationActionCustomization(def.id)
+            )
+        }
+        listOf(
+            "complication_brightness",
+            "complication_volume",
+            "complication_media",
+            "complication_visualizer",
+            "battery",
+            "comp_photo__inst_1",
+            "comp_text_name__inst_2",
+            "comp_comp_grid__inst_3",
+            "comp_tile_grid__inst_4"
+        ).forEach { id ->
+            org.junit.Assert.assertNotNull("Expected options for $id", com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(id))
+            assertTrue("Expected action support for $id", com.example.ui.tile.supportsComplicationActionCustomization(id))
+        }
+        listOf("wifi", "bluetooth", "flashlight", "dnd").forEach { id ->
+            assertNull(com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(id))
+            assertFalse(com.example.ui.tile.supportsComplicationActionCustomization(id))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp-xxhdpi")
+    fun tileCustomizer_1x1Complication_exposesOptionsTabAndActionsEditor() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        com.example.data.ComplicationCommandRepository.init(context)
+        com.example.data.ComplicationCommandRepository.resetConfig(context, "comp_lux")
+
+        val luxTile = QsTileModel(
+            id = "comp_lux",
+            label = "Lux Meter",
+            subtitle = "120 lx",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                UnifiedTileCustomizePopup(
+                    tile = luxTile,
+                    colSpan = 1,
+                    rowSpan = 1,
+                    currentPerTileShapeId = null,
+                    globalShapeId = "circle",
+                    currentLargeStyle = null,
+                    currentCornerStyle = null,
+                    currentBrightnessSliderStyle = com.example.model.BrightnessTileSliderStyle.MATERIAL_3,
+                    globalReplaceXmlWithRounded = false,
+                    globalActiveCornerDp = 20f,
+                    globalInactiveCornerDp = 20f,
+                    onSelectShape = {},
+                    onLargeStyleChange = {},
+                    onCornerStyleChange = {},
+                    onSelectBrightnessSliderStyle = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("unified_tile_tab_options").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("unified_tile_cat_comp_options_main").assertIsDisplayed()
+        composeRule.onNodeWithTag("unified_tile_cat_comp_options_actions").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("comp_actions_customizer_section_comp_lux").assertExists()
+        composeRule.onNodeWithTag("comp_action_tap_complication_menu").performClick()
+        composeRule.waitForIdle()
+
+        val saved = com.example.data.ComplicationCommandRepository.getConfig("comp_lux", context)
+        assertEquals(com.example.model.ComplicationTriggerBehavior.COMPLICATION_MENU, saved.tapBehavior)
+
+        com.example.data.ComplicationCommandRepository.resetConfig(context, "comp_lux")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp-xxhdpi")
+    fun tileCustomizer_richComplicationQuickConfigure_opensEmbeddedOptionsWithoutDismissing() {
+        var dismissed = false
+        val textTile = QsTileModel(
+            id = "comp_text_name__inst_1",
+            label = "Text / Name",
+            subtitle = "Default",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                UnifiedTileCustomizePopup(
+                    tile = textTile,
+                    colSpan = 2,
+                    rowSpan = 1,
+                    currentPerTileShapeId = null,
+                    globalShapeId = "circle",
+                    currentLargeStyle = null,
+                    currentCornerStyle = null,
+                    currentBrightnessSliderStyle = com.example.model.BrightnessTileSliderStyle.MATERIAL_3,
+                    globalReplaceXmlWithRounded = false,
+                    globalActiveCornerDp = 20f,
+                    globalInactiveCornerDp = 20f,
+                    onSelectShape = {},
+                    onLargeStyleChange = {},
+                    onCornerStyleChange = {},
+                    onSelectBrightnessSliderStyle = {},
+                    onDismiss = { dismissed = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("rich_comp_open_config_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertFalse("Customizer should remain open when tapping quick configure", dismissed)
+        composeRule.onNodeWithTag("text_name_input_field").assertExists()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("text_name_done_button").fetchSemanticsNodes().size
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp-xxhdpi")
+    fun tileCustomizer_regularQsTile_doesNotShowComplicationOptionsTab() {
+        val wifiTile = QsTileModel(
+            id = "wifi",
+            label = "Wi-Fi",
+            subtitle = "On",
+            state = TileState.ACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                UnifiedTileCustomizePopup(
+                    tile = wifiTile,
+                    colSpan = 1,
+                    rowSpan = 1,
+                    currentPerTileShapeId = null,
+                    globalShapeId = "circle",
+                    currentLargeStyle = null,
+                    currentCornerStyle = null,
+                    currentBrightnessSliderStyle = com.example.model.BrightnessTileSliderStyle.MATERIAL_3,
+                    globalReplaceXmlWithRounded = false,
+                    globalActiveCornerDp = 20f,
+                    globalInactiveCornerDp = 20f,
+                    onSelectShape = {},
+                    onLargeStyleChange = {},
+                    onCornerStyleChange = {},
+                    onSelectBrightnessSliderStyle = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("unified_tile_tab_options").fetchSemanticsNodes().size
+        )
+    }
 }
+
 
 
 

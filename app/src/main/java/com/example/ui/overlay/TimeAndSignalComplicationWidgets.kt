@@ -135,7 +135,9 @@ fun RichComplicationWidgetCell(
         RichComplicationWidgetKind.CHECKLIST,
         RichComplicationWidgetKind.APP_LAUNCHER,
         RichComplicationWidgetKind.HABIT_COUNTER,
-        RichComplicationWidgetKind.GOAL_PROGRESS -> MultiInstanceComplicationWidgetCell(
+        RichComplicationWidgetKind.GOAL_PROGRESS,
+        RichComplicationWidgetKind.PHOTO,
+        RichComplicationWidgetKind.TEXT_NAME -> MultiInstanceComplicationWidgetCell(
             kind = kind,
             tile = tile,
             colSpan = colSpan,

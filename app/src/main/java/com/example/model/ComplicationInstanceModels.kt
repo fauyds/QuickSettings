@@ -13,6 +13,8 @@ const val COMP_CHECKLIST_BASE_ID = "comp_checklist"
 const val COMP_APP_LAUNCHER_BASE_ID = "comp_app_launcher"
 const val COMP_HABIT_COUNTER_BASE_ID = "comp_habit_counter"
 const val COMP_GOAL_PROGRESS_BASE_ID = "comp_goal_progress"
+const val COMP_PHOTO_BASE_ID = "comp_photo"
+const val COMP_TEXT_NAME_BASE_ID = "comp_text_name"
 
 /**
  * Complication base IDs that support creating unlimited independent instances in Quick Settings.
@@ -27,7 +29,9 @@ val MULTI_INSTANCE_COMPLICATION_BASE_IDS: Set<String> = linkedSetOf(
     COMP_CHECKLIST_BASE_ID,
     COMP_APP_LAUNCHER_BASE_ID,
     COMP_HABIT_COUNTER_BASE_ID,
-    COMP_GOAL_PROGRESS_BASE_ID
+    COMP_GOAL_PROGRESS_BASE_ID,
+    COMP_PHOTO_BASE_ID,
+    COMP_TEXT_NAME_BASE_ID
 )
 
 /**
@@ -81,6 +85,18 @@ fun isComplicationGridComplicationId(tileId: String?): Boolean =
  */
 fun isAppLauncherComplicationId(tileId: String?): Boolean =
     complicationBaseId(tileId) == COMP_APP_LAUNCHER_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Image / Photo complication.
+ */
+fun isPhotoComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_PHOTO_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Text / Name complication.
+ */
+fun isTextNameComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_TEXT_NAME_BASE_ID
 
 /**
  * Generates a unique, deterministic instance ID for [baseId] that does not collide with [existingIds].
@@ -470,4 +486,200 @@ data class GoalProgressComplicationConfig(
     val formattedRatio: String
         get() = if (unit.isBlank()) "$safeCurrent/$safeTarget" else "$safeCurrent/$safeTarget ${unit.trim()}"
     val compactSubline: String get() = "$safeCurrent/$safeTarget"
+}
+
+/**
+ * Scale mode for the Image / Photo multi-instance complication.
+ */
+enum class PhotoComplicationScaleType(
+    val id: String,
+    val label: String
+) {
+    CROP("crop", "Crop"),
+    FIT("fit", "Fit");
+
+    companion object {
+        fun fromId(id: String?): PhotoComplicationScaleType =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: CROP
+    }
+}
+
+/**
+ * Shape / corner rounding mode for the Image / Photo multi-instance complication.
+ */
+enum class PhotoComplicationShape(
+    val id: String,
+    val label: String
+) {
+    GRID("grid", "Follow Grid"),
+    PILL_CIRCLE("pill_circle", "Pill / Circle"),
+    SHARP("sharp", "Sharp");
+
+    companion object {
+        fun fromId(id: String?): PhotoComplicationShape =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: GRID
+    }
+}
+
+/**
+ * Per-instance state for an Image / Photo multi-complication.
+ */
+@Immutable
+data class PhotoComplicationConfig(
+    val imagePath: String? = null,
+    val scaleType: PhotoComplicationScaleType = PhotoComplicationScaleType.CROP,
+    val shape: PhotoComplicationShape = PhotoComplicationShape.GRID,
+    val tintOverlayAlpha: Float = 0f,
+    val showBorderOverlay: Boolean = false,
+    val imageVersion: Long = 0L
+) {
+    val hasImage: Boolean get() = !imagePath.isNullOrBlank()
+    val safeTintAlpha: Float get() = tintOverlayAlpha.coerceIn(0f, MAX_TINT_ALPHA)
+    val compactSubline: String
+        get() = if (hasImage) "${scaleType.label} • ${shape.label}" else "Tap to pick"
+
+    companion object {
+        const val MAX_TINT_ALPHA = 0.60f
+    }
+}
+
+/**
+ * Clean, modern bundled Google Fonts available for the Text / Name multi-complication.
+ * Contains exclusively UI-friendly sans-serif, geometric, condensed, and monospace fonts.
+ */
+enum class BundledComplicationFont(
+    val id: String,
+    val label: String,
+    val subtitle: String
+) {
+    DEFAULT("default", "Default", "System UI"),
+    INTER("inter", "Inter", "Neutral sans"),
+    PLUS_JAKARTA_SANS("plus_jakarta_sans", "Plus Jakarta Sans", "Modern geometric"),
+    DM_SANS("dm_sans", "DM Sans", "Minimal UI sans"),
+    OUTFIT("outfit", "Outfit", "Soft geometric"),
+    SPACE_GROTESK("space_grotesk", "Space Grotesk", "Technical sans"),
+    MANROPE("manrope", "Manrope", "Clean rounded sans"),
+    ROBOTO("roboto", "Roboto", "Classic Android"),
+    JETBRAINS_MONO("jetbrains_mono", "JetBrains Mono", "Clean monospace"),
+    IBM_PLEX_MONO("ibm_plex_mono", "IBM Plex Mono", "Neutral monospace"),
+    BARLOW_CONDENSED("barlow_condensed", "Barlow Condensed", "Clean condensed");
+
+    companion object {
+        const val CUSTOM_FONT_ID = "custom"
+
+        fun fromId(id: String?): BundledComplicationFont =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+/**
+ * Font weight choices for the Text / Name multi-complication.
+ */
+enum class TextComplicationWeight(
+    val id: String,
+    val label: String,
+    val numericWeight: Int
+) {
+    NORMAL("normal", "Normal", 400),
+    MEDIUM("medium", "Medium", 500),
+    BOLD("bold", "Bold", 700);
+
+    companion object {
+        fun fromId(id: String?): TextComplicationWeight =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: BOLD
+    }
+}
+
+/**
+ * Text alignment choices for the Text / Name multi-complication.
+ */
+enum class TextComplicationAlignment(
+    val id: String,
+    val label: String
+) {
+    START("start", "Start"),
+    CENTER("center", "Center"),
+    END("end", "End");
+
+    companion object {
+        fun fromId(id: String?): TextComplicationAlignment =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: CENTER
+    }
+}
+
+/**
+ * Text color modes for the Text / Name multi-complication.
+ */
+enum class TextComplicationColorMode(
+    val id: String,
+    val label: String
+) {
+    DEFAULT_TEXT("default_text", "Theme"),
+    MONET_ACCENT("monet_accent", "Monet"),
+    CUSTOM("custom", "Custom");
+
+    companion object {
+        fun fromId(id: String?): TextComplicationColorMode =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: DEFAULT_TEXT
+    }
+}
+
+/**
+ * Background card styles for the Text / Name multi-complication.
+ */
+enum class TextComplicationBackgroundMode(
+    val id: String,
+    val label: String
+) {
+    SOLID("solid", "Solid"),
+    TRANSLUCENT("translucent", "Translucent"),
+    TRANSPARENT("transparent", "None");
+
+    companion object {
+        fun fromId(id: String?): TextComplicationBackgroundMode =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: SOLID
+    }
+}
+
+/**
+ * Per-instance state for a Text / Name multi-complication (including optional Combined Badge mode
+ * pairing a circular avatar image with styled text).
+ */
+@Immutable
+data class TextNameComplicationConfig(
+    val text: String = DEFAULT_TEXT,
+    val fontId: String = BundledComplicationFont.DEFAULT.id,
+    val customFontPath: String? = null,
+    val customFontName: String? = null,
+    val fontWeight: TextComplicationWeight = TextComplicationWeight.BOLD,
+    val fontSizeSp: Int = DEFAULT_FONT_SIZE_SP,
+    val alignment: TextComplicationAlignment = TextComplicationAlignment.CENTER,
+    val colorMode: TextComplicationColorMode = TextComplicationColorMode.DEFAULT_TEXT,
+    val customColorArgb: Int = DEFAULT_CUSTOM_COLOR_ARGB,
+    val backgroundMode: TextComplicationBackgroundMode = TextComplicationBackgroundMode.SOLID,
+    val badgeModeEnabled: Boolean = false,
+    val badgeImagePath: String? = null,
+    val badgeImageVersion: Long = 0L
+) {
+    val resolvedText: String get() = text.trim().ifBlank { DEFAULT_TEXT }
+    val safeFontSizeSp: Int get() = fontSizeSp.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)
+    val usingCustomFont: Boolean
+        get() = fontId == BundledComplicationFont.CUSTOM_FONT_ID && !customFontPath.isNullOrBlank()
+    val hasBadgeImage: Boolean get() = !badgeImagePath.isNullOrBlank()
+    val activeFontDisplayName: String
+        get() = if (usingCustomFont) {
+            customFontName?.takeIf { it.isNotBlank() } ?: "Custom Font"
+        } else {
+            BundledComplicationFont.fromId(fontId).label
+        }
+    val compactSubline: String
+        get() = if (badgeModeEnabled) "Badge • $activeFontDisplayName" else activeFontDisplayName
+
+    companion object {
+        const val DEFAULT_TEXT = "Your Name"
+        const val MIN_FONT_SIZE_SP = 10
+        const val MAX_FONT_SIZE_SP = 40
+        const val DEFAULT_FONT_SIZE_SP = 18
+        const val DEFAULT_CUSTOM_COLOR_ARGB: Int = 0xFF6750A4.toInt()
+    }
 }

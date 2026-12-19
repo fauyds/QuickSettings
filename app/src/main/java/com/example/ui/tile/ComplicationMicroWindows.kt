@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -78,6 +79,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -171,6 +173,8 @@ fun ComplicationMicroWindowSheet(
     val resolvedAppLauncherId = tileId?.takeIf { it.isNotBlank() } ?: "comp_app_launcher"
     val resolvedHabitCounterId = tileId?.takeIf { it.isNotBlank() } ?: "comp_habit_counter"
     val resolvedGoalProgressId = tileId?.takeIf { it.isNotBlank() } ?: "comp_goal_progress"
+    val resolvedPhotoId = tileId?.takeIf { it.isNotBlank() } ?: "comp_photo"
+    val resolvedTextNameId = tileId?.takeIf { it.isNotBlank() } ?: "comp_text_name"
     val instanceTimer = snapshot.timerFor(resolvedTimerId)
     val instanceStopwatch = snapshot.stopwatchFor(resolvedStopwatchId)
     val instanceCountdown = snapshot.countdownFor(resolvedCountdownId)
@@ -179,6 +183,8 @@ fun ComplicationMicroWindowSheet(
     val instanceAppLauncher = snapshot.appLauncherFor(resolvedAppLauncherId)
     val instanceHabitCounter = snapshot.habitCounterFor(resolvedHabitCounterId)
     val instanceGoalProgress = snapshot.goalProgressFor(resolvedGoalProgressId)
+    val instancePhoto = snapshot.photoFor(resolvedPhotoId)
+    val instanceTextName = snapshot.textNameFor(resolvedTextNameId)
 
     LaunchedEffect(type, tileId) {
         ComplicationDataHub.refreshTelemetryNow()
@@ -230,6 +236,12 @@ fun ComplicationMicroWindowSheet(
         ComplicationMicroWindowType.APP_LAUNCHER -> Triple(instanceAppLauncher.resolvedTitle, "Quick App Shortcuts", Icons.Default.Apps)
         ComplicationMicroWindowType.HABIT_COUNTER -> Triple(instanceHabitCounter.resolvedTitle, "Repetition Counter", Icons.Default.Repeat)
         ComplicationMicroWindowType.GOAL_PROGRESS -> Triple(instanceGoalProgress.resolvedTitle, "${instanceGoalProgress.percent}% • ${instanceGoalProgress.formattedRatio}", Icons.Default.Flag)
+        ComplicationMicroWindowType.PHOTO -> Triple("Photo Complication", instancePhoto.compactSubline, Icons.Default.Photo)
+        ComplicationMicroWindowType.TEXT_NAME -> Triple(
+            if (instanceTextName.badgeModeEnabled) "Badge Complication" else "Text / Name",
+            instanceTextName.compactSubline,
+            Icons.Default.TextFields
+        )
     }
 
     Box(
@@ -285,61 +297,119 @@ fun ComplicationMicroWindowSheet(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                when (type) {
-                    ComplicationMicroWindowType.CPU_MONITOR -> CpuMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.RAM_MONITOR -> RamMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.NETWORK_SPEED -> NetworkSpeedMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.TIMER -> TimerMicroContent(resolvedTimerId, snapshot, context)
-                    ComplicationMicroWindowType.STOPWATCH -> StopwatchMicroContent(resolvedStopwatchId, snapshot, context)
-                    ComplicationMicroWindowType.MEDIA_PROGRESS -> MediaMicroContent(mediaState, context, onDismissRequest)
-                    ComplicationMicroWindowType.EVENT_COUNTDOWN -> EventCountdownMicroContent(resolvedCountdownId, snapshot, onDismissRequest)
-                    ComplicationMicroWindowType.SIGNAL_QUALITY -> SignalQualityMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.DOWNLOAD_PROGRESS -> DownloadMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.LUX_METER -> LuxMeterMicroContent(snapshot)
-                    ComplicationMicroWindowType.BRIGHTNESS_SLIDER -> BrightnessSliderMicroContent(snapshot, context, onDismissRequest)
-                    ComplicationMicroWindowType.VOLUME_SLIDER -> VolumeSliderMicroContent(context, onDismissRequest)
-                    ComplicationMicroWindowType.BATTERY_INFO -> BatteryInfoMicroContent(context, onDismissRequest)
-                    ComplicationMicroWindowType.STORAGE_INFO -> StorageInfoMicroContent(context, onDismissRequest)
-                    ComplicationMicroWindowType.BLUETOOTH_DEVICE -> BluetoothDeviceMicroContent(context, onDismissRequest)
-                    ComplicationMicroWindowType.TILE_GRID_4_SLOT -> TileGrid4SlotMicroContent(
-                        instanceId = resolvedTileGridId,
-                        snapshot = snapshot,
-                        allTiles = allTiles,
-                        onDismiss = onDismissRequest
-                    )
-                    ComplicationMicroWindowType.COMPLICATION_GRID -> ComplicationGridMicroContent(
-                        instanceId = resolvedCompGridId,
-                        snapshot = snapshot,
-                        allTiles = allTiles,
-                        onDismiss = onDismissRequest
-                    )
-                    ComplicationMicroWindowType.NOTES -> NotesMicroContent(
-                        instanceId = resolvedNotesId,
-                        snapshot = snapshot,
-                        onDismiss = onDismissRequest
-                    )
-                    ComplicationMicroWindowType.CHECKLIST -> ChecklistMicroContent(
-                        instanceId = resolvedChecklistId,
-                        snapshot = snapshot,
-                        onDismiss = onDismissRequest
-                    )
-                    ComplicationMicroWindowType.APP_LAUNCHER -> AppLauncherMicroContent(
-                        instanceId = resolvedAppLauncherId,
-                        snapshot = snapshot,
-                        onDismiss = onDismissRequest
-                    )
-                    ComplicationMicroWindowType.HABIT_COUNTER -> HabitCounterMicroContent(
-                        instanceId = resolvedHabitCounterId,
-                        snapshot = snapshot,
-                        onDismiss = onDismissRequest
-                    )
-                    ComplicationMicroWindowType.GOAL_PROGRESS -> GoalProgressMicroContent(
-                        instanceId = resolvedGoalProgressId,
-                        snapshot = snapshot,
-                        onDismiss = onDismissRequest
-                    )
-                }
+                ComplicationMicroWindowBody(
+                    type = type,
+                    tileId = tileId,
+                    snapshot = snapshot,
+                    allTiles = allTiles,
+                    onDismissRequest = onDismissRequest,
+                    embeddedInCustomizer = false
+                )
             }
+        }
+    }
+}
+
+/**
+ * Shared complication options/controls body rendered both inside the standalone
+ * [ComplicationMicroWindowDialog] and embedded directly inside the Tile Customizer screen.
+ */
+@Composable
+fun ComplicationMicroWindowBody(
+    type: ComplicationMicroWindowType,
+    tileId: String?,
+    snapshot: ComplicationSnapshot,
+    allTiles: List<com.example.model.QsTileModel>,
+    onDismissRequest: () -> Unit,
+    embeddedInCustomizer: Boolean = false
+) {
+    val context = LocalContext.current
+    val mediaState by MediaSessionManagerHelper.mediaState.collectAsState()
+    val resolvedTimerId = tileId?.takeIf { it.isNotBlank() } ?: "comp_timer"
+    val resolvedStopwatchId = tileId?.takeIf { it.isNotBlank() } ?: "comp_stopwatch"
+    val resolvedCountdownId = tileId?.takeIf { it.isNotBlank() } ?: "comp_countdown"
+    val resolvedTileGridId = tileId?.takeIf { it.isNotBlank() } ?: "comp_tile_grid"
+    val resolvedCompGridId = tileId?.takeIf { it.isNotBlank() } ?: "comp_comp_grid"
+    val resolvedNotesId = tileId?.takeIf { it.isNotBlank() } ?: "comp_notes"
+    val resolvedChecklistId = tileId?.takeIf { it.isNotBlank() } ?: "comp_checklist"
+    val resolvedAppLauncherId = tileId?.takeIf { it.isNotBlank() } ?: "comp_app_launcher"
+    val resolvedHabitCounterId = tileId?.takeIf { it.isNotBlank() } ?: "comp_habit_counter"
+    val resolvedGoalProgressId = tileId?.takeIf { it.isNotBlank() } ?: "comp_goal_progress"
+    val resolvedPhotoId = tileId?.takeIf { it.isNotBlank() } ?: "comp_photo"
+    val resolvedTextNameId = tileId?.takeIf { it.isNotBlank() } ?: "comp_text_name"
+    val safeDismiss: () -> Unit = if (embeddedInCustomizer) ({}) else onDismissRequest
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        when (type) {
+            ComplicationMicroWindowType.CPU_MONITOR -> CpuMicroContent(snapshot, context, safeDismiss)
+            ComplicationMicroWindowType.RAM_MONITOR -> RamMicroContent(snapshot, context, safeDismiss)
+            ComplicationMicroWindowType.NETWORK_SPEED -> NetworkSpeedMicroContent(snapshot, context, safeDismiss)
+            ComplicationMicroWindowType.TIMER -> TimerMicroContent(resolvedTimerId, snapshot, context)
+            ComplicationMicroWindowType.STOPWATCH -> StopwatchMicroContent(resolvedStopwatchId, snapshot, context)
+            ComplicationMicroWindowType.MEDIA_PROGRESS -> MediaMicroContent(mediaState, context, safeDismiss)
+            ComplicationMicroWindowType.EVENT_COUNTDOWN -> EventCountdownMicroContent(resolvedCountdownId, snapshot, safeDismiss)
+            ComplicationMicroWindowType.SIGNAL_QUALITY -> SignalQualityMicroContent(snapshot, context, safeDismiss)
+            ComplicationMicroWindowType.DOWNLOAD_PROGRESS -> DownloadMicroContent(snapshot, context, safeDismiss)
+            ComplicationMicroWindowType.LUX_METER -> LuxMeterMicroContent(snapshot)
+            ComplicationMicroWindowType.BRIGHTNESS_SLIDER -> BrightnessSliderMicroContent(snapshot, context, safeDismiss)
+            ComplicationMicroWindowType.VOLUME_SLIDER -> VolumeSliderMicroContent(context, safeDismiss)
+            ComplicationMicroWindowType.BATTERY_INFO -> BatteryInfoMicroContent(context, safeDismiss)
+            ComplicationMicroWindowType.STORAGE_INFO -> StorageInfoMicroContent(context, safeDismiss)
+            ComplicationMicroWindowType.BLUETOOTH_DEVICE -> BluetoothDeviceMicroContent(context, safeDismiss)
+            ComplicationMicroWindowType.TILE_GRID_4_SLOT -> TileGrid4SlotMicroContent(
+                instanceId = resolvedTileGridId,
+                snapshot = snapshot,
+                allTiles = allTiles,
+                onDismiss = safeDismiss,
+                showDoneFooter = !embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.COMPLICATION_GRID -> ComplicationGridMicroContent(
+                instanceId = resolvedCompGridId,
+                snapshot = snapshot,
+                allTiles = allTiles,
+                onDismiss = safeDismiss,
+                showDoneFooter = !embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.NOTES -> NotesMicroContent(
+                instanceId = resolvedNotesId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss
+            )
+            ComplicationMicroWindowType.CHECKLIST -> ChecklistMicroContent(
+                instanceId = resolvedChecklistId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss
+            )
+            ComplicationMicroWindowType.APP_LAUNCHER -> AppLauncherMicroContent(
+                instanceId = resolvedAppLauncherId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss
+            )
+            ComplicationMicroWindowType.HABIT_COUNTER -> HabitCounterMicroContent(
+                instanceId = resolvedHabitCounterId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss
+            )
+            ComplicationMicroWindowType.GOAL_PROGRESS -> GoalProgressMicroContent(
+                instanceId = resolvedGoalProgressId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss
+            )
+            ComplicationMicroWindowType.PHOTO -> PhotoComplicationMicroContent(
+                instanceId = resolvedPhotoId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.TEXT_NAME -> TextNameComplicationMicroContent(
+                instanceId = resolvedTextNameId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
         }
     }
 }

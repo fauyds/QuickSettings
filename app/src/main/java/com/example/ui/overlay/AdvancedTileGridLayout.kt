@@ -1432,7 +1432,9 @@ enum class RichComplicationWidgetKind {
     CHECKLIST,
     APP_LAUNCHER,
     HABIT_COUNTER,
-    GOAL_PROGRESS
+    GOAL_PROGRESS,
+    PHOTO,
+    TEXT_NAME
 }
 
 fun resolveRichComplicationWidgetKind(
@@ -1440,8 +1442,12 @@ fun resolveRichComplicationWidgetKind(
     colSpan: Int,
     rowSpan: Int
 ): RichComplicationWidgetKind? {
-    if (colSpan.coerceAtLeast(1) <= 1 && rowSpan.coerceAtLeast(1) <= 1) return null
     val baseId = tileId?.let { com.example.model.complicationBaseId(it) }
+    when (baseId) {
+        "comp_photo" -> return RichComplicationWidgetKind.PHOTO
+        "comp_text_name" -> return RichComplicationWidgetKind.TEXT_NAME
+    }
+    if (colSpan.coerceAtLeast(1) <= 1 && rowSpan.coerceAtLeast(1) <= 1) return null
     return when (baseId) {
         "comp_bt_battery" -> RichComplicationWidgetKind.BT_BATTERY
         "comp_cpu" -> RichComplicationWidgetKind.CPU
@@ -1507,6 +1513,8 @@ fun isQqsRow2x1ComplicationStyleEligible(
         !isVisualizerComplicationId(tile.id) &&
         !com.example.model.isTileGrid4SlotComplicationId(tile.id) &&
         !com.example.model.isComplicationGridComplicationId(tile.id) &&
+        !com.example.model.isPhotoComplicationId(tile.id) &&
+        !com.example.model.isTextNameComplicationId(tile.id) &&
         isComplicationAnyTile(tile)
 
 data class ResolvedQqsRow2x1ComplicationConfig(
@@ -1532,6 +1540,8 @@ fun resolveEffectiveComplicationLayoutStyle(
         isVisualizerComplicationId(tile.id) ||
         com.example.model.isTileGrid4SlotComplicationId(tile.id) ||
         com.example.model.isComplicationGridComplicationId(tile.id) ||
+        com.example.model.isPhotoComplicationId(tile.id) ||
+        com.example.model.isTextNameComplicationId(tile.id) ||
         !isComplicationAnyTile(tile)
     ) {
         return com.example.model.ComplicationLayoutStyle.DEFAULT

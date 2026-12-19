@@ -24,6 +24,7 @@ import android.telephony.TelephonyManager
 import androidx.compose.ui.graphics.Color
 import com.example.model.AppLauncherComplicationConfig
 import com.example.model.AppLauncherShortcut
+import com.example.model.BundledComplicationFont
 import com.example.model.COMP_APP_LAUNCHER_BASE_ID
 import com.example.model.COMP_CHECKLIST_BASE_ID
 import com.example.model.COMP_COUNTDOWN_BASE_ID
@@ -31,7 +32,9 @@ import com.example.model.COMP_GOAL_PROGRESS_BASE_ID
 import com.example.model.COMP_GRID_BASE_ID
 import com.example.model.COMP_HABIT_COUNTER_BASE_ID
 import com.example.model.COMP_NOTES_BASE_ID
+import com.example.model.COMP_PHOTO_BASE_ID
 import com.example.model.COMP_STOPWATCH_BASE_ID
+import com.example.model.COMP_TEXT_NAME_BASE_ID
 import com.example.model.COMP_TILE_GRID_BASE_ID
 import com.example.model.COMP_TIMER_BASE_ID
 import com.example.model.ChecklistComplicationConfig
@@ -42,6 +45,14 @@ import com.example.model.GoalProgressComplicationConfig
 import com.example.model.HabitCounterComplicationConfig
 import com.example.model.MediaState
 import com.example.model.NotesComplicationConfig
+import com.example.model.PhotoComplicationConfig
+import com.example.model.PhotoComplicationScaleType
+import com.example.model.PhotoComplicationShape
+import com.example.model.TextComplicationAlignment
+import com.example.model.TextComplicationBackgroundMode
+import com.example.model.TextComplicationColorMode
+import com.example.model.TextComplicationWeight
+import com.example.model.TextNameComplicationConfig
 import com.example.model.TileGridComplicationConfig
 import com.example.model.TileGridComplicationStyle
 import com.example.model.complicationBaseId
@@ -91,7 +102,9 @@ enum class ComplicationMicroWindowType {
     CHECKLIST,
     APP_LAUNCHER,
     HABIT_COUNTER,
-    GOAL_PROGRESS
+    GOAL_PROGRESS,
+    PHOTO,
+    TEXT_NAME
 }
 
 data class ExternalClockTicker(
@@ -249,7 +262,9 @@ data class ComplicationSnapshot(
     val checklistConfigs: Map<String, ChecklistComplicationConfig> = emptyMap(),
     val appLauncherConfigs: Map<String, AppLauncherComplicationConfig> = emptyMap(),
     val habitCounterConfigs: Map<String, HabitCounterComplicationConfig> = emptyMap(),
-    val goalProgressConfigs: Map<String, GoalProgressComplicationConfig> = emptyMap()
+    val goalProgressConfigs: Map<String, GoalProgressComplicationConfig> = emptyMap(),
+    val photoConfigs: Map<String, PhotoComplicationConfig> = emptyMap(),
+    val textNameConfigs: Map<String, TextNameComplicationConfig> = emptyMap()
 ) {
     fun countdownFor(tileId: String?): EventCountdownState {
         val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_COUNTDOWN_BASE_ID
@@ -300,6 +315,16 @@ data class ComplicationSnapshot(
         val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_GOAL_PROGRESS_BASE_ID
         return goalProgressConfigs[key] ?: GoalProgressComplicationConfig()
     }
+
+    fun photoFor(tileId: String?): PhotoComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        return photoConfigs[key] ?: PhotoComplicationConfig()
+    }
+
+    fun textNameFor(tileId: String?): TextNameComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        return textNameConfigs[key] ?: TextNameComplicationConfig()
+    }
 }
 
 object ComplicationDataHub {
@@ -318,6 +343,8 @@ object ComplicationDataHub {
     private const val KEY_APP_LAUNCHER_INSTANCES_JSON = "app_launcher_instances_json"
     private const val KEY_HABIT_COUNTER_INSTANCES_JSON = "habit_counter_instances_json"
     private const val KEY_GOAL_PROGRESS_INSTANCES_JSON = "goal_progress_instances_json"
+    private const val KEY_PHOTO_INSTANCES_JSON = "photo_instances_json"
+    private const val KEY_TEXT_NAME_INSTANCES_JSON = "text_name_instances_json"
     private const val KEY_NET_SCALE_MBPS = "net_speed_scale_mbps"
     private const val KEY_LUX_MAX_SCALE = "lux_max_scale"
 
@@ -371,6 +398,11 @@ object ComplicationDataHub {
     private val appLauncherRecords = ConcurrentHashMap<String, AppLauncherComplicationConfig>()
     private val habitCounterRecords = ConcurrentHashMap<String, HabitCounterComplicationConfig>()
     private val goalProgressRecords = ConcurrentHashMap<String, GoalProgressComplicationConfig>()
+    private val photoRecords = ConcurrentHashMap<String, PhotoComplicationConfig>()
+    private val textNameRecords = ConcurrentHashMap<String, TextNameComplicationConfig>()
+
+    private val _customFontImportError = MutableStateFlow<Pair<String, String>?>(null)
+    val customFontImportError: StateFlow<Pair<String, String>?> = _customFontImportError.asStateFlow()
 
     // CPU sampling state
     private var prevProcTotal: Long = -1L
@@ -830,6 +862,70 @@ object ComplicationDataHub {
         if (!goalProgressRecords.containsKey(COMP_GOAL_PROGRESS_BASE_ID)) {
             goalProgressRecords[COMP_GOAL_PROGRESS_BASE_ID] = GoalProgressComplicationConfig()
         }
+
+        // Load multi-instance Photo configs
+        photoRecords.clear()
+        val rawPhotoJson = prefs.getString(KEY_PHOTO_INSTANCES_JSON, null)
+        if (!rawPhotoJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawPhotoJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val rawPath = obj.optString("imagePath", "").takeIf { it.isNotBlank() }
+                    photoRecords[key] = PhotoComplicationConfig(
+                        imagePath = rawPath,
+                        scaleType = PhotoComplicationScaleType.fromId(obj.optString("scaleType", "")),
+                        shape = PhotoComplicationShape.fromId(obj.optString("shape", "")),
+                        tintOverlayAlpha = obj.optDouble("tintOverlayAlpha", 0.0).toFloat()
+                            .coerceIn(0f, PhotoComplicationConfig.MAX_TINT_ALPHA),
+                        showBorderOverlay = obj.optBoolean("showBorderOverlay", false),
+                        imageVersion = obj.optLong("imageVersion", 0L)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!photoRecords.containsKey(COMP_PHOTO_BASE_ID)) {
+            photoRecords[COMP_PHOTO_BASE_ID] = PhotoComplicationConfig()
+        }
+
+        // Load multi-instance Text / Name (+ Combined Badge) configs
+        textNameRecords.clear()
+        val rawTextNameJson = prefs.getString(KEY_TEXT_NAME_INSTANCES_JSON, null)
+        if (!rawTextNameJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawTextNameJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val customPath = obj.optString("customFontPath", "").takeIf { it.isNotBlank() }
+                    val customName = obj.optString("customFontName", "").takeIf { it.isNotBlank() }
+                    val badgePath = obj.optString("badgeImagePath", "").takeIf { it.isNotBlank() }
+                    textNameRecords[key] = TextNameComplicationConfig(
+                        text = obj.optString("text", TextNameComplicationConfig.DEFAULT_TEXT),
+                        fontId = obj.optString("fontId", BundledComplicationFont.DEFAULT.id)
+                            .ifBlank { BundledComplicationFont.DEFAULT.id },
+                        customFontPath = customPath,
+                        customFontName = customName,
+                        fontWeight = TextComplicationWeight.fromId(obj.optString("fontWeight", "")),
+                        fontSizeSp = obj.optInt("fontSizeSp", TextNameComplicationConfig.DEFAULT_FONT_SIZE_SP)
+                            .coerceIn(TextNameComplicationConfig.MIN_FONT_SIZE_SP, TextNameComplicationConfig.MAX_FONT_SIZE_SP),
+                        alignment = TextComplicationAlignment.fromId(obj.optString("alignment", "")),
+                        colorMode = TextComplicationColorMode.fromId(obj.optString("colorMode", "")),
+                        customColorArgb = obj.optInt("customColorArgb", TextNameComplicationConfig.DEFAULT_CUSTOM_COLOR_ARGB),
+                        backgroundMode = TextComplicationBackgroundMode.fromId(obj.optString("backgroundMode", "")),
+                        badgeModeEnabled = obj.optBoolean("badgeModeEnabled", false),
+                        badgeImagePath = badgePath,
+                        badgeImageVersion = obj.optLong("badgeImageVersion", 0L)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!textNameRecords.containsKey(COMP_TEXT_NAME_BASE_ID)) {
+            textNameRecords[COMP_TEXT_NAME_BASE_ID] = TextNameComplicationConfig()
+        }
     }
 
     private fun initLuxSensor(ctx: Context) {
@@ -931,6 +1027,8 @@ object ComplicationDataHub {
             val appLauncherMap = appLauncherRecords.toMap()
             val habitCounterMap = habitCounterRecords.toMap()
             val goalProgressMap = goalProgressRecords.toMap()
+            val photoMap = photoRecords.toMap()
+            val textNameMap = textNameRecords.toMap()
             val signal = sampleSignalQuality(ctx)
             val downloads = sampleDownloadProgress(ctx, net.rxBytesPerSec)
             val lux = buildLuxState(ctx)
@@ -954,7 +1052,9 @@ object ComplicationDataHub {
                 checklistConfigs = checklistMap,
                 appLauncherConfigs = appLauncherMap,
                 habitCounterConfigs = habitCounterMap,
-                goalProgressConfigs = goalProgressMap
+                goalProgressConfigs = goalProgressMap,
+                photoConfigs = photoMap,
+                textNameConfigs = textNameMap
             )
         } catch (_: Throwable) {
         }
@@ -2717,6 +2817,292 @@ object ComplicationDataHub {
         refreshTelemetryNow()
     }
 
+    // -------------------------------------------------------------------------
+    // Image / Photo Multi-Complication (per-instance internal storage)
+    // -------------------------------------------------------------------------
+
+    private fun persistPhotoRecords() {
+        val ctx = appContext ?: return
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = org.json.JSONObject()
+        for ((id, cfg) in photoRecords) {
+            val obj = org.json.JSONObject()
+            if (!cfg.imagePath.isNullOrBlank()) obj.put("imagePath", cfg.imagePath)
+            obj.put("scaleType", cfg.scaleType.id)
+            obj.put("shape", cfg.shape.id)
+            obj.put("tintOverlayAlpha", cfg.safeTintAlpha.toDouble())
+            obj.put("showBorderOverlay", cfg.showBorderOverlay)
+            obj.put("imageVersion", cfg.imageVersion)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_PHOTO_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getPhotoConfig(instanceId: String = COMP_PHOTO_BASE_ID): PhotoComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        return photoRecords[key] ?: PhotoComplicationConfig()
+    }
+
+    fun ensurePhotoInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: return
+        if (photoRecords.containsKey(key)) return
+        photoRecords[key] = PhotoComplicationConfig()
+        persistPhotoRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setPhotoComplicationImage(instanceId: String, localFilePath: String?) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        val current = photoRecords[key] ?: PhotoComplicationConfig()
+        val oldPath = current.imagePath
+        val cleanPath = localFilePath?.takeIf { it.isNotBlank() }
+        if (!oldPath.isNullOrBlank() && oldPath != cleanPath) {
+            DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, oldPath)
+        }
+        photoRecords[key] = current.copy(
+            imagePath = cleanPath,
+            imageVersion = System.currentTimeMillis()
+        )
+        persistPhotoRecords()
+        refreshTelemetryNow()
+    }
+
+    fun clearPhotoComplicationImage(instanceId: String) {
+        setPhotoComplicationImage(instanceId, null)
+    }
+
+    fun setPhotoComplicationScaleType(instanceId: String, scaleType: PhotoComplicationScaleType) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        val current = photoRecords[key] ?: PhotoComplicationConfig()
+        photoRecords[key] = current.copy(scaleType = scaleType)
+        persistPhotoRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setPhotoComplicationShape(instanceId: String, shape: PhotoComplicationShape) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        val current = photoRecords[key] ?: PhotoComplicationConfig()
+        photoRecords[key] = current.copy(shape = shape)
+        persistPhotoRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setPhotoComplicationTintAlpha(instanceId: String, alpha: Float) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        val current = photoRecords[key] ?: PhotoComplicationConfig()
+        photoRecords[key] = current.copy(
+            tintOverlayAlpha = alpha.coerceIn(0f, PhotoComplicationConfig.MAX_TINT_ALPHA)
+        )
+        persistPhotoRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setPhotoComplicationBorderOverlay(instanceId: String, showBorder: Boolean) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_PHOTO_BASE_ID
+        val current = photoRecords[key] ?: PhotoComplicationConfig()
+        photoRecords[key] = current.copy(showBorderOverlay = showBorder)
+        persistPhotoRecords()
+        refreshTelemetryNow()
+    }
+
+    // -------------------------------------------------------------------------
+    // Text / Name (+ Combined Badge) Multi-Complication
+    // -------------------------------------------------------------------------
+
+    private fun persistTextNameRecords() {
+        val ctx = appContext ?: return
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = org.json.JSONObject()
+        for ((id, cfg) in textNameRecords) {
+            val obj = org.json.JSONObject()
+            obj.put("text", cfg.text)
+            obj.put("fontId", cfg.fontId)
+            if (!cfg.customFontPath.isNullOrBlank()) obj.put("customFontPath", cfg.customFontPath)
+            if (!cfg.customFontName.isNullOrBlank()) obj.put("customFontName", cfg.customFontName)
+            obj.put("fontWeight", cfg.fontWeight.id)
+            obj.put("fontSizeSp", cfg.safeFontSizeSp)
+            obj.put("alignment", cfg.alignment.id)
+            obj.put("colorMode", cfg.colorMode.id)
+            obj.put("customColorArgb", cfg.customColorArgb)
+            obj.put("backgroundMode", cfg.backgroundMode.id)
+            obj.put("badgeModeEnabled", cfg.badgeModeEnabled)
+            if (!cfg.badgeImagePath.isNullOrBlank()) obj.put("badgeImagePath", cfg.badgeImagePath)
+            obj.put("badgeImageVersion", cfg.badgeImageVersion)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_TEXT_NAME_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    private fun activeCustomFontPaths(): Set<String> =
+        textNameRecords.values.mapNotNull { it.customFontPath?.takeIf { p -> p.isNotBlank() } }.toSet()
+
+    fun getTextNameConfig(instanceId: String = COMP_TEXT_NAME_BASE_ID): TextNameComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        return textNameRecords[key] ?: TextNameComplicationConfig()
+    }
+
+    fun ensureTextNameInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: return
+        if (textNameRecords.containsKey(key)) return
+        val num = complicationInstanceNumber(key)
+        val defaultText = if (num != null) "Label $num" else TextNameComplicationConfig.DEFAULT_TEXT
+        textNameRecords[key] = TextNameComplicationConfig(text = defaultText)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameText(instanceId: String, text: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(text = text.take(80))
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameBundledFont(instanceId: String, font: BundledComplicationFont) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(fontId = font.id)
+        clearCustomFontImportError(key)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameCustomFont(instanceId: String, fontPath: String, fontName: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        val oldPath = current.customFontPath
+        textNameRecords[key] = current.copy(
+            fontId = BundledComplicationFont.CUSTOM_FONT_ID,
+            customFontPath = fontPath,
+            customFontName = fontName.take(64)
+        )
+        if (!oldPath.isNullOrBlank() && oldPath != fontPath) {
+            DecorativeComplicationStorage.deleteCustomFontIfUnused(appContext, oldPath, activeCustomFontPaths())
+        }
+        clearCustomFontImportError(key)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun clearTextNameCustomFont(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        val oldPath = current.customFontPath
+        val nextFontId = if (current.fontId == BundledComplicationFont.CUSTOM_FONT_ID) {
+            BundledComplicationFont.DEFAULT.id
+        } else {
+            current.fontId
+        }
+        textNameRecords[key] = current.copy(
+            fontId = nextFontId,
+            customFontPath = null,
+            customFontName = null
+        )
+        if (!oldPath.isNullOrBlank()) {
+            DecorativeComplicationStorage.deleteCustomFontIfUnused(appContext, oldPath, activeCustomFontPaths())
+        }
+        clearCustomFontImportError(key)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun reportCustomFontImportError(instanceId: String, message: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        _customFontImportError.value = key to message
+    }
+
+    fun clearCustomFontImportError(instanceId: String? = null) {
+        val current = _customFontImportError.value ?: return
+        if (instanceId == null || current.first == instanceId) {
+            _customFontImportError.value = null
+        }
+    }
+
+    fun setTextNameFontWeight(instanceId: String, weight: TextComplicationWeight) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(fontWeight = weight)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameFontSizeSp(instanceId: String, sizeSp: Int) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(
+            fontSizeSp = sizeSp.coerceIn(
+                TextNameComplicationConfig.MIN_FONT_SIZE_SP,
+                TextNameComplicationConfig.MAX_FONT_SIZE_SP
+            )
+        )
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameAlignment(instanceId: String, alignment: TextComplicationAlignment) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(alignment = alignment)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameColorMode(instanceId: String, colorMode: TextComplicationColorMode) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(colorMode = colorMode)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameCustomColor(instanceId: String, argb: Int) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(
+            colorMode = TextComplicationColorMode.CUSTOM,
+            customColorArgb = argb
+        )
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameBackgroundMode(instanceId: String, mode: TextComplicationBackgroundMode) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(backgroundMode = mode)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameBadgeModeEnabled(instanceId: String, enabled: Boolean) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        textNameRecords[key] = current.copy(badgeModeEnabled = enabled)
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setTextNameBadgeImage(instanceId: String, localFilePath: String?) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
+        val current = textNameRecords[key] ?: TextNameComplicationConfig()
+        val oldPath = current.badgeImagePath
+        val cleanPath = localFilePath?.takeIf { it.isNotBlank() }
+        if (!oldPath.isNullOrBlank() && oldPath != cleanPath) {
+            DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, oldPath)
+        }
+        textNameRecords[key] = current.copy(
+            badgeImagePath = cleanPath,
+            badgeImageVersion = System.currentTimeMillis()
+        )
+        persistTextNameRecords()
+        refreshTelemetryNow()
+    }
+
+    fun clearTextNameBadgeImage(instanceId: String) {
+        setTextNameBadgeImage(instanceId, null)
+    }
+
     fun ensureMultiInstanceInitialized(instanceId: String) {
         when (complicationBaseId(instanceId)) {
             COMP_COUNTDOWN_BASE_ID -> ensureCountdownInstanceInitialized(instanceId)
@@ -2727,6 +3113,8 @@ object ComplicationDataHub {
             COMP_APP_LAUNCHER_BASE_ID -> ensureAppLauncherInstanceInitialized(instanceId)
             COMP_HABIT_COUNTER_BASE_ID -> ensureHabitCounterInstanceInitialized(instanceId)
             COMP_GOAL_PROGRESS_BASE_ID -> ensureGoalProgressInstanceInitialized(instanceId)
+            COMP_PHOTO_BASE_ID -> ensurePhotoInstanceInitialized(instanceId)
+            COMP_TEXT_NAME_BASE_ID -> ensureTextNameInstanceInitialized(instanceId)
             COMP_TIMER_BASE_ID -> {
                 if (instanceId != COMP_TIMER_BASE_ID && !extraTimerRecords.containsKey(instanceId)) {
                     extraTimerRecords[instanceId] = LocalTimerRecord()
@@ -2777,6 +3165,27 @@ object ComplicationDataHub {
         if (instanceId != COMP_GOAL_PROGRESS_BASE_ID && goalProgressRecords.remove(instanceId) != null) {
             persistGoalProgressRecords()
             changed = true
+        }
+        if (instanceId != COMP_PHOTO_BASE_ID) {
+            val removedPhoto = photoRecords.remove(instanceId)
+            if (removedPhoto != null) {
+                DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, removedPhoto.imagePath)
+                persistPhotoRecords()
+                changed = true
+            }
+        }
+        if (instanceId != COMP_TEXT_NAME_BASE_ID) {
+            val removedText = textNameRecords.remove(instanceId)
+            if (removedText != null) {
+                DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, removedText.badgeImagePath)
+                DecorativeComplicationStorage.deleteCustomFontIfUnused(
+                    context = appContext,
+                    path = removedText.customFontPath,
+                    activeReferencedPaths = activeCustomFontPaths()
+                )
+                persistTextNameRecords()
+                changed = true
+            }
         }
         if (instanceId != COMP_TIMER_BASE_ID && extraTimerRecords.remove(instanceId) != null) {
             persistExtraTimerRecords()
@@ -3220,7 +3629,9 @@ object ComplicationDataHub {
             COMP_CHECKLIST_BASE_ID,
             COMP_APP_LAUNCHER_BASE_ID,
             COMP_HABIT_COUNTER_BASE_ID,
-            COMP_GOAL_PROGRESS_BASE_ID
+            COMP_GOAL_PROGRESS_BASE_ID,
+            COMP_PHOTO_BASE_ID,
+            COMP_TEXT_NAME_BASE_ID
         )
     }
 
@@ -3248,6 +3659,8 @@ object ComplicationDataHub {
             COMP_APP_LAUNCHER_BASE_ID -> ComplicationMicroWindowType.APP_LAUNCHER
             COMP_HABIT_COUNTER_BASE_ID -> ComplicationMicroWindowType.HABIT_COUNTER
             COMP_GOAL_PROGRESS_BASE_ID -> ComplicationMicroWindowType.GOAL_PROGRESS
+            COMP_PHOTO_BASE_ID -> ComplicationMicroWindowType.PHOTO
+            COMP_TEXT_NAME_BASE_ID -> ComplicationMicroWindowType.TEXT_NAME
             else -> null
         } ?: return false
         _activeMicroWindowTileId.value = tileId
@@ -3287,6 +3700,8 @@ object ComplicationDataHub {
         prefs.getString(KEY_APP_LAUNCHER_INSTANCES_JSON, null)?.let { json.put(KEY_APP_LAUNCHER_INSTANCES_JSON, it) }
         prefs.getString(KEY_HABIT_COUNTER_INSTANCES_JSON, null)?.let { json.put(KEY_HABIT_COUNTER_INSTANCES_JSON, it) }
         prefs.getString(KEY_GOAL_PROGRESS_INSTANCES_JSON, null)?.let { json.put(KEY_GOAL_PROGRESS_INSTANCES_JSON, it) }
+        prefs.getString(KEY_PHOTO_INSTANCES_JSON, null)?.let { json.put(KEY_PHOTO_INSTANCES_JSON, it) }
+        prefs.getString(KEY_TEXT_NAME_INSTANCES_JSON, null)?.let { json.put(KEY_TEXT_NAME_INSTANCES_JSON, it) }
         json.put(KEY_NET_SCALE_MBPS, prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
         json.put(KEY_LUX_MAX_SCALE, prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
         return json
@@ -3338,6 +3753,12 @@ object ComplicationDataHub {
         }
         if (json.has(KEY_GOAL_PROGRESS_INSTANCES_JSON) && !json.isNull(KEY_GOAL_PROGRESS_INSTANCES_JSON)) {
             editor.putString(KEY_GOAL_PROGRESS_INSTANCES_JSON, json.optString(KEY_GOAL_PROGRESS_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_PHOTO_INSTANCES_JSON) && !json.isNull(KEY_PHOTO_INSTANCES_JSON)) {
+            editor.putString(KEY_PHOTO_INSTANCES_JSON, json.optString(KEY_PHOTO_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_TEXT_NAME_INSTANCES_JSON) && !json.isNull(KEY_TEXT_NAME_INSTANCES_JSON)) {
+            editor.putString(KEY_TEXT_NAME_INSTANCES_JSON, json.optString(KEY_TEXT_NAME_INSTANCES_JSON, ""))
         }
         if (json.has(KEY_NET_SCALE_MBPS) && !json.isNull(KEY_NET_SCALE_MBPS)) {
             editor.putInt(KEY_NET_SCALE_MBPS, json.optInt(KEY_NET_SCALE_MBPS, 0).coerceAtLeast(0))
