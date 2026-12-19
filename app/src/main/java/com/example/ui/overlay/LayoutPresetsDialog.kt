@@ -1,5 +1,11 @@
 package com.example.ui.overlay
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +38,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,10 +54,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,13 +79,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.example.data.LayoutJsonBackupManager
+import com.example.data.LayoutJsonPickerEvent
+import com.example.data.LayoutJsonTransferBridge
 import com.example.data.PanelPreferences
+import com.example.data.ParsedLayoutImport
 import com.example.model.AppliedLayoutPresetResult
 import com.example.model.QsTileModel
 import com.example.model.SavedLayoutPreset
 import com.example.model.TileGridPosition
 import com.example.model.TileGridSpan
+import com.example.service.LayoutJsonPickerActivity
 import com.example.ui.theme.ExpressiveTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,16 +111,159 @@ fun LayoutPresetsDialog(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
     val savedPresets by PanelPreferences.savedLayoutPresets.collectAsState()
+    val bridgeEvent by LayoutJsonTransferBridge.events.collectAsState()
 
     var presetNameInput by remember { mutableStateOf("") }
     var renamingPresetId by remember { mutableStateOf<String?>(null) }
     var renameTextInput by remember { mutableStateOf("") }
     var statusBannerText by remember { mutableStateOf<String?>(null) }
+    var statusBannerIsError by remember { mutableStateOf(false) }
+
+    var pendingImport by remember { mutableStateOf<ParsedLayoutImport?>(null) }
+    var pendingImportFileName by remember { mutableStateOf<String?>(null) }
+    var pendingExportPayload by remember { mutableStateOf<String?>(null) }
+    var pendingExportFileName by remember { mutableStateOf(LayoutJsonBackupManager.defaultExportFileName()) }
+
+    fun showStatus(message: String, isError: Boolean = false, showToast: Boolean = false) {
+        statusBannerText = message
+        statusBannerIsError = isError
+        if (showToast) {
+            Toast.makeText(
+                context,
+                message,
+                if (isError) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    fun handleIncomingJsonForImport(rawJson: String, fileName: String?) {
+        val parsedResult = LayoutJsonBackupManager.parseAndValidateLayoutJson(rawJson)
+        parsedResult.onSuccess { parsed ->
+            pendingImport = parsed
+            pendingImportFileName = fileName
+            statusBannerText = null
+            statusBannerIsError = false
+        }.onFailure { err ->
+            val msg = err.message ?: "Invalid layout JSON file. Current layout was not changed."
+            pendingImport = null
+            pendingImportFileName = null
+            showStatus(msg, isError = true, showToast = true)
+        }
+    }
+
+    // Receive results from LayoutJsonPickerActivity when running inside the Overlay Service
+    LaunchedEffect(bridgeEvent) {
+        val event = bridgeEvent ?: return@LaunchedEffect
+        LayoutJsonTransferBridge.consumeEvent(event.eventId)
+        when (event) {
+            is LayoutJsonPickerEvent.ExportSuccess -> {
+                showStatus("Exported layout to ${event.fileName}", isError = false, showToast = false)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            is LayoutJsonPickerEvent.ExportError -> {
+                showStatus(event.message, isError = true, showToast = false)
+            }
+            is LayoutJsonPickerEvent.ImportLoaded -> {
+                handleIncomingJsonForImport(event.rawJson, event.fileName)
+            }
+            is LayoutJsonPickerEvent.ImportError -> {
+                showStatus(event.message, isError = true, showToast = false)
+            }
+        }
+    }
+
+    fun buildExportPayload(): Pair<String, String> {
+        val suggestedName = LayoutJsonBackupManager.defaultExportFileName()
+        val chosenLayoutName = presetNameInput.trim().ifEmpty { "Quick Settings Layout" }
+        val json = LayoutJsonBackupManager.exportCurrentLayoutJson(
+            context = context,
+            layoutName = chosenLayoutName,
+            activeTiles = currentActiveTiles,
+            tileSpansOverride = currentTileSpans,
+            tilePositionsOverride = currentTilePositions,
+            qqsActiveTiles = currentQqsActiveTiles,
+            qqsTileSpansOverride = currentQqsTileSpans,
+            qqsTilePositionsOverride = currentQqsTilePositions
+        )
+        return json to suggestedName
+    }
+
+    val launchExportJson = rememberOverlaySafeJsonExporter(
+        onPreparePayload = {
+            val (json, fileName) = buildExportPayload()
+            pendingExportPayload = json
+            pendingExportFileName = fileName
+            json to fileName
+        },
+        onWriteUri = { uri ->
+            val payload = pendingExportPayload
+            val fallbackName = pendingExportFileName
+            if (payload.isNullOrBlank()) {
+                showStatus("Unable to export layout: empty payload.", isError = true, showToast = true)
+            } else {
+                scope.launch {
+                    val writeResult = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(payload.toByteArray(Charsets.UTF_8))
+                                out.flush()
+                            } ?: error("Unable to open destination file")
+                            resolveUriDisplayName(context, uri) ?: fallbackName
+                        }
+                    }
+                    writeResult.onSuccess { savedName ->
+                        pendingExportPayload = null
+                        showStatus("Exported layout to $savedName", isError = false, showToast = true)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }.onFailure { err ->
+                        showStatus(
+                            "Export failed: ${err.message ?: "Unable to write file"}",
+                            isError = true,
+                            showToast = true
+                        )
+                    }
+                }
+            }
+        }
+    )
+
+    val launchImportJson = rememberOverlaySafeJsonImporter(
+        onReadUri = { uri ->
+            scope.launch {
+                val readResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val content = context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader(Charsets.UTF_8)
+                            ?.use { it.readText() }
+                            ?: error("Unable to read selected file")
+                        content to resolveUriDisplayName(context, uri)
+                    }
+                }
+                readResult.onSuccess { (rawText, fileName) ->
+                    handleIncomingJsonForImport(rawText, fileName)
+                }.onFailure { err ->
+                    showStatus(
+                        "Failed to read file: ${err.message ?: "Unknown error"}",
+                        isError = true,
+                        showToast = true
+                    )
+                }
+            }
+        }
+    )
 
     Popup(
         alignment = Alignment.Center,
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (pendingImport != null) {
+                pendingImport = null
+                pendingImportFileName = null
+            } else {
+                onDismiss()
+            }
+        },
         properties = PopupProperties(focusable = true)
     ) {
         Box(
@@ -114,7 +277,14 @@ fun LayoutPresetsDialog(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onDismiss
+                        onClick = {
+                            if (pendingImport != null) {
+                                pendingImport = null
+                                pendingImportFileName = null
+                            } else {
+                                onDismiss()
+                            }
+                        }
                     )
             )
             Surface(
@@ -206,7 +376,7 @@ fun LayoutPresetsDialog(
                             .fillMaxWidth()
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // Create / Save New Preset Card
                         Column(
@@ -259,7 +429,7 @@ fun LayoutPresetsDialog(
                                         qqsTilePositionsOverride = currentQqsTilePositions
                                     )
                                     presetNameInput = ""
-                                    statusBannerText = "Saved preset \"${saved.name}\""
+                                    showStatus("Saved preset \"${saved.name}\"", isError = false)
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 },
                                 shape = RoundedCornerShape(percent = 50),
@@ -285,21 +455,134 @@ fun LayoutPresetsDialog(
                             }
                         }
 
+                        // JSON Backup & Share Card (Export / Import)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(ExpressiveTheme.colors.nestedElementSurface)
+                                .padding(12.dp)
+                                .testTag("layout_presets_json_card"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "JSON BACKUP & SHARE",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp,
+                                color = scheme.primary
+                            )
+                            Text(
+                                text = "Export or import your full QS/QQS grids, tile spans, multi-complications, and Monet design as a lightweight .json file.",
+                                fontSize = 11.sp,
+                                lineHeight = 14.5.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    onClick = { launchExportJson() },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = ExpressiveTheme.colors.buttonPrimary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("layout_presets_export_json_btn")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.FileUpload,
+                                            contentDescription = null,
+                                            tint = scheme.onPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Export Layout (JSON)",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { launchImportJson() },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("layout_presets_import_json_btn")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.FileDownload,
+                                            contentDescription = null,
+                                            tint = scheme.onTertiaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Import Layout (JSON)",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onTertiaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         statusBannerText?.let { msg ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = scheme.primary.copy(alpha = 0.12f),
+                                color = if (statusBannerIsError) {
+                                    scheme.errorContainer
+                                } else {
+                                    scheme.primary.copy(alpha = 0.12f)
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("layout_presets_status_banner")
                             ) {
-                                Text(
-                                    text = msg,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = scheme.primary,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                                )
+                                ) {
+                                    if (statusBannerIsError) {
+                                        Icon(
+                                            imageVector = Icons.Default.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = scheme.onErrorContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = msg,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (statusBannerIsError) {
+                                            scheme.onErrorContainer
+                                        } else {
+                                            scheme.primary
+                                        }
+                                    )
+                                }
                             }
                         }
 
@@ -371,7 +654,7 @@ fun LayoutPresetsDialog(
                                                 newName = renameTextInput
                                             )
                                             renamingPresetId = null
-                                            statusBannerText = "Renamed preset"
+                                            showStatus("Renamed preset", isError = false)
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         },
                                         onCancelRename = { renamingPresetId = null },
@@ -383,7 +666,7 @@ fun LayoutPresetsDialog(
                                                 currentInactiveTiles = currentInactiveTiles
                                             )
                                             onPresetApplied(result)
-                                            statusBannerText = "Applied \"${preset.name}\""
+                                            showStatus("Applied \"${preset.name}\"", isError = false)
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         },
                                         onOverwrite = {
@@ -398,7 +681,7 @@ fun LayoutPresetsDialog(
                                                 qqsTilePositionsOverride = currentQqsTilePositions
                                             )
                                             if (updated != null) {
-                                                statusBannerText = "Updated \"${updated.name}\""
+                                                showStatus("Updated \"${updated.name}\"", isError = false)
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             }
                                         },
@@ -407,7 +690,7 @@ fun LayoutPresetsDialog(
                                             if (renamingPresetId == preset.id) {
                                                 renamingPresetId = null
                                             }
-                                            statusBannerText = "Deleted \"${preset.name}\""
+                                            showStatus("Deleted \"${preset.name}\"", isError = false)
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                     )
@@ -439,8 +722,288 @@ fun LayoutPresetsDialog(
                 }
                 }
             }
+
+            // Confirmation dialog overlay before overwriting the active layout on JSON import
+            pendingImport?.let { parsed ->
+                LayoutJsonImportConfirmOverlay(
+                    parsed = parsed,
+                    fileName = pendingImportFileName,
+                    onCancel = {
+                        pendingImport = null
+                        pendingImportFileName = null
+                    },
+                    onConfirm = {
+                        val applied = LayoutJsonBackupManager.applyImportedLayout(
+                            context = context,
+                            parsed = parsed,
+                            currentActiveTiles = currentActiveTiles,
+                            currentInactiveTiles = currentInactiveTiles
+                        )
+                        pendingImport = null
+                        pendingImportFileName = null
+                        onPresetApplied(applied.presetResult)
+                        val fallbackSuffix = if (applied.missingLocalMediaCount > 0) {
+                            " (${applied.missingLocalMediaCount} missing local media/font fell back to default)"
+                        } else {
+                            ""
+                        }
+                        showStatus(
+                            "Imported \"${applied.layoutName}\"$fallbackSuffix",
+                            isError = false,
+                            showToast = true
+                        )
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                )
+            }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LayoutJsonImportConfirmOverlay(
+    parsed: ParsedLayoutImport,
+    fileName: String?,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onCancel
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = ExpressiveTheme.colors.cardSurface,
+            tonalElevation = 8.dp,
+            shadowElevation = 22.dp,
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
+                .widthIn(max = 368.dp)
+                .pointerInput(Unit) { detectTapGestures {} }
+                .testTag("layout_import_confirm_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(scheme.primary.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FileDownload,
+                            contentDescription = "Confirm layout import",
+                            tint = scheme.primary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "IMPORT LAYOUT (JSON)",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = scheme.primary
+                        )
+                        Text(
+                            text = "Overwrite Active Layout?",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Importing \"${parsed.layoutName}\"${fileName?.let { " ($it)" } ?: ""} will replace your current QS & QQS grid placement, tile sizes, styling, and multi-complication settings.",
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = scheme.onSurfaceVariant
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PresetScopeChip("Schema v${parsed.schemaVersion}")
+                    PresetScopeChip("${parsed.activeTileCount} QS tiles")
+                    if (parsed.qqsTileCount > 0) {
+                        PresetScopeChip("${parsed.qqsTileCount} QQS tiles")
+                    }
+                    if (parsed.multiComplicationCount > 0) {
+                        PresetScopeChip("${parsed.multiComplicationCount} multi-complications")
+                    }
+                }
+
+                if (parsed.missingLocalMediaCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ExpressiveTheme.colors.nestedElementSurface)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("layout_import_missing_media_notice"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${parsed.missingLocalMediaCount} local image or custom font reference(s) aren't on this device and will safely fall back to defaults.",
+                            fontSize = 11.sp,
+                            lineHeight = 14.5.sp,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (parsed.isNewerSchemaWarning) {
+                    Text(
+                        text = "Note: This file uses a newer schema version (v${parsed.schemaVersion}); unsupported fields will be safely skipped.",
+                        fontSize = 11.sp,
+                        lineHeight = 14.5.sp,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = onCancel,
+                        shape = RoundedCornerShape(percent = 50),
+                        color = ExpressiveTheme.colors.buttonTertiarySubtle,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("layout_import_cancel_btn")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Cancel",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ExpressiveTheme.colors.buttonPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("layout_import_confirm_btn")
+                    ) {
+                        Text(
+                            text = "Overwrite",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberOverlaySafeJsonExporter(
+    onPreparePayload: () -> Pair<String, String>,
+    onWriteUri: (Uri) -> Unit
+): () -> Unit {
+    val context = LocalContext.current
+    val hasRegistryOwner = LocalActivityResultRegistryOwner.current != null
+    if (hasRegistryOwner) {
+        val launcher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json")
+        ) { uri ->
+            if (uri != null) {
+                onWriteUri(uri)
+            }
+        }
+        return {
+            val (_, suggestedName) = onPreparePayload()
+            runCatching {
+                launcher.launch(suggestedName)
+            }.onFailure {
+                val (json, name) = onPreparePayload()
+                LayoutJsonPickerActivity.launchExport(context, json, name)
+            }
+        }
+    }
+    return {
+        val (json, suggestedName) = onPreparePayload()
+        LayoutJsonPickerActivity.launchExport(context, json, suggestedName)
+    }
+}
+
+@Composable
+private fun rememberOverlaySafeJsonImporter(
+    onReadUri: (Uri) -> Unit
+): () -> Unit {
+    val context = LocalContext.current
+    val hasRegistryOwner = LocalActivityResultRegistryOwner.current != null
+    if (hasRegistryOwner) {
+        val launcher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                onReadUri(uri)
+            }
+        }
+        return {
+            runCatching {
+                launcher.launch(LayoutJsonPickerActivity.JSON_MIME_TYPES)
+            }.onFailure {
+                LayoutJsonPickerActivity.launchImport(context)
+            }
+        }
+    }
+    return {
+        LayoutJsonPickerActivity.launchImport(context)
+    }
+}
+
+private fun resolveUriDisplayName(context: android.content.Context, uri: Uri): String? {
+    return runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx)?.takeIf { it.isNotBlank() } else null
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
 }
 
 @OptIn(ExperimentalLayoutApi::class)

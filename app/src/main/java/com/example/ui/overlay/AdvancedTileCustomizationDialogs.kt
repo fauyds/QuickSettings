@@ -188,11 +188,9 @@ private enum class TileCustomizeTab(
     val compactLabel: String,
     val icon: ImageVector
 ) {
-    SLIDER("slider", "Slider Style", "Slider", Icons.Default.Tune),
     MEDIA_4X1("media_4x1", "Media 4×1", "Media", Icons.Default.PlayArrow),
     SHAPE("shape", "Shape & Corners", "Shape", Icons.Default.Widgets),
     STYLE("style", "Tile Style", "Style", Icons.Default.Palette),
-    OPTIONS("options", "Options", "Options", Icons.Default.Settings),
     INSIDE("inside", "Inside", "Inside", Icons.Default.Layers)
 }
 
@@ -515,16 +513,6 @@ fun UnifiedTileCustomizePopup(
     val complicationOptionsMicroType = remember(tile.id) {
         com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(tile.id)
     }
-    val supportsComplicationActions = remember(tile.id) {
-        com.example.ui.tile.supportsComplicationActionCustomization(tile.id)
-    }
-    val hasComplicationOptionsTab = complicationOptionsMicroType != null || supportsComplicationActions
-    if (hasComplicationOptionsTab) {
-        LaunchedEffect(context) {
-            com.example.data.ComplicationCommandRepository.init(context)
-        }
-    }
-    val complicationCmdConfigs by com.example.data.ComplicationCommandRepository.configs.collectAsState()
 
     val availableTabs = remember(
         isAnyComplication,
@@ -538,26 +526,19 @@ fun UnifiedTileCustomizePopup(
         richCompKind,
         isAppWidget,
         isSquareAspect,
-        hideInsideTabForStandardCustomComp,
-        hasComplicationOptionsTab
+        hideInsideTabForStandardCustomComp
     ) {
         buildList {
-            if (isComplicationSlider) {
-                add(TileCustomizeTab.SLIDER)
-                add(TileCustomizeTab.STYLE)
-            } else if (isMedia4x1) {
+            if (isMedia4x1) {
                 add(TileCustomizeTab.MEDIA_4X1)
                 add(TileCustomizeTab.STYLE)
-            } else if (isVisualizerComplication || isMediaWidget || isBatteryWidget || isTileGrid4Slot || isComplicationGrid || richCompKind != null || isAppWidget) {
+            } else if (isComplicationSlider || isVisualizerComplication || isMediaWidget || isBatteryWidget || isTileGrid4Slot || isComplicationGrid || richCompKind != null || isAppWidget) {
                 add(TileCustomizeTab.STYLE)
             } else if (isSquareAspect) {
                 add(TileCustomizeTab.SHAPE)
                 add(TileCustomizeTab.STYLE)
             } else {
                 add(TileCustomizeTab.STYLE)
-            }
-            if (hasComplicationOptionsTab) {
-                add(TileCustomizeTab.OPTIONS)
             }
             if (!hideInsideTabForStandardCustomComp) {
                 add(TileCustomizeTab.INSIDE)
@@ -691,9 +672,7 @@ fun UnifiedTileCustomizePopup(
     val compStyleHasOverride = if (isVisualizerComplication) {
         resolvedLargeStyle.visualizerStyleId != null ||
             resolvedLargeStyle.visualizerDensity != null ||
-            resolvedLargeStyle.visualizerEnergy != null ||
-            resolvedLargeStyle.visualizerRoundedCaps != null ||
-            resolvedLargeStyle.visualizerShowTrackInfo != null
+            resolvedLargeStyle.visualizerRoundedCaps != null
     } else {
         resolvedLargeStyle.complicationSizeStyles.containsKey(compSizeBucket.id) ||
             (compSizeBucket == ComplicationSizeBucket.WIDE_2X1 && (
@@ -727,30 +706,34 @@ fun UnifiedTileCustomizePopup(
         hasAnyCustomXmlShape,
         currentCornerStyle,
         resolvedLargeStyle,
-        currentInsideStyle,
-        complicationCmdConfigs
+        currentInsideStyle
     ) {
         val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
             (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER)
         val mediaHasOverride = isMedia4x1 && !currentMedia4x1Config.isDefault
         val compGridCfg = if (isComplicationGrid) tileGridLiveSnap.complicationGridConfigFor(tile.id) else null
+        val compGridContainerHasOverride = compGridCfg != null && (
+            compGridCfg.layoutMode != com.example.model.ComplicationGridLayoutMode.GRID ||
+                compGridCfg.normalizedSpacingDp != com.example.model.ComplicationGridConfig.DEFAULT_SPACING_DP ||
+                !compGridCfg.showBackgroundCard ||
+                !compGridCfg.showListDividers
+            )
         val gridStyleHasOverride = (isTileGrid4Slot && tileGridLiveSnap.tileGridConfigFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS) ||
-            (compGridCfg != null && (
-                compGridCfg.layoutMode != com.example.model.ComplicationGridLayoutMode.GRID ||
-                    compGridCfg.normalizedSpacingDp != com.example.model.ComplicationGridConfig.DEFAULT_SPACING_DP ||
-                    !compGridCfg.showBackgroundCard ||
-                    !compGridCfg.showListDividers
-                )) ||
             (isAppLauncherComp && tileGridLiveSnap.appLauncherFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS)
         val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isTileGrid4Slot && !isComplicationGrid && !isBatteryWidget && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
             (isSquareAspect && !isTileGrid4Slot && !isComplicationGrid && !isBatteryWidget && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val styleHasOverride = !resolvedLargeStyle.isDefault ||
             compStyleHasOverride ||
             gridStyleHasOverride ||
+            sliderHasOverride ||
             ((!isSquareAspect || isTileGrid4Slot || isComplicationGrid || isBatteryWidget) && currentCornerStyle != null && !currentCornerStyle.isDefault)
-        val optionsHasOverride = com.example.ui.tile.hasCustomComplicationActionConfig(tile.id, complicationCmdConfigs)
         val insideHasOverride = (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
-            (isAnyComplication && resolvedLargeStyle.hasComplicationInsideOverride)
+            (isAnyComplication && (
+                resolvedLargeStyle.hasComplicationInsideOverride ||
+                    (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null) ||
+                    (isVisualizerComplication && (resolvedLargeStyle.visualizerEnergy != null || resolvedLargeStyle.visualizerShowTrackInfo != null))
+                )) ||
+            compGridContainerHasOverride
 
         availableTabs.map { tab ->
             ExpressiveTabItem(
@@ -758,11 +741,9 @@ fun UnifiedTileCustomizePopup(
                 label = if (availableTabs.size >= 3) tab.compactLabel else tab.label,
                 icon = tab.icon,
                 hasDot = when (tab) {
-                    TileCustomizeTab.SLIDER -> sliderHasOverride
                     TileCustomizeTab.MEDIA_4X1 -> mediaHasOverride
                     TileCustomizeTab.SHAPE -> shapeHasOverride
                     TileCustomizeTab.STYLE -> styleHasOverride
-                    TileCustomizeTab.OPTIONS -> optionsHasOverride
                     TileCustomizeTab.INSIDE -> insideHasOverride
                 },
                 testTag = "unified_tile_tab_${tab.id}"
@@ -823,59 +804,52 @@ fun UnifiedTileCustomizePopup(
         else -> qsGlobalWidgetPaddingDp
     }
 
+    val complicationOptionsCategoryItem: ExpressiveCategoryItem? = complicationOptionsMicroType?.let { microType ->
+        val meta = com.example.ui.tile.resolveComplicationOptionCategoryMeta(
+            type = microType,
+            tileId = tile.id,
+            snapshot = tileGridLiveSnap
+        )
+        ExpressiveCategoryItem(
+            id = "comp_options_main",
+            label = meta.label,
+            icon = meta.icon,
+            summary = meta.summary,
+            hasOverride = false,
+            testTag = "unified_tile_cat_comp_options_main"
+        ) {
+            com.example.ui.tile.ComplicationMicroWindowBody(
+                type = microType,
+                tileId = tile.id,
+                snapshot = tileGridLiveSnap,
+                allTiles = LocalAllQsTiles.current,
+                onDismissRequest = {},
+                embeddedInCustomizer = true
+            )
+        }
+    }
+
     val currentTabCategories: List<ExpressiveCategoryItem> = when (selectedTab) {
-        TileCustomizeTab.SLIDER -> buildList {
-            if (isVolume2x2) {
-                add(
-                    ExpressiveCategoryItem(
-                        id = "volume_variant",
-                        label = "Layout",
-                        icon = Icons.Default.ViewQuilt,
-                        summary = currentVolume2x2Variant.label,
-                        hasOverride = currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER,
-                        testTag = "unified_tile_cat_volume_variant"
-                    ) {
-                        Volume2x2VariantSection(
-                            currentVariant = currentVolume2x2Variant,
-                            onSelectVariant = onSelectVolume2x2Variant
-                        )
-                    }
-                )
-            }
-            if (!isVolume2x2 || currentVolume2x2Variant == Volume2x2Variant.SLIDER_STEPPER) {
-                add(
-                    ExpressiveCategoryItem(
-                        id = "slider_style",
-                        label = "Slider",
-                        icon = Icons.Default.Tune,
-                        summary = currentBrightnessSliderStyle.label,
-                        hasOverride = currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3,
-                        testTag = "unified_tile_cat_slider_style"
-                    ) {
-                        BrightnessSliderStyleSection(
-                            currentStyle = currentBrightnessSliderStyle,
-                            onSelectStyle = onSelectBrightnessSliderStyle
-                        )
-                    }
-                )
+        TileCustomizeTab.MEDIA_4X1 -> buildList {
+            add(
+                ExpressiveCategoryItem(
+                    id = "media_4x1_controls",
+                    label = "Controls",
+                    icon = Icons.Default.MusicNote,
+                    summary = if (currentMedia4x1Config.hideArtwork) "Compact" else "Artwork",
+                    hasOverride = !currentMedia4x1Config.isDefault,
+                    testTag = "unified_tile_cat_media_controls"
+                ) {
+                    Media4x1SettingsSection(
+                        config = currentMedia4x1Config,
+                        onConfigChange = onMedia4x1ConfigChange
+                    )
+                }
+            )
+            if (hideInsideTabForStandardCustomComp && complicationOptionsCategoryItem != null) {
+                add(complicationOptionsCategoryItem)
             }
         }
-
-        TileCustomizeTab.MEDIA_4X1 -> listOf(
-            ExpressiveCategoryItem(
-                id = "media_4x1_controls",
-                label = "Controls",
-                icon = Icons.Default.MusicNote,
-                summary = if (currentMedia4x1Config.hideArtwork) "Compact" else "Artwork",
-                hasOverride = !currentMedia4x1Config.isDefault,
-                testTag = "unified_tile_cat_media_controls"
-            ) {
-                Media4x1SettingsSection(
-                    config = currentMedia4x1Config,
-                    onConfigChange = onMedia4x1ConfigChange
-                )
-            }
-        )
 
         TileCustomizeTab.SHAPE -> listOf(
             ExpressiveCategoryItem(
@@ -935,6 +909,45 @@ fun UnifiedTileCustomizePopup(
         )
 
         TileCustomizeTab.STYLE -> buildList {
+            if (isComplicationSlider) {
+                if (isVolume2x2) {
+                    add(
+                        ExpressiveCategoryItem(
+                            id = "volume_variant",
+                            label = "Layout",
+                            icon = Icons.Default.ViewQuilt,
+                            summary = currentVolume2x2Variant.label,
+                            hasOverride = currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER,
+                            testTag = "unified_tile_cat_volume_variant"
+                        ) {
+                            Volume2x2VariantSection(
+                                currentVariant = currentVolume2x2Variant,
+                                onSelectVariant = onSelectVolume2x2Variant
+                            )
+                        }
+                    )
+                }
+                if (!isVolume2x2 || currentVolume2x2Variant == Volume2x2Variant.SLIDER_STEPPER) {
+                    add(
+                        ExpressiveCategoryItem(
+                            id = "slider_style",
+                            label = "Slider",
+                            icon = Icons.Default.Tune,
+                            summary = currentBrightnessSliderStyle.label,
+                            hasOverride = currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3,
+                            testTag = "unified_tile_cat_slider_style"
+                        ) {
+                            BrightnessSliderStyleSection(
+                                currentStyle = currentBrightnessSliderStyle,
+                                onSelectStyle = onSelectBrightnessSliderStyle
+                            )
+                        }
+                    )
+                }
+            }
+            if (hideInsideTabForStandardCustomComp && !isMedia4x1 && complicationOptionsCategoryItem != null) {
+                add(complicationOptionsCategoryItem)
+            }
             if (isTileGrid4Slot) {
                 val currentGridStyle = tileGridLiveSnap.tileGridConfigFor(tile.id).style
                 add(
@@ -1095,208 +1108,7 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
-            if (isComplicationGrid) {
-                val cg = tileGridLiveSnap.complicationGridConfigFor(tile.id)
-                add(
-                    ExpressiveCategoryItem(
-                        id = "comp_grid_layout",
-                        label = "Container",
-                        icon = Icons.Default.Widgets,
-                        summary = "${cg.layoutMode.label} • ${cg.normalizedSpacingDp}dp",
-                        hasOverride = cg.layoutMode != com.example.model.ComplicationGridLayoutMode.GRID ||
-                            cg.normalizedSpacingDp != com.example.model.ComplicationGridConfig.DEFAULT_SPACING_DP ||
-                            !cg.showBackgroundCard ||
-                            !cg.showListDividers,
-                        testTag = "unified_tile_cat_comp_grid_layout"
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val modes = com.example.model.ComplicationGridLayoutMode.entries
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                modes.forEachIndexed { idx, modeOption ->
-                                    val isSelected = cg.layoutMode == modeOption
-                                    val segShape = when {
-                                        isSelected -> RoundedCornerShape(percent = 50)
-                                        idx == 0 -> RoundedCornerShape(
-                                            topStart = CornerSize(50),
-                                            bottomStart = CornerSize(50),
-                                            topEnd = CornerSize(4.dp),
-                                            bottomEnd = CornerSize(4.dp)
-                                        )
-                                        idx == modes.lastIndex -> RoundedCornerShape(
-                                            topStart = CornerSize(4.dp),
-                                            bottomStart = CornerSize(4.dp),
-                                            topEnd = CornerSize(50),
-                                            bottomEnd = CornerSize(50)
-                                        )
-                                        else -> RoundedCornerShape(4.dp)
-                                    }
-                                    Surface(
-                                        onClick = {
-                                            ComplicationDataHub.setComplicationGridLayoutMode(tile.id, modeOption)
-                                        },
-                                        shape = segShape,
-                                        color = if (isSelected) {
-                                            ExpressiveTheme.colors.selectorSelected
-                                        } else {
-                                            ExpressiveTheme.colors.nestedElementSurface
-                                        },
-                                        contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("customizer_comp_grid_mode_${modeOption.id}")
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = modeOption.label,
-                                                fontSize = 11.5.sp,
-                                                lineHeight = 13.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                textAlign = TextAlign.Center,
-                                                color = if (isSelected) scheme.onPrimary else scheme.onSurface,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Text(
-                                text = cg.layoutMode.description,
-                                fontSize = 11.5.sp,
-                                color = scheme.onSurfaceVariant
-                            )
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = ExpressiveTheme.colors.nestedElementSurface
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Item Spacing",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = scheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${cg.normalizedSpacingDp} dp",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ExpressiveTheme.colors.buttonPrimary
-                                        )
-                                    }
-                                    Slider(
-                                        value = cg.normalizedSpacingDp.toFloat(),
-                                        onValueChange = { v ->
-                                            ComplicationDataHub.setComplicationGridSpacingDp(tile.id, v.roundToInt())
-                                        },
-                                        valueRange = com.example.model.ComplicationGridConfig.MIN_SPACING_DP.toFloat()..com.example.model.ComplicationGridConfig.MAX_SPACING_DP.toFloat(),
-                                        steps = (com.example.model.ComplicationGridConfig.MAX_SPACING_DP - com.example.model.ComplicationGridConfig.MIN_SPACING_DP - 1).coerceAtLeast(0),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = ExpressiveTheme.colors.buttonPrimary,
-                                            activeTrackColor = ExpressiveTheme.colors.buttonPrimary
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("customizer_comp_grid_spacing_slider")
-                                    )
-                                }
-                            }
-                            if (cg.layoutMode != com.example.model.ComplicationGridLayoutMode.SPLIT_QUADRANTS) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = ExpressiveTheme.colors.nestedElementSurface
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Background Card",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = scheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Wrap nested complications in a cohesive M3 surface",
-                                                fontSize = 11.sp,
-                                                color = scheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Switch(
-                                            checked = cg.showBackgroundCard,
-                                            onCheckedChange = { checked ->
-                                                ComplicationDataHub.setComplicationGridShowBackgroundCard(tile.id, checked)
-                                            },
-                                            modifier = Modifier.testTag("customizer_comp_grid_bg_switch")
-                                        )
-                                    }
-                                }
-                            }
-                            if (cg.layoutMode == com.example.model.ComplicationGridLayoutMode.LIST && cg.showBackgroundCard) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = ExpressiveTheme.colors.nestedElementSurface
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "List Dividers",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = scheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Separate list items with subtle hairline dividers",
-                                                fontSize = 11.sp,
-                                                color = scheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Switch(
-                                            checked = cg.showListDividers,
-                                            onCheckedChange = { checked ->
-                                                ComplicationDataHub.setComplicationGridShowListDividers(tile.id, checked)
-                                            },
-                                            modifier = Modifier.testTag("customizer_comp_grid_dividers_switch")
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                )
-            }
+            // Complication Grid Container layout options moved into the Inside tab alongside its Slots
             if (isAnyComplication && !isTileGrid4Slot && !isComplicationGrid && !isAppLauncherComp && !isBatteryWidget) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
@@ -1342,37 +1154,13 @@ fun UnifiedTileCustomizePopup(
                     activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill
                 val activeHeaderIndicatorStyle =
                     (activeBatteryStyle as? com.example.model.BatteryComplicationStyleSelection.HeaderIndicator)?.style
-                val effectiveBatteryHeight = com.example.model.resolveBatteryInsideHeightScale(
-                    largeTileStyle = resolvedLargeStyle,
-                    globalStyle = globalTileStyle
-                )
-                val globalBatteryHeight = com.example.model.resolveBatteryInsideHeightScale(
-                    largeTileStyle = globalTileStyle,
-                    globalStyle = null
-                )
-                val maxBatteryHeight = if (isClassicPillSelected) {
-                    LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
-                } else {
-                    LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
-                }
-                val hasCustomBatteryStyle =
-                    resolvedLargeStyle.batteryGaugeStyleId != null ||
-                        resolvedLargeStyle.batteryInsideHeightScale != null
-                val batteryCategorySummary = if (resolvedLargeStyle.batteryInsideHeightScale != null) {
-                    val pct = (effectiveBatteryHeight.coerceIn(
-                        LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
-                        maxBatteryHeight
-                    ) * 100f).roundToInt()
-                    "${activeBatteryStyle.label} • $pct%"
-                } else {
-                    activeBatteryStyle.label
-                }
+                val hasCustomBatteryStyle = resolvedLargeStyle.batteryGaugeStyleId != null
                 add(
                     ExpressiveCategoryItem(
                         id = "battery_corners",
                         label = "Battery",
                         icon = Icons.Default.BatteryChargingFull,
-                        summary = batteryCategorySummary,
+                        summary = activeBatteryStyle.label,
                         hasOverride = hasCustomBatteryStyle,
                         testTag = "unified_tile_cat_battery_corners"
                     ) {
@@ -1380,17 +1168,6 @@ fun UnifiedTileCustomizePopup(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            BatteryInsideHeightSliderCard(
-                                heightScale = effectiveBatteryHeight,
-                                globalHeightScale = globalBatteryHeight,
-                                hasGlobal = globalTileStyle != null,
-                                isClassicPillSelected = isClassicPillSelected,
-                                sliderTestTag = "battery_inside_height_slider",
-                                onHeightScaleChange = { nextVal ->
-                                    val updated = resolvedLargeStyle.copy(batteryInsideHeightScale = nextVal)
-                                    onLargeStyleChange(updated.takeIf { !it.isDefault })
-                                }
-                            )
                             Text(
                                 text = "Battery Style",
                                 fontSize = 12.sp,
@@ -1794,40 +1571,250 @@ fun UnifiedTileCustomizePopup(
         }
 
         TileCustomizeTab.INSIDE -> if (isAnyComplication) {
-            buildComplicationInsideCategoryItems(
-                tileId = tile.id,
-                tileLabel = tile.label,
-                isVisualizerComplication = isVisualizerComplication,
-                isBatteryWidget = isBatteryWidget,
-                includeClassicIconPosAndBackdrop = !isVisualizerComplication &&
-                    isSquareAspect &&
-                    effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&
-                    !isComplicationSlider &&
-                    !isMediaWidget &&
-                    !isBatteryWidget &&
-                    richCompKind == null,
-                resolvedLargeStyle = resolvedLargeStyle,
-                globalLargeStyle = globalTileStyle,
-                currentInsideStyle = currentInsideStyle,
-                globalIconPosition = globalInsideIconPos,
-                globalIconBgEnabled = globalIconBgEnabled,
-                globalIconBgUseRounded = globalIconBgUseRounded,
-                globalIconBgCornerDp = globalIconBgCornerDp,
-                globalIconBgShapeId = globalIconBgShapeId,
-                globalIconBgStyle = globalIconBgStyle,
-                globalHideLabels = globalHideLabels,
-                globalLabelsInside = globalLabelsInside,
-                globalHideSubtitles = globalHideSubtitles,
-                globalSubtitlesInside = globalSubtitlesInside,
-                globalLabelPosition = globalInsideLabelPos,
-                globalIconSizeDp = globalInsideIconSizeDp,
-                globalLabelSizeSp = globalInsideLabelSizeSp,
-                globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
-                globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
-                allShapes = allShapes,
-                onLargeStyleChange = onLargeStyleChange,
-                onInsideStyleChange = onInsideStyleChange
-            )
+            buildList {
+                if (complicationOptionsCategoryItem != null) {
+                    add(complicationOptionsCategoryItem)
+                }
+                if (isComplicationGrid) {
+                    val cg = tileGridLiveSnap.complicationGridConfigFor(tile.id)
+                    add(
+                        ExpressiveCategoryItem(
+                            id = "comp_grid_layout",
+                            label = "Container",
+                            icon = Icons.Default.Widgets,
+                            summary = "${cg.layoutMode.label} • ${cg.normalizedSpacingDp}dp",
+                            hasOverride = cg.layoutMode != com.example.model.ComplicationGridLayoutMode.GRID ||
+                                cg.normalizedSpacingDp != com.example.model.ComplicationGridConfig.DEFAULT_SPACING_DP ||
+                                !cg.showBackgroundCard ||
+                                !cg.showListDividers,
+                            testTag = "unified_tile_cat_comp_grid_layout"
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                val modes = com.example.model.ComplicationGridLayoutMode.entries
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    modes.forEachIndexed { idx, modeOption ->
+                                        val isSelected = cg.layoutMode == modeOption
+                                        val segShape = when {
+                                            isSelected -> RoundedCornerShape(percent = 50)
+                                            idx == 0 -> RoundedCornerShape(
+                                                topStart = CornerSize(50),
+                                                bottomStart = CornerSize(50),
+                                                topEnd = CornerSize(4.dp),
+                                                bottomEnd = CornerSize(4.dp)
+                                            )
+                                            idx == modes.lastIndex -> RoundedCornerShape(
+                                                topStart = CornerSize(4.dp),
+                                                bottomStart = CornerSize(4.dp),
+                                                topEnd = CornerSize(50),
+                                                bottomEnd = CornerSize(50)
+                                            )
+                                            else -> RoundedCornerShape(4.dp)
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                ComplicationDataHub.setComplicationGridLayoutMode(tile.id, modeOption)
+                                            },
+                                            shape = segShape,
+                                            color = if (isSelected) {
+                                                ExpressiveTheme.colors.selectorSelected
+                                            } else {
+                                                ExpressiveTheme.colors.nestedElementSurface
+                                            },
+                                            contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("customizer_comp_grid_mode_${modeOption.id}")
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = modeOption.label,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 13.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    textAlign = TextAlign.Center,
+                                                    color = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = cg.layoutMode.description,
+                                    fontSize = 11.5.sp,
+                                    color = scheme.onSurfaceVariant
+                                )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = ExpressiveTheme.colors.nestedElementSurface
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Item Spacing",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${cg.normalizedSpacingDp} dp",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = ExpressiveTheme.colors.buttonPrimary
+                                            )
+                                        }
+                                        Slider(
+                                            value = cg.normalizedSpacingDp.toFloat(),
+                                            onValueChange = { v ->
+                                                ComplicationDataHub.setComplicationGridSpacingDp(tile.id, v.roundToInt())
+                                            },
+                                            valueRange = com.example.model.ComplicationGridConfig.MIN_SPACING_DP.toFloat()..com.example.model.ComplicationGridConfig.MAX_SPACING_DP.toFloat(),
+                                            steps = (com.example.model.ComplicationGridConfig.MAX_SPACING_DP - com.example.model.ComplicationGridConfig.MIN_SPACING_DP - 1).coerceAtLeast(0),
+                                            colors = SliderDefaults.colors(
+                                                thumbColor = ExpressiveTheme.colors.buttonPrimary,
+                                                activeTrackColor = ExpressiveTheme.colors.buttonPrimary
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("customizer_comp_grid_spacing_slider")
+                                        )
+                                    }
+                                }
+                                if (cg.layoutMode != com.example.model.ComplicationGridLayoutMode.SPLIT_QUADRANTS) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = ExpressiveTheme.colors.nestedElementSurface
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Background Card",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = scheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Wrap nested complications in a cohesive M3 surface",
+                                                    fontSize = 11.sp,
+                                                    color = scheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Switch(
+                                                checked = cg.showBackgroundCard,
+                                                onCheckedChange = { checked ->
+                                                    ComplicationDataHub.setComplicationGridShowBackgroundCard(tile.id, checked)
+                                                },
+                                                modifier = Modifier.testTag("customizer_comp_grid_bg_switch")
+                                            )
+                                        }
+                                    }
+                                }
+                                if (cg.layoutMode == com.example.model.ComplicationGridLayoutMode.LIST && cg.showBackgroundCard) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = ExpressiveTheme.colors.nestedElementSurface
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "List Dividers",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = scheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Separate list items with subtle hairline dividers",
+                                                    fontSize = 11.sp,
+                                                    color = scheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Switch(
+                                                checked = cg.showListDividers,
+                                                onCheckedChange = { checked ->
+                                                    ComplicationDataHub.setComplicationGridShowListDividers(tile.id, checked)
+                                                },
+                                                modifier = Modifier.testTag("customizer_comp_grid_dividers_switch")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+                addAll(
+                    buildComplicationInsideCategoryItems(
+                        tileId = tile.id,
+                        tileLabel = tile.label,
+                        isVisualizerComplication = isVisualizerComplication,
+                        isBatteryWidget = isBatteryWidget,
+                        includeClassicIconPosAndBackdrop = !isVisualizerComplication &&
+                            isSquareAspect &&
+                            effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&
+                            !isComplicationSlider &&
+                            !isMediaWidget &&
+                            !isBatteryWidget &&
+                            richCompKind == null,
+                        resolvedLargeStyle = resolvedLargeStyle,
+                        globalLargeStyle = globalTileStyle,
+                        currentInsideStyle = currentInsideStyle,
+                        globalIconPosition = globalInsideIconPos,
+                        globalIconBgEnabled = globalIconBgEnabled,
+                        globalIconBgUseRounded = globalIconBgUseRounded,
+                        globalIconBgCornerDp = globalIconBgCornerDp,
+                        globalIconBgShapeId = globalIconBgShapeId,
+                        globalIconBgStyle = globalIconBgStyle,
+                        globalHideLabels = globalHideLabels,
+                        globalLabelsInside = globalLabelsInside,
+                        globalHideSubtitles = globalHideSubtitles,
+                        globalSubtitlesInside = globalSubtitlesInside,
+                        globalLabelPosition = globalInsideLabelPos,
+                        globalIconSizeDp = globalInsideIconSizeDp,
+                        globalLabelSizeSp = globalInsideLabelSizeSp,
+                        globalIconOffsetPaddingDp = globalInsideIconOffsetPaddingDp,
+                        globalLabelOffsetPaddingDp = globalInsideLabelOffsetPaddingDp,
+                        allShapes = allShapes,
+                        effectiveVisualizerConfig = effectiveVisualizerConfig,
+                        onLargeStyleChange = onLargeStyleChange,
+                        onInsideStyleChange = onInsideStyleChange
+                    )
+                )
+            }
         } else {
             buildTileInsideCategoryItems(
                 tileId = tile.id,
@@ -1851,52 +1838,6 @@ fun UnifiedTileCustomizePopup(
                 tagPrefix = "unified_tile_cat_inside",
                 onInsideStyleChange = onInsideStyleChange
             )
-        }
-        TileCustomizeTab.OPTIONS -> buildList {
-            if (complicationOptionsMicroType != null) {
-                val meta = com.example.ui.tile.resolveComplicationOptionCategoryMeta(
-                    type = complicationOptionsMicroType,
-                    tileId = tile.id,
-                    snapshot = tileGridLiveSnap
-                )
-                add(
-                    ExpressiveCategoryItem(
-                        id = "comp_options_main",
-                        label = meta.label,
-                        icon = meta.icon,
-                        summary = meta.summary,
-                        hasOverride = false,
-                        testTag = "unified_tile_cat_comp_options_main"
-                    ) {
-                        com.example.ui.tile.ComplicationMicroWindowBody(
-                            type = complicationOptionsMicroType,
-                            tileId = tile.id,
-                            snapshot = tileGridLiveSnap,
-                            allTiles = LocalAllQsTiles.current,
-                            onDismissRequest = {},
-                            embeddedInCustomizer = true
-                        )
-                    }
-                )
-            }
-            if (supportsComplicationActions) {
-                val actionsCustomized = com.example.ui.tile.hasCustomComplicationActionConfig(
-                    tileId = tile.id,
-                    configs = complicationCmdConfigs
-                )
-                add(
-                    ExpressiveCategoryItem(
-                        id = "comp_options_actions",
-                        label = "Actions",
-                        icon = Icons.Default.TouchApp,
-                        summary = if (actionsCustomized) "Custom" else "Default",
-                        hasOverride = actionsCustomized,
-                        testTag = "unified_tile_cat_comp_options_actions"
-                    ) {
-                        com.example.ui.tile.ComplicationActionsCustomizerSection(tileId = tile.id)
-                    }
-                )
-            }
         }
     }
 
@@ -2881,7 +2822,11 @@ fun UnifiedTileCustomizePopup(
                     }
                     OutlinedButton(
                         onClick = {
-                            selectedTab = TileCustomizeTab.OPTIONS
+                            selectedTab = if (!hideInsideTabForStandardCustomComp) {
+                                TileCustomizeTab.INSIDE
+                            } else {
+                                TileCustomizeTab.STYLE
+                            }
                             optionsExpandTrigger += 1
                         },
                         shape = RoundedCornerShape(percent = 50),
@@ -2924,7 +2869,11 @@ fun UnifiedTileCustomizePopup(
                     }
                     OutlinedButton(
                         onClick = {
-                            selectedTab = TileCustomizeTab.OPTIONS
+                            selectedTab = if (!hideInsideTabForStandardCustomComp) {
+                                TileCustomizeTab.INSIDE
+                            } else {
+                                TileCustomizeTab.STYLE
+                            }
                             optionsExpandTrigger += 1
                         },
                         shape = RoundedCornerShape(percent = 50),
@@ -2983,7 +2932,11 @@ fun UnifiedTileCustomizePopup(
                     if (microType != null) {
                         OutlinedButton(
                             onClick = {
-                                selectedTab = TileCustomizeTab.OPTIONS
+                                selectedTab = if (!hideInsideTabForStandardCustomComp) {
+                                    TileCustomizeTab.INSIDE
+                                } else {
+                                    TileCustomizeTab.STYLE
+                                }
                                 optionsExpandTrigger += 1
                             },
                             shape = RoundedCornerShape(percent = 50),

@@ -277,6 +277,14 @@ class SplitCapsuleSliderStyleTest {
         }
         composeTestRule.waitForIdle()
 
+        // Slider tab is merged into Style tab for custom-sized Brightness/Volume sliders
+        composeTestRule.onNodeWithTag("unified_tile_tab_slider").assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("unified_tile_cat_slider_style")
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule
             .onNodeWithTag("brightness_slider_style_item_split_capsule")
             .performScrollTo()

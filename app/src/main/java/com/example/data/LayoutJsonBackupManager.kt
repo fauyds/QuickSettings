@@ -1,0 +1,333 @@
+package com.example.data
+
+import android.content.Context
+import com.example.model.AppliedLayoutPresetResult
+import com.example.model.QsTileModel
+import com.example.model.SavedLayoutPreset
+import com.example.model.TileGridPosition
+import com.example.model.TileGridSpan
+import com.example.system.ComplicationDataHub
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONException
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Validated, ready-to-apply payload parsed from a Quick Settings Layout JSON file.
+ */
+data class ParsedLayoutImport(
+    val schemaVersion: Int,
+    val layoutName: String,
+    val exportedAt: String?,
+    val preset: SavedLayoutPreset,
+    val multiComplicationsJson: JSONObject?,
+    val complicationActionsJson: JSONObject?,
+    val activeTileCount: Int,
+    val qqsTileCount: Int,
+    val multiComplicationCount: Int,
+    val missingLocalMediaCount: Int,
+    val isNewerSchemaWarning: Boolean
+)
+
+/**
+ * Result returned after overwriting the active layout from an imported JSON file.
+ */
+data class AppliedLayoutJsonImportResult(
+    val presetResult: AppliedLayoutPresetResult,
+    val missingLocalMediaCount: Int,
+    val layoutName: String
+)
+
+/**
+ * Serializes, validates, and restores standalone Quick Settings Layout JSON files
+ * (including QS/QQS grid placement, spans, design/Monet accent settings, per-tile styling,
+ * multi-complication instances, and complication actions) without embedding raw binary media.
+ */
+object LayoutJsonBackupManager {
+
+    const val CURRENT_SCHEMA_VERSION = 1
+    const val LAYOUT_FILE_TYPE = "quicksettings_layout"
+
+    private val RECOGNIZED_LAYOUT_KEYS = setOf(
+        "activeTileIds",
+        "tilePositions",
+        "tileSpans",
+        "globalSettings",
+        "tileStyling",
+        "complicationStyling",
+        "widgetPositions",
+        "widgetSizes",
+        "qqsSection",
+        "landscapeQsLayout"
+    )
+
+    fun defaultExportFileName(nowMs: Long = System.currentTimeMillis()): String {
+        val dateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(nowMs))
+        return "quicksettings_layout_$dateStamp.json"
+    }
+
+    /**
+     * Captures the active Quick Settings & QQS configuration, multi-complication instances,
+     * and relevant Monet/design settings into a clean, pretty-printed JSON string.
+     */
+    fun exportCurrentLayoutJson(
+        context: Context,
+        layoutName: String = "Quick Settings Layout",
+        activeTiles: List<QsTileModel>? = null,
+        tileSpansOverride: Map<String, TileGridSpan>? = null,
+        tilePositionsOverride: Map<String, TileGridPosition>? = null,
+        qqsActiveTiles: List<QsTileModel>? = null,
+        qqsTileSpansOverride: Map<String, TileGridSpan>? = null,
+        qqsTilePositionsOverride: Map<String, TileGridPosition>? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): String {
+        val appCtx = context.applicationContext
+        val cleanName = layoutName.trim().ifEmpty { "Quick Settings Layout" }
+        val captured = PanelPreferences.captureCustomLayoutPreset(
+            context = appCtx,
+            name = cleanName,
+            activeTiles = activeTiles,
+            tileSpansOverride = tileSpansOverride,
+            tilePositionsOverride = tilePositionsOverride,
+            qqsActiveTiles = qqsActiveTiles,
+            qqsTileSpansOverride = qqsTileSpansOverride,
+            qqsTilePositionsOverride = qqsTilePositionsOverride
+        )
+
+        val layoutObj = PanelPreferences.serializeLayoutPresetToJsonObject(captured).apply {
+            // Keep exported JSON clean and portable by omitting internal local preset IDs
+            remove("id")
+            remove("createdAtMs")
+            remove("updatedAtMs")
+        }
+
+        val multiCompObj = ComplicationDataHub.exportPortableLayoutJson(appCtx)
+        val actionsObj = runCatching {
+            ComplicationCommandRepository.exportBackupJson(appCtx)
+        }.getOrElse { JSONObject() }
+
+        val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date(nowMs))
+
+        val root = JSONObject().apply {
+            put("schemaVersion", CURRENT_SCHEMA_VERSION)
+            put("type", LAYOUT_FILE_TYPE)
+            put("exportedAt", isoUtc)
+            put("exportedAtMs", nowMs)
+            put("layoutName", cleanName)
+            put("layout", layoutObj)
+            put("multiComplications", multiCompObj)
+            put("complicationActions", actionsObj)
+        }
+        return root.toString(2)
+    }
+
+    /**
+     * Safely parses and validates a layout JSON string without mutating any app state.
+     * Rejects malformed JSON or files missing required root fields (`schemaVersion` & `layout`).
+     * Tolerates missing optional fields and unknown keys for forward/backward compatibility.
+     */
+    fun parseAndValidateLayoutJson(rawJson: String): Result<ParsedLayoutImport> {
+        val trimmed = rawJson.trim()
+        if (trimmed.isEmpty()) {
+            return Result.failure(IllegalArgumentException("The selected JSON file is empty."))
+        }
+        return try {
+            val root = JSONObject(trimmed)
+
+            if (!root.has("schemaVersion") || root.isNull("schemaVersion")) {
+                return Result.failure(
+                    IllegalArgumentException("Invalid layout file: missing required 'schemaVersion' field.")
+                )
+            }
+            val rawVersion = root.opt("schemaVersion")
+            val schemaVersion = when (rawVersion) {
+                is Number -> rawVersion.toInt()
+                else -> -1
+            }
+            if (schemaVersion < 1) {
+                return Result.failure(
+                    IllegalArgumentException("Invalid layout file: 'schemaVersion' must be a positive integer.")
+                )
+            }
+
+            val fileType = root.optString("type", "").trim()
+            if (fileType.isNotEmpty() && fileType != LAYOUT_FILE_TYPE) {
+                return Result.failure(
+                    IllegalArgumentException("Unsupported file type '$fileType'. Please select a Quick Settings layout JSON file.")
+                )
+            }
+
+            val layoutObj = root.optJSONObject("layout")
+                ?: return Result.failure(
+                    IllegalArgumentException("Invalid layout file: missing required 'layout' object.")
+                )
+
+            val hasRecognizedLayoutField = RECOGNIZED_LAYOUT_KEYS.any { key ->
+                layoutObj.has(key) && !layoutObj.isNull(key)
+            }
+            if (!hasRecognizedLayoutField) {
+                return Result.failure(
+                    IllegalArgumentException("Invalid layout file: 'layout' does not contain recognizable grid or styling settings.")
+                )
+            }
+
+            val layoutName = root.optString("layoutName", "").trim()
+                .ifEmpty { layoutObj.optString("name", "").trim() }
+                .ifEmpty { "Imported Layout" }
+            val exportedAt = root.optString("exportedAt", "").trim().ifEmpty { null }
+
+            val parsedPreset = PanelPreferences.parseLayoutPresetFromJsonObject(
+                obj = layoutObj,
+                fallbackId = "json_import_${System.currentTimeMillis()}",
+                fallbackName = layoutName
+            ) ?: return Result.failure(
+                IllegalArgumentException("Unable to read layout configuration from JSON file.")
+            )
+
+            val multiCompObj = root.optJSONObject("multiComplications")
+            val actionsObj = root.optJSONObject("complicationActions")
+
+            val multiCount = countMultiComplicationInstances(multiCompObj)
+            val missingMedia = ComplicationDataHub.countMissingLocalMediaInPortableJson(multiCompObj)
+
+            Result.success(
+                ParsedLayoutImport(
+                    schemaVersion = schemaVersion,
+                    layoutName = layoutName,
+                    exportedAt = exportedAt,
+                    preset = parsedPreset,
+                    multiComplicationsJson = multiCompObj,
+                    complicationActionsJson = actionsObj,
+                    activeTileCount = parsedPreset.activeTileIds.size,
+                    qqsTileCount = if (parsedPreset.qqsSection.isPresent) parsedPreset.qqsSection.activeTileIds.size else 0,
+                    multiComplicationCount = multiCount,
+                    missingLocalMediaCount = missingMedia,
+                    isNewerSchemaWarning = schemaVersion > CURRENT_SCHEMA_VERSION
+                )
+            )
+        } catch (_: JSONException) {
+            Result.failure(
+                IllegalArgumentException("Corrupted or invalid JSON file. Current layout was not changed.")
+            )
+        } catch (t: Throwable) {
+            Result.failure(
+                IllegalArgumentException(t.message ?: "Unable to parse layout JSON file.")
+            )
+        }
+    }
+
+    /**
+     * Overwrites the active Quick Settings & QQS layout, design settings, multi-complication
+     * instances, and complication actions using a previously validated [ParsedLayoutImport].
+     */
+    fun applyImportedLayout(
+        context: Context,
+        parsed: ParsedLayoutImport,
+        currentActiveTiles: List<QsTileModel> = emptyList(),
+        currentInactiveTiles: List<QsTileModel> = emptyList()
+    ): AppliedLayoutJsonImportResult {
+        val appCtx = context.applicationContext
+
+        val missingMediaCount = parsed.multiComplicationsJson?.let { multiObj ->
+            ComplicationDataHub.importPortableLayoutJson(appCtx, multiObj)
+        } ?: 0
+
+        parsed.complicationActionsJson?.let { actionsObj ->
+            if (actionsObj.length() > 0) {
+                runCatching {
+                    ComplicationCommandRepository.importBackupJson(appCtx, actionsObj)
+                }
+            }
+        }
+
+        val presetResult = PanelPreferences.applyCustomLayoutPreset(
+            context = appCtx,
+            preset = parsed.preset,
+            currentActiveTiles = currentActiveTiles,
+            currentInactiveTiles = currentInactiveTiles
+        )
+
+        return AppliedLayoutJsonImportResult(
+            presetResult = presetResult,
+            missingLocalMediaCount = missingMediaCount,
+            layoutName = parsed.layoutName
+        )
+    }
+
+    private fun countMultiComplicationInstances(multiCompObj: JSONObject?): Int {
+        if (multiCompObj == null) return 0
+        var total = 0
+        listOf(
+            "tileGrids",
+            "complicationGrids",
+            "notes",
+            "checklists",
+            "appLaunchers",
+            "habitCounters",
+            "goalProgress",
+            "photos",
+            "textNames"
+        ).forEach { key ->
+            total += multiCompObj.optJSONObject(key)?.length() ?: 0
+        }
+        total += multiCompObj.optJSONObject("eventCountdown")?.optJSONObject("instances")?.length() ?: 0
+        total += multiCompObj.optJSONObject("timers")?.optJSONObject("instances")?.length() ?: 0
+        return total
+    }
+}
+
+sealed interface LayoutJsonPickerEvent {
+    val eventId: Long
+
+    data class ExportSuccess(override val eventId: Long, val fileName: String) : LayoutJsonPickerEvent
+    data class ExportError(override val eventId: Long, val message: String) : LayoutJsonPickerEvent
+    data class ImportLoaded(override val eventId: Long, val rawJson: String, val fileName: String?) : LayoutJsonPickerEvent
+    data class ImportError(override val eventId: Long, val message: String) : LayoutJsonPickerEvent
+}
+
+/**
+ * In-process bridge used when `LayoutJsonPickerActivity` handles SAF CreateDocument/OpenDocument
+ * on behalf of the Quick Settings Overlay Service (where no ActivityResultRegistryOwner exists).
+ */
+object LayoutJsonTransferBridge {
+    private val nextId = AtomicLong(1L)
+
+    @Volatile
+    var pendingExportJson: String? = null
+
+    @Volatile
+    var pendingExportFileName: String = LayoutJsonBackupManager.defaultExportFileName()
+
+    private val _events = MutableStateFlow<LayoutJsonPickerEvent?>(null)
+    val events: StateFlow<LayoutJsonPickerEvent?> = _events.asStateFlow()
+
+    fun emitExportSuccess(fileName: String) {
+        _events.value = LayoutJsonPickerEvent.ExportSuccess(nextId.getAndIncrement(), fileName)
+    }
+
+    fun emitExportError(message: String) {
+        _events.value = LayoutJsonPickerEvent.ExportError(nextId.getAndIncrement(), message)
+    }
+
+    fun emitImportLoaded(rawJson: String, fileName: String?) {
+        _events.value = LayoutJsonPickerEvent.ImportLoaded(nextId.getAndIncrement(), rawJson, fileName)
+    }
+
+    fun emitImportError(message: String) {
+        _events.value = LayoutJsonPickerEvent.ImportError(nextId.getAndIncrement(), message)
+    }
+
+    fun consumeEvent(eventId: Long) {
+        if (_events.value?.eventId == eventId) {
+            _events.value = null
+        }
+    }
+}

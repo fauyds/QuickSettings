@@ -183,24 +183,6 @@ internal fun buildPerTileComplicationStyleCategories(
                 )
             }
         )
-        add(
-            ExpressiveCategoryItem(
-                id = "visualizer_options",
-                label = "Motion",
-                icon = Icons.Default.Tune,
-                summary = effectiveVisualizerConfig.energy.label,
-                hasOverride = resolved.visualizerEnergy != null ||
-                    resolved.visualizerShowTrackInfo != null,
-                testTag = "unified_tile_cat_visualizer_options"
-            ) {
-                VisualizerMotionControlsContent(
-                    resolved = resolved,
-                    effectiveConfig = effectiveVisualizerConfig,
-                    globalStyle = globalStyle,
-                    onStyleChange = onStyleChange
-                )
-            }
-        )
     } else {
         val styleHasOverride = resolved.complicationSizeStyles.containsKey(bucket.id) ||
             (bucket == ComplicationSizeBucket.WIDE_2X1 && resolved.useQqsRow2x1Style != null)
@@ -324,12 +306,34 @@ internal fun buildComplicationInsideCategoryItems(
     globalIconOffsetPaddingDp: Float,
     globalLabelOffsetPaddingDp: Float,
     allShapes: List<QsShapeItem>,
+    effectiveVisualizerConfig: ResolvedVisualizerConfig? = null,
     onLargeStyleChange: (LargeTileCustomStyle?) -> Unit,
     onInsideStyleChange: (TileInsideStyle?) -> Unit
 ): List<ExpressiveCategoryItem> = buildList {
     val effectiveElements = resolveComplicationElementsConfig(resolvedLargeStyle, globalLargeStyle)
     val elementSpecs = complicationInsideElementsFor(tileId, isVisualizerComplication)
     val hiddenCount = elementSpecs.count { spec -> !isElementVisible(effectiveElements, spec.key) }
+
+    if (isVisualizerComplication && effectiveVisualizerConfig != null) {
+        add(
+            ExpressiveCategoryItem(
+                id = "visualizer_options",
+                label = "Motion",
+                icon = Icons.Default.GraphicEq,
+                summary = effectiveVisualizerConfig.energy.label,
+                hasOverride = resolvedLargeStyle.visualizerEnergy != null ||
+                    resolvedLargeStyle.visualizerShowTrackInfo != null,
+                testTag = "unified_tile_cat_visualizer_options"
+            ) {
+                VisualizerMotionControlsContent(
+                    resolved = resolvedLargeStyle,
+                    effectiveConfig = effectiveVisualizerConfig,
+                    globalStyle = globalLargeStyle,
+                    onStyleChange = onLargeStyleChange
+                )
+            }
+        )
+    }
 
     add(
         ExpressiveCategoryItem(

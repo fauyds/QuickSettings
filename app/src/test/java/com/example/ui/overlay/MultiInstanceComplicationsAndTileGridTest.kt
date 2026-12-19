@@ -1793,10 +1793,6 @@ class MultiInstanceComplicationsAndTileGridTest {
                 "Expected embedded options type for ${def.id}",
                 com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(def.id)
             )
-            assertTrue(
-                "Expected action customization support for ${def.id}",
-                com.example.ui.tile.supportsComplicationActionCustomization(def.id)
-            )
         }
         listOf(
             "complication_brightness",
@@ -1810,21 +1806,15 @@ class MultiInstanceComplicationsAndTileGridTest {
             "comp_tile_grid__inst_4"
         ).forEach { id ->
             org.junit.Assert.assertNotNull("Expected options for $id", com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(id))
-            assertTrue("Expected action support for $id", com.example.ui.tile.supportsComplicationActionCustomization(id))
         }
         listOf("wifi", "bluetooth", "flashlight", "dnd").forEach { id ->
             assertNull(com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(id))
-            assertFalse(com.example.ui.tile.supportsComplicationActionCustomization(id))
         }
     }
 
     @Test
     @Config(qualifiers = "w411dp-h840dp-xxhdpi")
-    fun tileCustomizer_1x1Complication_exposesOptionsTabAndActionsEditor() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        com.example.data.ComplicationCommandRepository.init(context)
-        com.example.data.ComplicationCommandRepository.resetConfig(context, "comp_lux")
-
+    fun tileCustomizer_1x1Complication_exposesOptionsTabWithoutTapOrLongPressActions() {
         val luxTile = QsTileModel(
             id = "comp_lux",
             label = "Lux Meter",
@@ -1858,21 +1848,75 @@ class MultiInstanceComplicationsAndTileGridTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("unified_tile_tab_options").assertIsDisplayed().performClick()
+        // Settings/Options tab is completely removed from the tile styling screen
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("unified_tile_tab_options").fetchSemanticsNodes().size
+        )
+
+        composeRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("unified_tile_cat_comp_options_main").assertIsDisplayed()
-        composeRule.onNodeWithTag("unified_tile_cat_comp_options_actions").assertIsDisplayed().performClick()
+        // Both Single Tap and Long Press actions are removed from the tile style editor screen
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("unified_tile_cat_comp_options_actions").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("comp_actions_customizer_section_comp_lux").fetchSemanticsNodes().size
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp-xxhdpi")
+    fun tileCustomizer_movesInsideContentAndVisualOptionsToInsideTab() {
+        // Text/Name options live in Inside tab and no redundant Options tab is shown
+        val textTile = QsTileModel(
+            id = "comp_text_name__inst_1",
+            label = "Text / Name",
+            subtitle = "Default",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.GridView
+        )
+        composeRule.setContent {
+            QuickPanelTheme(darkTheme = true) {
+                UnifiedTileCustomizePopup(
+                    tile = textTile,
+                    colSpan = 2,
+                    rowSpan = 1,
+                    currentPerTileShapeId = null,
+                    globalShapeId = "circle",
+                    currentLargeStyle = null,
+                    currentCornerStyle = null,
+                    currentBrightnessSliderStyle = com.example.model.BrightnessTileSliderStyle.MATERIAL_3,
+                    globalReplaceXmlWithRounded = false,
+                    globalActiveCornerDp = 20f,
+                    globalInactiveCornerDp = 20f,
+                    onSelectShape = {},
+                    onLargeStyleChange = {},
+                    onCornerStyleChange = {},
+                    onSelectBrightnessSliderStyle = {},
+                    onDismiss = {}
+                )
+            }
+        }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("comp_actions_customizer_section_comp_lux").assertExists()
-        composeRule.onNodeWithTag("comp_action_tap_complication_menu").performClick()
+        composeRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("unified_tile_cat_comp_options_main").assertIsDisplayed()
 
-        val saved = com.example.data.ComplicationCommandRepository.getConfig("comp_lux", context)
-        assertEquals(com.example.model.ComplicationTriggerBehavior.COMPLICATION_MENU, saved.tapBehavior)
-
-        com.example.data.ComplicationCommandRepository.resetConfig(context, "comp_lux")
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("unified_tile_tab_options").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("unified_tile_cat_comp_options_actions").fetchSemanticsNodes().size
+        )
     }
 
     @Test

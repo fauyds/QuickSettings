@@ -11744,86 +11744,243 @@ object PanelPreferences {
         )
     }
 
+    internal fun serializeLayoutPresetToJsonObject(preset: SavedLayoutPreset): org.json.JSONObject {
+        return org.json.JSONObject().apply {
+            put("id", preset.id)
+            put("name", preset.name)
+            put("createdAtMs", preset.createdAtMs)
+            put("updatedAtMs", preset.updatedAtMs)
+            // 0. Global settings
+            put("globalSettings", runCatching { org.json.JSONObject(preset.globalSettingsJson) }.getOrElse { org.json.JSONObject() })
+            // 1. Tile positions and sizes
+            put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(preset.tilePositions)))
+            put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(preset.tileSpans)))
+            put("activeTileIds", org.json.JSONArray(preset.activeTileIds))
+            // 2. Tile styling settings
+            put("tileStyling", serializePresetStyleSectionJson(preset.tileStyling))
+            // 3. Complication styling settings
+            val comp = preset.complicationStyling
+            put("complicationStyling", org.json.JSONObject().apply {
+                put("activeShapeId", comp.activeShapeId)
+                put("inactiveShapeId", comp.inactiveShapeId)
+                put("arcThicknessDp", comp.arcThicknessDp.toDouble())
+                put("outlineEnabled", comp.outlineEnabled)
+                put("sublinePlacementId", comp.sublinePlacementId)
+                put("brightnessTileSliderStyleId", comp.brightnessTileSliderStyleId)
+                put("volumeTileSliderStyleId", comp.volumeTileSliderStyleId)
+                put("volume2x2VariantId", comp.volume2x2VariantId)
+                put("media4x1HideArtwork", comp.media4x1Config.hideArtwork)
+                put("media4x1ShowPrev", comp.media4x1Config.showPrevButton)
+                put("media4x1ShowPlayPause", comp.media4x1Config.showPlayPauseButton)
+                put("media4x1ShowNext", comp.media4x1Config.showNextButton)
+                put("batteryCornerDp", comp.batteryCornerDp.toDouble())
+                put("widthScale", comp.widthScale.toDouble())
+                put("enableQqsRow", comp.enableQqsComplicationsRow)
+                put("qqs2x1Ids", org.json.JSONArray(comp.qqs2x1ComplicationIds))
+                put("qqs2x1HorizontalLine", comp.qqs2x1HorizontalLine)
+                put("qqs2x1PerimeterProgress", comp.qqs2x1PerimeterProgress)
+                put("qqs2x1ActiveCornerDp", comp.qqs2x1ActiveCornerDp.toDouble())
+                put("qqs2x1InactiveCornerDp", comp.qqs2x1InactiveCornerDp.toDouble())
+                put("qqs2x1TileHeightDp", comp.qqs2x1TileHeightDp)
+                put("perTileStyling", serializePresetStyleSectionJson(comp.perTileStyling))
+            })
+            // 4. Widget positions
+            val wPos = preset.widgetPositions
+            put("widgetPositions", org.json.JSONObject().apply {
+                put("positions", org.json.JSONObject(serializeAdvancedTilePositionsJson(wPos.positions)))
+                put("activeOrderIndices", org.json.JSONObject().apply {
+                    wPos.activeOrderIndices.forEach { (id, idx) -> put(id, idx) }
+                })
+            })
+            // 5. Widget sizes
+            val wSizes = preset.widgetSizes
+            put("widgetSizes", org.json.JSONObject().apply {
+                put("spans", org.json.JSONObject(serializeTileCellSpansJson(wSizes.spans)))
+                put("removeBackground", wSizes.removeBackground)
+                put("contentPaddingDp", wSizes.contentPaddingDp.toDouble())
+                put("widthScale", wSizes.widthScale.toDouble())
+                put("hideSubtitles", wSizes.hideSubtitles)
+                put("perWidgetStyling", serializePresetStyleSectionJson(wSizes.perWidgetStyling))
+            })
+            // 6. QQS layout, styling (icon/widget/complication), rows, tile size, icons/row
+            val qqs = preset.qqsSection
+            if (qqs.isPresent) {
+                put("qqsSection", org.json.JSONObject().apply {
+                    put("customLayoutEnabled", qqs.customLayoutEnabled)
+                    put("activeTileIds", org.json.JSONArray(qqs.activeTileIds))
+                    put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(qqs.tilePositions)))
+                    put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(qqs.tileSpans)))
+                    put("pageRowHeights", org.json.JSONObject(serializeAdvancedPageRowHeightsJson(qqs.pageRowHeights)))
+                    put("iconStyling", serializePresetStyleSectionJson(qqs.iconStyling))
+                    put("widgetStyling", serializePresetStyleSectionJson(qqs.widgetStyling))
+                    put("complicationStyling", serializePresetStyleSectionJson(qqs.complicationStyling))
+                    put("rowCount", qqs.rowCount)
+                    put("tileSizeDp", qqs.tileSizeDp)
+                    put("iconsPerRow", qqs.iconsPerRow)
+                    qqs.globalSettings?.let { put("globalSettings", it.toJsonObject()) }
+                })
+            }
+            preset.landscapeQsLayout?.let { put("landscapeQsLayout", it.toJsonObject()) }
+        }
+    }
+
+    internal fun parseLayoutPresetFromJsonObject(
+        obj: org.json.JSONObject,
+        fallbackId: String? = null,
+        fallbackName: String? = null
+    ): SavedLayoutPreset? {
+        val id = obj.optString("id", "").trim().ifEmpty { fallbackId.orEmpty() }
+        val name = obj.optString("name", "").trim().ifEmpty { fallbackName.orEmpty() }
+        if (id.isEmpty() || name.isEmpty()) return null
+        val createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis())
+        val updatedAtMs = obj.optLong("updatedAtMs", createdAtMs)
+        val globalSettingsJson = obj.optJSONObject("globalSettings")?.toString() ?: "{}"
+        val tilePositions = parseAdvancedTilePositionsJson(obj.optJSONObject("tilePositions")?.toString())
+        val tileSpans = parseTileCellSpansJson(obj.optJSONObject("tileSpans")?.toString())
+        val activeIdsArr = obj.optJSONArray("activeTileIds")
+        val activeTileIds = buildList {
+            if (activeIdsArr != null) {
+                for (j in 0 until activeIdsArr.length()) {
+                    val tid = activeIdsArr.optString(j, "").trim()
+                    if (tid.isNotEmpty()) add(tid)
+                }
+            }
+        }
+        val tileStyling = parsePresetStyleSectionJson(obj.optJSONObject("tileStyling"))
+        val compObj = obj.optJSONObject("complicationStyling")
+        val compQqsArr = compObj?.optJSONArray("qqs2x1Ids")
+        val compQqsIds = buildList {
+            if (compQqsArr != null) {
+                for (j in 0 until compQqsArr.length()) {
+                    val cid = compQqsArr.optString(j, "").trim()
+                    if (cid.isNotEmpty()) add(cid)
+                }
+            }
+        }.ifEmpty { DEFAULT_QQS_2X1_COMPLICATION_IDS }
+        val complicationStyling = if (compObj != null) {
+            PresetComplicationSection(
+                activeShapeId = compObj.optString("activeShapeId", "circle").ifBlank { "circle" },
+                inactiveShapeId = compObj.optString("inactiveShapeId", "circle").ifBlank { "circle" },
+                arcThicknessDp = compObj.optDouble("arcThicknessDp", 4.0).toFloat().coerceIn(1.0f, 8.0f),
+                outlineEnabled = compObj.optBoolean("outlineEnabled", false),
+                sublinePlacementId = compObj.optString("sublinePlacementId", com.example.model.ComplicationSublinePlacement.INSIDE_RING.id),
+                brightnessTileSliderStyleId = compObj.optString("brightnessTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id),
+                volumeTileSliderStyleId = compObj.optString("volumeTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id),
+                volume2x2VariantId = compObj.optString("volume2x2VariantId", Volume2x2Variant.SLIDER_STEPPER.id),
+                media4x1Config = Media4x1Config(
+                    hideArtwork = compObj.optBoolean("media4x1HideArtwork", false),
+                    showPrevButton = compObj.optBoolean("media4x1ShowPrev", false),
+                    showPlayPauseButton = compObj.optBoolean("media4x1ShowPlayPause", true),
+                    showNextButton = compObj.optBoolean("media4x1ShowNext", false)
+                ),
+                batteryCornerDp = compObj.optDouble("batteryCornerDp", DEFAULT_BATTERY_COMPLICATION_CORNER_DP.toDouble())
+                    .toFloat()
+                    .coerceIn(0f, 20f),
+                widthScale = compObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                    .toFloat()
+                    .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE),
+                enableQqsComplicationsRow = compObj.optBoolean("enableQqsRow", false),
+                qqs2x1ComplicationIds = compQqsIds,
+                qqs2x1HorizontalLine = compObj.optBoolean("qqs2x1HorizontalLine", false),
+                qqs2x1PerimeterProgress = compObj.optBoolean("qqs2x1PerimeterProgress", false),
+                qqs2x1ActiveCornerDp = compObj.optDouble("qqs2x1ActiveCornerDp", 28.0).toFloat().coerceIn(0f, 40f),
+                qqs2x1InactiveCornerDp = compObj.optDouble("qqs2x1InactiveCornerDp", 12.0).toFloat().coerceIn(0f, 40f),
+                qqs2x1TileHeightDp = compObj.optInt("qqs2x1TileHeightDp", 56).coerceIn(40, 84),
+                perTileStyling = parsePresetStyleSectionJson(compObj.optJSONObject("perTileStyling"))
+            )
+        } else {
+            PresetComplicationSection()
+        }
+        val wPosObj = obj.optJSONObject("widgetPositions")
+        val wPosMap = parseAdvancedTilePositionsJson(wPosObj?.optJSONObject("positions")?.toString())
+        val wOrderObj = wPosObj?.optJSONObject("activeOrderIndices")
+        val wOrderMap = mutableMapOf<String, Int>()
+        if (wOrderObj != null) {
+            val keys = wOrderObj.keys()
+            while (keys.hasNext()) {
+                val wid = keys.next()
+                wOrderMap[wid] = wOrderObj.optInt(wid, 0).coerceAtLeast(0)
+            }
+        }
+        val widgetPositions = PresetWidgetPositionsSection(
+            positions = wPosMap.filterKeys { isPresetWidgetTileId(it) },
+            activeOrderIndices = wOrderMap.filterKeys { isPresetWidgetTileId(it) }
+        )
+        val wSizesObj = obj.optJSONObject("widgetSizes")
+        val widgetSizes = if (wSizesObj != null) {
+            PresetWidgetSizesSection(
+                spans = parseTileCellSpansJson(wSizesObj.optJSONObject("spans")?.toString())
+                    .filterKeys { isPresetWidgetTileId(it) },
+                removeBackground = wSizesObj.optBoolean("removeBackground", false),
+                contentPaddingDp = wSizesObj.optDouble("contentPaddingDp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
+                    .toFloat()
+                    .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP),
+                widthScale = wSizesObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
+                    .toFloat()
+                    .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE),
+                hideSubtitles = wSizesObj.optBoolean("hideSubtitles", true),
+                perWidgetStyling = parsePresetStyleSectionJson(wSizesObj.optJSONObject("perWidgetStyling"))
+            )
+        } else {
+            PresetWidgetSizesSection()
+        }
+        val qqsObj = obj.optJSONObject("qqsSection")
+        val qqsSection = if (qqsObj != null) {
+            val qqsIdsArr = qqsObj.optJSONArray("activeTileIds")
+            val qqsIds = buildList {
+                if (qqsIdsArr != null) {
+                    for (j in 0 until qqsIdsArr.length()) {
+                        val tid = qqsIdsArr.optString(j, "").trim()
+                        if (tid.isNotEmpty()) add(tid)
+                    }
+                }
+            }
+            val parsedQqsPositions = parseAdvancedTilePositionsJson(
+                qqsObj.optJSONObject("tilePositions")?.toString()
+            ).mapValues { (_, pos) -> if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0) }
+            PresetQqsSection(
+                isPresent = true,
+                customLayoutEnabled = qqsObj.optBoolean("customLayoutEnabled", false),
+                activeTileIds = qqsIds,
+                tilePositions = parsedQqsPositions,
+                tileSpans = parseTileCellSpansJson(qqsObj.optJSONObject("tileSpans")?.toString()),
+                pageRowHeights = parseAdvancedPageRowHeightsJson(qqsObj.optJSONObject("pageRowHeights")?.toString()),
+                iconStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("iconStyling")),
+                widgetStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("widgetStyling")),
+                complicationStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("complicationStyling")),
+                rowCount = qqsObj.optInt("rowCount", DEFAULT_QQS_ROW_COUNT).coerceIn(MIN_QQS_ROW_COUNT, MAX_QQS_ROW_COUNT),
+                tileSizeDp = qqsObj.optInt("tileSizeDp", 48).coerceIn(32, 72),
+                iconsPerRow = qqsObj.optInt("iconsPerRow", 6).coerceIn(2, 10),
+                globalSettings = qqsObj.optJSONObject("globalSettings")?.let { QqsGlobalTileSettings.fromJsonObject(it) }
+            )
+        } else {
+            PresetQqsSection(isPresent = false)
+        }
+        val landscapeQsLayout = obj.optJSONObject("landscapeQsLayout")?.let {
+            QsLandscapeLayoutConfig.fromJsonObject(it)
+        }
+        return SavedLayoutPreset(
+            id = id,
+            name = name,
+            createdAtMs = createdAtMs,
+            updatedAtMs = updatedAtMs,
+            globalSettingsJson = globalSettingsJson,
+            tilePositions = tilePositions.filterKeys { !isPresetWidgetTileId(it) },
+            tileSpans = tileSpans.filterKeys { !isPresetWidgetTileId(it) },
+            activeTileIds = activeTileIds,
+            tileStyling = tileStyling,
+            complicationStyling = complicationStyling,
+            widgetPositions = widgetPositions,
+            widgetSizes = widgetSizes,
+            qqsSection = qqsSection,
+            landscapeQsLayout = landscapeQsLayout
+        )
+    }
+
     private fun serializeSavedLayoutPresetsJson(presets: List<SavedLayoutPreset>): String {
         val arr = org.json.JSONArray()
         presets.forEach { preset ->
-            arr.put(org.json.JSONObject().apply {
-                put("id", preset.id)
-                put("name", preset.name)
-                put("createdAtMs", preset.createdAtMs)
-                put("updatedAtMs", preset.updatedAtMs)
-                // 0. Global settings
-                put("globalSettings", runCatching { org.json.JSONObject(preset.globalSettingsJson) }.getOrElse { org.json.JSONObject() })
-                // 1. Tile positions and sizes
-                put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(preset.tilePositions)))
-                put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(preset.tileSpans)))
-                put("activeTileIds", org.json.JSONArray(preset.activeTileIds))
-                // 2. Tile styling settings
-                put("tileStyling", serializePresetStyleSectionJson(preset.tileStyling))
-                // 3. Complication styling settings
-                val comp = preset.complicationStyling
-                put("complicationStyling", org.json.JSONObject().apply {
-                    put("activeShapeId", comp.activeShapeId)
-                    put("inactiveShapeId", comp.inactiveShapeId)
-                    put("arcThicknessDp", comp.arcThicknessDp.toDouble())
-                    put("outlineEnabled", comp.outlineEnabled)
-                    put("sublinePlacementId", comp.sublinePlacementId)
-                    put("brightnessTileSliderStyleId", comp.brightnessTileSliderStyleId)
-                    put("volumeTileSliderStyleId", comp.volumeTileSliderStyleId)
-                    put("volume2x2VariantId", comp.volume2x2VariantId)
-                    put("media4x1HideArtwork", comp.media4x1Config.hideArtwork)
-                    put("media4x1ShowPrev", comp.media4x1Config.showPrevButton)
-                    put("media4x1ShowPlayPause", comp.media4x1Config.showPlayPauseButton)
-                    put("media4x1ShowNext", comp.media4x1Config.showNextButton)
-                    put("batteryCornerDp", comp.batteryCornerDp.toDouble())
-                    put("widthScale", comp.widthScale.toDouble())
-                    put("enableQqsRow", comp.enableQqsComplicationsRow)
-                    put("qqs2x1Ids", org.json.JSONArray(comp.qqs2x1ComplicationIds))
-                    put("qqs2x1HorizontalLine", comp.qqs2x1HorizontalLine)
-                    put("qqs2x1PerimeterProgress", comp.qqs2x1PerimeterProgress)
-                    put("qqs2x1ActiveCornerDp", comp.qqs2x1ActiveCornerDp.toDouble())
-                    put("qqs2x1InactiveCornerDp", comp.qqs2x1InactiveCornerDp.toDouble())
-                    put("qqs2x1TileHeightDp", comp.qqs2x1TileHeightDp)
-                    put("perTileStyling", serializePresetStyleSectionJson(comp.perTileStyling))
-                })
-                // 4. Widget positions
-                val wPos = preset.widgetPositions
-                put("widgetPositions", org.json.JSONObject().apply {
-                    put("positions", org.json.JSONObject(serializeAdvancedTilePositionsJson(wPos.positions)))
-                    put("activeOrderIndices", org.json.JSONObject().apply {
-                        wPos.activeOrderIndices.forEach { (id, idx) -> put(id, idx) }
-                    })
-                })
-                // 5. Widget sizes
-                val wSizes = preset.widgetSizes
-                put("widgetSizes", org.json.JSONObject().apply {
-                    put("spans", org.json.JSONObject(serializeTileCellSpansJson(wSizes.spans)))
-                    put("removeBackground", wSizes.removeBackground)
-                    put("contentPaddingDp", wSizes.contentPaddingDp.toDouble())
-                    put("widthScale", wSizes.widthScale.toDouble())
-                    put("hideSubtitles", wSizes.hideSubtitles)
-                    put("perWidgetStyling", serializePresetStyleSectionJson(wSizes.perWidgetStyling))
-                })
-                // 6. QQS layout, styling (icon/widget/complication), rows, tile size, icons/row
-                val qqs = preset.qqsSection
-                if (qqs.isPresent) {
-                    put("qqsSection", org.json.JSONObject().apply {
-                        put("customLayoutEnabled", qqs.customLayoutEnabled)
-                        put("activeTileIds", org.json.JSONArray(qqs.activeTileIds))
-                        put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(qqs.tilePositions)))
-                        put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(qqs.tileSpans)))
-                        put("pageRowHeights", org.json.JSONObject(serializeAdvancedPageRowHeightsJson(qqs.pageRowHeights)))
-                        put("iconStyling", serializePresetStyleSectionJson(qqs.iconStyling))
-                        put("widgetStyling", serializePresetStyleSectionJson(qqs.widgetStyling))
-                        put("complicationStyling", serializePresetStyleSectionJson(qqs.complicationStyling))
-                        put("rowCount", qqs.rowCount)
-                        put("tileSizeDp", qqs.tileSizeDp)
-                        put("iconsPerRow", qqs.iconsPerRow)
-                        qqs.globalSettings?.let { put("globalSettings", it.toJsonObject()) }
-                    })
-                }
-                preset.landscapeQsLayout?.let { put("landscapeQsLayout", it.toJsonObject()) }
-            })
+            arr.put(serializeLayoutPresetToJsonObject(preset))
         }
         return arr.toString()
     }
@@ -11835,154 +11992,7 @@ object PanelPreferences {
             val result = mutableListOf<SavedLayoutPreset>()
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val id = obj.optString("id", "").trim()
-                val name = obj.optString("name", "").trim()
-                if (id.isEmpty() || name.isEmpty()) continue
-                val createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis())
-                val updatedAtMs = obj.optLong("updatedAtMs", createdAtMs)
-                val globalSettingsJson = obj.optJSONObject("globalSettings")?.toString() ?: "{}"
-                val tilePositions = parseAdvancedTilePositionsJson(obj.optJSONObject("tilePositions")?.toString())
-                val tileSpans = parseTileCellSpansJson(obj.optJSONObject("tileSpans")?.toString())
-                val activeIdsArr = obj.optJSONArray("activeTileIds")
-                val activeTileIds = buildList {
-                    if (activeIdsArr != null) {
-                        for (j in 0 until activeIdsArr.length()) {
-                            val tid = activeIdsArr.optString(j, "").trim()
-                            if (tid.isNotEmpty()) add(tid)
-                        }
-                    }
-                }
-                val tileStyling = parsePresetStyleSectionJson(obj.optJSONObject("tileStyling"))
-                val compObj = obj.optJSONObject("complicationStyling")
-                val compQqsArr = compObj?.optJSONArray("qqs2x1Ids")
-                val compQqsIds = buildList {
-                    if (compQqsArr != null) {
-                        for (j in 0 until compQqsArr.length()) {
-                            val cid = compQqsArr.optString(j, "").trim()
-                            if (cid.isNotEmpty()) add(cid)
-                        }
-                    }
-                }.ifEmpty { DEFAULT_QQS_2X1_COMPLICATION_IDS }
-                val complicationStyling = if (compObj != null) {
-                    PresetComplicationSection(
-                        activeShapeId = compObj.optString("activeShapeId", "circle").ifBlank { "circle" },
-                        inactiveShapeId = compObj.optString("inactiveShapeId", "circle").ifBlank { "circle" },
-                        arcThicknessDp = compObj.optDouble("arcThicknessDp", 4.0).toFloat().coerceIn(1.0f, 8.0f),
-                        outlineEnabled = compObj.optBoolean("outlineEnabled", false),
-                        sublinePlacementId = compObj.optString("sublinePlacementId", com.example.model.ComplicationSublinePlacement.INSIDE_RING.id),
-                        brightnessTileSliderStyleId = compObj.optString("brightnessTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id),
-                        volumeTileSliderStyleId = compObj.optString("volumeTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id),
-                        volume2x2VariantId = compObj.optString("volume2x2VariantId", Volume2x2Variant.SLIDER_STEPPER.id),
-                        media4x1Config = Media4x1Config(
-                            hideArtwork = compObj.optBoolean("media4x1HideArtwork", false),
-                            showPrevButton = compObj.optBoolean("media4x1ShowPrev", false),
-                            showPlayPauseButton = compObj.optBoolean("media4x1ShowPlayPause", true),
-                            showNextButton = compObj.optBoolean("media4x1ShowNext", false)
-                        ),
-                        batteryCornerDp = compObj.optDouble("batteryCornerDp", DEFAULT_BATTERY_COMPLICATION_CORNER_DP.toDouble())
-                            .toFloat()
-                            .coerceIn(0f, 20f),
-                        widthScale = compObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
-                            .toFloat()
-                            .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_COMPLICATION_WIDTH_SCALE),
-                        enableQqsComplicationsRow = compObj.optBoolean("enableQqsRow", false),
-                        qqs2x1ComplicationIds = compQqsIds,
-                        qqs2x1HorizontalLine = compObj.optBoolean("qqs2x1HorizontalLine", false),
-                        qqs2x1PerimeterProgress = compObj.optBoolean("qqs2x1PerimeterProgress", false),
-                        qqs2x1ActiveCornerDp = compObj.optDouble("qqs2x1ActiveCornerDp", 28.0).toFloat().coerceIn(0f, 40f),
-                        qqs2x1InactiveCornerDp = compObj.optDouble("qqs2x1InactiveCornerDp", 12.0).toFloat().coerceIn(0f, 40f),
-                        qqs2x1TileHeightDp = compObj.optInt("qqs2x1TileHeightDp", 56).coerceIn(40, 84),
-                        perTileStyling = parsePresetStyleSectionJson(compObj.optJSONObject("perTileStyling"))
-                    )
-                } else {
-                    PresetComplicationSection()
-                }
-                val wPosObj = obj.optJSONObject("widgetPositions")
-                val wPosMap = parseAdvancedTilePositionsJson(wPosObj?.optJSONObject("positions")?.toString())
-                val wOrderObj = wPosObj?.optJSONObject("activeOrderIndices")
-                val wOrderMap = mutableMapOf<String, Int>()
-                if (wOrderObj != null) {
-                    val keys = wOrderObj.keys()
-                    while (keys.hasNext()) {
-                        val wid = keys.next()
-                        wOrderMap[wid] = wOrderObj.optInt(wid, 0).coerceAtLeast(0)
-                    }
-                }
-                val widgetPositions = PresetWidgetPositionsSection(
-                    positions = wPosMap.filterKeys { isPresetWidgetTileId(it) },
-                    activeOrderIndices = wOrderMap.filterKeys { isPresetWidgetTileId(it) }
-                )
-                val wSizesObj = obj.optJSONObject("widgetSizes")
-                val widgetSizes = if (wSizesObj != null) {
-                    PresetWidgetSizesSection(
-                        spans = parseTileCellSpansJson(wSizesObj.optJSONObject("spans")?.toString())
-                            .filterKeys { isPresetWidgetTileId(it) },
-                        removeBackground = wSizesObj.optBoolean("removeBackground", false),
-                        contentPaddingDp = wSizesObj.optDouble("contentPaddingDp", DEFAULT_APP_WIDGET_CONTENT_PADDING_DP.toDouble())
-                            .toFloat()
-                            .coerceIn(MIN_APP_WIDGET_CONTENT_PADDING_DP, MAX_APP_WIDGET_CONTENT_PADDING_DP),
-                        widthScale = wSizesObj.optDouble("widthScale", DEFAULT_TILE_WIDTH_SCALE.toDouble())
-                            .toFloat()
-                            .coerceIn(MIN_TILE_WIDTH_SCALE, MAX_TILE_WIDTH_SCALE),
-                        hideSubtitles = wSizesObj.optBoolean("hideSubtitles", true),
-                        perWidgetStyling = parsePresetStyleSectionJson(wSizesObj.optJSONObject("perWidgetStyling"))
-                    )
-                } else {
-                    PresetWidgetSizesSection()
-                }
-                val qqsObj = obj.optJSONObject("qqsSection")
-                val qqsSection = if (qqsObj != null) {
-                    val qqsIdsArr = qqsObj.optJSONArray("activeTileIds")
-                    val qqsIds = buildList {
-                        if (qqsIdsArr != null) {
-                            for (j in 0 until qqsIdsArr.length()) {
-                                val tid = qqsIdsArr.optString(j, "").trim()
-                                if (tid.isNotEmpty()) add(tid)
-                            }
-                        }
-                    }
-                    val parsedQqsPositions = parseAdvancedTilePositionsJson(
-                        qqsObj.optJSONObject("tilePositions")?.toString()
-                    ).mapValues { (_, pos) -> if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0) }
-                    PresetQqsSection(
-                        isPresent = true,
-                        customLayoutEnabled = qqsObj.optBoolean("customLayoutEnabled", false),
-                        activeTileIds = qqsIds,
-                        tilePositions = parsedQqsPositions,
-                        tileSpans = parseTileCellSpansJson(qqsObj.optJSONObject("tileSpans")?.toString()),
-                        pageRowHeights = parseAdvancedPageRowHeightsJson(qqsObj.optJSONObject("pageRowHeights")?.toString()),
-                        iconStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("iconStyling")),
-                        widgetStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("widgetStyling")),
-                        complicationStyling = parsePresetStyleSectionJson(qqsObj.optJSONObject("complicationStyling")),
-                        rowCount = qqsObj.optInt("rowCount", DEFAULT_QQS_ROW_COUNT).coerceIn(MIN_QQS_ROW_COUNT, MAX_QQS_ROW_COUNT),
-                        tileSizeDp = qqsObj.optInt("tileSizeDp", 48).coerceIn(32, 72),
-                        iconsPerRow = qqsObj.optInt("iconsPerRow", 6).coerceIn(2, 10),
-                        globalSettings = qqsObj.optJSONObject("globalSettings")?.let { QqsGlobalTileSettings.fromJsonObject(it) }
-                    )
-                } else {
-                    PresetQqsSection(isPresent = false)
-                }
-                val landscapeQsLayout = obj.optJSONObject("landscapeQsLayout")?.let {
-                    QsLandscapeLayoutConfig.fromJsonObject(it)
-                }
-                result.add(
-                    SavedLayoutPreset(
-                        id = id,
-                        name = name,
-                        createdAtMs = createdAtMs,
-                        updatedAtMs = updatedAtMs,
-                        globalSettingsJson = globalSettingsJson,
-                        tilePositions = tilePositions.filterKeys { !isPresetWidgetTileId(it) },
-                        tileSpans = tileSpans.filterKeys { !isPresetWidgetTileId(it) },
-                        activeTileIds = activeTileIds,
-                        tileStyling = tileStyling,
-                        complicationStyling = complicationStyling,
-                        widgetPositions = widgetPositions,
-                        widgetSizes = widgetSizes,
-                        qqsSection = qqsSection,
-                        landscapeQsLayout = landscapeQsLayout
-                    )
-                )
+                parseLayoutPresetFromJsonObject(obj)?.let { result.add(it) }
             }
             result
         } catch (_: Exception) {
@@ -12416,14 +12426,27 @@ object PanelPreferences {
         setAppWidgetWidthScale(appCtx, wSizes.widthScale)
         setHideWidgetSubtitles(appCtx, wSizes.hideSubtitles)
 
-        // Restore active tile list + order (including widget ordering)
+        // Restore active tile list + order (including widget ordering and synthesized multi-instance complications)
         val allKnownTiles = (currentActiveTiles + currentInactiveTiles).distinctBy { it.id }
         val byId = allKnownTiles.associateBy { it.id }
+        fun resolveTileForRestore(tileId: String): QsTileModel? {
+            byId[tileId]?.let { return it }
+            if (com.example.model.isComplicationInstanceId(tileId)) {
+                val baseId = com.example.model.complicationBaseId(tileId)
+                val baseTile = byId[baseId] ?: return null
+                val num = com.example.model.complicationInstanceNumber(tileId)
+                val cleanBaseLabel = baseTile.label.substringBefore(" #").trim()
+                val label = if (num != null && num > 0) "$cleanBaseLabel #$num" else cleanBaseLabel
+                return baseTile.copy(id = tileId, label = label, isVisible = true)
+            }
+            return null
+        }
+
         val (restoredActive, restoredInactive) = if (allKnownTiles.isNotEmpty() && preset.activeTileIds.isNotEmpty()) {
             val activeOrdered = mutableListOf<QsTileModel>()
             val usedIds = mutableSetOf<String>()
             for (tileId in preset.activeTileIds) {
-                val tile = byId[tileId]
+                val tile = resolveTileForRestore(tileId)
                 if (tile != null && usedIds.add(tileId)) {
                     activeOrdered.add(tile.copy(isVisible = true))
                 }
@@ -12441,7 +12464,7 @@ object PanelPreferences {
                     }
                 }
             val inactiveRemaining = allKnownTiles
-                .filter { it.id !in usedIds }
+                .filter { it.id !in usedIds && !com.example.model.isComplicationInstanceId(it.id) }
                 .map { it.copy(isVisible = false) }
             activeOrdered.toList() to inactiveRemaining
         } else {
@@ -12512,7 +12535,7 @@ object PanelPreferences {
             if (byId.isNotEmpty() && qqs.activeTileIds.isNotEmpty()) {
                 val seen = mutableSetOf<String>()
                 restoredQqsActive = qqs.activeTileIds.mapNotNull { tid ->
-                    if (seen.add(tid)) byId[tid]?.copy(isVisible = true) else null
+                    if (seen.add(tid)) resolveTileForRestore(tid)?.copy(isVisible = true) else null
                 }
             }
         }

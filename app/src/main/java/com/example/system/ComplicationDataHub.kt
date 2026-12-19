@@ -3773,4 +3773,304 @@ object ComplicationDataHub {
         loadPreferences(appCtx)
         refreshTelemetryNow()
     }
+
+    /**
+     * Exports all multi-complication configurations as clean, nested, human-readable JSON objects
+     * (never embedding binary image or font data). Used by the JSON Layout Export feature.
+     */
+    fun exportPortableLayoutJson(context: Context): org.json.JSONObject {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        fun parseStoredObj(key: String): org.json.JSONObject {
+            val raw = prefs.getString(key, null)
+            return if (!raw.isNullOrBlank()) {
+                runCatching { org.json.JSONObject(raw) }.getOrElse { org.json.JSONObject() }
+            } else {
+                org.json.JSONObject()
+            }
+        }
+
+        val photosObj = parseStoredObj(KEY_PHOTO_INSTANCES_JSON).let { rawPhotos ->
+            // Strip transient cache-busting versions; keep metadata/path reference only (no binary data)
+            val clean = org.json.JSONObject()
+            val keys = rawPhotos.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawPhotos.optJSONObject(id) ?: continue
+                clean.put(id, org.json.JSONObject().apply {
+                    item.optString("imagePath", "").takeIf { it.isNotBlank() }?.let { put("imagePath", it) }
+                    put("scaleType", item.optString("scaleType", PhotoComplicationScaleType.CROP.id))
+                    put("shape", item.optString("shape", PhotoComplicationShape.GRID.id))
+                    put("tintOverlayAlpha", item.optDouble("tintOverlayAlpha", 0.0))
+                    put("showBorderOverlay", item.optBoolean("showBorderOverlay", false))
+                })
+            }
+            clean
+        }
+
+        val textNamesObj = parseStoredObj(KEY_TEXT_NAME_INSTANCES_JSON).let { rawText ->
+            val clean = org.json.JSONObject()
+            val keys = rawText.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawText.optJSONObject(id) ?: continue
+                val fontId = item.optString("fontId", BundledComplicationFont.DEFAULT.id)
+                    .ifBlank { BundledComplicationFont.DEFAULT.id }
+                val customFontName = item.optString("customFontName", "").takeIf { it.isNotBlank() }
+                val fontDisplayName = customFontName ?: BundledComplicationFont.fromId(fontId).label
+                clean.put(id, org.json.JSONObject().apply {
+                    put("text", item.optString("text", TextNameComplicationConfig.DEFAULT_TEXT))
+                    put("fontId", fontId)
+                    put("fontDisplayName", fontDisplayName)
+                    item.optString("customFontPath", "").takeIf { it.isNotBlank() }?.let { put("customFontPath", it) }
+                    customFontName?.let { put("customFontName", it) }
+                    put("fontWeight", item.optString("fontWeight", TextComplicationWeight.BOLD.id))
+                    put("fontSizeSp", item.optInt("fontSizeSp", TextNameComplicationConfig.DEFAULT_FONT_SIZE_SP))
+                    put("alignment", item.optString("alignment", TextComplicationAlignment.CENTER.id))
+                    put("colorMode", item.optString("colorMode", TextComplicationColorMode.MONET_ACCENT.id))
+                    put("customColorArgb", item.optInt("customColorArgb", TextNameComplicationConfig.DEFAULT_CUSTOM_COLOR_ARGB))
+                    put("backgroundMode", item.optString("backgroundMode", TextComplicationBackgroundMode.SOLID.id))
+                    put("badgeModeEnabled", item.optBoolean("badgeModeEnabled", false))
+                    item.optString("badgeImagePath", "").takeIf { it.isNotBlank() }?.let { put("badgeImagePath", it) }
+                })
+            }
+            clean
+        }
+
+        return org.json.JSONObject().apply {
+            put("eventCountdown", org.json.JSONObject().apply {
+                put("defaultName", prefs.getString(KEY_EVENT_NAME, eventName) ?: eventName)
+                put("defaultTargetMs", prefs.getLong(KEY_EVENT_TARGET_MS, eventTargetMs))
+                put("defaultStartMs", prefs.getLong(KEY_EVENT_START_MS, eventStartMs))
+                put("instances", parseStoredObj(KEY_EVENT_INSTANCES_JSON))
+            })
+            put("timers", org.json.JSONObject().apply {
+                put("defaultDurationMs", prefs.getLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs))
+                put("instances", parseStoredObj(KEY_TIMER_INSTANCES_JSON))
+            })
+            put("tileGrids", parseStoredObj(KEY_TILE_GRID_INSTANCES_JSON))
+            put("complicationGrids", parseStoredObj(KEY_COMP_GRID_INSTANCES_JSON))
+            put("notes", parseStoredObj(KEY_NOTES_INSTANCES_JSON))
+            put("checklists", parseStoredObj(KEY_CHECKLIST_INSTANCES_JSON))
+            put("appLaunchers", parseStoredObj(KEY_APP_LAUNCHER_INSTANCES_JSON))
+            put("habitCounters", parseStoredObj(KEY_HABIT_COUNTER_INSTANCES_JSON))
+            put("goalProgress", parseStoredObj(KEY_GOAL_PROGRESS_INSTANCES_JSON))
+            put("photos", photosObj)
+            put("textNames", textNamesObj)
+            put("telemetryScales", org.json.JSONObject().apply {
+                put("netScaleMbps", prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
+                put("luxMaxScale", prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
+            })
+        }
+    }
+
+    private fun isExistingLocalFile(path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        return runCatching {
+            val file = java.io.File(path)
+            file.exists() && file.isFile && file.length() > 0L
+        }.getOrDefault(false)
+    }
+
+    private fun isLoadableLocalFontFile(path: String?): Boolean {
+        if (!isExistingLocalFile(path)) return false
+        return runCatching {
+            val tf = android.graphics.Typeface.createFromFile(java.io.File(path!!))
+            tf != null
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Counts how many local media references (photo images, badge avatars, imported font files)
+     * in a portable `multiComplications` JSON block do not exist on this device and will
+     * gracefully fall back to defaults upon import.
+     */
+    fun countMissingLocalMediaInPortableJson(json: org.json.JSONObject?): Int {
+        if (json == null) return 0
+        var missing = 0
+        json.optJSONObject("photos")?.let { photos ->
+            val keys = photos.keys()
+            while (keys.hasNext()) {
+                val item = photos.optJSONObject(keys.next()) ?: continue
+                val imgPath = item.optString("imagePath", "").takeIf { it.isNotBlank() }
+                if (imgPath != null && !isExistingLocalFile(imgPath)) {
+                    missing++
+                }
+            }
+        }
+        json.optJSONObject("textNames")?.let { textNames ->
+            val keys = textNames.keys()
+            while (keys.hasNext()) {
+                val item = textNames.optJSONObject(keys.next()) ?: continue
+                val fontPath = item.optString("customFontPath", "").takeIf { it.isNotBlank() }
+                if (fontPath != null && !isLoadableLocalFontFile(fontPath)) {
+                    missing++
+                }
+                val badgePath = item.optString("badgeImagePath", "").takeIf { it.isNotBlank() }
+                if (badgePath != null && !isExistingLocalFile(badgePath)) {
+                    missing++
+                }
+            }
+        }
+        return missing
+    }
+
+    /**
+     * Imports portable `multiComplications` JSON safely. Missing sections use defaults,
+     * unknown keys are ignored, and any missing local photo/avatar/custom font file paths
+     * gracefully fall back to placeholders / bundled or system fonts.
+     *
+     * @return Number of local media/font paths that were absent on this device and fell back.
+     */
+    fun importPortableLayoutJson(context: Context, json: org.json.JSONObject): Int {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit().clear()
+        var missingMediaCount = 0
+
+        json.optJSONObject("eventCountdown")?.let { ev ->
+            val defaultName = ev.optString("defaultName", "").trim().ifBlank { "Target Event" }
+            editor.putString(KEY_EVENT_NAME, defaultName)
+            if (ev.has("defaultTargetMs") && !ev.isNull("defaultTargetMs")) {
+                editor.putLong(KEY_EVENT_TARGET_MS, ev.optLong("defaultTargetMs", 0L))
+            }
+            if (ev.has("defaultStartMs") && !ev.isNull("defaultStartMs")) {
+                editor.putLong(KEY_EVENT_START_MS, ev.optLong("defaultStartMs", 0L))
+            }
+            ev.optJSONObject("instances")?.let {
+                editor.putString(KEY_EVENT_INSTANCES_JSON, it.toString())
+            }
+        }
+
+        json.optJSONObject("timers")?.let { tm ->
+            if (tm.has("defaultDurationMs") && !tm.isNull("defaultDurationMs")) {
+                editor.putLong(
+                    KEY_TIMER_DURATION_MS,
+                    tm.optLong("defaultDurationMs", 300_000L).coerceIn(10_000L, 36_000_000L)
+                )
+            }
+            tm.optJSONObject("instances")?.let {
+                editor.putString(KEY_TIMER_INSTANCES_JSON, it.toString())
+            }
+        }
+
+        json.optJSONObject("tileGrids")?.let {
+            editor.putString(KEY_TILE_GRID_INSTANCES_JSON, it.toString())
+        }
+        json.optJSONObject("complicationGrids")?.let {
+            editor.putString(KEY_COMP_GRID_INSTANCES_JSON, it.toString())
+        }
+        json.optJSONObject("notes")?.let {
+            editor.putString(KEY_NOTES_INSTANCES_JSON, it.toString())
+        }
+        json.optJSONObject("checklists")?.let {
+            editor.putString(KEY_CHECKLIST_INSTANCES_JSON, it.toString())
+        }
+        json.optJSONObject("appLaunchers")?.let {
+            editor.putString(KEY_APP_LAUNCHER_INSTANCES_JSON, it.toString())
+        }
+        json.optJSONObject("habitCounters")?.let {
+            editor.putString(KEY_HABIT_COUNTER_INSTANCES_JSON, it.toString())
+        }
+        json.optJSONObject("goalProgress")?.let {
+            editor.putString(KEY_GOAL_PROGRESS_INSTANCES_JSON, it.toString())
+        }
+
+        json.optJSONObject("photos")?.let { rawPhotos ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawPhotos.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawPhotos.optJSONObject(id) ?: continue
+                val imgPath = item.optString("imagePath", "").takeIf { it.isNotBlank() }
+                val resolvedImgPath = if (imgPath != null && isExistingLocalFile(imgPath)) {
+                    imgPath
+                } else {
+                    if (imgPath != null) missingMediaCount++
+                    null
+                }
+                sanitized.put(id, org.json.JSONObject().apply {
+                    if (resolvedImgPath != null) put("imagePath", resolvedImgPath)
+                    put("scaleType", PhotoComplicationScaleType.fromId(item.optString("scaleType", "")).id)
+                    put("shape", PhotoComplicationShape.fromId(item.optString("shape", "")).id)
+                    put(
+                        "tintOverlayAlpha",
+                        item.optDouble("tintOverlayAlpha", 0.0)
+                            .toFloat()
+                            .coerceIn(0f, PhotoComplicationConfig.MAX_TINT_ALPHA)
+                            .toDouble()
+                    )
+                    put("showBorderOverlay", item.optBoolean("showBorderOverlay", false))
+                    put("imageVersion", System.currentTimeMillis())
+                })
+            }
+            editor.putString(KEY_PHOTO_INSTANCES_JSON, sanitized.toString())
+        }
+
+        json.optJSONObject("textNames")?.let { rawText ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawText.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawText.optJSONObject(id) ?: continue
+                val rawFontId = item.optString("fontId", BundledComplicationFont.DEFAULT.id)
+                val safeFontId = BundledComplicationFont.fromId(rawFontId).id
+                val rawCustomFontPath = item.optString("customFontPath", "").takeIf { it.isNotBlank() }
+                val rawCustomFontName = item.optString("customFontName", "").takeIf { it.isNotBlank() }
+                val hasValidCustomFont = rawCustomFontPath != null && isLoadableLocalFontFile(rawCustomFontPath)
+                if (rawCustomFontPath != null && !hasValidCustomFont) {
+                    missingMediaCount++
+                }
+                val rawBadgePath = item.optString("badgeImagePath", "").takeIf { it.isNotBlank() }
+                val resolvedBadgePath = if (rawBadgePath != null && isExistingLocalFile(rawBadgePath)) {
+                    rawBadgePath
+                } else {
+                    if (rawBadgePath != null) missingMediaCount++
+                    null
+                }
+                sanitized.put(id, org.json.JSONObject().apply {
+                    put("text", item.optString("text", TextNameComplicationConfig.DEFAULT_TEXT).take(80))
+                    put("fontId", safeFontId)
+                    if (hasValidCustomFont && rawCustomFontPath != null) {
+                        put("customFontPath", rawCustomFontPath)
+                        if (rawCustomFontName != null) put("customFontName", rawCustomFontName)
+                    }
+                    put("fontWeight", TextComplicationWeight.fromId(item.optString("fontWeight", "")).id)
+                    put(
+                        "fontSizeSp",
+                        item.optInt("fontSizeSp", TextNameComplicationConfig.DEFAULT_FONT_SIZE_SP)
+                            .coerceIn(TextNameComplicationConfig.MIN_FONT_SIZE_SP, TextNameComplicationConfig.MAX_FONT_SIZE_SP)
+                    )
+                    put("alignment", TextComplicationAlignment.fromId(item.optString("alignment", "")).id)
+                    put("colorMode", TextComplicationColorMode.fromId(item.optString("colorMode", "")).id)
+                    put("customColorArgb", item.optInt("customColorArgb", TextNameComplicationConfig.DEFAULT_CUSTOM_COLOR_ARGB))
+                    put("backgroundMode", TextComplicationBackgroundMode.fromId(item.optString("backgroundMode", "")).id)
+                    put("badgeModeEnabled", item.optBoolean("badgeModeEnabled", false))
+                    if (resolvedBadgePath != null) put("badgeImagePath", resolvedBadgePath)
+                    put("badgeImageVersion", System.currentTimeMillis())
+                })
+            }
+            editor.putString(KEY_TEXT_NAME_INSTANCES_JSON, sanitized.toString())
+        }
+
+        json.optJSONObject("telemetryScales")?.let { scales ->
+            if (scales.has("netScaleMbps") && !scales.isNull("netScaleMbps")) {
+                editor.putInt(KEY_NET_SCALE_MBPS, scales.optInt("netScaleMbps", 0).coerceAtLeast(0))
+            }
+            if (scales.has("luxMaxScale") && !scales.isNull("luxMaxScale")) {
+                editor.putFloat(
+                    KEY_LUX_MAX_SCALE,
+                    scales.optDouble("luxMaxScale", 10_000.0).toFloat().coerceIn(500f, 100_000f)
+                )
+            }
+        }
+
+        editor.commit()
+        loadPreferences(appCtx)
+        refreshTelemetryNow()
+        return missingMediaCount
+    }
 }
