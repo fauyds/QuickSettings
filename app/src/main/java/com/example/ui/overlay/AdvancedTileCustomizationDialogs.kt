@@ -507,6 +507,7 @@ fun UnifiedTileCustomizePopup(
         )
 
     val isTileGrid4Slot = com.example.model.isTileGrid4SlotComplicationId(tile.id)
+    val isComplicationGrid = com.example.model.isComplicationGridComplicationId(tile.id)
     val isAppLauncherComp = com.example.model.isAppLauncherComplicationId(tile.id)
     val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
 
@@ -518,6 +519,7 @@ fun UnifiedTileCustomizePopup(
         isMediaWidget,
         isBatteryWidget,
         isTileGrid4Slot,
+        isComplicationGrid,
         richCompKind,
         isAppWidget,
         isSquareAspect,
@@ -530,7 +532,7 @@ fun UnifiedTileCustomizePopup(
             } else if (isMedia4x1) {
                 add(TileCustomizeTab.MEDIA_4X1)
                 add(TileCustomizeTab.STYLE)
-            } else if (isVisualizerComplication || isMediaWidget || isBatteryWidget || isTileGrid4Slot || richCompKind != null || isAppWidget) {
+            } else if (isVisualizerComplication || isMediaWidget || isBatteryWidget || isTileGrid4Slot || isComplicationGrid || richCompKind != null || isAppWidget) {
                 add(TileCustomizeTab.STYLE)
             } else if (isSquareAspect) {
                 add(TileCustomizeTab.SHAPE)
@@ -695,6 +697,7 @@ fun UnifiedTileCustomizePopup(
         isMedia2x2,
         isMedia4x2,
         isTileGrid4Slot,
+        isComplicationGrid,
         isAppLauncherComp,
         tileGridLiveSnap,
         richCompKind,
@@ -709,14 +712,21 @@ fun UnifiedTileCustomizePopup(
         val sliderHasOverride = (isComplicationSlider && currentBrightnessSliderStyle != BrightnessTileSliderStyle.MATERIAL_3) ||
             (isVolume2x2 && currentVolume2x2Variant != Volume2x2Variant.SLIDER_STEPPER)
         val mediaHasOverride = isMedia4x1 && !currentMedia4x1Config.isDefault
+        val compGridCfg = if (isComplicationGrid) tileGridLiveSnap.complicationGridConfigFor(tile.id) else null
         val gridStyleHasOverride = (isTileGrid4Slot && tileGridLiveSnap.tileGridConfigFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS) ||
+            (compGridCfg != null && (
+                compGridCfg.layoutMode != com.example.model.ComplicationGridLayoutMode.GRID ||
+                    compGridCfg.normalizedSpacingDp != com.example.model.ComplicationGridConfig.DEFAULT_SPACING_DP ||
+                    !compGridCfg.showBackgroundCard ||
+                    !compGridCfg.showListDividers
+                )) ||
             (isAppLauncherComp && tileGridLiveSnap.appLauncherFor(tile.id).style != com.example.model.TileGridComplicationStyle.SPLIT_QUADRANTS)
-        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isTileGrid4Slot && !isBatteryWidget && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
-            (isSquareAspect && !isTileGrid4Slot && !isBatteryWidget && currentCornerStyle != null && !currentCornerStyle.isDefault)
+        val shapeHasOverride = (isSquareAspect && !isBrightness2x2 && !isVolume2x2 && !isMedia2x2 && !isMedia4x2 && !isTileGrid4Slot && !isComplicationGrid && !isBatteryWidget && richCompKind == null && !isAppWidget && !isVisualizerComplication && hasAnyCustomXmlShape) ||
+            (isSquareAspect && !isTileGrid4Slot && !isComplicationGrid && !isBatteryWidget && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val styleHasOverride = !resolvedLargeStyle.isDefault ||
             compStyleHasOverride ||
             gridStyleHasOverride ||
-            ((!isSquareAspect || isTileGrid4Slot || isBatteryWidget) && currentCornerStyle != null && !currentCornerStyle.isDefault)
+            ((!isSquareAspect || isTileGrid4Slot || isComplicationGrid || isBatteryWidget) && currentCornerStyle != null && !currentCornerStyle.isDefault)
         val insideHasOverride = (currentInsideStyle != null && !currentInsideStyle.isDefault) ||
             (isAnyComplication && resolvedLargeStyle.hasComplicationInsideOverride)
 
@@ -737,7 +747,7 @@ fun UnifiedTileCustomizePopup(
         }
     }
 
-    val isStandardRealTile = !isVisualizerComplication && !isComplicationSlider && !isMediaWidget && !isBatteryWidget && !isTileGrid4Slot && richCompKind == null && !isAppWidget
+    val isStandardRealTile = !isVisualizerComplication && !isComplicationSlider && !isMediaWidget && !isBatteryWidget && !isTileGrid4Slot && !isComplicationGrid && richCompKind == null && !isAppWidget
     val activePresetSummary = resolvedLargeStyle.preset
     val previewStatusSubtitle = when {
         isVisualizerComplication -> {
@@ -751,6 +761,10 @@ fun UnifiedTileCustomizePopup(
         isTileGrid4Slot -> {
             val gridStyleLabel = tileGridLiveSnap.tileGridConfigFor(tile.id).style.label
             "$gridStyleLabel • ${colSpan}×${rowSpan}"
+        }
+        isComplicationGrid -> {
+            val cg = tileGridLiveSnap.complicationGridConfigFor(tile.id)
+            "${cg.layoutMode.label} • ${cg.assignedActiveCount} active • ${colSpan}×${rowSpan}"
         }
         isAppLauncherComp -> {
             val launcherStyleLabel = tileGridLiveSnap.appLauncherFor(tile.id).style.label
@@ -1058,7 +1072,209 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
-            if (isAnyComplication && !isTileGrid4Slot && !isAppLauncherComp && !isBatteryWidget) {
+            if (isComplicationGrid) {
+                val cg = tileGridLiveSnap.complicationGridConfigFor(tile.id)
+                add(
+                    ExpressiveCategoryItem(
+                        id = "comp_grid_layout",
+                        label = "Container",
+                        icon = Icons.Default.Widgets,
+                        summary = "${cg.layoutMode.label} • ${cg.normalizedSpacingDp}dp",
+                        hasOverride = cg.layoutMode != com.example.model.ComplicationGridLayoutMode.GRID ||
+                            cg.normalizedSpacingDp != com.example.model.ComplicationGridConfig.DEFAULT_SPACING_DP ||
+                            !cg.showBackgroundCard ||
+                            !cg.showListDividers,
+                        testTag = "unified_tile_cat_comp_grid_layout"
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val modes = com.example.model.ComplicationGridLayoutMode.entries
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                modes.forEachIndexed { idx, modeOption ->
+                                    val isSelected = cg.layoutMode == modeOption
+                                    val segShape = when {
+                                        isSelected -> RoundedCornerShape(percent = 50)
+                                        idx == 0 -> RoundedCornerShape(
+                                            topStart = CornerSize(50),
+                                            bottomStart = CornerSize(50),
+                                            topEnd = CornerSize(4.dp),
+                                            bottomEnd = CornerSize(4.dp)
+                                        )
+                                        idx == modes.lastIndex -> RoundedCornerShape(
+                                            topStart = CornerSize(4.dp),
+                                            bottomStart = CornerSize(4.dp),
+                                            topEnd = CornerSize(50),
+                                            bottomEnd = CornerSize(50)
+                                        )
+                                        else -> RoundedCornerShape(4.dp)
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            ComplicationDataHub.setComplicationGridLayoutMode(tile.id, modeOption)
+                                        },
+                                        shape = segShape,
+                                        color = if (isSelected) {
+                                            ExpressiveTheme.colors.selectorSelected
+                                        } else {
+                                            ExpressiveTheme.colors.nestedElementSurface
+                                        },
+                                        contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("customizer_comp_grid_mode_${modeOption.id}")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = modeOption.label,
+                                                fontSize = 11.5.sp,
+                                                lineHeight = 13.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                textAlign = TextAlign.Center,
+                                                color = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = cg.layoutMode.description,
+                                fontSize = 11.5.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = ExpressiveTheme.colors.nestedElementSurface
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Item Spacing",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${cg.normalizedSpacingDp} dp",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ExpressiveTheme.colors.buttonPrimary
+                                        )
+                                    }
+                                    Slider(
+                                        value = cg.normalizedSpacingDp.toFloat(),
+                                        onValueChange = { v ->
+                                            ComplicationDataHub.setComplicationGridSpacingDp(tile.id, v.roundToInt())
+                                        },
+                                        valueRange = com.example.model.ComplicationGridConfig.MIN_SPACING_DP.toFloat()..com.example.model.ComplicationGridConfig.MAX_SPACING_DP.toFloat(),
+                                        steps = (com.example.model.ComplicationGridConfig.MAX_SPACING_DP - com.example.model.ComplicationGridConfig.MIN_SPACING_DP - 1).coerceAtLeast(0),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = ExpressiveTheme.colors.buttonPrimary,
+                                            activeTrackColor = ExpressiveTheme.colors.buttonPrimary
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("customizer_comp_grid_spacing_slider")
+                                    )
+                                }
+                            }
+                            if (cg.layoutMode != com.example.model.ComplicationGridLayoutMode.SPLIT_QUADRANTS) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = ExpressiveTheme.colors.nestedElementSurface
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Background Card",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Wrap nested complications in a cohesive M3 surface",
+                                                fontSize = 11.sp,
+                                                color = scheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = cg.showBackgroundCard,
+                                            onCheckedChange = { checked ->
+                                                ComplicationDataHub.setComplicationGridShowBackgroundCard(tile.id, checked)
+                                            },
+                                            modifier = Modifier.testTag("customizer_comp_grid_bg_switch")
+                                        )
+                                    }
+                                }
+                            }
+                            if (cg.layoutMode == com.example.model.ComplicationGridLayoutMode.LIST && cg.showBackgroundCard) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = ExpressiveTheme.colors.nestedElementSurface
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "List Dividers",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Separate list items with subtle hairline dividers",
+                                                fontSize = 11.sp,
+                                                color = scheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = cg.showListDividers,
+                                            onCheckedChange = { checked ->
+                                                ComplicationDataHub.setComplicationGridShowListDividers(tile.id, checked)
+                                            },
+                                            modifier = Modifier.testTag("customizer_comp_grid_dividers_switch")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+            if (isAnyComplication && !isTileGrid4Slot && !isComplicationGrid && !isAppLauncherComp && !isBatteryWidget) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
                         isVisualizerComplication = isVisualizerComplication,
@@ -1072,7 +1288,7 @@ fun UnifiedTileCustomizePopup(
                     )
                 )
             }
-            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isTileGrid4Slot || isBatteryWidget || richCompKind != null || isAppWidget) {
+            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isTileGrid4Slot || isComplicationGrid || isBatteryWidget || richCompKind != null || isAppWidget) {
                 add(
                     ExpressiveCategoryItem(
                         id = "style_corners",
@@ -2099,6 +2315,28 @@ fun UnifiedTileCustomizePopup(
                                         rowSpan = rowSpan
                                     )
                                 }
+                            } else if (com.example.model.isComplicationGridComplicationId(tile.id)) {
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    ComplicationGridContainerCell(
+                                        tile = tile,
+                                        allTiles = LocalAllQsTiles.current,
+                                        cornerDp = effectiveActiveCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = false,
+                                        largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH,
+                                        colSpan = colSpan,
+                                        rowSpan = rowSpan
+                                    )
+                                }
                             } else if (richCompKind != null) {
                                 ScaledRealTilePreviewBox(
                                     realWidthDp = realisticTileW,
@@ -2592,6 +2830,52 @@ fun UnifiedTileCustomizePopup(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Configure 4-Slot Grid",
+                            fontSize = 12.sp
+                        )
+                    }
+                } else if (com.example.model.isComplicationGridComplicationId(tile.id)) {
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        ComplicationGridContainerCell(
+                            tile = tile,
+                            allTiles = LocalAllQsTiles.current,
+                            cornerDp = effectiveActiveCornerDp,
+                            accentColor = previewElementAccent,
+                            inactiveTrackColor = previewInactiveElementColor,
+                            isInteractive = false,
+                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                            tileWidth = renderW,
+                            tileHeight = renderH,
+                            shapeWidth = realisticShapeW,
+                            shapeHeight = realisticShapeH,
+                            colSpan = colSpan,
+                            rowSpan = rowSpan
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            ComplicationDataHub.openMicroWindow(
+                                ComplicationMicroWindowType.COMPLICATION_GRID,
+                                tile.id
+                            )
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("comp_grid_open_config_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Configure Complication Grid",
                             fontSize = 12.sp
                         )
                     }

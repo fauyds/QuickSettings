@@ -3,8 +3,11 @@ package com.example.ui.overlay
 import android.content.Context
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
@@ -1148,6 +1151,7 @@ class MultiInstanceComplicationsAndTileGridTest {
         val expectedLabels = mapOf(
             com.example.model.COMP_COUNTDOWN_BASE_ID to "Countdown",
             com.example.model.COMP_TILE_GRID_BASE_ID to "4-Slot Grid",
+            com.example.model.COMP_GRID_BASE_ID to "Complication Grid",
             com.example.model.COMP_TIMER_BASE_ID to "Timer",
             com.example.model.COMP_STOPWATCH_BASE_ID to "Stopwatch",
             com.example.model.COMP_NOTES_BASE_ID to "Notes",
@@ -1322,7 +1326,253 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.onNodeWithTag("battery_vertical_indicator_${BatteryIndicatorStyle.HORIZONTAL_CELL.id}", useUnmergedTree = true)
             .assertExists()
     }
+
+    @Test
+    fun complicationGrid_multiInstancePersistence_reflow_andInfiniteNestingPrevention() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        ComplicationDataHub.init(ctx)
+
+        assertTrue(com.example.model.COMP_GRID_BASE_ID in com.example.model.MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertTrue(com.example.model.isComplicationGridComplicationId("comp_comp_grid"))
+        assertTrue(com.example.model.isComplicationGridComplicationId("comp_comp_grid__inst_3"))
+        assertFalse(com.example.model.isComplicationGridComplicationId("comp_battery"))
+
+        val instA = "comp_comp_grid__inst_10"
+        val instB = "comp_comp_grid__inst_11"
+        ComplicationDataHub.ensureMultiInstanceInitialized(instA)
+        ComplicationDataHub.ensureMultiInstanceInitialized(instB)
+
+        // Prevent infinite nesting: Complication Grid inside Complication Grid must be rejected
+        assertFalse(ComplicationDataHub.setComplicationGridSlotComplication(instA, 0, "comp_comp_grid"))
+        assertFalse(ComplicationDataHub.setComplicationGridSlotComplication(instA, 0, instB))
+        assertEquals(-1, ComplicationDataHub.addComplicationToComplicationGrid(instA, "comp_comp_grid"))
+        assertEquals(-1, ComplicationDataHub.addComplicationToComplicationGrid(instA, instB))
+        assertEquals(-1, ComplicationDataHub.addTileToTileGrid4Slot("comp_tile_grid", instA))
+
+        // Add 4 complications via drag-and-hold API and verify independent instances
+        assertEquals(0, ComplicationDataHub.addComplicationToComplicationGrid(instA, "comp_battery"))
+        assertEquals(1, ComplicationDataHub.addComplicationToComplicationGrid(instA, "comp_cpu"))
+        assertEquals(2, ComplicationDataHub.addComplicationToComplicationGrid(instA, "comp_ram"))
+        assertEquals(3, ComplicationDataHub.addComplicationToComplicationGrid(instA, "comp_storage"))
+        // Deduplication returns existing index
+        assertEquals(1, ComplicationDataHub.addComplicationToComplicationGrid(instA, "comp_cpu"))
+
+        ComplicationDataHub.setComplicationGridLayoutMode(instA, com.example.model.ComplicationGridLayoutMode.LIST)
+        ComplicationDataHub.setComplicationGridSpacingDp(instA, 8)
+        ComplicationDataHub.setComplicationGridShowBackgroundCard(instA, false)
+        ComplicationDataHub.setComplicationGridShowListDividers(instA, false)
+
+        // Instance B stays completely independent
+        ComplicationDataHub.addComplicationToComplicationGrid(instB, "comp_timer")
+        val cfgA = ComplicationDataHub.getComplicationGridConfig(instA)
+        val cfgB = ComplicationDataHub.getComplicationGridConfig(instB)
+        assertEquals(4, cfgA.assignedActiveCount)
+        assertEquals(com.example.model.ComplicationGridLayoutMode.LIST, cfgA.layoutMode)
+        assertEquals(8, cfgA.normalizedSpacingDp)
+        assertFalse(cfgA.showBackgroundCard)
+        assertFalse(cfgA.showListDividers)
+        assertEquals(1, cfgB.assignedActiveCount)
+        assertEquals(com.example.model.ComplicationGridLayoutMode.GRID, cfgB.layoutMode)
+        assertTrue(cfgB.showBackgroundCard)
+
+        // Dynamic reflow when a middle slot is disabled or removed
+        ComplicationDataHub.setComplicationGridSlotEnabled(instA, 1, false)
+        val afterDisable = ComplicationDataHub.getComplicationGridConfig(instA)
+        assertEquals(3, afterDisable.assignedActiveCount)
+        assertEquals(listOf("comp_battery", "comp_ram", "comp_storage"), afterDisable.reflowedActiveSlots.map { it.complicationId })
+
+        ComplicationDataHub.setComplicationGridSlotComplication(instA, 2, null)
+        val afterRemove = ComplicationDataHub.getComplicationGridConfig(instA)
+        assertEquals(2, afterRemove.assignedActiveCount)
+        assertEquals(listOf("comp_battery", "comp_storage"), afterRemove.reflowedActiveSlots.map { it.complicationId })
+
+        // Verify Grid aspect-ratio row builder
+        assertEquals(listOf(listOf(0, 1), listOf(2, 3)), computeComplicationGridRows(4, 160f, 160f))
+        assertEquals(listOf(listOf(0, 1), listOf(2)), computeComplicationGridRows(3, 160f, 160f))
+        assertEquals(listOf(listOf(0, 1, 2)), computeComplicationGridRows(3, 240f, 80f))
+        assertEquals(listOf(listOf(0, 1)), computeComplicationGridRows(2, 160f, 160f))
+        assertEquals(listOf(listOf(0), listOf(1)), computeComplicationGridRows(2, 80f, 180f))
+
+        // Verify backup export/import round-trip preserves Complication Grid state
+        val exported = ComplicationDataHub.exportBackupJson(ctx)
+        ComplicationDataHub.deleteComplicationInstanceData(instA)
+        assertEquals(0, ComplicationDataHub.getComplicationGridConfig(instA).assignedActiveCount)
+        ComplicationDataHub.importBackupJson(ctx, exported)
+        val restored = ComplicationDataHub.getComplicationGridConfig(instA)
+        assertEquals(2, restored.assignedActiveCount)
+        assertEquals(com.example.model.ComplicationGridLayoutMode.LIST, restored.layoutMode)
+        assertEquals(8, restored.normalizedSpacingDp)
+        assertFalse(restored.showBackgroundCard)
+
+        // Split Quadrants layout mode persists per instance
+        ComplicationDataHub.setComplicationGridLayoutMode(
+            instB,
+            com.example.model.ComplicationGridLayoutMode.SPLIT_QUADRANTS
+        )
+        assertEquals(
+            com.example.model.ComplicationGridLayoutMode.SPLIT_QUADRANTS,
+            ComplicationDataHub.getComplicationGridConfig(instB).layoutMode
+        )
+        assertEquals(
+            com.example.model.ComplicationGridLayoutMode.LIST,
+            ComplicationDataHub.getComplicationGridConfig(instA).layoutMode
+        )
+    }
+
+    @Test
+    fun complicationGrid_composeRender_reflow_listMode_andNestedClickRouting() {
+        val batteryTile = QsTileModel(
+            id = "comp_battery",
+            label = "Battery",
+            subtitle = "84%",
+            iconVector = Icons.Default.BatteryFull,
+            state = TileState.ACTIVE,
+            isVisible = true,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = com.example.model.ComplicationTileModel(
+                id = "comp_battery",
+                title = "Battery",
+                subline = "84%",
+                progress = 0.84f,
+                icon = Icons.Default.BatteryFull,
+                isActive = true
+            )
+        )
+        val cpuTile = QsTileModel(
+            id = "comp_cpu",
+            label = "CPU",
+            subtitle = "32%",
+            iconVector = Icons.Default.Memory,
+            state = TileState.INACTIVE,
+            isVisible = true,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = com.example.model.ComplicationTileModel(
+                id = "comp_cpu",
+                title = "CPU",
+                subline = "32%",
+                progress = 0.32f,
+                icon = Icons.Default.Memory,
+                isActive = false
+            )
+        )
+        val ramTile = QsTileModel(
+            id = "comp_ram",
+            label = "RAM",
+            subtitle = "61%",
+            iconVector = Icons.Default.Storage,
+            state = TileState.INACTIVE,
+            isVisible = true,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = com.example.model.ComplicationTileModel(
+                id = "comp_ram",
+                title = "RAM",
+                subline = "61%",
+                progress = 0.61f,
+                icon = Icons.Default.Storage,
+                isActive = false
+            )
+        )
+        val tilesMap = mapOf(
+            batteryTile.id to batteryTile,
+            cpuTile.id to cpuTile,
+            ramTile.id to ramTile
+        )
+        val clickedIds = mutableListOf<String>()
+
+        // Slot 1 (CPU) is disabled -> dynamically reflows to 2 active slots (Slot 0 Battery & Slot 2 RAM)
+        val gridCfg = com.example.model.ComplicationGridConfig(
+            slotComplicationIds = listOf("comp_battery", "comp_cpu", "comp_ram", null),
+            slotEnabled = listOf(true, false, true, true),
+            layoutMode = com.example.model.ComplicationGridLayoutMode.GRID,
+            spacingDp = 4,
+            showBackgroundCard = true
+        )
+        val splitCfg = gridCfg.withLayoutMode(com.example.model.ComplicationGridLayoutMode.SPLIT_QUADRANTS)
+        val listCfg = gridCfg.withLayoutMode(com.example.model.ComplicationGridLayoutMode.LIST)
+        val emptyCfg = com.example.model.ComplicationGridConfig()
+
+        composeRule.setContent {
+            com.example.ui.theme.QuickPanelTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column {
+                    ComplicationGridCard(
+                        tileId = "cg_grid",
+                        config = gridCfg,
+                        tilesById = tilesMap,
+                        cornerDp = 16f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onSlotComplicationClick = { clickedIds.add(it.id) },
+                        modifier = androidx.compose.ui.Modifier.size(width = 180.dp, height = 140.dp)
+                    )
+                    ComplicationGridCard(
+                        tileId = "cg_split",
+                        config = splitCfg,
+                        tilesById = tilesMap,
+                        cornerDp = 16f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onSlotComplicationClick = { clickedIds.add(it.id) },
+                        modifier = androidx.compose.ui.Modifier.size(width = 180.dp, height = 140.dp)
+                    )
+                    ComplicationGridCard(
+                        tileId = "cg_list",
+                        config = listCfg,
+                        tilesById = tilesMap,
+                        cornerDp = 16f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onSlotComplicationClick = { clickedIds.add(it.id) },
+                        modifier = androidx.compose.ui.Modifier.size(width = 180.dp, height = 140.dp)
+                    )
+                    ComplicationGridCard(
+                        tileId = "cg_empty",
+                        config = emptyCfg,
+                        tilesById = tilesMap,
+                        cornerDp = 16f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        onSlotComplicationClick = { clickedIds.add(it.id) },
+                        modifier = androidx.compose.ui.Modifier.size(width = 160.dp, height = 120.dp)
+                    )
+                }
+            }
+        }
+
+        // Grid mode renders reflowed count = 2 (slots 0 & 2 only; disabled slot 1 omitted!)
+        composeRule.onNodeWithTag("comp_grid_mode_cg_grid_grid").assertExists()
+        composeRule.onNodeWithTag("comp_grid_active_count_cg_grid_2").assertExists()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_grid_0").assertExists()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_grid_1").assertDoesNotExist()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_grid_2").assertExists()
+
+        // Split Quadrants mode renders reflowed count = 2 with exact tile-themed quadrant slots
+        composeRule.onNodeWithTag("comp_grid_mode_cg_split_split_quadrants").assertExists()
+        composeRule.onNodeWithTag("comp_grid_active_count_cg_split_2").assertExists()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_split_0").assertExists()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_split_1").assertDoesNotExist()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_split_2").assertExists()
+
+        // List mode renders cleanly with reflowed count = 2
+        composeRule.onNodeWithTag("comp_grid_mode_cg_list_list").assertExists()
+        composeRule.onNodeWithTag("comp_grid_active_count_cg_list_2").assertExists()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_list_0").assertExists()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_list_2").assertExists()
+
+        // Empty state renders without triggering any click action
+        composeRule.onNodeWithTag("comp_grid_empty_state_cg_empty").assertExists()
+
+        // Clicking a nested complication dispatches directly to that complication
+        composeRule.onNodeWithTag("comp_grid_slot_cg_grid_0").performClick()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_split_0").performClick()
+        composeRule.onNodeWithTag("comp_grid_slot_cg_list_2").performClick()
+        assertEquals(listOf("comp_battery", "comp_battery", "comp_ram"), clickedIds)
+    }
 }
+
 
 
 

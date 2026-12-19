@@ -1506,6 +1506,7 @@ fun isQqsRow2x1ComplicationStyleEligible(
         !isAppWidgetTileId(tile.id) &&
         !isVisualizerComplicationId(tile.id) &&
         !com.example.model.isTileGrid4SlotComplicationId(tile.id) &&
+        !com.example.model.isComplicationGridComplicationId(tile.id) &&
         isComplicationAnyTile(tile)
 
 data class ResolvedQqsRow2x1ComplicationConfig(
@@ -1527,7 +1528,12 @@ fun resolveEffectiveComplicationLayoutStyle(
     perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
     globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
 ): com.example.model.ComplicationLayoutStyle {
-    if (isAppWidgetTileId(tile.id) || isVisualizerComplicationId(tile.id) || !isComplicationAnyTile(tile)) {
+    if (isAppWidgetTileId(tile.id) ||
+        isVisualizerComplicationId(tile.id) ||
+        com.example.model.isTileGrid4SlotComplicationId(tile.id) ||
+        com.example.model.isComplicationGridComplicationId(tile.id) ||
+        !isComplicationAnyTile(tile)
+    ) {
         return com.example.model.ComplicationLayoutStyle.DEFAULT
     }
     val bucket = com.example.model.ComplicationSizeBucket.fromSpan(colSpan, rowSpan)

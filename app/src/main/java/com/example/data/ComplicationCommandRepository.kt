@@ -223,6 +223,16 @@ object ComplicationCommandRepository {
             defaultIntentAction = Settings.ACTION_SETTINGS
         ),
         KnownComplicationDefinition(
+            id = "comp_comp_grid",
+            title = "Complication Grid",
+            icon = Icons.Default.GridView,
+            defaultTapDescription = "Interacts with nested complications (configure in Edit Mode)",
+            defaultLongPressDescription = "Configure nested complications in Edit Mode",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
             id = "comp_notes",
             title = "Notes",
             icon = Icons.Default.Description,

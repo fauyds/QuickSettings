@@ -479,6 +479,13 @@ fun complicationInsideElementsFor(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Slot Labels", "Show compact tile names inside each quadrant"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Empty Slot Hints", "Show subtle add prompts on unassigned active slots")
         )
+        "comp_comp_grid" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Nested Icons", "Show complication icons inside each nested slot"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Nested Titles", "Show complication names inside each nested slot"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Live Values", "Show live metric readouts inside each nested slot"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.INDICATOR, "Progress Bars", "Show live progress meters inside nested complications"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.SECONDARY_META, "Empty State Cue", "Show setup hint when no complications are assigned")
+        )
         "comp_notes" -> listOf(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Note Icon", "Show note emblem inside the complication"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Note Title", "Show note heading inside the card"),

@@ -108,6 +108,7 @@ object QsTileIconHelper {
             "comp_signal" -> Icons.Default.SignalCellularAlt
             "comp_visualizer" -> Icons.Default.GraphicEq
             "comp_tile_grid" -> Icons.Default.GridView
+            "comp_comp_grid" -> Icons.Default.Widgets
             "comp_notes" -> Icons.Default.Description
             "comp_checklist" -> Icons.Default.Checklist
             "comp_app_launcher" -> Icons.Default.Apps

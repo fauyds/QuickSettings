@@ -28,6 +28,7 @@ import com.example.model.COMP_APP_LAUNCHER_BASE_ID
 import com.example.model.COMP_CHECKLIST_BASE_ID
 import com.example.model.COMP_COUNTDOWN_BASE_ID
 import com.example.model.COMP_GOAL_PROGRESS_BASE_ID
+import com.example.model.COMP_GRID_BASE_ID
 import com.example.model.COMP_HABIT_COUNTER_BASE_ID
 import com.example.model.COMP_NOTES_BASE_ID
 import com.example.model.COMP_STOPWATCH_BASE_ID
@@ -35,6 +36,8 @@ import com.example.model.COMP_TILE_GRID_BASE_ID
 import com.example.model.COMP_TIMER_BASE_ID
 import com.example.model.ChecklistComplicationConfig
 import com.example.model.ChecklistItem
+import com.example.model.ComplicationGridConfig
+import com.example.model.ComplicationGridLayoutMode
 import com.example.model.GoalProgressComplicationConfig
 import com.example.model.HabitCounterComplicationConfig
 import com.example.model.MediaState
@@ -43,6 +46,7 @@ import com.example.model.TileGridComplicationConfig
 import com.example.model.TileGridComplicationStyle
 import com.example.model.complicationBaseId
 import com.example.model.complicationInstanceNumber
+import com.example.model.isComplicationGridComplicationId
 import com.example.model.isTileGrid4SlotComplicationId
 import com.example.service.MediaSessionManagerHelper
 import com.example.service.QuickPanelAccessibilityService
@@ -82,6 +86,7 @@ enum class ComplicationMicroWindowType {
     STORAGE_INFO,
     BLUETOOTH_DEVICE,
     TILE_GRID_4_SLOT,
+    COMPLICATION_GRID,
     NOTES,
     CHECKLIST,
     APP_LAUNCHER,
@@ -239,6 +244,7 @@ data class ComplicationSnapshot(
     val timerInstances: Map<String, TimerComplicationState> = emptyMap(),
     val stopwatchInstances: Map<String, StopwatchComplicationState> = emptyMap(),
     val tileGridConfigs: Map<String, TileGridComplicationConfig> = emptyMap(),
+    val complicationGridConfigs: Map<String, ComplicationGridConfig> = emptyMap(),
     val notesConfigs: Map<String, NotesComplicationConfig> = emptyMap(),
     val checklistConfigs: Map<String, ChecklistComplicationConfig> = emptyMap(),
     val appLauncherConfigs: Map<String, AppLauncherComplicationConfig> = emptyMap(),
@@ -263,6 +269,11 @@ data class ComplicationSnapshot(
     fun tileGridConfigFor(tileId: String?): TileGridComplicationConfig {
         val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
         return tileGridConfigs[key] ?: TileGridComplicationConfig()
+    }
+
+    fun complicationGridConfigFor(tileId: String?): ComplicationGridConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        return complicationGridConfigs[key] ?: ComplicationGridConfig()
     }
 
     fun notesFor(tileId: String?): NotesComplicationConfig {
@@ -301,6 +312,7 @@ object ComplicationDataHub {
     private const val KEY_TIMER_DURATION_MS = "local_timer_duration_ms"
     private const val KEY_TIMER_INSTANCES_JSON = "local_timer_instances_json"
     private const val KEY_TILE_GRID_INSTANCES_JSON = "tile_grid_instances_json"
+    private const val KEY_COMP_GRID_INSTANCES_JSON = "comp_grid_instances_json"
     private const val KEY_NOTES_INSTANCES_JSON = "notes_instances_json"
     private const val KEY_CHECKLIST_INSTANCES_JSON = "checklist_instances_json"
     private const val KEY_APP_LAUNCHER_INSTANCES_JSON = "app_launcher_instances_json"
@@ -353,6 +365,7 @@ object ComplicationDataHub {
     private val extraTimerRecords = ConcurrentHashMap<String, LocalTimerRecord>()
     private val extraStopwatchRecords = ConcurrentHashMap<String, LocalStopwatchRecord>()
     private val tileGridRecords = ConcurrentHashMap<String, TileGridComplicationConfig>()
+    private val compGridRecords = ConcurrentHashMap<String, ComplicationGridConfig>()
     private val notesRecords = ConcurrentHashMap<String, NotesComplicationConfig>()
     private val checklistRecords = ConcurrentHashMap<String, ChecklistComplicationConfig>()
     private val appLauncherRecords = ConcurrentHashMap<String, AppLauncherComplicationConfig>()
@@ -625,6 +638,49 @@ object ComplicationDataHub {
             tileGridRecords[COMP_TILE_GRID_BASE_ID] = TileGridComplicationConfig()
         }
 
+        // Load multi-instance Complication Grid configs
+        compGridRecords.clear()
+        val rawCompGridJson = prefs.getString(KEY_COMP_GRID_INSTANCES_JSON, null)
+        if (!rawCompGridJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawCompGridJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val arr = obj.optJSONArray("slots")
+                    val slots = List(ComplicationGridConfig.MAX_SLOTS) { i ->
+                        if (arr != null && i < arr.length() && !arr.isNull(i)) {
+                            arr.optString(i, "")
+                                .takeIf { it.isNotBlank() && !isComplicationGridComplicationId(it) }
+                        } else null
+                    }
+                    val enabledArr = obj.optJSONArray("slotEnabled")
+                    val enabled = List(ComplicationGridConfig.MAX_SLOTS) { i ->
+                        if (enabledArr != null && i < enabledArr.length() && !enabledArr.isNull(i)) {
+                            enabledArr.optBoolean(i, true)
+                        } else true
+                    }
+                    val mode = ComplicationGridLayoutMode.fromId(obj.optString("layoutMode", ""))
+                    val spacing = obj.optInt("spacingDp", ComplicationGridConfig.DEFAULT_SPACING_DP)
+                        .coerceIn(ComplicationGridConfig.MIN_SPACING_DP, ComplicationGridConfig.MAX_SPACING_DP)
+                    val showBg = obj.optBoolean("showBackgroundCard", true)
+                    val showDividers = obj.optBoolean("showListDividers", true)
+                    compGridRecords[key] = ComplicationGridConfig(
+                        slotComplicationIds = slots,
+                        slotEnabled = enabled,
+                        layoutMode = mode,
+                        spacingDp = spacing,
+                        showBackgroundCard = showBg,
+                        showListDividers = showDividers
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!compGridRecords.containsKey(COMP_GRID_BASE_ID)) {
+            compGridRecords[COMP_GRID_BASE_ID] = ComplicationGridConfig()
+        }
+
         // Load multi-instance Notes configs
         notesRecords.clear()
         val rawNotesJson = prefs.getString(KEY_NOTES_INSTANCES_JSON, null)
@@ -869,6 +925,7 @@ object ComplicationDataHub {
             val timerMap = buildAllTimerStates(timer)
             val stopwatchMap = buildAllStopwatchStates(stopwatch)
             val tileGridMap = tileGridRecords.toMap()
+            val compGridMap = compGridRecords.toMap()
             val notesMap = notesRecords.toMap()
             val checklistMap = checklistRecords.toMap()
             val appLauncherMap = appLauncherRecords.toMap()
@@ -892,6 +949,7 @@ object ComplicationDataHub {
                 timerInstances = timerMap,
                 stopwatchInstances = stopwatchMap,
                 tileGridConfigs = tileGridMap,
+                complicationGridConfigs = compGridMap,
                 notesConfigs = notesMap,
                 checklistConfigs = checklistMap,
                 appLauncherConfigs = appLauncherMap,
@@ -2042,7 +2100,10 @@ object ComplicationDataHub {
      * - If all 4 slots are already full, replaces the last slot (index 3).
      */
     fun addTileToTileGrid4Slot(instanceId: String, assignedTileId: String): Int {
-        if (assignedTileId.isBlank() || isTileGrid4SlotComplicationId(assignedTileId)) return -1
+        if (assignedTileId.isBlank() ||
+            isTileGrid4SlotComplicationId(assignedTileId) ||
+            isComplicationGridComplicationId(assignedTileId)
+        ) return -1
         val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILE_GRID_BASE_ID
         val current = tileGridRecords[key] ?: TileGridComplicationConfig()
         val activeCount = current.normalizedSlotCount
@@ -2080,6 +2141,152 @@ object ComplicationDataHub {
         val current = tileGridRecords[key] ?: TileGridComplicationConfig()
         tileGridRecords[key] = current.withStyle(style)
         persistTileGridRecords()
+        refreshTelemetryNow()
+    }
+
+    // =========================================================================
+    // 5b-2. Complication Grid Container (Multi-Instance Nested Complications)
+    // =========================================================================
+
+    private fun persistComplicationGridRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val json = org.json.JSONObject()
+        for ((id, cfg) in compGridRecords) {
+            val obj = org.json.JSONObject()
+            val slotsArr = org.json.JSONArray()
+            cfg.normalizedSlots.forEach { slotId ->
+                if (slotId != null) slotsArr.put(slotId) else slotsArr.put(org.json.JSONObject.NULL)
+            }
+            obj.put("slots", slotsArr)
+            val enabledArr = org.json.JSONArray()
+            cfg.normalizedSlotEnabled.forEach { isOn ->
+                enabledArr.put(isOn)
+            }
+            obj.put("slotEnabled", enabledArr)
+            obj.put("layoutMode", cfg.layoutMode.id)
+            obj.put("spacingDp", cfg.normalizedSpacingDp)
+            obj.put("showBackgroundCard", cfg.showBackgroundCard)
+            obj.put("showListDividers", cfg.showListDividers)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_COMP_GRID_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    fun getComplicationGridConfig(instanceId: String = COMP_GRID_BASE_ID): ComplicationGridConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        return compGridRecords[key] ?: ComplicationGridConfig()
+    }
+
+    fun ensureComplicationGridInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        if (compGridRecords.containsKey(key)) return
+        compGridRecords[key] = ComplicationGridConfig()
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setComplicationGridSlotComplication(
+        instanceId: String,
+        slotIndex: Int,
+        complicationId: String?
+    ): Boolean {
+        if (complicationId != null && isComplicationGridComplicationId(complicationId)) {
+            return false
+        }
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        val updated = current.withSlotComplication(slotIndex, complicationId)
+        compGridRecords[key] = updated
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+        return true
+    }
+
+    fun setComplicationGridSlotEnabled(
+        instanceId: String,
+        slotIndex: Int,
+        enabled: Boolean
+    ) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        compGridRecords[key] = current.withSlotEnabled(slotIndex, enabled)
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+    }
+
+    /**
+     * Adds a complication [complicationId] into the Complication Grid container [instanceId]
+     * (used by the edit-mode 2-second drag-and-hold adding engine).
+     *
+     * - Strictly rejects blank IDs and any Complication Grid instance (prevents infinite nesting).
+     * - If already assigned to a slot, ensures that slot is enabled and returns its index.
+     * - Otherwise places it in the first empty enabled slot, then first empty slot (re-enabling it),
+     *   or replaces the last slot if all 4 slots are full.
+     */
+    fun addComplicationToComplicationGrid(instanceId: String, complicationId: String): Int {
+        val cleanId = complicationId.trim()
+        if (cleanId.isBlank() || isComplicationGridComplicationId(cleanId)) return -1
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        val slots = current.normalizedSlots
+        val enabled = current.normalizedSlotEnabled
+
+        val existingIdx = slots.indexOfFirst { it == cleanId }
+        if (existingIdx >= 0) {
+            if (!enabled[existingIdx]) {
+                compGridRecords[key] = current.withSlotEnabled(existingIdx, true)
+                persistComplicationGridRecords()
+                refreshTelemetryNow()
+            }
+            return existingIdx
+        }
+
+        val firstEmptyEnabled = (0 until ComplicationGridConfig.MAX_SLOTS)
+            .firstOrNull { enabled[it] && slots[it].isNullOrBlank() }
+        val firstEmptyAny = (0 until ComplicationGridConfig.MAX_SLOTS)
+            .firstOrNull { slots[it].isNullOrBlank() }
+        val firstDisabled = (0 until ComplicationGridConfig.MAX_SLOTS)
+            .firstOrNull { !enabled[it] }
+        val targetSlot = firstEmptyEnabled
+            ?: firstEmptyAny
+            ?: firstDisabled
+            ?: (ComplicationGridConfig.MAX_SLOTS - 1)
+
+        compGridRecords[key] = current.withSlotComplication(targetSlot, cleanId)
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+        return targetSlot
+    }
+
+    fun setComplicationGridLayoutMode(instanceId: String, mode: ComplicationGridLayoutMode) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        compGridRecords[key] = current.withLayoutMode(mode)
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setComplicationGridSpacingDp(instanceId: String, spacingDp: Int) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        compGridRecords[key] = current.withSpacingDp(spacingDp)
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setComplicationGridShowBackgroundCard(instanceId: String, showBackgroundCard: Boolean) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        compGridRecords[key] = current.withShowBackgroundCard(showBackgroundCard)
+        persistComplicationGridRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setComplicationGridShowListDividers(instanceId: String, showListDividers: Boolean) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_GRID_BASE_ID
+        val current = compGridRecords[key] ?: ComplicationGridConfig()
+        compGridRecords[key] = current.withShowListDividers(showListDividers)
+        persistComplicationGridRecords()
         refreshTelemetryNow()
     }
 
@@ -2514,6 +2721,7 @@ object ComplicationDataHub {
         when (complicationBaseId(instanceId)) {
             COMP_COUNTDOWN_BASE_ID -> ensureCountdownInstanceInitialized(instanceId)
             COMP_TILE_GRID_BASE_ID -> ensureTileGridInstanceInitialized(instanceId)
+            COMP_GRID_BASE_ID -> ensureComplicationGridInstanceInitialized(instanceId)
             COMP_NOTES_BASE_ID -> ensureNotesInstanceInitialized(instanceId)
             COMP_CHECKLIST_BASE_ID -> ensureChecklistInstanceInitialized(instanceId)
             COMP_APP_LAUNCHER_BASE_ID -> ensureAppLauncherInstanceInitialized(instanceId)
@@ -2544,6 +2752,10 @@ object ComplicationDataHub {
         }
         if (instanceId != COMP_TILE_GRID_BASE_ID && tileGridRecords.remove(instanceId) != null) {
             persistTileGridRecords()
+            changed = true
+        }
+        if (instanceId != COMP_GRID_BASE_ID && compGridRecords.remove(instanceId) != null) {
+            persistComplicationGridRecords()
             changed = true
         }
         if (instanceId != COMP_NOTES_BASE_ID && notesRecords.remove(instanceId) != null) {
@@ -3069,6 +3281,7 @@ object ComplicationDataHub {
         json.put(KEY_TIMER_DURATION_MS, prefs.getLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs))
         prefs.getString(KEY_TIMER_INSTANCES_JSON, null)?.let { json.put(KEY_TIMER_INSTANCES_JSON, it) }
         prefs.getString(KEY_TILE_GRID_INSTANCES_JSON, null)?.let { json.put(KEY_TILE_GRID_INSTANCES_JSON, it) }
+        prefs.getString(KEY_COMP_GRID_INSTANCES_JSON, null)?.let { json.put(KEY_COMP_GRID_INSTANCES_JSON, it) }
         prefs.getString(KEY_NOTES_INSTANCES_JSON, null)?.let { json.put(KEY_NOTES_INSTANCES_JSON, it) }
         prefs.getString(KEY_CHECKLIST_INSTANCES_JSON, null)?.let { json.put(KEY_CHECKLIST_INSTANCES_JSON, it) }
         prefs.getString(KEY_APP_LAUNCHER_INSTANCES_JSON, null)?.let { json.put(KEY_APP_LAUNCHER_INSTANCES_JSON, it) }
@@ -3107,6 +3320,9 @@ object ComplicationDataHub {
         }
         if (json.has(KEY_TILE_GRID_INSTANCES_JSON) && !json.isNull(KEY_TILE_GRID_INSTANCES_JSON)) {
             editor.putString(KEY_TILE_GRID_INSTANCES_JSON, json.optString(KEY_TILE_GRID_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_COMP_GRID_INSTANCES_JSON) && !json.isNull(KEY_COMP_GRID_INSTANCES_JSON)) {
+            editor.putString(KEY_COMP_GRID_INSTANCES_JSON, json.optString(KEY_COMP_GRID_INSTANCES_JSON, ""))
         }
         if (json.has(KEY_NOTES_INSTANCES_JSON) && !json.isNull(KEY_NOTES_INSTANCES_JSON)) {
             editor.putString(KEY_NOTES_INSTANCES_JSON, json.optString(KEY_NOTES_INSTANCES_JSON, ""))

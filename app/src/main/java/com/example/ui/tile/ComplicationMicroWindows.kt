@@ -82,6 +82,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -164,6 +165,7 @@ fun ComplicationMicroWindowSheet(
     val resolvedStopwatchId = tileId?.takeIf { it.isNotBlank() } ?: "comp_stopwatch"
     val resolvedCountdownId = tileId?.takeIf { it.isNotBlank() } ?: "comp_countdown"
     val resolvedTileGridId = tileId?.takeIf { it.isNotBlank() } ?: "comp_tile_grid"
+    val resolvedCompGridId = tileId?.takeIf { it.isNotBlank() } ?: "comp_comp_grid"
     val resolvedNotesId = tileId?.takeIf { it.isNotBlank() } ?: "comp_notes"
     val resolvedChecklistId = tileId?.takeIf { it.isNotBlank() } ?: "comp_checklist"
     val resolvedAppLauncherId = tileId?.takeIf { it.isNotBlank() } ?: "comp_app_launcher"
@@ -222,6 +224,7 @@ fun ComplicationMicroWindowSheet(
         ComplicationMicroWindowType.STORAGE_INFO -> Triple("Device Storage", "Internal Space Overview", Icons.Default.Storage)
         ComplicationMicroWindowType.BLUETOOTH_DEVICE -> Triple("Bluetooth Device", "Connection & Battery Status", Icons.Default.Bluetooth)
         ComplicationMicroWindowType.TILE_GRID_4_SLOT -> Triple("4-Slot Tile Grid", "Configure 2×2 Quadrant Tiles", Icons.Default.GridView)
+        ComplicationMicroWindowType.COMPLICATION_GRID -> Triple("Complication Grid", "Configure Nested Complications & Layout", Icons.Default.Widgets)
         ComplicationMicroWindowType.NOTES -> Triple(instanceNotes.resolvedTitle, "Quick Text Note", Icons.Default.Description)
         ComplicationMicroWindowType.CHECKLIST -> Triple(instanceChecklist.resolvedTitle, "${instanceChecklist.completedCount}/${instanceChecklist.totalCount} Completed", Icons.Default.Checklist)
         ComplicationMicroWindowType.APP_LAUNCHER -> Triple(instanceAppLauncher.resolvedTitle, "Quick App Shortcuts", Icons.Default.Apps)
@@ -300,6 +303,12 @@ fun ComplicationMicroWindowSheet(
                     ComplicationMicroWindowType.BLUETOOTH_DEVICE -> BluetoothDeviceMicroContent(context, onDismissRequest)
                     ComplicationMicroWindowType.TILE_GRID_4_SLOT -> TileGrid4SlotMicroContent(
                         instanceId = resolvedTileGridId,
+                        snapshot = snapshot,
+                        allTiles = allTiles,
+                        onDismiss = onDismissRequest
+                    )
+                    ComplicationMicroWindowType.COMPLICATION_GRID -> ComplicationGridMicroContent(
+                        instanceId = resolvedCompGridId,
                         snapshot = snapshot,
                         allTiles = allTiles,
                         onDismiss = onDismissRequest

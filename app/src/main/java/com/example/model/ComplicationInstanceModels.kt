@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 const val COMP_INSTANCE_DELIMITER = "__inst_"
 const val COMP_COUNTDOWN_BASE_ID = "comp_countdown"
 const val COMP_TILE_GRID_BASE_ID = "comp_tile_grid"
+const val COMP_GRID_BASE_ID = "comp_comp_grid"
 const val COMP_TIMER_BASE_ID = "comp_timer"
 const val COMP_STOPWATCH_BASE_ID = "comp_stopwatch"
 const val COMP_NOTES_BASE_ID = "comp_notes"
@@ -19,6 +20,7 @@ const val COMP_GOAL_PROGRESS_BASE_ID = "comp_goal_progress"
 val MULTI_INSTANCE_COMPLICATION_BASE_IDS: Set<String> = linkedSetOf(
     COMP_COUNTDOWN_BASE_ID,
     COMP_TILE_GRID_BASE_ID,
+    COMP_GRID_BASE_ID,
     COMP_TIMER_BASE_ID,
     COMP_STOPWATCH_BASE_ID,
     COMP_NOTES_BASE_ID,
@@ -67,6 +69,12 @@ fun isMultiInstanceSupportedComplication(tileId: String?): Boolean =
  */
 fun isTileGrid4SlotComplicationId(tileId: String?): Boolean =
     complicationBaseId(tileId) == COMP_TILE_GRID_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Complication Grid container.
+ */
+fun isComplicationGridComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_GRID_BASE_ID
 
 /**
  * Returns true if [tileId] refers to any instance of the App Launcher complication.
@@ -165,6 +173,176 @@ data class TileGridComplicationConfig(
     companion object {
         const val MIN_SLOTS = 1
         const val MAX_SLOTS = 4
+    }
+}
+
+/**
+ * Layout modes for the Complication Grid container.
+ */
+enum class ComplicationGridLayoutMode(
+    val id: String,
+    val label: String,
+    val description: String
+) {
+    GRID(
+        id = "grid",
+        label = "Grid",
+        description = "Balanced 2×2 grid that dynamically reflows active complications"
+    ),
+    SPLIT_QUADRANTS(
+        id = "split_quadrants",
+        label = "Split Quadrants",
+        description = "Joined quadrant tiles matching exact QS tile theming and corner radii"
+    ),
+    LIST(
+        id = "list",
+        label = "List",
+        description = "Clean vertical stack (or horizontal row on wide tiles) with dividers or cards"
+    );
+
+    companion object {
+        fun fromId(id: String?): ComplicationGridLayoutMode =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: GRID
+    }
+}
+
+/**
+ * Represents an enabled, assigned slot inside a [ComplicationGridConfig] after dynamic reflow.
+ */
+@Immutable
+data class ComplicationGridActiveSlot(
+    val slotIndex: Int,
+    val complicationId: String
+)
+
+/**
+ * Per-instance configuration for a Complication Grid container holding up to 4 nested complications.
+ *
+ * Enforces infinite-nesting prevention (rejects [COMP_GRID_BASE_ID] and any of its instances)
+ * and dynamically reflows remaining active complications whenever a slot is disabled or removed.
+ */
+@Immutable
+data class ComplicationGridConfig(
+    val slotComplicationIds: List<String?> = List(MAX_SLOTS) { null },
+    val slotEnabled: List<Boolean> = List(MAX_SLOTS) { true },
+    val layoutMode: ComplicationGridLayoutMode = ComplicationGridLayoutMode.GRID,
+    val spacingDp: Int = DEFAULT_SPACING_DP,
+    val showBackgroundCard: Boolean = true,
+    val showListDividers: Boolean = true
+) {
+    val normalizedSlots: List<String?>
+        get() = List(MAX_SLOTS) { index ->
+            slotComplicationIds.getOrNull(index)
+                ?.takeIf { it.isNotBlank() && !isComplicationGridComplicationId(it) }
+        }
+
+    val normalizedSlotEnabled: List<Boolean>
+        get() = List(MAX_SLOTS) { index ->
+            slotEnabled.getOrNull(index) ?: true
+        }
+
+    val normalizedSpacingDp: Int
+        get() = spacingDp.coerceIn(MIN_SPACING_DP, MAX_SPACING_DP)
+
+    val enabledSlotCount: Int
+        get() = normalizedSlotEnabled.count { it }
+
+    /**
+     * Ordered list of enabled, assigned nested complications used for dynamic reflow rendering.
+     * Any disabled or unassigned slot is omitted so remaining complications fill the container
+     * cleanly with zero dead gaps.
+     */
+    val reflowedActiveSlots: List<ComplicationGridActiveSlot>
+        get() {
+            val slots = normalizedSlots
+            val enabled = normalizedSlotEnabled
+            return buildList {
+                for (i in 0 until MAX_SLOTS) {
+                    val id = slots[i]
+                    if (enabled[i] && id != null) {
+                        add(ComplicationGridActiveSlot(slotIndex = i, complicationId = id))
+                    }
+                }
+            }
+        }
+
+    val assignedActiveCount: Int
+        get() = reflowedActiveSlots.size
+
+    fun slotComplicationIdAt(index: Int): String? {
+        if (index !in 0 until MAX_SLOTS) return null
+        return normalizedSlots[index]
+    }
+
+    fun isSlotEnabledAt(index: Int): Boolean {
+        if (index !in 0 until MAX_SLOTS) return false
+        return normalizedSlotEnabled[index]
+    }
+
+    fun withSlotComplication(index: Int, complicationId: String?): ComplicationGridConfig {
+        if (index !in 0 until MAX_SLOTS) return this
+        val cleanId = complicationId?.trim()?.takeIf { it.isNotBlank() }
+        if (cleanId != null && isComplicationGridComplicationId(cleanId)) return this
+        val nextSlots = normalizedSlots.toMutableList()
+        nextSlots[index] = cleanId
+        val nextEnabled = normalizedSlotEnabled.toMutableList()
+        if (cleanId != null) {
+            nextEnabled[index] = true
+        }
+        return copy(
+            slotComplicationIds = nextSlots,
+            slotEnabled = nextEnabled,
+            spacingDp = normalizedSpacingDp
+        )
+    }
+
+    fun withSlotEnabled(index: Int, enabled: Boolean): ComplicationGridConfig {
+        if (index !in 0 until MAX_SLOTS) return this
+        val nextEnabled = normalizedSlotEnabled.toMutableList()
+        nextEnabled[index] = enabled
+        return copy(
+            slotComplicationIds = normalizedSlots,
+            slotEnabled = nextEnabled,
+            spacingDp = normalizedSpacingDp
+        )
+    }
+
+    fun withLayoutMode(mode: ComplicationGridLayoutMode): ComplicationGridConfig =
+        copy(
+            slotComplicationIds = normalizedSlots,
+            slotEnabled = normalizedSlotEnabled,
+            layoutMode = mode,
+            spacingDp = normalizedSpacingDp
+        )
+
+    fun withSpacingDp(dp: Int): ComplicationGridConfig =
+        copy(
+            slotComplicationIds = normalizedSlots,
+            slotEnabled = normalizedSlotEnabled,
+            spacingDp = dp.coerceIn(MIN_SPACING_DP, MAX_SPACING_DP)
+        )
+
+    fun withShowBackgroundCard(show: Boolean): ComplicationGridConfig =
+        copy(
+            slotComplicationIds = normalizedSlots,
+            slotEnabled = normalizedSlotEnabled,
+            spacingDp = normalizedSpacingDp,
+            showBackgroundCard = show
+        )
+
+    fun withShowListDividers(show: Boolean): ComplicationGridConfig =
+        copy(
+            slotComplicationIds = normalizedSlots,
+            slotEnabled = normalizedSlotEnabled,
+            spacingDp = normalizedSpacingDp,
+            showListDividers = show
+        )
+
+    companion object {
+        const val MAX_SLOTS = 4
+        const val MIN_SPACING_DP = 0
+        const val MAX_SPACING_DP = 12
+        const val DEFAULT_SPACING_DP = 4
     }
 }
 

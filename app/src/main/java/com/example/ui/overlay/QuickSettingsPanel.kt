@@ -6858,6 +6858,7 @@ internal fun buildAvailableMultiComplicationTemplate(
     val canonicalLabel = when (baseId) {
         com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
         com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
+        com.example.model.COMP_GRID_BASE_ID -> "Complication Grid"
         com.example.model.COMP_TIMER_BASE_ID -> "Timer"
         com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
         com.example.model.COMP_NOTES_BASE_ID -> "Notes"
@@ -7739,15 +7740,23 @@ fun EditModeTileStudio(
     val findHovered4SlotGridId: (Offset, String?) -> String? = { center, dragId ->
         if (dragId == null ||
             com.example.model.isTileGrid4SlotComplicationId(dragId) ||
+            com.example.model.isComplicationGridComplicationId(dragId) ||
             isAppWidgetTileId(dragId)
         ) {
             null
         } else {
             val activeList = if (currentIsEditingQqs) localQqsActive else localActive
+            val draggedCandidate = allEditTileMap[dragId]
+                ?: multiComplicationTemplates.firstOrNull { it.id == dragId }
+            val isDraggedComplication = (draggedCandidate != null && isComplicationAnyTile(draggedCandidate)) ||
+                isComplicationTileId(dragId)
             activeList.firstOrNull { candidate ->
                 candidate.id != dragId &&
-                    com.example.model.isTileGrid4SlotComplicationId(candidate.id) &&
-                    tileBoundsMap[candidate.id]?.contains(center) == true
+                    tileBoundsMap[candidate.id]?.contains(center) == true &&
+                    (
+                        com.example.model.isTileGrid4SlotComplicationId(candidate.id) ||
+                            (com.example.model.isComplicationGridComplicationId(candidate.id) && isDraggedComplication)
+                        )
             }?.id
         }
     }
@@ -7767,7 +7776,7 @@ fun EditModeTileStudio(
         }
     }
 
-    // 4-Slot Tile Grid drag-and-hold adding engine: hold any tile still inside a 4-slot grid for 2 seconds
+    // 4-Slot Tile Grid & Complication Grid drag-and-hold adding engine: hold still inside target for 2 seconds
     LaunchedEffect(draggedTileId, hovered4SlotTargetId, hovered4SlotHoldEpoch) {
         val dragId = draggedTileId
         val targetId = hovered4SlotTargetId
@@ -7786,10 +7795,17 @@ fun EditModeTileStudio(
             val progress = (elapsedMs.toFloat() / holdDurationMs.toFloat()).coerceIn(0f, 1f)
             hovered4SlotHoldProgress = progress
             if (elapsedMs >= holdDurationMs) {
-                val slotIdx = com.example.system.ComplicationDataHub.addTileToTileGrid4Slot(
-                    instanceId = targetId,
-                    assignedTileId = dragId
-                )
+                val slotIdx = if (com.example.model.isComplicationGridComplicationId(targetId)) {
+                    com.example.system.ComplicationDataHub.addComplicationToComplicationGrid(
+                        instanceId = targetId,
+                        complicationId = dragId
+                    )
+                } else {
+                    com.example.system.ComplicationDataHub.addTileToTileGrid4Slot(
+                        instanceId = targetId,
+                        assignedTileId = dragId
+                    )
+                }
                 if (slotIdx >= 0) {
                     val dragLabel = allEditTileMap[dragId]?.label
                         ?: multiComplicationTemplates.firstOrNull { it.id == dragId }?.label
@@ -10777,6 +10793,30 @@ fun EditModeTileStudio(
                                                                     dragHoldProgress = if (hovered4SlotTargetId == tile.id) hovered4SlotHoldProgress else 0f,
                                                                     dragHoldTileLabel = if (hovered4SlotTargetId == tile.id) draggedTileObj?.label else null
                                                                 )
+                                                            } else if (com.example.model.isComplicationGridComplicationId(tile.id)) {
+                                                                val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                ComplicationGridContainerCell(
+                                                                    tile = tile,
+                                                                    allTiles = LocalAllQsTiles.current,
+                                                                    cornerDp = widgetCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    colSpan = snappedPreviewSpan.colSpan,
+                                                                    rowSpan = snappedPreviewSpan.rowSpan,
+                                                                    dragHoldProgress = if (hovered4SlotTargetId == tile.id) hovered4SlotHoldProgress else 0f,
+                                                                    dragHoldTileLabel = if (hovered4SlotTargetId == tile.id) draggedTileObj?.label else null
+                                                                )
                                                             } else if (liveRichCompKind != null) {
                                                                 val widgetCornerDp = resolveEffectiveTileCornerDp(
                                                                     isActive = tile.state == TileState.ACTIVE,
@@ -12047,6 +12087,7 @@ fun EditModeTileStudio(
                         val baseLabel = when (baseId) {
                             com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
                             com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
+                            com.example.model.COMP_GRID_BASE_ID -> "Complication Grid"
                             com.example.model.COMP_TIMER_BASE_ID -> "Timer"
                             com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
                             com.example.model.COMP_NOTES_BASE_ID -> "Notes"
@@ -12077,6 +12118,8 @@ fun EditModeTileStudio(
                                     com.example.model.ComplicationAction.Shortcut("micro:EVENT_COUNTDOWN:$newInstanceId")
                                 com.example.model.COMP_TILE_GRID_BASE_ID ->
                                     com.example.model.ComplicationAction.Shortcut("tile_grid_no_tap")
+                                com.example.model.COMP_GRID_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("comp_grid_no_tap")
                                 com.example.model.COMP_TIMER_BASE_ID ->
                                     com.example.model.ComplicationAction.Toggle("timer_toggle:$newInstanceId", false)
                                 com.example.model.COMP_STOPWATCH_BASE_ID ->
@@ -12122,8 +12165,9 @@ fun EditModeTileStudio(
                     }
 
                     if (activated != null) {
-                        // Default 4-Slot Tile Grid to a crisp 2x2 square when in advanced mode
-                        if (com.example.model.isTileGrid4SlotComplicationId(activated.id) &&
+                        // Default 4-Slot Tile Grid and Complication Grid to a crisp 2x2 square when in advanced mode
+                        if ((com.example.model.isTileGrid4SlotComplicationId(activated.id) ||
+                                com.example.model.isComplicationGridComplicationId(activated.id)) &&
                             isAdvancedEditEnabled &&
                             currentAdvancedColumns >= 2 &&
                             currentAdvancedMaxRows >= 2
@@ -13559,6 +13603,33 @@ fun EditModeTileStudio(
                                 rowSpan = rSpan,
                                 configOverride = if (dragSourceKind == "inactive") {
                                     com.example.model.TileGridComplicationConfig()
+                                } else {
+                                    null
+                                }
+                            )
+                        } else if (com.example.model.isComplicationGridComplicationId(draggedTile.id)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = if (isInactiveMultiTemplateDrag) null else tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            ComplicationGridContainerCell(
+                                tile = draggedTile,
+                                allTiles = LocalAllQsTiles.current,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                colSpan = cSpan,
+                                rowSpan = rSpan,
+                                configOverride = if (dragSourceKind == "inactive") {
+                                    com.example.model.ComplicationGridConfig()
                                 } else {
                                     null
                                 }
@@ -18496,6 +18567,30 @@ private fun TilePageGrid(
                                 onConfigureSlots = {},
                                 onClick = {},
                                 onLongClick = {}
+                            )
+                        } else if (com.example.model.isComplicationGridComplicationId(placed.tile.id)) {
+                            val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.state == TileState.ACTIVE,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            ComplicationGridContainerCell(
+                                tile = placed.tile,
+                                allTiles = LocalAllQsTiles.current,
+                                cornerDp = widgetCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                colSpan = placed.colSpan,
+                                rowSpan = placed.rowSpan,
+                                onSlotComplicationClick = { compTile -> onTileClick(compTile) },
+                                onSlotComplicationLongClick = { compTile -> onTileLongClick(compTile) }
                             )
                         } else if (resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan) != null) {
                             val richKind = resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan)!!
