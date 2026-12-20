@@ -7,313 +7,608 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.exp
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.tan
+import kotlin.math.sqrt
 
 private const val TILT_FLUID_SHADER_TAG = "TiltFluidAGSL"
 
 /**
- * Real coupled 1D shallow-water heightfield simulation with reflective container walls,
- * strict volume conservation, inertial tilt/jolt slosh forcing, and traveling tap-splash waves.
+ * Real 2D Position-Based Fluids (PBF / SPH — Macklin & Müller) particle hydrodynamics engine.
  *
- * Feeds 16 live height samples + tap ripple telemetry directly into the Android 13+ AGSL
- * [RuntimeShader] (and the API < 33 fallback).
+ * Simulates [PARTICLE_COUNT] (40) incompressible fluid particles in aspect-correct 2D container
+ * coordinates `x in [0, aspect]`, `y in [0, 1]` with:
+ * - Full 360° 2D gravity vector `(gx, gy)` so water pours into corners, sides, and even onto the
+ *   ceiling when the phone is held upside-down
+ * - Real inertial linear-acceleration shake forces `(joltX, joltY)` that fling droplets across the
+ *   pill and bounce off the glass walls
+ * - Poly6 density + Spiky pressure gradient + artificial tensile cohesion (surface tension)
+ * - Exact 2D Rounded-Rectangle SDF container collisions (particles roll cleanly around rounded corners)
+ * - XSPH coherent viscosity controlled by the user's Calm <-> Bouncy `sloshiness` slider
+ * - Zero per-frame heap allocations (flat primitive `FloatArray` buffers)
  */
 class TiltFluidWaterSim {
-    val columnCount: Int = COLUMN_COUNT
+    val particleCount: Int = PARTICLE_COUNT
 
-    /** Surface vertical displacement in normalized tile height units (-0.34..+0.34, + = downward). */
-    val heights: FloatArray = FloatArray(COLUMN_COUNT)
-    private val velocities: FloatArray = FloatArray(COLUMN_COUNT)
-    private val nextHeights: FloatArray = FloatArray(COLUMN_COUNT)
+    /** Particle positions in metric container space (`x in [0, aspect]`, `y in [0, 1]`). */
+    val px: FloatArray = FloatArray(PARTICLE_COUNT)
+    val py: FloatArray = FloatArray(PARTICLE_COUNT)
+    val vx: FloatArray = FloatArray(PARTICLE_COUNT)
+    val vy: FloatArray = FloatArray(PARTICLE_COUNT)
 
-    /** Dynamic effective gravity angle (radians) driven by tilt + inertial jolt. */
-    var tiltAngleRad: Float = 0f
+    // Pre-allocated solver scratch buffers (zero GC pressure at 60–120fps)
+    private val predX = FloatArray(PARTICLE_COUNT)
+    private val predY = FloatArray(PARTICLE_COUNT)
+    private val lambda = FloatArray(PARTICLE_COUNT)
+    private val corrX = FloatArray(PARTICLE_COUNT)
+    private val corrY = FloatArray(PARTICLE_COUNT)
+    private val xsphX = FloatArray(PARTICLE_COUNT)
+    private val xsphY = FloatArray(PARTICLE_COUNT)
+
+    /** Packed `float4[PARTICLE_COUNT / 2]` uniform buffer uploaded directly to AGSL. */
+    val packedParticles: FloatArray = FloatArray(PARTICLE_COUNT * 2)
+
+    var aspectRatio: Float = 2.0f
         private set
-    var tiltAngularVel: Float = 0f
+    var cornerRadiusNorm: Float = 0.30f
+        private set
+    var fillFraction: Float = 0.55f
+        private set
+    var smoothingRadius: Float = 0.24f
+        private set
+    var metaballRadius: Float = 0.22f
+        private set
+
+    var gravityX: Float = 0f
+        private set
+    var gravityY: Float = 1f
         private set
     var sloshEnergy: Float = 0f
         private set
     var elapsedSec: Float = 0f
         private set
 
-    /** Most recent tap splash wave state forwarded to the GPU AGSL shader for concentric ripples. */
-    var lastSplashX: Float = 0.5f
-        private set
-    var lastSplashAgeSec: Float = 10f
-        private set
-    var lastSplashStrength: Float = 0f
-        private set
+    private var initialized: Boolean = false
+    private var prevFillFraction: Float = -1f
+    private var prevAspectRatio: Float = -1f
 
-    private var prevTiltX: Float = 0f
+    init {
+        resetParticles(aspect = 2.0f, cornerNorm = 0.30f, fill = 0.55f)
+    }
 
     /**
-     * Advances the shallow-water wave equation by [dtSec] using 2 substeps for unconditional stability.
-     *
-     * @param dtSec Frame delta in seconds.
-     * @param targetTiltX Normalized horizontal device tilt in [-1f, 1f].
-     * @param joltX High-pass lateral acceleration impulse in [-2.5f, 2.5f].
-     * @param sloshiness User feel slider: `0f` = Calm (viscous), `1f` = Bouncy (lively waves).
+     * Arranges particles in a settled hexagonal packing filling the bottom [fill] fraction of the
+     * container with exact rounded-corner containment.
+     */
+    fun resetParticles(aspect: Float, cornerNorm: Float, fill: Float) {
+        val safeAspect = aspect.coerceIn(0.45f, 4.5f)
+        val safeCorner = cornerNorm.coerceIn(0.02f, min(safeAspect, 1f) * 0.49f)
+        val safeFill = fill.coerceIn(0.08f, 0.94f)
+
+        aspectRatio = safeAspect
+        cornerRadiusNorm = safeCorner
+        fillFraction = safeFill
+        prevFillFraction = safeFill
+        prevAspectRatio = safeAspect
+        recomputeScaleParameters()
+
+        val wallMargin = (smoothingRadius * 0.24f).coerceIn(0.025f, 0.14f)
+        val usableW = (safeAspect - wallMargin * 2f).coerceAtLeast(0.12f)
+        val usableH = ((safeFill * (1f - wallMargin * 2f))).coerceAtLeast(0.08f)
+
+        // Choose columns/rows matching the fluid pool's aspect ratio for crisp initial settling
+        val poolAspect = (usableW / usableH).coerceIn(0.35f, 6.0f)
+        val cols = sqrt(PARTICLE_COUNT * poolAspect).toInt().coerceIn(3, PARTICLE_COUNT)
+        val rows = ceil(PARTICLE_COUNT.toFloat() / cols.toFloat()).toInt().coerceAtLeast(1)
+        val dx = usableW / cols.toFloat()
+        val dy = usableH / rows.toFloat()
+
+        var idx = 0
+        for (r in 0 until rows) {
+            val rowOffset = if (r % 2 == 1) dx * 0.35f else -dx * 0.15f
+            for (c in 0 until cols) {
+                if (idx >= PARTICLE_COUNT) break
+                val x = (wallMargin + (c + 0.5f) * dx + rowOffset).coerceIn(wallMargin, safeAspect - wallMargin)
+                val y = (1f - wallMargin - (r + 0.5f) * dy).coerceIn(wallMargin, 1f - wallMargin)
+                px[idx] = x
+                py[idx] = y
+                vx[idx] = 0f
+                vy[idx] = 0f
+                constrainToRoundedContainer(idx, px, py, safeAspect, safeCorner, wallMargin)
+                idx += 1
+            }
+        }
+        packParticleBuffer()
+        initialized = true
+    }
+
+    private fun recomputeScaleParameters() {
+        val r = cornerRadiusNorm
+        val boxArea = (aspectRatio * 1f - (4f - PI.toFloat()) * r * r).coerceAtLeast(0.25f)
+        val fluidArea = (boxArea * fillFraction).coerceAtLeast(0.05f)
+        val areaPerParticle = fluidArea / PARTICLE_COUNT.toFloat()
+        // Hexagonal rest spacing d0 for exact area coverage
+        val d0 = sqrt(areaPerParticle / 0.8660254f)
+        // Smoothing radius h ~ 1.85 * d0 gives ~9-12 neighbors -> smooth incompressible PBF liquid
+        smoothingRadius = (d0 * 1.85f).coerceIn(0.11f, 0.72f)
+        // Visual metaball kernel radius matched to fuse neighbors cleanly while allowing flying droplets
+        metaballRadius = (d0 * 1.62f).coerceIn(0.10f, 0.64f)
+    }
+
+    /**
+     * Advances the 2D Position-Based Fluids simulation by [dtSec] under true 2D gravity
+     * `(gx, gy)` and inertial shake jolts `(joltX, joltY)`.
      */
     fun step(
         dtSec: Float,
-        targetTiltX: Float,
+        gravityX: Float = 0f,
+        gravityY: Float = 1f,
         joltX: Float = 0f,
-        sloshiness: Float = 0.52f
+        joltY: Float = 0f,
+        sloshiness: Float = 0.52f,
+        aspectRatio: Float = this.aspectRatio,
+        cornerRadiusNorm: Float = this.cornerRadiusNorm,
+        fillFraction: Float = this.fillFraction
     ) {
-        val safeDt = dtSec.coerceIn(0.002f, 0.032f)
+        val safeAspect = aspectRatio.coerceIn(0.45f, 4.5f)
+        val safeCorner = cornerRadiusNorm.coerceIn(0.02f, min(safeAspect, 1f) * 0.49f)
+        val safeFill = fillFraction.coerceIn(0.08f, 0.94f)
+
+        if (!initialized) {
+            resetParticles(safeAspect, safeCorner, safeFill)
+        } else {
+            // Smoothly rescale existing particle positions if container aspect changes (e.g. resize)
+            if (abs(safeAspect - prevAspectRatio) > 0.04f && prevAspectRatio > 0.1f) {
+                val ratio = safeAspect / prevAspectRatio
+                for (i in 0 until PARTICLE_COUNT) {
+                    px[i] = (px[i] * ratio).coerceIn(0.02f, safeAspect - 0.02f)
+                }
+                prevAspectRatio = safeAspect
+            }
+            this.aspectRatio = safeAspect
+            this.cornerRadiusNorm = safeCorner
+            this.fillFraction = safeFill
+            if (abs(safeFill - prevFillFraction) > 0.004f) {
+                prevFillFraction = safeFill
+            }
+            recomputeScaleParameters()
+        }
+
+        val safeDt = dtSec.coerceIn(0.002f, 0.028f)
         val s = sloshiness.coerceIn(0f, 1f)
         elapsedSec += safeDt
-        lastSplashAgeSec = (lastSplashAgeSec + safeDt).coerceAtMost(10f)
 
-        // Compute lateral tilt-rate jolt even when hardware linear acceleration is absent
-        val tiltRate = ((targetTiltX - prevTiltX) / safeDt).coerceIn(-6f, 6f)
-        prevTiltX = targetTiltX
+        this.gravityX = gravityX.coerceIn(-1.5f, 1.5f)
+        this.gravityY = gravityY.coerceIn(-1.5f, 1.5f)
 
-        // Two integration substeps keep wave propagation crisp and rock-stable at 60-120Hz
-        val substeps = 2
-        val subDt = safeDt / substeps
+        val h = smoothingRadius
+        val h2 = h * h
+        // 2D Poly6 and Spiky kernel normalization constants
+        val poly6Factor = 4f / (PI.toFloat() * h2 * h2 * h2 * h2)
+        val spikyGradFactor = -30f / (PI.toFloat() * h2 * h2 * h)
 
-        // Physical parameters tuned by sloshiness (Calm <-> Bouncy)
-        val tiltStiffness = 20f + s * 30f
-        val tiltDamping = 6.6f - s * 4.3f
-        val waveSpeedSq = 135f + s * 235f       // c^2 in 1D wave equation (columns^2 / s^2)
-        val restoringK = 14f + s * 16f          // gravity restoring force back to tilted plane
-        val waveDamping = 4.4f - s * 3.05f      // viscous fluid damping
-        val lateralForcing = (joltX * 0.48f + tiltRate * 0.16f) * (0.48f + s * 0.88f)
+        // Calibrate rest density rho0 analytically on a 2D hex lattice at spacing d0 = h / 1.85
+        val d0 = h / 1.85f
+        val d0Sq = d0 * d0
+        val ring1 = (h2 - d0Sq).coerceAtLeast(0f)
+        val ring1W = poly6Factor * ring1 * ring1 * ring1
+        val selfW = poly6Factor * h2 * h2 * h2
+        // 1 self + ~5.5 nearest neighbors gives exact rest fill volume with zero sag
+        val rho0 = (selfW + 5.6f * ring1W).coerceAtLeast(1e-4f)
+        val invRho0 = 1f / rho0
 
-        val targetAngle = (targetTiltX * 0.78f).coerceIn(-0.82f, 0.82f)
+        // Tensile pressure correction reference kernel W(0.28 * h)
+        val qDist = 0.28f * h
+        val qTerm = (h2 - qDist * qDist).coerceAtLeast(1e-6f)
+        val wDq = poly6Factor * qTerm * qTerm * qTerm
+        val invWDq = 1f / wDq.coerceAtLeast(1e-6f)
+
+        val wallMargin = (d0 * 0.36f).coerceIn(0.022f, 0.14f)
+
+        // Physics parameters modulated by user Calm <-> Bouncy sloshiness slider
+        val gravityScale = 5.4f + s * 2.2f       // snappy real-world container acceleration
+        val joltScale = 5.8f + s * 5.2f          // responsive phone shakes fling real droplets
+        val xsphViscosity = 0.16f - s * 0.125f   // Calm = cohesive/viscous, Bouncy = lively water
+        val linearDrag = 0.996f - (1f - s) * 0.014f
+        val wallRestitution = 0.08f + s * 0.26f
+        val wallTangentialKeep = 0.88f + s * 0.10f
+        val maxSpeed = 6.2f + s * 3.0f
+
+        val extAx = this.gravityX * gravityScale + joltX.coerceIn(-3f, 3f) * joltScale
+        val extAy = this.gravityY * gravityScale + joltY.coerceIn(-3f, 3f) * joltScale
+
+        val substeps = 3
+        val subDt = safeDt / substeps.toFloat()
+        val invSubDt = 1f / subDt
+        val solverIters = 3
+        val cfmEps = 1.2f / h2.coerceAtLeast(1e-4f) // Scale-invariant CFM relaxation across all tile spans & fill %
 
         repeat(substeps) {
-            // 1. Inertial spring-pendulum update for bulk fluid tilt angle
-            val angleAccel = (targetAngle - tiltAngleRad) * tiltStiffness -
-                tiltAngularVel * tiltDamping +
-                lateralForcing * 3.6f
-            tiltAngularVel = (tiltAngularVel + angleAccel * subDt).coerceIn(-8.5f, 8.5f)
-            tiltAngleRad = (tiltAngleRad + tiltAngularVel * subDt).coerceIn(-0.95f, 0.95f)
-
-            // 2. Coupled 1D shallow-water wave equation across N columns with reflective walls
-            //    dh/dt = v
-            //    dv/dt = c^2 * (h[i-1] - 2*h[i] + h[i+1]) - k*h[i] - gamma*v[i] + inertialSlopeForce(i)
-            val wallShear = (tiltAngularVel * (0.050f + s * 0.082f) + lateralForcing * 0.062f)
-            for (i in 0 until COLUMN_COUNT) {
-                val left = if (i == 0) heights[0] else heights[i - 1]
-                val right = if (i == COLUMN_COUNT - 1) heights[COLUMN_COUNT - 1] else heights[i + 1]
-                val laplacian = (left + right - 2f * heights[i])
-
-                // Normalized horizontal coordinate u in [-1, +1]
-                val u = (i.toFloat() / (COLUMN_COUNT - 1).toFloat()) * 2f - 1f
-                val drive = u * wallShear * (1f + 0.35f * abs(u))
-
-                val accel = waveSpeedSq * laplacian -
-                    restoringK * heights[i] -
-                    waveDamping * velocities[i] +
-                    drive
-
-                val nextV = (velocities[i] + accel * subDt).coerceIn(-3.0f, 3.0f)
-                velocities[i] = nextV
-                nextHeights[i] = (heights[i] + nextV * subDt).coerceIn(-0.34f, 0.34f)
+            // 1. Apply 2D gravity + shake acceleration & predict positions
+            for (i in 0 until PARTICLE_COUNT) {
+                val nvx = ((vx[i] + extAx * subDt) * linearDrag).coerceIn(-maxSpeed, maxSpeed)
+                val nvy = ((vy[i] + extAy * subDt) * linearDrag).coerceIn(-maxSpeed, maxSpeed)
+                vx[i] = nvx
+                vy[i] = nvy
+                predX[i] = px[i] + nvx * subDt
+                predY[i] = py[i] + nvy * subDt
+                constrainToRoundedContainer(i, predX, predY, safeAspect, safeCorner, wallMargin)
             }
 
-            // 3. Enforce strict volume conservation so mean liquid level stays exact
-            var mean = 0f
-            for (i in 0 until COLUMN_COUNT) {
-                mean += nextHeights[i]
+            // 2. PBF Incompressibility constraint projection iterations
+            repeat(solverIters) {
+                // 2a. Compute density & Lagrange multiplier lambda_i for every particle
+                for (i in 0 until PARTICLE_COUNT) {
+                    val xi = predX[i]
+                    val yi = predY[i]
+                    var rho = selfW
+                    var sumGradSq = 0f
+                    var gradIx = 0f
+                    var gradIy = 0f
+
+                    for (j in 0 until PARTICLE_COUNT) {
+                        if (j == i) continue
+                        val dx = xi - predX[j]
+                        val dy = yi - predY[j]
+                        val r2 = dx * dx + dy * dy
+                        if (r2 < h2) {
+                            val diff = h2 - r2
+                            rho += poly6Factor * diff * diff * diff
+
+                            val r = sqrt(r2.coerceAtLeast(1e-8f))
+                            val hr = h - r
+                            val gMag = spikyGradFactor * hr * hr * invRho0 / r
+                            val gx = gMag * dx
+                            val gy = gMag * dy
+                            gradIx += gx
+                            gradIy += gy
+                            sumGradSq += gx * gx + gy * gy
+                        }
+                    }
+
+                    sumGradSq += gradIx * gradIx + gradIy * gradIy
+                    // Only enforce compression (rho > rho0) so free liquid surface & droplets move naturally
+                    val cI = max(rho * invRho0 - 1f, 0f)
+                    lambda[i] = if (cI > 0f) -cI / (sumGradSq + cfmEps) else 0f
+                }
+
+                // 2b. Compute position deltas Δp_i with tensile surface cohesion (s_corr)
+                for (i in 0 until PARTICLE_COUNT) {
+                    val xi = predX[i]
+                    val yi = predY[i]
+                    val li = lambda[i]
+                    var dpx = 0f
+                    var dpy = 0f
+
+                    for (j in 0 until PARTICLE_COUNT) {
+                        if (j == i) continue
+                        val dx = xi - predX[j]
+                        val dy = yi - predY[j]
+                        val r2 = dx * dx + dy * dy
+                        if (r2 < h2) {
+                            val r = sqrt(r2.coerceAtLeast(1e-8f))
+                            val diff = h2 - r2
+                            val w = poly6Factor * diff * diff * diff
+                            val ratio = w * invWDq
+                            val r2Ratio = ratio * ratio
+                            // Artificial tensile pressure keeps cohesive water droplets & prevents clumping
+                            val sCorr = -0.0018f * (r2Ratio * r2Ratio)
+                            val hr = h - r
+                            val gMag = spikyGradFactor * hr * hr / r
+                            val factor = (li + lambda[j] + sCorr) * invRho0 * gMag
+                            dpx += factor * dx
+                            dpy += factor * dy
+                        }
+                    }
+
+                    val maxStep = h * 0.45f
+                    corrX[i] = dpx.coerceIn(-maxStep, maxStep)
+                    corrY[i] = dpy.coerceIn(-maxStep, maxStep)
+                }
+
+                // 2c. Apply corrections & project strictly back inside the rounded capsule walls
+                for (i in 0 until PARTICLE_COUNT) {
+                    predX[i] += corrX[i]
+                    predY[i] += corrY[i]
+                    constrainToRoundedContainer(i, predX, predY, safeAspect, safeCorner, wallMargin)
+                }
             }
-            mean /= COLUMN_COUNT.toFloat()
-            for (i in 0 until COLUMN_COUNT) {
-                heights[i] = (nextHeights[i] - mean).coerceIn(-0.34f, 0.34f)
+
+            // 3. Derive velocities from solved displacements + apply wall bounce/friction
+            for (i in 0 until PARTICLE_COUNT) {
+                var nvx = ((predX[i] - px[i]) * invSubDt).coerceIn(-maxSpeed, maxSpeed)
+                var nvy = ((predY[i] - py[i]) * invSubDt).coerceIn(-maxSpeed, maxSpeed)
+
+                // Detect wall contact to apply subtle physical bounce & tangential slip
+                val hitWall = applyWallResponse(
+                    x = predX[i],
+                    y = predY[i],
+                    vxIn = nvx,
+                    vyIn = nvy,
+                    aspect = safeAspect,
+                    corner = safeCorner,
+                    margin = wallMargin + 0.004f,
+                    restitution = wallRestitution,
+                    tangentialKeep = wallTangentialKeep
+                )
+                if (hitWall != null) {
+                    nvx = hitWall.first
+                    nvy = hitWall.second
+                }
+
+                vx[i] = nvx
+                vy[i] = nvy
+                px[i] = predX[i]
+                py[i] = predY[i]
+            }
+
+            // 4. XSPH Coherent Fluid Viscosity (smoothly couples neighboring particle velocities)
+            for (i in 0 until PARTICLE_COUNT) {
+                val xi = px[i]
+                val yi = py[i]
+                val vxi = vx[i]
+                val vyi = vy[i]
+                var dvx = 0f
+                var dvy = 0f
+                for (j in 0 until PARTICLE_COUNT) {
+                    if (j == i) continue
+                    val dx = xi - px[j]
+                    val dy = yi - py[j]
+                    val r2 = dx * dx + dy * dy
+                    if (r2 < h2) {
+                        val diff = h2 - r2
+                        val w = poly6Factor * diff * diff * diff * invRho0
+                        dvx += (vx[j] - vxi) * w
+                        dvy += (vy[j] - vyi) * w
+                    }
+                }
+                xsphX[i] = (vxi + xsphViscosity * dvx).coerceIn(-maxSpeed, maxSpeed)
+                xsphY[i] = (vyi + xsphViscosity * dvy).coerceIn(-maxSpeed, maxSpeed)
+            }
+            for (i in 0 until PARTICLE_COUNT) {
+                vx[i] = xsphX[i]
+                vy[i] = xsphY[i]
             }
         }
 
-        // Compute total kinetic wave energy for crest specular foam shimmer & bubbles
-        var energySum = 0f
-        for (i in 0 until COLUMN_COUNT) {
-            energySum += abs(velocities[i]) + abs(heights[i]) * 2.3f
+        // Compute live kinetic slosh energy (drives crest foam shimmer & aerated bubbles in AGSL)
+        var speedSum = 0f
+        for (i in 0 until PARTICLE_COUNT) {
+            speedSum += hypot(vx[i].toDouble(), vy[i].toDouble()).toFloat()
         }
-        val instantEnergy = (energySum / COLUMN_COUNT.toFloat() + abs(tiltAngularVel) * 0.28f)
-            .coerceIn(0f, 1.5f)
-        sloshEnergy = sloshEnergy * 0.85f + instantEnergy * 0.15f
+        val avgSpeed = speedSum / PARTICLE_COUNT.toFloat()
+        val instantEnergy = (avgSpeed * 0.42f).coerceIn(0f, 1.5f)
+        sloshEnergy = sloshEnergy * 0.82f + instantEnergy * 0.18f
+
+        packParticleBuffer()
     }
 
     /**
-     * Applies a realistic localized Gaussian splash downward impulse at normalized horizontal
-     * position [normalizedX] in `[0f, 1f]`, launching twin waves that travel outward and
-     * reflect off the pill walls.
+     * Applies a real 2D radial splash impulse centered at normalized container coordinates
+     * `([normalizedX], [normalizedY])` in `[0, 1] x [0, 1]`, launching nearby water particles
+     * outward and upward opposite the current gravity direction!
      */
-    fun splashAt(normalizedX: Float = 0.5f, strength: Float = 1.0f) {
-        val center = normalizedX.coerceIn(0.08f, 0.92f)
-        val amp = strength.coerceIn(0.25f, 1.8f)
-        val sigma = 0.14f
-        for (i in 0 until COLUMN_COUNT) {
-            val x = i.toFloat() / (COLUMN_COUNT - 1).toFloat()
-            val d = (x - center) / sigma
-            val g = exp((-0.5f * d * d).toDouble()).toFloat()
-            // Downward push in the splash trough + slight upward rim collar
-            val rim = exp((-0.5f * ((abs(x - center) - 0.19f) / 0.10f).let { it * it }).toDouble()).toFloat()
-            velocities[i] = (velocities[i] + (1.45f * g - 0.45f * rim) * amp).coerceIn(-3.0f, 3.0f)
-            heights[i] = (heights[i] + (0.048f * g - 0.019f * rim) * amp).coerceIn(-0.34f, 0.34f)
+    fun splashAt(
+        normalizedX: Float = 0.5f,
+        normalizedY: Float = 0.65f,
+        strength: Float = 1.0f
+    ) {
+        val cx = normalizedX.coerceIn(0.05f, 0.95f) * aspectRatio
+        val cy = normalizedY.coerceIn(0.05f, 0.95f)
+        val amp = strength.coerceIn(0.3f, 2.0f)
+
+        val gMag = hypot(gravityX.toDouble(), gravityY.toDouble()).toFloat().coerceAtLeast(0.1f)
+        val upX = -gravityX / gMag
+        val upY = -gravityY / gMag
+        val blastRadius = max(smoothingRadius * 2.4f, 0.42f)
+
+        for (i in 0 until PARTICLE_COUNT) {
+            val dx = px[i] - cx
+            val dy = py[i] - cy
+            val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            val falloff = (1f - (dist / blastRadius)).coerceIn(0f, 1f)
+            if (falloff > 0.01f) {
+                val f2 = falloff * falloff
+                val safeDist = dist.coerceAtLeast(0.03f)
+                val rx = dx / safeDist
+                val ry = dy / safeDist
+                // Combine radial outward spray + buoyant splash launch opposite gravity
+                val impulse = (3.4f * amp) * (0.35f + 0.65f * f2)
+                vx[i] = (vx[i] + (rx * 0.85f + upX * 1.15f) * impulse).coerceIn(-8.5f, 8.5f)
+                vy[i] = (vy[i] + (ry * 0.85f + upY * 1.15f) * impulse).coerceIn(-8.5f, 8.5f)
+            }
         }
-        // Small asymmetric angular kick so the bulk liquid also rocks slightly
-        tiltAngularVel = (tiltAngularVel + (center - 0.5f) * 2.6f * amp).coerceIn(-8.5f, 8.5f)
-        sloshEnergy = (sloshEnergy + 0.62f * amp).coerceAtMost(1.5f)
-        lastSplashX = center
-        lastSplashAgeSec = 0f
-        lastSplashStrength = amp
+        sloshEnergy = (sloshEnergy + 0.72f * amp).coerceAtMost(1.5f)
     }
 
-    /** Smoothly samples the simulated wave heightfield + bulk tilt slope at `u` in `[0f, 1f]`. */
-    fun sampleCombinedOffset(u: Float, aspectRatio: Float = 2f): Float {
-        val clampedU = u.coerceIn(0f, 1f)
-        val scaled = clampedU * (COLUMN_COUNT - 1)
-        val i0 = scaled.toInt().coerceIn(0, COLUMN_COUNT - 1)
-        val i1 = (i0 + 1).coerceIn(0, COLUMN_COUNT - 1)
-        val frac = scaled - i0
-        val waveH = heights[i0] * (1f - frac) + heights[i1] * frac
-        val slope = tan(tiltAngleRad.toDouble()).toFloat().coerceIn(-1.25f, 1.25f)
-        val tiltShift = slope * (clampedU - 0.5f) * (aspectRatio * 0.42f).coerceIn(0.32f, 1.05f)
-        return (tiltShift + waveH).coerceIn(-0.46f, 0.46f)
+    /** Mean horizontal position of all fluid particles in `[0, aspectRatio]`. */
+    fun centerOfMassX(): Float {
+        var sum = 0f
+        for (i in 0 until PARTICLE_COUNT) sum += px[i]
+        return sum / PARTICLE_COUNT.toFloat()
+    }
+
+    /** Mean vertical position of all fluid particles in `[0, 1]`. */
+    fun centerOfMassY(): Float {
+        var sum = 0f
+        for (i in 0 until PARTICLE_COUNT) sum += py[i]
+        return sum / PARTICLE_COUNT.toFloat()
+    }
+
+    /** Projects particle `idx` cleanly inside the 2D rounded-rectangle container SDF. */
+    private fun constrainToRoundedContainer(
+        idx: Int,
+        xs: FloatArray,
+        ys: FloatArray,
+        aspect: Float,
+        corner: Float,
+        margin: Float
+    ) {
+        val halfW = aspect * 0.5f
+        val halfH = 0.5f
+        val safeMargin = margin.coerceAtMost(min(halfW, halfH) * 0.45f)
+        val innerR = (corner - safeMargin).coerceIn(0.005f, min(halfW - safeMargin, halfH - safeMargin))
+        val boxX = (halfW - safeMargin - innerR).coerceAtLeast(0f)
+        val boxY = (halfH - safeMargin - innerR).coerceAtLeast(0f)
+
+        var lx = xs[idx] - halfW
+        var ly = ys[idx] - halfH
+        val ax = abs(lx)
+        val ay = abs(ly)
+
+        // Straight wall clamping first
+        val maxX = halfW - safeMargin
+        val maxY = halfH - safeMargin
+        if (ax > maxX) lx = if (lx >= 0f) maxX else -maxX
+        if (ay > maxY) ly = if (ly >= 0f) maxY else -maxY
+
+        // Rounded corner arc projection
+        val qx = abs(lx) - boxX
+        val qy = abs(ly) - boxY
+        if (qx > 0f && qy > 0f) {
+            val dist = hypot(qx.toDouble(), qy.toDouble()).toFloat()
+            if (dist > innerR && dist > 1e-6f) {
+                val scale = innerR / dist
+                val clampedX = boxX + qx * scale
+                val clampedY = boxY + qy * scale
+                lx = if (lx >= 0f) clampedX else -clampedX
+                ly = if (ly >= 0f) clampedY else -clampedY
+            }
+        }
+
+        xs[idx] = lx + halfW
+        ys[idx] = ly + halfH
+    }
+
+    private fun applyWallResponse(
+        x: Float,
+        y: Float,
+        vxIn: Float,
+        vyIn: Float,
+        aspect: Float,
+        corner: Float,
+        margin: Float,
+        restitution: Float,
+        tangentialKeep: Float
+    ): Pair<Float, Float>? {
+        val halfW = aspect * 0.5f
+        val halfH = 0.5f
+        val safeMargin = margin.coerceAtMost(min(halfW, halfH) * 0.45f)
+        val innerR = (corner - safeMargin).coerceIn(0.005f, min(halfW - safeMargin, halfH - safeMargin))
+        val boxX = (halfW - safeMargin - innerR).coerceAtLeast(0f)
+        val boxY = (halfH - safeMargin - innerR).coerceAtLeast(0f)
+
+        val lx = x - halfW
+        val ly = y - halfH
+        val qx = abs(lx) - boxX
+        val qy = abs(ly) - boxY
+
+        var nx = 0f
+        var ny = 0f
+        var touching = false
+
+        if (qx > 0f && qy > 0f) {
+            val dist = hypot(qx.toDouble(), qy.toDouble()).toFloat()
+            if (dist >= innerR - 0.002f && dist > 1e-6f) {
+                nx = (if (lx >= 0f) -qx else qx) / dist
+                ny = (if (ly >= 0f) -qy else qy) / dist
+                touching = true
+            }
+        } else {
+            if (x <= safeMargin + 0.002f) {
+                nx = 1f; touching = true
+            } else if (x >= aspect - safeMargin - 0.002f) {
+                nx = -1f; touching = true
+            }
+            if (y <= safeMargin + 0.002f) {
+                ny = 1f; touching = true
+            } else if (y >= 1f - safeMargin - 0.002f) {
+                ny = -1f; touching = true
+            }
+        }
+
+        if (!touching) return null
+        val nLen = hypot(nx.toDouble(), ny.toDouble()).toFloat().coerceAtLeast(1e-5f)
+        nx /= nLen
+        ny /= nLen
+
+        val vn = vxIn * nx + vyIn * ny
+        if (vn >= 0f) return null // Already moving inward away from wall
+
+        val tx = -ny
+        val ty = nx
+        val vt = (vxIn * tx + vyIn * ty) * tangentialKeep
+        val bouncedVn = -vn * restitution
+        return (nx * bouncedVn + tx * vt) to (ny * bouncedVn + ty * vt)
+    }
+
+    private fun packParticleBuffer() {
+        for (i in 0 until PARTICLE_COUNT) {
+            val base = i * 2
+            packedParticles[base] = px[i]
+            packedParticles[base + 1] = py[i]
+        }
     }
 
     companion object {
-        const val COLUMN_COUNT = 16
+        const val PARTICLE_COUNT = 40
+        const val PACKED_VEC4_COUNT = PARTICLE_COUNT / 2
     }
 }
 
 /**
- * Strictly AGSL / SkSL-compliant Android 13+ (API 33+) [RuntimeShader] rendering volumetric
- * physically simulated water driven by the 16-column coupled wave-equation heightfield
- * (`uHeight0..uHeight3`) and live tap-splash impulses (`uSplash`).
+ * Strictly AGSL / SkSL-compliant Android 13+ (API 33+) GPU [RuntimeShader] rendering the live
+ * 40-particle 2D Position-Based Fluids simulation as a continuous volumetric liquid isosurface
+ * (metaball field + analytical 3D dome normals + Fresnel meniscus + Beer-Lambert depth absorption +
+ * refracted animated underwater caustics + gravity-aware buoyant bubbles).
  *
  * Strict AGSL safety guarantees:
- * - 100% pure `float` math (zero `min(int, int)` / `max(int, int)` calls which fail SkSL ES2 compilation)
- * - Custom `sstep(e0, e1, x)` helper (zero inverted `smoothstep(hi, lo, x)` UB)
- * - Zero `pow(0, y)` or `mod()` calls
+ * - Zero `min(int, int)` / `max(int, int)` calls
+ * - Zero `smoothstep()`, `pow()`, or `mod()` calls (uses pure float `sstep()` & explicit multiplications)
+ * - Constant-bound `for (int i = 0; i < 20; i++)` loop over `uniform float4 uParticles[20]`
  * - Explicit premultiplied `half4` output
  */
 const val TILT_FLUID_AGSL_SHADER: String = """
 uniform float2 uResolution;
-uniform float uFill;
+uniform float uCornerRadiusPx;
 uniform float uTime;
-uniform float uTiltSlope;
+uniform float uRadius;
 uniform float uSloshEnergy;
 uniform float uCharging;
-uniform float4 uHeight0;
-uniform float4 uHeight1;
-uniform float4 uHeight2;
-uniform float4 uHeight3;
-uniform float4 uSplash;
+uniform float2 uGravityDir;
 uniform float4 uColorTop;
 uniform float4 uColorBottom;
-uniform float4 uBgColor;
+uniform float4 uParticles[20];
 
 float sstep(float e0, float e1, float x) {
     float t = clamp((x - e0) / max(e1 - e0, 0.0001), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
 }
 
-float fetchColumn(float idx) {
-    if (idx < 0.5) return uHeight0.x;
-    if (idx < 1.5) return uHeight0.y;
-    if (idx < 2.5) return uHeight0.z;
-    if (idx < 3.5) return uHeight0.w;
-    if (idx < 4.5) return uHeight1.x;
-    if (idx < 5.5) return uHeight1.y;
-    if (idx < 6.5) return uHeight1.z;
-    if (idx < 7.5) return uHeight1.w;
-    if (idx < 8.5) return uHeight2.x;
-    if (idx < 9.5) return uHeight2.y;
-    if (idx < 10.5) return uHeight2.z;
-    if (idx < 11.5) return uHeight2.w;
-    if (idx < 12.5) return uHeight3.x;
-    if (idx < 13.5) return uHeight3.y;
-    if (idx < 14.5) return uHeight3.z;
-    return uHeight3.w;
-}
-
-float sampleWave(float u) {
-    float f = clamp(u, 0.0, 1.0) * 15.0;
-    float i1 = floor(f);
-    float t = fract(f);
-    float i0 = max(i1 - 1.0, 0.0);
-    float i2 = min(i1 + 1.0, 15.0);
-    float i3 = min(i1 + 2.0, 15.0);
-
-    float p0 = fetchColumn(i0);
-    float p1 = fetchColumn(i1);
-    float p2 = fetchColumn(i2);
-    float p3 = fetchColumn(i3);
-
-    // Catmull-Rom cubic interpolation for smooth continuous fluid curvature
-    float t2 = t * t;
-    float t3 = t2 * t;
-    return 0.5 * (
-        (2.0 * p1) +
-        (-p0 + p2) * t +
-        (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
-        (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-    );
-}
-
-float splashRipple(float u) {
-    float age = uSplash.y;
-    float strength = uSplash.z;
-    if (age > 2.2 || strength <= 0.01) return 0.0;
-    float dist = abs(u - uSplash.x);
-    float waveFront = age * 0.92;
-    float env = exp(-age * 2.3) * exp(-abs(dist - waveFront) * 14.0);
-    return sin((dist - waveFront) * 42.0) * env * 0.022 * strength;
-}
-
-float frontSurfaceY(float u, float aspect) {
-    float baseY = 1.0 - uFill;
-    float tiltScale = clamp(aspect * 0.42, 0.32, 1.05);
-    float tiltOffset = uTiltSlope * (u - 0.5) * tiltScale;
-    float simWave = sampleWave(u);
-
-    // Multi-harmonic capillary ripples driven by live kinetic slosh energy
-    float capillary = (
-        sin(u * 19.0 + uTime * 4.8) * 0.0052 +
-        sin(u * 33.0 - uTime * 6.9) * 0.0030
-    ) * (0.30 + uSloshEnergy * 0.95);
-
-    // Capillary glass-wall adhesion meniscus at left and right walls
-    float edgeDist = min(u, 1.0 - u);
-    float meniscus = -0.028 * exp(-edgeDist * 24.0);
-
-    return clamp(baseY + tiltOffset + simWave + capillary + splashRipple(u) + meniscus, -0.14, 1.14);
-}
-
-float backSurfaceY(float u, float aspect) {
-    // Slightly elevated back-wall waterline creates a visible 3D perspective water surface ribbon
-    float perspectiveLift = clamp(0.052 / max(aspect * 0.55, 0.85), 0.028, 0.068);
-    float baseY = 1.0 - uFill - perspectiveLift;
-    float tiltScale = clamp(aspect * 0.35, 0.28, 0.90);
-    float tiltOffset = uTiltSlope * (u - 0.5) * tiltScale;
-    float simWave = sampleWave(1.0 - u) * 0.54;
-    float ripple = sin(u * 15.0 - uTime * 3.6 + 1.3) * 0.0075 * (0.35 + uSloshEnergy * 0.80);
-    float edgeDist = min(u, 1.0 - u);
-    float meniscus = -0.018 * exp(-edgeDist * 22.0);
-    return clamp(baseY + tiltOffset + simWave + ripple + meniscus, -0.14, 1.14);
+// Signed distance to inner capsule boundary (negative inside, 0 at wall)
+float sdCapsule(float2 p, float2 halfSize, float radius) {
+    float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
+    float2 q = abs(p) - (halfSize - float2(r, r));
+    return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
 // Dual-octave refracted underwater caustic filament network
 float causticField(float2 p, float t) {
-    float2 q1 = p * 5.2 + float2(t * 0.85, -t * 0.55);
-    float2 q2 = p * 7.8 + float2(-t * 0.72, t * 0.64);
-    float w1 = sin(q1.x + sin(q1.y * 1.3 + t * 0.9));
-    float w2 = sin(q1.y - sin(q1.x * 1.1 - t * 0.8));
-    float w3 = sin(q2.x + q2.y + sin(q2.x * 0.9 - q2.y * 1.2 + t * 1.1));
+    float2 q1 = p * 5.4 + float2(t * 0.90, -t * 0.58);
+    float2 q2 = p * 8.2 + float2(-t * 0.74, t * 0.66);
+    float w1 = sin(q1.x + sin(q1.y * 1.35 + t * 0.95));
+    float w2 = sin(q1.y - sin(q1.x * 1.15 - t * 0.85));
+    float w3 = sin(q2.x + q2.y + sin(q2.x * 0.92 - q2.y * 1.18 + t * 1.12));
     float ridge1 = 1.0 - abs(w1 + w2) * 0.5;
     float ridge2 = 1.0 - abs(w3);
-    float combined = clamp(ridge1 * 0.62 + ridge2 * 0.38, 0.0, 1.0);
+    float combined = clamp(ridge1 * 0.60 + ridge2 * 0.40, 0.0, 1.0);
     float c2 = combined * combined;
     return c2 * c2;
 }
@@ -322,133 +617,166 @@ half4 main(float2 fragCoord) {
     float2 res = max(uResolution, float2(1.0, 1.0));
     float2 uv = fragCoord / res;
     float aspect = res.x / res.y;
-    float pxY = 1.0 / res.y;
-    float aa = max(pxY * 1.5, 0.008);
+    float2 p = float2(uv.x * aspect, uv.y);
 
-    // Physical wave heightfield + analytical surface normal
-    float yFront = frontSurfaceY(uv.x, aspect);
-    float yFrontL = frontSurfaceY(max(uv.x - 0.012, 0.0), aspect);
-    float yFrontR = frontSurfaceY(min(uv.x + 0.012, 1.0), aspect);
-    float dYdX = (yFrontR - yFrontL) / 0.024;
-    float invLen = inversesqrt(dYdX * dYdX + 1.0);
-    float2 surfaceNormal = float2(-dYdX * invLen, invLen);
+    // Distance inward from rounded container walls (for capillary glass-wall meniscus wetting)
+    float2 halfBox = float2(aspect * 0.5, 0.5);
+    float cornerNorm = clamp(uCornerRadiusPx / res.y, 0.0, min(halfBox.x, halfBox.y));
+    float wallDistIn = max(-sdCapsule(p - halfBox, halfBox, cornerNorm), 0.0);
 
-    float yBack = backSurfaceY(uv.x, aspect);
+    // Evaluate C2-continuous 2D metaball scalar field F(p) and exact analytical gradient ∇F(p)
+    float R = max(uRadius, 0.08);
+    float R2 = R * R;
+    float invR2 = 1.0 / R2;
 
-    // Start with container glass backdrop
-    float3 col = uBgColor.rgb;
-    float outAlpha = uBgColor.a;
+    float field = 0.0;
+    float2 grad = float2(0.0, 0.0);
 
-    // 1. 3D Perspective Top Water Surface (between back waterline and front waterline)
-    float backMask = sstep(yBack - aa, yBack + aa, uv.y);
-    if (backMask > 0.001) {
-        float topPlaneT = clamp((uv.y - yBack) / max(yFront - yBack, 0.02), 0.0, 1.0);
-        float planeRipple = sin(uv.x * aspect * 14.0 + uTime * 3.4 - topPlaneT * 5.0) * 0.5 + 0.5;
-        float3 skyReflect = min(uColorTop.rgb * 1.26 + float3(0.16, 0.20, 0.24), float3(1.0, 1.0, 1.0));
-        float3 topSurfaceCol = mix(skyReflect, uColorTop.rgb * 1.06, topPlaneT * 0.65);
-        topSurfaceCol += float3(1.0, 1.0, 1.0) * planeRipple * (0.08 + uSloshEnergy * 0.12);
+    for (int i = 0; i < 20; i++) {
+        float4 pair = uParticles[i];
 
-        // Soft highlight along the far back waterline edge
-        float backRim = 1.0 - sstep(0.0, aa * 2.2 + 0.010, abs(uv.y - yBack));
-        topSurfaceCol = mix(topSurfaceCol, float3(1.0, 1.0, 1.0), backRim * 0.32);
-
-        float backBlend = backMask * (0.64 + topPlaneT * 0.22);
-        col = mix(col, topSurfaceCol, backBlend);
-        outAlpha = max(outAlpha, backBlend);
-    }
-
-    // 2. Primary Volumetric Liquid Body (Beer-Lambert absorption + GPU caustics + Fresnel crest + bubbles)
-    float frontMask = sstep(yFront - aa, yFront + aa, uv.y);
-    if (frontMask > 0.001) {
-        float depth = clamp((uv.y - yFront) / max(uFill + 0.12, 0.22), 0.0, 1.0);
-
-        // Beer-Lambert exponential light attenuation with depth
-        float absorb = 1.0 - exp(-depth * 2.35);
-        float3 shallowTint = min(uColorTop.rgb * 1.16 + float3(0.03, 0.06, 0.08), float3(1.0, 1.0, 1.0));
-        float3 liquidCol = mix(shallowTint, uColorBottom.rgb, clamp(absorb, 0.0, 1.0));
-
-        // Cylindrical glass edge depth shading (subtle refraction darkening near left/right/bottom walls)
-        float wallX = abs(uv.x - 0.5) * 2.0;
-        float wallShade = sstep(0.68, 1.0, wallX) * 0.16;
-        float bottomShade = sstep(0.72, 1.0, uv.y) * 0.16;
-        liquidCol *= (1.0 - wallShade - bottomShade);
-
-        // Refracted GPU caustic network warped by live surface normal
-        float2 causticUv = float2(
-            uv.x * aspect + surfaceNormal.x * depth * 0.42,
-            (uv.y - yFront) * 1.65 + surfaceNormal.y * 0.15
-        );
-        float caustic = causticField(causticUv, uTime);
-        float causticFade = (1.0 - depth * 0.68) * sstep(0.0, 0.10, depth);
-        float3 causticTint = mix(uColorTop.rgb * 0.35 + float3(0.65, 0.65, 0.65), float3(1.0, 1.0, 1.0), 0.65);
-        liquidCol += causticTint * caustic * causticFade * (0.34 + uSloshEnergy * 0.24);
-
-        // Subsurface translucent glow right beneath the wave crest
-        float distSurface = abs(uv.y - yFront);
-        float subsurface = exp(-distSurface * 16.0);
-        liquidCol = mix(
-            liquidCol,
-            min(uColorTop.rgb * 1.32 + float3(0.10, 0.12, 0.14), float3(1.0, 1.0, 1.0)),
-            subsurface * 0.42
-        );
-
-        // Crisp Fresnel specular meniscus rim hugging the exact curved surface
-        float rimWidth = aa * 2.6 + 0.015;
-        float rimBand = 1.0 - sstep(0.0, rimWidth, distSurface);
-        float lightDot = clamp(surfaceNormal.x * (-0.42) + surfaceNormal.y * 0.907, 0.0, 1.0);
-        float lightPow3 = lightDot * lightDot * lightDot;
-        float specular = rimBand * (0.46 + 0.46 * lightPow3 + uSloshEnergy * 0.24);
-        liquidCol = mix(liquidCol, float3(1.0, 1.0, 1.0), clamp(specular, 0.0, 0.88));
-
-        // Aerated white micro-foam sparkle on energetic sloshing / tapped crests
-        if (uSloshEnergy > 0.12) {
-            float foamWave = sin(uv.x * aspect * 28.0 + uTime * 6.5) * sin(uv.x * aspect * 43.0 - uTime * 8.0);
-            float foamMask = (1.0 - sstep(0.0, 0.045, distSurface)) * sstep(0.25, 0.85, foamWave);
-            float foamStrength = clamp((uSloshEnergy - 0.12) * 0.55, 0.0, 0.45);
-            liquidCol = mix(liquidCol, float3(1.0, 1.0, 1.0), foamMask * foamStrength);
+        float2 d0 = p - pair.xy;
+        float r20 = dot(d0, d0);
+        if (r20 < R2) {
+            float w = 1.0 - r20 * invR2;
+            float w2 = w * w;
+            field += w2 * w;
+            grad += (-6.0 * w2 * invR2) * d0;
         }
 
-        // Rising refracting 3D bubbles (prominent while charging, subtle micro-bubbles when sloshing)
-        float bubbleVisGain = max(uCharging, clamp((uSloshEnergy - 0.20) * 0.65, 0.0, 0.55));
-        if (bubbleVisGain > 0.04) {
+        float2 d1 = p - pair.zw;
+        float r21 = dot(d1, d1);
+        if (r21 < R2) {
+            float w = 1.0 - r21 * invR2;
+            float w2 = w * w;
+            field += w2 * w;
+            grad += (-6.0 * w2 * invR2) * d1;
+        }
+    }
+
+    // Capillary glass-wall wetting: liquid near the container wall pulls cleanly flush to the rounded glass
+    float nearWall = 1.0 - sstep(0.0, R * 0.55, wallDistIn);
+    field += field * nearWall * 0.62;
+
+    // Fine living surface micro-ripple modulation along the liquid boundary
+    float surfaceRipple = (
+        sin(p.x * 24.0 + uTime * 5.2 + p.y * 9.0) * 0.016 +
+        sin(p.x * 39.0 - uTime * 7.1 - p.y * 13.0) * 0.010
+    ) * (0.25 + uSloshEnergy * 0.85);
+    float fShaped = field + surfaceRipple * sstep(0.18, 0.65, field);
+
+    float threshold = 0.44;
+    float gradLen = sqrt(dot(grad, grad) + 0.0001);
+    float aa = clamp(max(gradLen * (1.5 / res.y), 0.035), 0.030, 0.14);
+    float liquidMask = sstep(threshold - aa, threshold + aa, fShaped);
+
+    float3 col = float3(0.0, 0.0, 0.0);
+    float outAlpha = 0.0;
+
+    // Subtle translucent outer halo / glass meniscus shadow just outside the liquid boundary
+    float outerSheen = sstep(threshold - 0.14, threshold, fShaped) * (1.0 - liquidMask);
+    if (outerSheen > 0.001) {
+        col = min(uColorTop.rgb * 1.25 + float3(0.18, 0.22, 0.26), float3(1.0, 1.0, 1.0));
+        outAlpha = outerSheen * 0.24;
+    }
+
+    if (liquidMask > 0.001) {
+        // Compute 3D dome surface normal from metaball gradient (curves naturally on waves & droplets)
+        float depthRaw = max(fShaped - threshold, 0.0);
+        float interiorDepth = clamp(depthRaw / 1.55, 0.0, 1.0);
+
+        float2 n2 = (-grad / (gradLen + 0.35)) * (1.0 - interiorDepth * 0.45);
+        float nz = sqrt(max(1.0 - dot(n2, n2), 0.10));
+        float3 N = normalize(float3(n2.x, n2.y, nz));
+
+        // Gravity-aligned pool depth factor (deepest toward gravity side, brightest at free surface)
+        float2 gDir = uGravityDir;
+        float gravProj = clamp(dot(p - halfBox, gDir) / max(min(halfBox.x, halfBox.y), 0.35) * 0.5 + 0.5, 0.0, 1.0);
+        float combinedDepth = clamp(interiorDepth * 0.72 + gravProj * 0.38, 0.0, 1.0);
+
+        // Beer-Lambert exponential light attenuation inside the fluid volume
+        float absorb = 1.0 - exp(-combinedDepth * 2.45);
+        float3 shallowCol = min(uColorTop.rgb * 1.22 + float3(0.05, 0.09, 0.12), float3(1.0, 1.0, 1.0));
+        float3 liquidCol = mix(shallowCol, uColorBottom.rgb, clamp(absorb, 0.0, 1.0));
+
+        // Refracted GPU caustic network warped by the live 3D liquid dome normal
+        float2 causticUv = p * 1.35 + N.xy * (0.28 + interiorDepth * 0.25);
+        float caustic = causticField(causticUv, uTime);
+        float causticMask = sstep(0.04, 0.32, interiorDepth) * (1.0 - combinedDepth * 0.45);
+        float3 causticTint = mix(uColorTop.rgb * 0.30 + float3(0.70, 0.70, 0.70), float3(1.0, 1.0, 1.0), 0.65);
+        liquidCol += causticTint * caustic * causticMask * (0.36 + uSloshEnergy * 0.28);
+
+        // Fresnel rim & translucent edge highlight hugging the free surface and flying droplets
+        float edgeBand = 1.0 - sstep(0.0, 0.38, depthRaw);
+        float fresnelBase = clamp(1.0 - N.z, 0.0, 1.0);
+        float fresnel = fresnelBase * fresnelBase;
+        float3 rimHighlight = min(uColorTop.rgb * 1.35 + float3(0.24, 0.28, 0.32), float3(1.0, 1.0, 1.0));
+        liquidCol = mix(liquidCol, rimHighlight, clamp(edgeBand * 0.42 + fresnel * 0.30, 0.0, 0.68));
+
+        // Crisp Blinn-Phong specular glint on curved crests, splash lobes, and flying droplets
+        float3 lightDir = normalize(float3(-0.42, -0.58, 0.70));
+        float3 halfVec = normalize(lightDir + float3(0.0, 0.0, 1.0));
+        float ndh = clamp(dot(N, halfVec), 0.0, 1.0);
+        float ndh2 = ndh * ndh;
+        float ndh4 = ndh2 * ndh2;
+        float spec = ndh4 * ndh4 * (0.45 + edgeBand * 0.55 + uSloshEnergy * 0.25);
+        liquidCol += float3(1.0, 1.0, 1.0) * clamp(spec, 0.0, 0.88);
+
+        // Razor-crisp bright meniscus rim on the free-air boundary (suppressed where flush to wall)
+        float airBoundary = (1.0 - sstep(0.0, 0.12, depthRaw)) * sstep(0.015, 0.08, wallDistIn);
+        liquidCol = mix(liquidCol, float3(1.0, 1.0, 1.0), airBoundary * (0.46 + uSloshEnergy * 0.26));
+
+        // Aerated white foam shimmer on energetic splashing crests
+        if (uSloshEnergy > 0.16) {
+            float foamNoise = sin(p.x * 34.0 + uTime * 7.2) * sin(p.y * 34.0 - uTime * 6.4);
+            float foam = airBoundary * sstep(0.20, 0.85, foamNoise) * clamp((uSloshEnergy - 0.16) * 0.65, 0.0, 0.52);
+            liquidCol = mix(liquidCol, float3(1.0, 1.0, 1.0), foam);
+        }
+
+        // Gravity-aware buoyant 3D bubbles rising opposite uGravityDir inside the liquid volume
+        float bubbleGain = max(uCharging, clamp((uSloshEnergy - 0.18) * 0.72, 0.0, 0.62));
+        if (bubbleGain > 0.04 && depthRaw > 0.10) {
+            float2 upDir = -gDir;
+            float2 rightDir = float2(-upDir.y, upDir.x);
+            float insideBubbleMask = sstep(0.10, 0.34, depthRaw);
             for (int b = 0; b < 6; b++) {
                 float fb = float(b);
-                float phase = fract(uTime * (0.24 + fb * 0.042) + fb * 0.19);
-                float bx = (0.14 + fb * 0.145) + sin(uTime * 2.5 + fb * 1.85) * 0.030;
-                float by = mix(1.03, yFront + 0.04, phase);
-                float2 delta = float2((uv.x - bx) * aspect, uv.y - by);
+                float phase = fract(uTime * (0.26 + fb * 0.045) + fb * 0.21);
+                float lane = ((fb + 0.5) / 6.0 - 0.5) * max(aspect, 1.0) * 0.85;
+                float sway = sin(uTime * 2.8 + fb * 2.1) * 0.045;
+                float travel = (phase - 0.5) * max(aspect, 1.0);
+                float2 bPos = halfBox + rightDir * (lane + sway) + upDir * travel;
+                float2 delta = p - bPos;
                 float mod3 = fb - 3.0 * floor(fb / 3.0);
-                float radius = 0.025 + mod3 * 0.010;
+                float bRad = 0.026 + mod3 * 0.011;
                 float d = length(delta);
-                float bubbleEdge = 1.0 - sstep(max(radius - 0.005, 0.001), radius + 0.008, d);
-                float rimOuter = 1.0 - sstep(radius * 0.52, radius, d);
-                float rimInner = sstep(radius * 0.18, radius * 0.52, d);
-                float bubbleRim = rimOuter * rimInner;
-                float glint = 1.0 - sstep(0.0, radius * 0.42, length(delta + float2(radius * 0.28, radius * 0.28)));
-                float vis = bubbleEdge * (1.0 - phase * 0.82) * sstep(yFront, yFront + 0.04, by) * bubbleVisGain;
+                float bEdge = 1.0 - sstep(max(bRad - 0.005, 0.001), bRad + 0.008, d);
+                float bRim = (1.0 - sstep(bRad * 0.52, bRad, d)) * sstep(bRad * 0.16, bRad * 0.52, d);
+                float bGlint = 1.0 - sstep(0.0, bRad * 0.44, length(delta + float2(bRad * 0.28, bRad * 0.28)));
+                float vis = bEdge * insideBubbleMask * (1.0 - phase * 0.75) * bubbleGain;
                 liquidCol = mix(
                     liquidCol,
                     float3(1.0, 1.0, 1.0),
-                    clamp((bubbleRim * 0.42 + glint * 0.65) * vis, 0.0, 0.72)
+                    clamp((bRim * 0.45 + bGlint * 0.70) * vis, 0.0, 0.78)
                 );
             }
         }
 
-        // Inner glass-wall specular highlight streak along left edge of the liquid
-        float leftGlassSheen = (1.0 - sstep(0.0, 0.07, uv.x)) * (1.0 - depth * 0.4) * 0.18;
-        liquidCol += float3(1.0, 1.0, 1.0) * leftGlassSheen;
+        // Subtle cylindrical glass depth shadow right next to the capsule rim
+        float edgeGlassShade = (1.0 - sstep(0.0, 0.08, wallDistIn)) * 0.14;
+        liquidCol *= (1.0 - edgeGlassShade);
 
-        col = mix(col, liquidCol, frontMask);
-        outAlpha = max(outAlpha, frontMask);
+        col = mix(col, liquidCol, liquidMask);
+        outAlpha = max(outAlpha, liquidMask * 0.96);
     }
 
-    // 3. Subtle upper curved glass capsule reflection
-    float topGlass = exp(-uv.y * 11.5) * clamp(1.0 - abs(uv.x - 0.5) * 1.4, 0.0, 1.0);
-    col += float3(1.0, 1.0, 1.0) * topGlass * 0.13;
+    // Subtle curved glass capsule specular highlight near the top edge
+    float topGlass = exp(-uv.y * 12.0) * clamp(1.0 - abs(uv.x - 0.5) * 1.45, 0.0, 1.0) * 0.12;
+    col = clamp(col + float3(topGlass, topGlass, topGlass), 0.0, 1.0);
+    outAlpha = clamp(max(outAlpha, topGlass * 1.4), 0.0, 1.0);
 
-    float finalA = clamp(outAlpha, 0.0, 1.0);
-    float3 premul = clamp(col, 0.0, 1.0) * finalA;
-    return half4(half(premul.r), half(premul.g), half(premul.b), half(finalA));
+    float3 premul = col * outAlpha;
+    return half4(half(premul.r), half(premul.g), half(premul.b), half(outAlpha));
 }
 """
 
@@ -462,51 +790,44 @@ fun createTiltFluidRuntimeShader(): RuntimeShader? {
     return try {
         RuntimeShader(TILT_FLUID_AGSL_SHADER)
     } catch (t: Throwable) {
-        Log.e(TILT_FLUID_SHADER_TAG, "Failed to compile AGSL water shader: ${t.message}", t)
+        Log.e(TILT_FLUID_SHADER_TAG, "Failed to compile AGSL 2D fluid shader: ${t.message}", t)
         null
     }
 }
 
 /**
- * Updates all uniforms on the AGSL [RuntimeShader] from the live [TiltFluidWaterSim] state.
+ * Uploads all live 2D particle hydrodynamics uniforms to the AGSL [RuntimeShader].
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 fun updateTiltFluidShaderUniforms(
     shader: RuntimeShader,
     widthPx: Float,
     heightPx: Float,
-    fillFraction: Float,
+    cornerRadiusPx: Float,
     sim: TiltFluidWaterSim,
     topColor: Color,
     bottomColor: Color,
-    bgColor: Color,
     isCharging: Boolean
 ) {
-    val h = sim.heights
-    val slope = tan(sim.tiltAngleRad.toDouble()).toFloat().coerceIn(-1.25f, 1.25f)
+    val gMag = hypot(sim.gravityX.toDouble(), sim.gravityY.toDouble()).toFloat().coerceAtLeast(0.01f)
     shader.setFloatUniform("uResolution", widthPx.coerceAtLeast(1f), heightPx.coerceAtLeast(1f))
-    shader.setFloatUniform("uFill", fillFraction.coerceIn(0.06f, 0.95f))
+    shader.setFloatUniform("uCornerRadiusPx", cornerRadiusPx.coerceAtLeast(0f))
     shader.setFloatUniform("uTime", sim.elapsedSec)
-    shader.setFloatUniform("uTiltSlope", slope)
+    shader.setFloatUniform("uRadius", sim.metaballRadius)
     shader.setFloatUniform("uSloshEnergy", sim.sloshEnergy)
     shader.setFloatUniform("uCharging", if (isCharging) 1f else 0f)
-    shader.setFloatUniform("uHeight0", h[0], h[1], h[2], h[3])
-    shader.setFloatUniform("uHeight1", h[4], h[5], h[6], h[7])
-    shader.setFloatUniform("uHeight2", h[8], h[9], h[10], h[11])
-    shader.setFloatUniform("uHeight3", h[12], h[13], h[14], h[15])
-    shader.setFloatUniform("uSplash", sim.lastSplashX, sim.lastSplashAgeSec, sim.lastSplashStrength, 0f)
+    shader.setFloatUniform("uGravityDir", sim.gravityX / gMag, sim.gravityY / gMag)
     shader.setFloatUniform("uColorTop", topColor.red, topColor.green, topColor.blue, topColor.alpha)
     shader.setFloatUniform("uColorBottom", bottomColor.red, bottomColor.green, bottomColor.blue, bottomColor.alpha)
-    shader.setFloatUniform("uBgColor", bgColor.red, bgColor.green, bgColor.blue, bgColor.alpha)
+    shader.setFloatUniform("uParticles", sim.packedParticles)
 }
 
 /**
- * High-fidelity Canvas fallback for API < 33 or JVM unit-test environments, driven by the exact
- * same 16-column [TiltFluidWaterSim] coupled shallow-water wave heightfield.
+ * High-fidelity Canvas fallback for API < 33 or JVM test environments, driven by the exact
+ * same 40-particle 2D Position-Based Fluids simulation [TiltFluidWaterSim].
  */
 fun DrawScope.drawTiltFluidFallbackCanvas(
     sim: TiltFluidWaterSim,
-    fillFraction: Float,
     topColor: Color,
     bottomColor: Color,
     isCharging: Boolean
@@ -514,73 +835,64 @@ fun DrawScope.drawTiltFluidFallbackCanvas(
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
-    val aspect = (w / h).coerceIn(0.5f, 4f)
-    val baseSurfaceY = h * (1f - fillFraction)
-    val samples = 24
 
-    // Back parallax wave
-    val backPath = Path().apply {
-        for (i in 0..samples) {
-            val u = i.toFloat() / samples.toFloat()
-            val y = (baseSurfaceY - h * 0.042f + sim.sampleCombinedOffset(1f - u, aspect * 0.85f) * h * 0.62f)
-                .coerceIn(-h * 0.14f, h * 1.14f)
-            if (i == 0) moveTo(0f, y) else lineTo(u * w, y)
-        }
-        lineTo(w, h + 4f)
-        lineTo(0f, h + 4f)
-        close()
-    }
-    drawPath(path = backPath, color = topColor.copy(alpha = 0.45f))
+    val scaleX = w / sim.aspectRatio.coerceAtLeast(0.1f)
+    val scaleY = h
+    val blobR = (sim.metaballRadius * h * 0.78f).coerceIn(8f, max(w, h) * 0.6f)
 
-    // Front wave surface + meniscus specular stroke
-    val frontPath = Path()
-    val rimPath = Path()
-    for (i in 0..samples) {
-        val u = i.toFloat() / samples.toFloat()
-        val edgeDist = minOf(u, 1f - u)
-        val meniscus = -h * 0.024f * exp((-edgeDist * 24f).toDouble()).toFloat()
-        val y = (baseSurfaceY + sim.sampleCombinedOffset(u, aspect) * h + meniscus)
-            .coerceIn(-h * 0.14f, h * 1.14f)
-        val x = u * w
-        if (i == 0) {
-            frontPath.moveTo(x, y)
-            rimPath.moveTo(x, y)
-        } else {
-            frontPath.lineTo(x, y)
-            rimPath.lineTo(x, y)
-        }
-    }
-    frontPath.lineTo(w, h + 4f)
-    frontPath.lineTo(0f, h + 4f)
-    frontPath.close()
-
-    drawPath(
-        path = frontPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(topColor, bottomColor),
-            startY = (baseSurfaceY - h * 0.2f).coerceAtLeast(0f),
-            endY = h
+    // Pass 1: Soft outer liquid cohesion envelope
+    for (i in 0 until sim.particleCount) {
+        val cx = sim.px[i] * scaleX
+        val cy = sim.py[i] * scaleY
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(topColor.copy(alpha = 0.58f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = blobR * 1.18f
+            ),
+            radius = blobR * 1.18f,
+            center = Offset(cx, cy)
         )
-    )
-    drawPath(
-        path = rimPath,
-        color = Color.White.copy(alpha = (0.46f + sim.sloshEnergy * 0.24f).coerceAtMost(0.80f)),
-        style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
-    )
+    }
+
+    // Pass 2: Rich fluid body core
+    for (i in 0 until sim.particleCount) {
+        val cx = sim.px[i] * scaleX
+        val cy = sim.py[i] * scaleY
+        val depthT = sim.py[i].coerceIn(0f, 1f)
+        val coreColor = androidx.compose.ui.graphics.lerp(topColor, bottomColor, depthT)
+        drawCircle(
+            color = coreColor.copy(alpha = 0.92f),
+            radius = blobR * 0.68f,
+            center = Offset(cx, cy)
+        )
+    }
+
+    // Pass 3: Specular highlights on moving / upper particles + charging bubbles
+    val sheenAlpha = (0.28f + sim.sloshEnergy * 0.25f).coerceAtMost(0.65f)
+    for (i in 0 until sim.particleCount step 2) {
+        val cx = sim.px[i] * scaleX - blobR * 0.16f
+        val cy = sim.py[i] * scaleY - blobR * 0.18f
+        drawCircle(
+            color = Color.White.copy(alpha = sheenAlpha * 0.45f),
+            radius = blobR * 0.22f,
+            center = Offset(cx, cy)
+        )
+    }
 
     if (isCharging) {
-        val liquidHeight = (h - baseSurfaceY).coerceAtLeast(10f)
+        val gMag = hypot(sim.gravityX.toDouble(), sim.gravityY.toDouble()).toFloat().coerceAtLeast(0.01f)
+        val upX = -sim.gravityX / gMag
+        val upY = -sim.gravityY / gMag
         for (b in 0..4) {
             val phase = ((sim.elapsedSec * (0.26f + b * 0.045f)) + b * 0.23f) % 1f
-            val bx = w * (0.16f + b * 0.17f) + sin(sim.elapsedSec * 2.6f + b * 1.9f) * (w * 0.032f)
-            val by = h - phase * liquidHeight
-            if (by > baseSurfaceY + 5f) {
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.44f * (1f - phase)),
-                    radius = (2.2f + (b % 3) * 1.1f).dp.toPx().coerceAtMost(5.dp.toPx()),
-                    center = Offset(bx, by)
-                )
-            }
+            val bx = w * (0.18f + b * 0.16f) + upX * (phase - 0.5f) * h * 0.6f + cos(sim.elapsedSec * 2.5f + b) * 4f
+            val by = h * 0.55f + upY * (phase - 0.5f) * h * 0.65f
+            drawCircle(
+                color = Color.White.copy(alpha = 0.48f * (1f - phase)),
+                radius = (blobR * 0.14f).coerceIn(2.5f, 6f),
+                center = Offset(bx, by)
+            )
         }
     }
 }

@@ -536,45 +536,87 @@ class NewMultiComplicationsTest {
     }
 
     @Test
-    fun tiltFluidWaterSim_conservesVolumePropagatesSplashAndHasAgslShader() {
+    fun tiltFluidWaterSim_real2DPhysicsPoursIn360DegreesSplashesAndHasAgslMetaballShader() {
         val sim = TiltFluidWaterSim()
+        val aspect = 2.2f
+        val corner = 0.34f
+        val fill = 0.45f
+        sim.resetParticles(aspect = aspect, cornerNorm = corner, fill = fill)
 
-        // AGSL shader source defines all required uniforms and strictly avoids SkSL ES2 pitfalls
+        // 1. AGSL metaball shader source defines all required uniforms and strictly avoids SkSL ES2 pitfalls
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uResolution"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uFill"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uTiltSlope"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uHeight0"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uSplash"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uCornerRadiusPx"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uRadius"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uGravityDir"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorTop"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorBottom"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("float fetchColumn(float idx)"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uParticles[20]"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("float sdCapsule("))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("float causticField("))
         assertFalse("AGSL must not use int min/max overloads", TILT_FLUID_AGSL_SHADER.contains("int i0"))
         assertFalse("AGSL must not use smoothstep (use sstep helper)", TILT_FLUID_AGSL_SHADER.contains("smoothstep("))
         assertFalse("AGSL must not use pow()", TILT_FLUID_AGSL_SHADER.contains("pow("))
         assertFalse("AGSL must not use mod()", TILT_FLUID_AGSL_SHADER.contains("mod("))
 
-        // Splash impulse updates GPU splash uniform state and creates localized volume-conserving waves
-        sim.splashAt(normalizedX = 0.34f, strength = 1.0f)
-        assertEquals(0.34f, sim.lastSplashX, 0.001f)
-        assertEquals(0f, sim.lastSplashAgeSec, 0.001f)
-        assertEquals(1.0f, sim.lastSplashStrength, 0.001f)
-        repeat(12) {
-            sim.step(dtSec = 0.016f, targetTiltX = 0f, joltX = 0f, sloshiness = 0.7f)
+        // 2. Upright gravity (0, +1): water settles near the bottom of the pill
+        repeat(45) {
+            sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, sloshiness = 0.55f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
         }
-        assertTrue(sim.lastSplashAgeSec > 0.1f)
-        val meanAfterSplash = sim.heights.average()
-        assertTrue("Expected volume conservation, got mean=$meanAfterSplash", abs(meanAfterSplash) < 1e-4)
-        assertTrue("Expected wave propagation to neighbors", sim.heights.any { abs(it) > 0.002f })
+        assertTrue("Upright water should settle at bottom, got y=${sim.centerOfMassY()}", sim.centerOfMassY() > 0.58f)
 
-        // Sustained tilt + jolt drives fluid tilt angle and slosh energy while conserving volume
-        repeat(24) {
-            sim.step(dtSec = 0.016f, targetTiltX = 0.65f, joltX = 0.35f, sloshiness = 0.75f)
+        // 3. Upside-down gravity (0, -1): water genuinely pours onto the top ceiling!
+        repeat(80) {
+            sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = -1f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
         }
-        val meanAfterTilt = sim.heights.average()
-        assertTrue("Expected volume conservation under tilt, got mean=$meanAfterTilt", abs(meanAfterTilt) < 1e-4)
-        assertTrue("Expected non-zero fluid tilt angle", abs(sim.tiltAngleRad) > 0.05f)
-        assertTrue("Expected non-zero slosh energy", sim.sloshEnergy > 0.01f)
+        assertTrue("Upside-down water should pool at the top ceiling, got y=${sim.centerOfMassY()}", sim.centerOfMassY() < 0.42f)
+
+        // 4. Sideways right gravity (+1, 0): water pours into the right side of the pill
+        repeat(90) {
+            sim.step(dtSec = 0.016f, gravityX = 1f, gravityY = 0f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
+        }
+        assertTrue("Right-tilted water should pool on the right wall, got x=${sim.centerOfMassX()}", sim.centerOfMassX() > aspect * 0.58f)
+
+        // 5. Sideways left gravity (-1, 0): water pours across to the left side
+        repeat(100) {
+            sim.step(dtSec = 0.016f, gravityX = -1f, gravityY = 0f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
+        }
+        assertTrue("Left-tilted water should pool on the left wall, got x=${sim.centerOfMassX()}", sim.centerOfMassX() < aspect * 0.42f)
+
+        // 6. Extreme shake jolts + directional 2D tap splash stay numerically stable & strictly inside walls
+        sim.splashAt(normalizedX = 0.35f, normalizedY = 0.72f, strength = 1.4f)
+        repeat(30) {
+            sim.step(
+                dtSec = 0.016f,
+                gravityX = 0.2f,
+                gravityY = 0.98f,
+                joltX = 2.4f,
+                joltY = -2.1f,
+                sloshiness = 0.9f,
+                aspectRatio = aspect,
+                cornerRadiusNorm = corner,
+                fillFraction = fill
+            )
+        }
+        assertTrue("Expected energetic slosh after splash + shake, got ${sim.sloshEnergy}", sim.sloshEnergy > 0.15f)
+        for (i in 0 until sim.particleCount) {
+            val x = sim.px[i]
+            val y = sim.py[i]
+            assertFalse("Particle $i x is NaN", x.isNaN())
+            assertFalse("Particle $i y is NaN", y.isNaN())
+            assertTrue("Particle $i x=$x escaped [0, $aspect]", x in 0f..aspect)
+            assertTrue("Particle $i y=$y escaped [0, 1]", y in 0f..1f)
+            assertEquals(x, sim.packedParticles[i * 2], 1e-5f)
+            assertEquals(y, sim.packedParticles[i * 2 + 1], 1e-5f)
+        }
+
+        // 7. TiltSensorBus 2D gravity + jolt synthetic injection
+        TiltSensorBus.resetForTest()
+        TiltSensorBus.setSyntheticGravityForTest(gx = -0.35f, gy = -0.94f, joltX = 1.2f, joltY = -0.8f)
+        assertEquals(-0.35f, TiltSensorBus.gravityX.value, 0.001f)
+        assertEquals(-0.94f, TiltSensorBus.gravityY.value, 0.001f)
+        assertEquals(1.2f, TiltSensorBus.joltX.value, 0.001f)
+        assertEquals(-0.8f, TiltSensorBus.joltY.value, 0.001f)
+        TiltSensorBus.resetForTest()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.example.ui.overlay
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -10,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,7 +39,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -59,52 +63,63 @@ import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import com.example.ui.theme.LocalIsDarkTheme
+import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
+internal fun readBatteryPercentAndCharging(context: Context): Pair<Int, Boolean> {
+    val intent = runCatching {
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }.getOrNull() ?: return 55 to false
+    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 55)
+    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+    val pct = ((level * 100f) / scale.toFloat()).toInt().coerceIn(0, 100)
+    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+        status == BatteryManager.BATTERY_STATUS_FULL
+    return pct to charging
+}
+
 /**
- * Pure helper computing the target liquid fill fraction (0.08f..0.94f) and overlay text
- * for a [TiltFluidComplicationConfig].
+ * Pure helper computing the resolved liquid fill fraction `(0.08f..0.94f)` and overlay label
+ * for a Tilt Fluid Pill instance.
  */
-fun resolveTiltFluidFillState(
+internal fun resolveTiltFluidFillState(
     config: TiltFluidComplicationConfig,
     batteryPercent: Int,
     isCharging: Boolean
 ): Pair<Float, String> {
-    val pct = when (config.fillMode) {
-        TiltFluidFillMode.BATTERY -> batteryPercent.coerceIn(0, 100)
-        TiltFluidFillMode.CUSTOM -> config.safeCustomFillPercent
+    return when (config.fillMode) {
+        TiltFluidFillMode.BATTERY -> {
+            val clampedPct = batteryPercent.coerceIn(0, 100)
+            val fraction = (clampedPct / 100f).coerceIn(0.08f, 0.94f)
+            val label = when {
+                config.customLabel.isNotBlank() -> config.customLabel
+                isCharging -> "$clampedPct% ⚡"
+                else -> "$clampedPct%"
+            }
+            fraction to label
+        }
+        TiltFluidFillMode.CUSTOM -> {
+            val pct = config.safeCustomFillPercent
+            val fraction = (pct / 100f).coerceIn(0.08f, 0.94f)
+            val label = config.customLabel.ifBlank { "$pct%" }
+            fraction to label
+        }
     }
-    val fillFraction = (pct / 100f).coerceIn(0.08f, 0.94f)
-    val defaultLabel = if (config.fillMode == TiltFluidFillMode.BATTERY && isCharging) {
-        "$pct% ⚡"
-    } else {
-        "$pct%"
-    }
-    val label = config.customLabel.trim().ifEmpty { defaultLabel }
-    return fillFraction to label
-}
-
-private fun readBatteryPercentAndCharging(context: Context): Pair<Int, Boolean> {
-    return runCatching {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val pct = if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 75
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL
-        pct to charging
-    }.getOrDefault(75 to false)
 }
 
 /**
- * Accelerometer/gravity-driven sloshing liquid pill complication powered by a real 16-column
- * coupled shallow-water wave simulation ([TiltFluidWaterSim]) rendered via an Android 13+
- * AGSL [android.graphics.RuntimeShader] (with a high-fidelity Canvas fallback on API < 33).
+ * Multi-instance **Tilt Fluid Pill** complication powered by a real 40-particle 2D
+ * Position-Based Fluids (SPH/PBF) hydrodynamics simulation rendered via an Android 13+ GPU AGSL
+ * metaball isosurface [android.graphics.RuntimeShader] (with a matching 2D particle Canvas
+ * fallback on API < 33).
  *
- * Uses zero swipe-gesture interception, tap splash wave impulses, charging bubbles in Battery
- * mode, standard external bottom label/subtitle across all grid spans, and ref-counted
- * [TiltSensorBus] registration only while visible.
+ * - Reacts in full 360° 2D to phone tilt (left, right, sideways, even upside-down!) and shakes
+ *   via [TiltSensorBus]
+ * - Hardware sensors are acquired only while visible and unregistered immediately on dispose
+ * - Uses passive pointer-down tracking + `combinedClickable` so QS swipe/scroll gestures are never
+ *   intercepted while taps launch directional 2D water splashes
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -129,12 +144,13 @@ fun TiltFluidComplicationCard(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val density = LocalDensity.current
     val isDark = LocalIsDarkTheme.current
     val snapshot by ComplicationDataHub.snapshot.collectAsState()
     val config = configOverride ?: snapshot.tiltFluidFor(tile.id)
 
-    // Bind TiltSensorBus ONLY while this tile is actively displayed
-    DisposableEffect(isInteractive) {
+    // Register hardware gravity + linear-acceleration sensor lease strictly while visible
+    DisposableEffect(context, isInteractive) {
         if (isInteractive) {
             TiltSensorBus.acquire(context)
         }
@@ -145,13 +161,41 @@ fun TiltFluidComplicationCard(
         }
     }
 
-    val liveTiltX by TiltSensorBus.tiltX.collectAsState()
-    val liveJoltX by TiltSensorBus.joltX.collectAsState()
-    val (liveBatteryPct, liveIsCharging) = remember(context, snapshot.tickCount) {
-        readBatteryPercentAndCharging(context)
+    var liveBatteryPct by remember { mutableIntStateOf(readBatteryPercentAndCharging(context).first) }
+    var liveIsCharging by remember { mutableIntStateOf(if (readBatteryPercentAndCharging(context).second) 1 else 0) }
+    DisposableEffect(context, config.fillMode, batteryPercentOverride) {
+        if (batteryPercentOverride != null || config.fillMode != TiltFluidFillMode.BATTERY) {
+            return@DisposableEffect onDispose {}
+        }
+        val (pct, chg) = readBatteryPercentAndCharging(context)
+        liveBatteryPct = pct
+        liveIsCharging = if (chg) 1 else 0
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent == null) return
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, liveBatteryPct)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                liveBatteryPct = ((level * 100f) / scale.toFloat()).toInt().coerceIn(0, 100)
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                liveIsCharging = if (status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL
+                ) 1 else 0
+            }
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            }
+        }
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
     }
+
     val batteryPct = batteryPercentOverride ?: liveBatteryPct
-    val isCharging = isChargingOverride ?: liveIsCharging
+    val isCharging = isChargingOverride ?: (liveIsCharging == 1)
     val (fillFraction, overlayLabel) = remember(config, batteryPct, isCharging) {
         resolveTiltFluidFillState(config, batteryPct, isCharging)
     }
@@ -164,34 +208,59 @@ fun TiltFluidComplicationCard(
         }
     }
     var frameTick by remember(tile.id) { mutableLongStateOf(0L) }
-    var tapCount by remember(tile.id) { mutableIntStateOf(0) }
+    val lastTapNorm = remember(tile.id) { floatArrayOf(0.5f, 0.65f) }
+    val measuredSizePx = remember(tile.id) { FloatArray(2) }
 
     val slosh = config.safeSloshiness
+    val outerCornerDp = cornerDp.coerceIn(12f, PanelPreferences.MAX_TILE_CORNER_DP).dp
+    val cardShape = RoundedCornerShape(outerCornerDp)
+    val outerCornerPx = with(density) { outerCornerDp.toPx() }
 
-    LaunchedEffect(tile.id, isInteractive, slosh) {
+    LaunchedEffect(tile.id, isInteractive, slosh, fillFraction) {
         var lastNanos = 0L
         while (true) {
             withFrameNanos { frameNanos ->
                 val dt = if (lastNanos == 0L) {
                     0.016f
                 } else {
-                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.032f)
+                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.028f)
                 }
                 lastNanos = frameNanos
 
-                val effectiveTiltX = if (isInteractive) {
-                    liveTiltX
+                val wPx = measuredSizePx[0].takeIf { it > 1f } ?: with(density) { shapeWidth.toPx().coerceAtLeast(48f) }
+                val hPx = measuredSizePx[1].takeIf { it > 1f } ?: with(density) { shapeHeight.toPx().coerceAtLeast(48f) }
+                val aspect = (wPx / hPx).coerceIn(0.45f, 4.5f)
+                val cornerNorm = (outerCornerPx / hPx).coerceIn(0.04f, min(aspect, 1f) * 0.49f)
+
+                val gx: Float
+                val gy: Float
+                val jx: Float
+                val jy: Float
+                if (isInteractive) {
+                    // Read StateFlow values directly in the render loop to avoid 50Hz Compose recompositions
+                    gx = TiltSensorBus.gravityX.value
+                    gy = TiltSensorBus.gravityY.value
+                    jx = TiltSensorBus.joltX.value
+                    jy = TiltSensorBus.joltY.value
                 } else {
-                    // Gentle living ocean sway inside non-interactive preview sheets
-                    sin(waterSim.elapsedSec * 1.45f) * 0.24f
+                    // Gentle rocking gravity inside non-interactive Edit/Customizer previews
+                    val swayAngle = sin(waterSim.elapsedSec * 1.4f) * 0.36f
+                    gx = sin(swayAngle)
+                    gy = cos(swayAngle)
+                    jx = 0f
+                    jy = 0f
                 }
-                val effectiveJoltX = if (isInteractive) liveJoltX else 0f
 
                 waterSim.step(
                     dtSec = dt,
-                    targetTiltX = effectiveTiltX,
-                    joltX = effectiveJoltX,
-                    sloshiness = slosh
+                    gravityX = gx,
+                    gravityY = gy,
+                    joltX = jx,
+                    joltY = jy,
+                    sloshiness = slosh,
+                    aspectRatio = aspect,
+                    cornerRadiusNorm = cornerNorm,
+                    fillFraction = fillFraction
                 )
                 frameTick = frameNanos
             }
@@ -205,8 +274,6 @@ fun TiltFluidComplicationCard(
         isDark = isDark,
         isActive = false
     )
-    val outerCornerDp = cornerDp.coerceIn(12f, PanelPreferences.MAX_TILE_CORNER_DP).dp
-    val cardShape = RoundedCornerShape(outerCornerDp)
 
     val (fluidTopColor, fluidBottomColor) = remember(
         config.colorMode,
@@ -221,13 +288,13 @@ fun TiltFluidComplicationCard(
         val baseBottom: Color
         when (config.colorMode) {
             TiltFluidColorMode.MONET -> {
-                baseTop = lerp(accentColor, Color.White, 0.18f)
-                baseBottom = lerp(accentColor, Color.Black, 0.22f)
+                baseTop = lerp(accentColor, Color.White, 0.22f)
+                baseBottom = lerp(accentColor, Color.Black, 0.24f)
             }
             TiltFluidColorMode.SOLID -> {
                 val c = Color(config.solidColorArgb)
-                baseTop = lerp(c, Color.White, 0.14f)
-                baseBottom = lerp(c, Color.Black, 0.12f)
+                baseTop = lerp(c, Color.White, 0.16f)
+                baseBottom = lerp(c, Color.Black, 0.14f)
             }
             TiltFluidColorMode.GRADIENT -> {
                 baseTop = Color(config.gradientTopArgb)
@@ -235,7 +302,7 @@ fun TiltFluidComplicationCard(
             }
         }
         if (config.fillMode == TiltFluidFillMode.BATTERY && isCharging) {
-            lerp(baseTop, Color(0xFF4ADE80), 0.22f) to lerp(baseBottom, Color(0xFF10B981), 0.16f)
+            lerp(baseTop, Color(0xFF4ADE80), 0.24f) to lerp(baseBottom, Color(0xFF10B981), 0.18f)
         } else {
             baseTop to baseBottom
         }
@@ -261,6 +328,21 @@ fun TiltFluidComplicationCard(
         modifier = modifier
     ) { cardW, cardH, _ ->
         val interactionSource = remember { MutableInteractionSource() }
+        // Observe touch coordinates passively (NEVER consuming pointer events) so QS swipes work smoothly
+        val passiveTouchTracker = if (isInteractive) {
+            Modifier.pointerInput(tile.id) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (size.width > 0 && size.height > 0) {
+                            lastTapNorm[0] = (down.position.x / size.width.toFloat()).coerceIn(0.06f, 0.94f)
+                            lastTapNorm[1] = (down.position.y / size.height.toFloat()).coerceIn(0.06f, 0.94f)
+                        }
+                    }
+                }
+            }
+        } else Modifier
+
         // Use combinedClickable so swipe/scroll gestures on the QS shade are NEVER intercepted
         val clickMod = if (isInteractive) {
             Modifier.combinedClickable(
@@ -268,14 +350,11 @@ fun TiltFluidComplicationCard(
                 indication = null,
                 onClick = {
                     runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-                    // Vary splash impact point organically so consecutive taps create colliding ripples
-                    val splashX = when (tapCount % 3) {
-                        0 -> 0.50f
-                        1 -> 0.34f
-                        else -> 0.66f
-                    }
-                    tapCount += 1
-                    waterSim.splashAt(normalizedX = splashX, strength = 0.85f + slosh * 0.55f)
+                    waterSim.splashAt(
+                        normalizedX = lastTapNorm[0],
+                        normalizedY = lastTapNorm[1],
+                        strength = 0.95f + slosh * 0.65f
+                    )
                 },
                 onLongClick = {
                     runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
@@ -304,12 +383,11 @@ fun TiltFluidComplicationCard(
                     else m.background(palette.containerBg)
                 }
                 .panelTopRimBackground(enabled = palette.topRimEnabled, baseColor = palette.rimBaseColor)
+                .then(passiveTouchTracker)
                 .then(clickMod)
                 .testTag("tilt_fluid_card_${tile.id}"),
             contentAlignment = Alignment.Center
         ) {
-            // Keep empty air region transparent in the AGSL shader so the tile's glass surface & top rim show through
-            val shaderBgColor = Color.Transparent
             val showBubbles = config.fillMode == TiltFluidFillMode.BATTERY && isCharging
 
             Canvas(
@@ -320,21 +398,22 @@ fun TiltFluidComplicationCard(
                 // Observe frameTick so Compose redraws every physics step
                 val _tick = frameTick
                 if (size.width <= 0f || size.height <= 0f) return@Canvas
+                measuredSizePx[0] = size.width
+                measuredSizePx[1] = size.height
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null) {
                     updateTiltFluidShaderUniforms(
                         shader = runtimeShader,
                         widthPx = size.width,
                         heightPx = size.height,
-                        fillFraction = fillFraction,
+                        cornerRadiusPx = outerCornerPx,
                         sim = waterSim,
                         topColor = fluidTopColor,
                         bottomColor = fluidBottomColor,
-                        bgColor = shaderBgColor,
                         isCharging = showBubbles
                     )
                     drawIntoCanvas { canvas ->
-                        // Re-bind shader on native Paint so HWUI uploads fresh uniform buffers every frame
+                        // Re-bind shader on native Paint so HWUI uploads fresh particle buffers every frame
                         fluidShaderPaint.shader = null
                         fluidShaderPaint.shader = runtimeShader
                         canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, fluidShaderPaint)
@@ -342,7 +421,6 @@ fun TiltFluidComplicationCard(
                 } else {
                     drawTiltFluidFallbackCanvas(
                         sim = waterSim,
-                        fillFraction = fillFraction,
                         topColor = fluidTopColor,
                         bottomColor = fluidBottomColor,
                         isCharging = showBubbles
