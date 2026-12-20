@@ -5,8 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,12 +33,16 @@ import com.example.model.TiltFluidColorMode
 import com.example.model.TiltFluidComplicationConfig
 import com.example.model.TiltFluidFillMode
 import com.example.model.isMultiInstanceSupportedComplication
+import com.example.service.ComplicationMediaPickerBridge
 import com.example.system.ComplicationDataHub
 import com.example.system.ComplicationMicroWindowType
 import com.example.system.TiltSensorBus
 import com.example.ui.theme.QuickPanelTheme
+import com.example.ui.tile.PhotoComplicationMicroContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +50,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Calendar
+import kotlin.math.abs
 import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
@@ -289,13 +298,16 @@ class NewMultiComplicationsTest {
             }
         }
 
-        // Permission missing -> fallback prompt displayed
-        composeRule.onNodeWithText("Enable Access", substring = true).assertIsDisplayed()
+        // Permission missing -> fallback prompt displayed (inside card + external bottom subtitle)
+        composeRule.onAllNodesWithText("Enable Access", substring = true).onFirst().assertIsDisplayed()
 
-        // Permission granted -> combined active + daily count displayed
+        // Permission granted -> combined active + daily count displayed (inside card + external bottom subtitle)
         granted = true
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("3 active • 42 today", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("3 active • 42 today", substring = true)
+            .assertCountEquals(2)
+            .onFirst()
+            .assertIsDisplayed()
     }
 
     // =========================================================================
@@ -406,7 +418,7 @@ class NewMultiComplicationsTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeBy(32L)
         composeRule.onNodeWithTag("tilt_fluid_card_$tileId").assertIsDisplayed()
-        composeRule.onNodeWithText("82% ⚡").assertIsDisplayed()
+        composeRule.onAllNodesWithText("82% ⚡").assertCountEquals(2).onFirst().assertIsDisplayed()
         assertEquals(1, TiltSensorBus.activeLeaseCount)
 
         // Closing/hiding tile immediately unregisters the accelerometer/gravity lease
@@ -414,5 +426,189 @@ class NewMultiComplicationsTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeBy(32L)
         assertEquals(0, TiltSensorBus.activeLeaseCount)
+    }
+
+    @Test
+    fun notificationRadarAndTiltFluid_showBottomLabelAndSubtitleWhenLargerThan1x1() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+        TiltSensorBus.resetForTest()
+        composeRule.mainClock.autoAdvance = false
+
+        val radarId = "comp_notification_radar__inst_wide_lbl"
+        val fluidId = "comp_tilt_fluid__inst_wide_lbl"
+
+        val sampleNotifs = listOf(
+            NotificationItem("n1", 1, "com.chat.app", "Chat", "Hi", "Msg 1"),
+            NotificationItem("n2", 2, "com.chat.app", "Chat", "Hi", "Msg 2")
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.foundation.layout.Column {
+                    NotificationRadarComplicationCard(
+                        tile = QsTileModel(
+                            id = radarId,
+                            label = "Alerts Wide",
+                            subtitle = "",
+                            state = TileState.ACTIVE,
+                            category = TileCategory.COMPLICATION
+                        ),
+                        configOverride = NotificationRadarComplicationConfig(
+                            title = "Alerts Wide",
+                            mode = NotificationRadarMode.ACTIVE_UNREAD
+                        ),
+                        notificationsOverride = sampleNotifs,
+                        dailyCountOverride = 0,
+                        permissionGrantedOverride = true,
+                        colSpan = 2,
+                        rowSpan = 1,
+                        cornerDp = 22f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileWidth = 220.dp,
+                        tileHeight = 104.dp,
+                        shapeWidth = 220.dp,
+                        shapeHeight = 64.dp
+                    )
+                    TiltFluidComplicationCard(
+                        tile = QsTileModel(
+                            id = fluidId,
+                            label = "Water Wide",
+                            subtitle = "",
+                            state = TileState.ACTIVE,
+                            category = TileCategory.COMPLICATION
+                        ),
+                        configOverride = TiltFluidComplicationConfig(
+                            fillMode = TiltFluidFillMode.BATTERY,
+                            showLabel = true
+                        ),
+                        batteryPercentOverride = 75,
+                        isChargingOverride = false,
+                        colSpan = 2,
+                        rowSpan = 1,
+                        cornerDp = 24f,
+                        accentColor = Color(0xFF2196F3),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileWidth = 220.dp,
+                        tileHeight = 104.dp,
+                        shapeWidth = 220.dp,
+                        shapeHeight = 64.dp
+                    )
+                }
+            }
+        }
+
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(32L)
+        composeRule.onAllNodesWithText("Alerts Wide").assertCountEquals(2).onLast().assertIsDisplayed()
+        composeRule.onNodeWithText("2 active").assertIsDisplayed()
+        composeRule.onNodeWithText("Water Wide").assertIsDisplayed()
+        composeRule.onAllNodesWithText("75%").assertCountEquals(2).onLast().assertIsDisplayed()
+    }
+
+    @Test
+    fun tiltFluidWaterSim_conservesVolumePropagatesSplashAndHasAgslShader() {
+        val sim = TiltFluidWaterSim()
+
+        // AGSL shader source defines all required uniforms
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uResolution"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uFill"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uTiltSlope"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uHeight0"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorTop"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorBottom"))
+
+        // Splash impulse creates localized wave and conserves total volume
+        sim.splashAt(normalizedX = 0.5f, strength = 1.0f)
+        repeat(12) {
+            sim.step(dtSec = 0.016f, targetTiltX = 0f, joltX = 0f, sloshiness = 0.7f)
+        }
+        val meanAfterSplash = sim.heights.average()
+        assertTrue("Expected volume conservation, got mean=$meanAfterSplash", abs(meanAfterSplash) < 1e-4)
+        assertTrue("Expected wave propagation to neighbors", sim.heights.any { abs(it) > 0.002f })
+
+        // Sustained tilt + jolt drives fluid tilt angle and slosh energy while conserving volume
+        repeat(24) {
+            sim.step(dtSec = 0.016f, targetTiltX = 0.65f, joltX = 0.35f, sloshiness = 0.75f)
+        }
+        val meanAfterTilt = sim.heights.average()
+        assertTrue("Expected volume conservation under tilt, got mean=$meanAfterTilt", abs(meanAfterTilt) < 1e-4)
+        assertTrue("Expected non-zero fluid tilt angle", abs(sim.tiltAngleRad) > 0.05f)
+        assertTrue("Expected non-zero slosh energy", sim.sloshEnergy > 0.01f)
+    }
+
+    @Test
+    fun photoComplicationSettings_omitsCornerShapeChooser() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+        val instId = "comp_photo__inst_no_shape"
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                PhotoComplicationMicroContent(
+                    instanceId = instId,
+                    snapshot = ComplicationDataHub.snapshot.value,
+                    onDismiss = {},
+                    embeddedInCustomizer = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("photo_pick_image_button").assertIsDisplayed()
+        composeRule.onNodeWithText("Scale Type").assertIsDisplayed()
+        composeRule.onNodeWithTag("photo_scale_seg_0").assertIsDisplayed()
+        composeRule.onNodeWithText("Corner Shape").assertDoesNotExist()
+        composeRule.onNodeWithTag("photo_shape_seg_0").assertDoesNotExist()
+    }
+
+    @Test
+    fun complicationMediaPickerBridge_capturesAndRestoresExactPanelState() {
+        ComplicationMediaPickerBridge.resetForTest()
+
+        // Case 1: Edit Mode (QQS editor + active customizer + Text/Name micro window)
+        ComplicationMediaPickerBridge.updatePanelEditMode(isEditingTiles = true)
+        ComplicationMediaPickerBridge.updateEditStudioState(
+            isQqsEditorMode = true,
+            customizeTileId = "comp_text_name__inst_2"
+        )
+        val capturedEdit = ComplicationMediaPickerBridge.captureAndRequestReopen(
+            microWindowType = ComplicationMicroWindowType.TEXT_NAME,
+            microWindowTileId = "comp_text_name__inst_2"
+        )
+        assertTrue(capturedEdit.reopenEditMode)
+        assertTrue(capturedEdit.reopenQqsEditorMode)
+        assertEquals("comp_text_name__inst_2", capturedEdit.reopenCustomizeTileId)
+        assertEquals(ComplicationMicroWindowType.TEXT_NAME, capturedEdit.reopenMicroWindowType)
+        assertEquals("comp_text_name__inst_2", capturedEdit.reopenMicroWindowTileId)
+
+        val panelRestore = ComplicationMediaPickerBridge.consumePendingPanelRestore()
+        assertNotNull(panelRestore)
+        assertTrue(panelRestore!!.reopenEditMode)
+        assertEquals(ComplicationMicroWindowType.TEXT_NAME, panelRestore.reopenMicroWindowType)
+        assertNull(ComplicationMediaPickerBridge.consumePendingPanelRestore())
+
+        val studioRestore = ComplicationMediaPickerBridge.consumePendingEditStudioRestore()
+        assertNotNull(studioRestore)
+        assertTrue(studioRestore!!.reopenQqsEditorMode)
+        assertEquals("comp_text_name__inst_2", studioRestore.reopenCustomizeTileId)
+        assertNull(ComplicationMediaPickerBridge.consumePendingEditStudioRestore())
+
+        // Case 2: Normal QS mode (non-Edit Mode) opening Photo micro window
+        ComplicationMediaPickerBridge.updatePanelEditMode(isEditingTiles = false)
+        ComplicationMediaPickerBridge.captureAndRequestReopen(
+            microWindowType = ComplicationMicroWindowType.PHOTO,
+            microWindowTileId = "comp_photo__inst_1"
+        )
+        val normalPanelRestore = ComplicationMediaPickerBridge.consumePendingPanelRestore()
+        assertNotNull(normalPanelRestore)
+        assertFalse(normalPanelRestore!!.reopenEditMode)
+        assertFalse(normalPanelRestore.reopenQqsEditorMode)
+        assertNull(normalPanelRestore.reopenCustomizeTileId)
+        assertEquals(ComplicationMicroWindowType.PHOTO, normalPanelRestore.reopenMicroWindowType)
+        assertEquals("comp_photo__inst_1", normalPanelRestore.reopenMicroWindowTileId)
+        assertNull(ComplicationMediaPickerBridge.consumePendingEditStudioRestore())
     }
 }

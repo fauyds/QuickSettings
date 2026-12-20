@@ -48,7 +48,6 @@ import com.example.data.PanelPreferences
 import com.example.model.LargeTileCustomStyle
 import com.example.model.PhotoComplicationConfig
 import com.example.model.PhotoComplicationScaleType
-import com.example.model.PhotoComplicationShape
 import com.example.model.TextComplicationAlignment
 import com.example.model.TextComplicationBackgroundMode
 import com.example.model.TextComplicationColorMode
@@ -94,13 +93,9 @@ fun PhotoComplicationCard(
         isDark = isDark,
         isActive = config.hasImage
     )
-    val outerShape = when (config.shape) {
-        PhotoComplicationShape.GRID -> RoundedCornerShape(
-            cornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP).dp
-        )
-        PhotoComplicationShape.PILL_CIRCLE -> RoundedCornerShape(percent = 50)
-        PhotoComplicationShape.SHARP -> RoundedCornerShape(0.dp)
-    }
+    val outerShape = RoundedCornerShape(
+        cornerDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP).dp
+    )
     val imageFile = remember(config.imagePath, config.imageVersion) {
         config.imagePath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() && it.isFile }
     }
@@ -129,7 +124,7 @@ fun PhotoComplicationCard(
             .qsTilePressAnimation(interactionSource = interactionSource, enabled = isInteractive)
             .semantics {
                 contentDescription = if (hasValidImage) {
-                    "Photo complication, ${config.scaleType.label}, ${config.shape.label}"
+                    "Photo complication, ${config.scaleType.label}"
                 } else {
                     "Photo complication, no image selected, tap to pick"
                 }

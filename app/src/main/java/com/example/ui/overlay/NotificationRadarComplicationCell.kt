@@ -201,7 +201,6 @@ fun NotificationRadarComplicationCard(
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        forceHideOutsideLabel = colSpan >= 2,
         modifier = modifier
     ) { cardW, cardH, _ ->
         val interactionSource = remember { MutableInteractionSource() }

@@ -73,7 +73,6 @@ import coil.request.ImageRequest
 import com.example.model.BundledComplicationFont
 import com.example.model.PhotoComplicationConfig
 import com.example.model.PhotoComplicationScaleType
-import com.example.model.PhotoComplicationShape
 import com.example.model.TextComplicationAlignment
 import com.example.model.TextComplicationBackgroundMode
 import com.example.model.TextComplicationColorMode
@@ -154,15 +153,23 @@ private fun rememberOverlaySafeImagePicker(
             }
         }
         return {
-            runCatching {
-                launcher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            }.onFailure {
+            if (ComplicationMediaPickerActivity.isOverlayCurrentlyShowing()) {
                 if (isBadgeAvatar) {
                     ComplicationMediaPickerActivity.launchPickBadgeAvatar(context, instanceId)
                 } else {
                     ComplicationMediaPickerActivity.launchPickPhoto(context, instanceId)
+                }
+            } else {
+                runCatching {
+                    launcher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }.onFailure {
+                    if (isBadgeAvatar) {
+                        ComplicationMediaPickerActivity.launchPickBadgeAvatar(context, instanceId)
+                    } else {
+                        ComplicationMediaPickerActivity.launchPickPhoto(context, instanceId)
+                    }
                 }
             }
         }
@@ -215,10 +222,14 @@ private fun rememberOverlaySafeFontImporter(
         }
         return {
             ComplicationDataHub.clearCustomFontImportError(instanceId)
-            runCatching {
-                launcher.launch(ComplicationMediaPickerActivity.FONT_MIME_TYPES)
-            }.onFailure {
+            if (ComplicationMediaPickerActivity.isOverlayCurrentlyShowing()) {
                 ComplicationMediaPickerActivity.launchImportFont(context, instanceId)
+            } else {
+                runCatching {
+                    launcher.launch(ComplicationMediaPickerActivity.FONT_MIME_TYPES)
+                }.onFailure {
+                    ComplicationMediaPickerActivity.launchImportFont(context, instanceId)
+                }
             }
         }
     } else {
@@ -397,7 +408,7 @@ fun PhotoComplicationMicroContent(
             }
         }
 
-        // Card 2: Scale Type & Corner Shape
+        // Card 2: Scale Type
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = DecorativeCardMidShape,
@@ -419,20 +430,6 @@ fun PhotoComplicationMicroContent(
                     labelOf = { it.label },
                     onSelect = { ComplicationDataHub.setPhotoComplicationScaleType(instanceId, it) },
                     tagPrefix = "photo_scale_seg"
-                )
-
-                Text(
-                    text = "Corner Shape",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface
-                )
-                ExpressiveSegmentedSelectorRow(
-                    options = PhotoComplicationShape.entries,
-                    selected = config.shape,
-                    labelOf = { it.label },
-                    onSelect = { ComplicationDataHub.setPhotoComplicationShape(instanceId, it) },
-                    tagPrefix = "photo_shape_seg"
                 )
             }
         }

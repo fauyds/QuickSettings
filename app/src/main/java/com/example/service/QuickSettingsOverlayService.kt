@@ -126,6 +126,7 @@ class QuickSettingsOverlayService : Service() {
     private var immersiveModeDetector: com.example.system.ImmersiveModeDetector? = null
 
     private val expansionStage = MutableStateFlow(QsExpansionStage.COLLAPSED)
+    val currentExpansionStage: QsExpansionStage get() = expansionStage.value
     var isPanelShowing = false
         private set
 

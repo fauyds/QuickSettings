@@ -428,9 +428,26 @@ fun QuickSettingsPanel(
         isEditingTiles = true
     }
 
+    LaunchedEffect(isEditingTiles) {
+        com.example.service.ComplicationMediaPickerBridge.updatePanelEditMode(isEditingTiles)
+    }
+
     LaunchedEffect(tiles.isNotEmpty()) {
-        if (tiles.isNotEmpty() && com.example.data.LayoutJsonTransferBridge.consumeReopenEditModeForLayoutPresets()) {
-            enterEditMode()
+        if (tiles.isNotEmpty()) {
+            if (com.example.data.LayoutJsonTransferBridge.consumeReopenEditModeForLayoutPresets()) {
+                enterEditMode()
+            }
+            com.example.service.ComplicationMediaPickerBridge.consumePendingPanelRestore()?.let { restore ->
+                if (restore.reopenEditMode) {
+                    enterEditMode()
+                }
+                restore.reopenMicroWindowType?.let { microType ->
+                    com.example.system.ComplicationDataHub.openMicroWindow(
+                        type = microType,
+                        tileId = restore.reopenMicroWindowTileId
+                    )
+                }
+            }
         }
     }
 
@@ -7108,7 +7125,12 @@ fun EditModeTileStudio(
     val currentDeviceRingerMode by liveRingerModeFlow.collectAsState()
     val isOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAdvancedEditEnabled = experimentalAdvancedEditMode && !isLegacyFlat
-    var isQqsEditorMode by remember { mutableStateOf(false) }
+    val pendingMediaPickerEditRestore = remember {
+        com.example.service.ComplicationMediaPickerBridge.consumePendingEditStudioRestore()
+    }
+    var isQqsEditorMode by remember {
+        mutableStateOf(pendingMediaPickerEditRestore?.reopenQqsEditorMode ?: false)
+    }
     val isEditingQqs = isAdvancedEditEnabled && isQqsEditorMode && !isDeviceLandscape
     val isLandscapeQsEditor = isDeviceLandscape && !isEditingQqs
     val currentIsLandscapeQsEditor by rememberUpdatedState(isLandscapeQsEditor)
@@ -7247,7 +7269,15 @@ fun EditModeTileStudio(
         isLandscapeQsEditor -> qsLandscapeLayout.tileInsideStyles
         else -> qsTileInsideStyles
     }
-    var customizeTileId by remember { mutableStateOf<String?>(null) }
+    var customizeTileId by remember {
+        mutableStateOf(pendingMediaPickerEditRestore?.reopenCustomizeTileId)
+    }
+    LaunchedEffect(isQqsEditorMode, customizeTileId) {
+        com.example.service.ComplicationMediaPickerBridge.updateEditStudioState(
+            isQqsEditorMode = isQqsEditorMode,
+            customizeTileId = customizeTileId
+        )
+    }
     var showGlobalInsideStylePopup by remember { mutableStateOf(false) }
     var globalOpenTrigger by remember { mutableIntStateOf(0) }
     var showEditActionsMenu by remember { mutableStateOf(false) }

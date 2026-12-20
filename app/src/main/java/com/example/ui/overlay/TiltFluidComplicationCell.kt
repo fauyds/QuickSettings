@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -23,18 +24,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -59,10 +58,7 @@ import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
 import com.example.ui.theme.LocalIsDarkTheme
-import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.sin
-import kotlin.math.tan
 
 /**
  * Pure helper computing the target liquid fill fraction (0.08f..0.94f) and overlay text
@@ -101,11 +97,13 @@ private fun readBatteryPercentAndCharging(context: Context): Pair<Int, Boolean> 
 }
 
 /**
- * Accelerometer/gravity-driven sloshing liquid pill complication rendered in Jetpack Compose [Canvas].
+ * Accelerometer/gravity-driven sloshing liquid pill complication powered by a real 16-column
+ * coupled shallow-water wave simulation ([TiltFluidWaterSim]) rendered via an Android 13+
+ * AGSL [android.graphics.RuntimeShader] (with a high-fidelity Canvas fallback on API < 33).
  *
- * Uses lightweight spring/damping physics (tilt angle + angular velocity + cubic Bézier wave crest)
- * with zero swipe gesture interception, optional tap ripple impulse, charging bubbles in Battery
- * mode, and ref-counted [TiltSensorBus] registration only while visible.
+ * Uses zero swipe-gesture interception, tap splash wave impulses, charging bubbles in Battery
+ * mode, standard external bottom label/subtitle across all grid spans, and ref-counted
+ * [TiltSensorBus] registration only while visible.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -147,6 +145,7 @@ fun TiltFluidComplicationCard(
     }
 
     val liveTiltX by TiltSensorBus.tiltX.collectAsState()
+    val liveJoltX by TiltSensorBus.joltX.collectAsState()
     val (liveBatteryPct, liveIsCharging) = remember(context, snapshot.tickCount) {
         readBatteryPercentAndCharging(context)
     }
@@ -156,50 +155,39 @@ fun TiltFluidComplicationCard(
         resolveTiltFluidFillState(config, batteryPct, isCharging)
     }
 
-    // Lightweight spring-damped liquid physics state
-    var physicsAngle by remember(tile.id) { mutableFloatStateOf(0f) }
-    var wavePhase by remember(tile.id) { mutableFloatStateOf(0f) }
-    var rippleEnergy by remember(tile.id) { mutableFloatStateOf(0f) }
-    var tapPulseNonce by remember(tile.id) { mutableIntStateOf(0) }
+    val waterSim = remember(tile.id) { TiltFluidWaterSim() }
+    val runtimeShader = remember(tile.id) { createTiltFluidRuntimeShader() }
+    var frameTick by remember(tile.id) { mutableLongStateOf(0L) }
+    var tapCount by remember(tile.id) { mutableIntStateOf(0) }
 
     val slosh = config.safeSloshiness
 
-    LaunchedEffect(tapPulseNonce) {
-        if (tapPulseNonce > 0) {
-            rippleEnergy = (rippleEnergy + 0.85f).coerceAtMost(1.35f)
-        }
-    }
-
     LaunchedEffect(tile.id, isInteractive, slosh) {
-        var angularVelocity = 0f
         var lastNanos = 0L
-        // Spring stiffness and damping derived from user's Calm <-> Bouncy sloshiness setting
-        val stiffness = 14f + slosh * 22f
-        val damping = 6.2f - slosh * 3.8f
-
         while (true) {
             withFrameNanos { frameNanos ->
                 val dt = if (lastNanos == 0L) {
                     0.016f
                 } else {
-                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.045f)
+                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.032f)
                 }
                 lastNanos = frameNanos
 
-                val targetTilt = if (isInteractive) {
-                    (liveTiltX * 0.62f).coerceIn(-0.62f, 0.62f)
+                val effectiveTiltX = if (isInteractive) {
+                    liveTiltX
                 } else {
-                    // Subtle idle sway inside preview sheets so the fluid feels alive
-                    (sin(wavePhase * 0.45f) * 0.16f)
+                    // Gentle living ocean sway inside non-interactive preview sheets
+                    sin(waterSim.elapsedSec * 1.45f) * 0.24f
                 }
+                val effectiveJoltX = if (isInteractive) liveJoltX else 0f
 
-                val accel = (targetTilt - physicsAngle) * stiffness - angularVelocity * damping
-                angularVelocity += accel * dt
-                physicsAngle = (physicsAngle + angularVelocity * dt).coerceIn(-0.78f, 0.78f)
-
-                val velocityBoost = (abs(angularVelocity) * 1.4f).coerceAtMost(2.5f)
-                wavePhase = (wavePhase + dt * (2.6f + slosh * 2.8f + velocityBoost)) % (2f * PI.toFloat())
-                rippleEnergy = (rippleEnergy - dt * (1.35f - slosh * 0.55f)).coerceAtLeast(0f)
+                waterSim.step(
+                    dtSec = dt,
+                    targetTiltX = effectiveTiltX,
+                    joltX = effectiveJoltX,
+                    sloshiness = slosh
+                )
+                frameTick = frameNanos
             }
         }
     }
@@ -227,13 +215,13 @@ fun TiltFluidComplicationCard(
         val baseBottom: Color
         when (config.colorMode) {
             TiltFluidColorMode.MONET -> {
-                baseTop = lerp(accentColor, Color.White, 0.16f)
-                baseBottom = lerp(accentColor, Color.Black, 0.18f)
+                baseTop = lerp(accentColor, Color.White, 0.18f)
+                baseBottom = lerp(accentColor, Color.Black, 0.22f)
             }
             TiltFluidColorMode.SOLID -> {
                 val c = Color(config.solidColorArgb)
-                baseTop = lerp(c, Color.White, 0.12f)
-                baseBottom = c
+                baseTop = lerp(c, Color.White, 0.14f)
+                baseBottom = lerp(c, Color.Black, 0.12f)
             }
             TiltFluidColorMode.GRADIENT -> {
                 baseTop = Color(config.gradientTopArgb)
@@ -241,7 +229,6 @@ fun TiltFluidComplicationCard(
             }
         }
         if (config.fillMode == TiltFluidFillMode.BATTERY && isCharging) {
-            // Subtle warm/luminous emerald-cyan shift while charging
             lerp(baseTop, Color(0xFF4ADE80), 0.22f) to lerp(baseBottom, Color(0xFF10B981), 0.16f)
         } else {
             baseTop to baseBottom
@@ -265,7 +252,6 @@ fun TiltFluidComplicationCard(
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        forceHideOutsideLabel = colSpan >= 2 && config.showLabel,
         modifier = modifier
     ) { cardW, cardH, _ ->
         val interactionSource = remember { MutableInteractionSource() }
@@ -276,7 +262,14 @@ fun TiltFluidComplicationCard(
                 indication = null,
                 onClick = {
                     runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-                    tapPulseNonce += 1
+                    // Vary splash impact point organically so consecutive taps create colliding ripples
+                    val splashX = when (tapCount % 3) {
+                        0 -> 0.50f
+                        1 -> 0.34f
+                        else -> 0.66f
+                    }
+                    tapCount += 1
+                    waterSim.splashAt(normalizedX = splashX, strength = 0.85f + slosh * 0.55f)
                 },
                 onLongClick = {
                     runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
@@ -309,88 +302,45 @@ fun TiltFluidComplicationCard(
                 .testTag("tilt_fluid_card_${tile.id}"),
             contentAlignment = Alignment.Center
         ) {
+            val shaderBgColor = if (palette.containerBrush != null) Color.Transparent else palette.containerBg
+            val showBubbles = config.fillMode == TiltFluidFillMode.BATTERY && isCharging
+
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("tilt_fluid_canvas_${tile.id}")
             ) {
-                val w = size.width
-                val h = size.height
-                if (w <= 0f || h <= 0f) return@Canvas
+                // Observe frameTick so Compose redraws every physics step
+                val _tick = frameTick
+                if (size.width <= 0f || size.height <= 0f) return@Canvas
 
-                val baseSurfaceY = h * (1f - fillFraction)
-                val slope = tan(physicsAngle.toDouble()).toFloat().coerceIn(-1.15f, 1.15f)
-                val maxTiltShift = h * 0.42f
-                val leftShift = (-slope * (w * 0.5f)).coerceIn(-maxTiltShift, maxTiltShift)
-                val rightShift = (slope * (w * 0.5f)).coerceIn(-maxTiltShift, maxTiltShift)
-
-                val waveAmp = (h * (0.032f + slosh * 0.045f + rippleEnergy * 0.065f)).coerceIn(2f, h * 0.16f)
-                val backWaveAmp = waveAmp * 0.65f
-
-                // Secondary subtle translucent back-crest for depth
-                val backPath = Path().apply {
-                    val y0 = (baseSurfaceY + leftShift * 0.82f + sin(wavePhase + 1.3f) * backWaveAmp)
-                        .coerceIn(-h * 0.15f, h * 1.15f)
-                    val y3 = (baseSurfaceY + rightShift * 0.82f + sin(wavePhase + 2.8f) * backWaveAmp)
-                        .coerceIn(-h * 0.15f, h * 1.15f)
-                    val c1y = (baseSurfaceY + leftShift * 0.3f - sin(wavePhase + 0.7f) * backWaveAmp * 1.3f)
-                    val c2y = (baseSurfaceY + rightShift * 0.3f + sin(wavePhase + 2.1f) * backWaveAmp * 1.3f)
-                    moveTo(0f, y0)
-                    cubicTo(w * 0.33f, c1y, w * 0.66f, c2y, w, y3)
-                    lineTo(w, h + 4f)
-                    lineTo(0f, h + 4f)
-                    close()
-                }
-                drawPath(
-                    path = backPath,
-                    color = fluidTopColor.copy(alpha = 0.38f)
-                )
-
-                // Primary sloshing liquid body with vertical gradient
-                val frontPath = Path().apply {
-                    val y0 = (baseSurfaceY + leftShift + sin(wavePhase) * waveAmp)
-                        .coerceIn(-h * 0.15f, h * 1.15f)
-                    val y3 = (baseSurfaceY + rightShift + sin(wavePhase + PI.toFloat()) * waveAmp)
-                        .coerceIn(-h * 0.15f, h * 1.15f)
-                    val c1y = baseSurfaceY + leftShift * 0.33f + sin(wavePhase + 1.1f) * waveAmp * 1.35f
-                    val c2y = baseSurfaceY + rightShift * 0.33f - sin(wavePhase + 0.4f) * waveAmp * 1.35f
-                    moveTo(0f, y0)
-                    cubicTo(w * 0.33f, c1y, w * 0.66f, c2y, w, y3)
-                    lineTo(w, h + 4f)
-                    lineTo(0f, h + 4f)
-                    close()
-                }
-                drawPath(
-                    path = frontPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(fluidTopColor, fluidBottomColor),
-                        startY = (baseSurfaceY - h * 0.2f).coerceAtLeast(0f),
-                        endY = h
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null) {
+                    updateTiltFluidShaderUniforms(
+                        shader = runtimeShader,
+                        widthPx = size.width,
+                        heightPx = size.height,
+                        fillFraction = fillFraction,
+                        sim = waterSim,
+                        topColor = fluidTopColor,
+                        bottomColor = fluidBottomColor,
+                        bgColor = shaderBgColor,
+                        isCharging = showBubbles
                     )
-                )
-
-                // Subtle rising bubbles when Battery mode is charging
-                if (config.fillMode == TiltFluidFillMode.BATTERY && isCharging) {
-                    val liquidHeight = (h - baseSurfaceY).coerceAtLeast(10f)
-                    for (b in 0..4) {
-                        val phaseOffset = (wavePhase / (2f * PI.toFloat()) + b * 0.21f) % 1f
-                        val bx = w * (0.18f + b * 0.16f) + sin(wavePhase + b * 1.4f) * (w * 0.03f)
-                        val by = h - phaseOffset * liquidHeight
-                        if (by > baseSurfaceY + 6f) {
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.36f * (1f - phaseOffset)),
-                                radius = (2.2f + (b % 3) * 1.1f).dp.toPx().coerceAtMost(5.dp.toPx()),
-                                center = Offset(bx, by)
-                            )
-                        }
-                    }
+                    drawRect(brush = ShaderBrush(runtimeShader))
+                } else {
+                    drawTiltFluidFallbackCanvas(
+                        sim = waterSim,
+                        fillFraction = fillFraction,
+                        topColor = fluidTopColor,
+                        bottomColor = fluidBottomColor,
+                        isCharging = showBubbles
+                    )
                 }
             }
 
             if (config.showLabel) {
                 Box(
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

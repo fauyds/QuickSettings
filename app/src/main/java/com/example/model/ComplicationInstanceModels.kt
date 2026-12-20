@@ -576,7 +576,7 @@ data class PhotoComplicationConfig(
     val hasImage: Boolean get() = !imagePath.isNullOrBlank()
     val safeTintAlpha: Float get() = tintOverlayAlpha.coerceIn(0f, MAX_TINT_ALPHA)
     val compactSubline: String
-        get() = if (hasImage) "${scaleType.label} • ${shape.label}" else "Tap to pick"
+        get() = if (hasImage) scaleType.label else "Tap to pick"
 
     companion object {
         const val MAX_TINT_ALPHA = 0.60f

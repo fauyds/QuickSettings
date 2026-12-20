@@ -313,6 +313,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         private set
 
     private val expansionStage = MutableStateFlow(QsExpansionStage.COLLAPSED)
+    val currentExpansionStage: QsExpansionStage get() = expansionStage.value
     var isPanelShowing = false
         private set
     private var isPendingShowOverlay = false
