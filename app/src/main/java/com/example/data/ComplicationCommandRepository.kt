@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Repeat
@@ -23,8 +25,11 @@ import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -300,6 +305,56 @@ object ComplicationCommandRepository {
             icon = Icons.Default.TextFields,
             defaultTapDescription = "Opens Text / Name & Font settings",
             defaultLongPressDescription = "Opens Text / Name & Font settings",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_clipboard_snippet",
+            title = "Clipboard Snippet",
+            icon = Icons.Default.ContentCopy,
+            defaultTapDescription = "Copies saved text snippet directly to clipboard",
+            defaultLongPressDescription = "Opens Clipboard Snippet editor",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_expandable_row",
+            title = "Expandable Row",
+            icon = Icons.Default.MoreHoriz,
+            defaultTapDescription = "Opens floating folder overlay of nested tiles",
+            defaultLongPressDescription = "Opens Expandable Row configuration",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_randomizer",
+            title = "Randomizer",
+            icon = Icons.Default.Casino,
+            defaultTapDescription = "Rolls a coin flip, dice/number, or custom list item",
+            defaultLongPressDescription = "Opens Randomizer settings",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_notification_radar",
+            title = "Notification Radar",
+            icon = Icons.Default.NotificationsActive,
+            defaultTapDescription = "Runs configured notification action or opens settings",
+            defaultLongPressDescription = "Opens Notification Radar settings",
+            defaultShellOn = "",
+            defaultShellOff = "",
+            defaultIntentAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+        ),
+        KnownComplicationDefinition(
+            id = "comp_tilt_fluid",
+            title = "Tilt Fluid Pill",
+            icon = Icons.Default.WaterDrop,
+            defaultTapDescription = "Triggers a sloshing fluid ripple",
+            defaultLongPressDescription = "Opens Tilt Fluid Pill settings",
             defaultShellOn = "",
             defaultShellOff = "",
             defaultIntentAction = Settings.ACTION_SETTINGS

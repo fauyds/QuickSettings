@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -63,6 +64,8 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -175,6 +178,11 @@ fun ComplicationMicroWindowSheet(
     val resolvedGoalProgressId = tileId?.takeIf { it.isNotBlank() } ?: "comp_goal_progress"
     val resolvedPhotoId = tileId?.takeIf { it.isNotBlank() } ?: "comp_photo"
     val resolvedTextNameId = tileId?.takeIf { it.isNotBlank() } ?: "comp_text_name"
+    val resolvedClipboardSnippetId = tileId?.takeIf { it.isNotBlank() } ?: "comp_clipboard_snippet"
+    val resolvedExpandableRowId = tileId?.takeIf { it.isNotBlank() } ?: "comp_expandable_row"
+    val resolvedRandomizerId = tileId?.takeIf { it.isNotBlank() } ?: "comp_randomizer"
+    val resolvedNotificationRadarId = tileId?.takeIf { it.isNotBlank() } ?: "comp_notification_radar"
+    val resolvedTiltFluidId = tileId?.takeIf { it.isNotBlank() } ?: "comp_tilt_fluid"
     val instanceTimer = snapshot.timerFor(resolvedTimerId)
     val instanceStopwatch = snapshot.stopwatchFor(resolvedStopwatchId)
     val instanceCountdown = snapshot.countdownFor(resolvedCountdownId)
@@ -185,6 +193,11 @@ fun ComplicationMicroWindowSheet(
     val instanceGoalProgress = snapshot.goalProgressFor(resolvedGoalProgressId)
     val instancePhoto = snapshot.photoFor(resolvedPhotoId)
     val instanceTextName = snapshot.textNameFor(resolvedTextNameId)
+    val instanceClipboardSnippet = snapshot.clipboardSnippetFor(resolvedClipboardSnippetId)
+    val instanceExpandableRow = snapshot.expandableRowFor(resolvedExpandableRowId)
+    val instanceRandomizer = snapshot.randomizerFor(resolvedRandomizerId)
+    val instanceNotificationRadar = snapshot.notificationRadarFor(resolvedNotificationRadarId)
+    val instanceTiltFluid = snapshot.tiltFluidFor(resolvedTiltFluidId)
 
     LaunchedEffect(type, tileId) {
         ComplicationDataHub.refreshTelemetryNow()
@@ -241,6 +254,31 @@ fun ComplicationMicroWindowSheet(
             if (instanceTextName.badgeModeEnabled) "Badge Complication" else "Text / Name",
             instanceTextName.compactSubline,
             Icons.Default.TextFields
+        )
+        ComplicationMicroWindowType.CLIPBOARD_SNIPPET -> Triple(
+            instanceClipboardSnippet.resolvedTitle,
+            if (instanceClipboardSnippet.maskPreview && instanceClipboardSnippet.hasSnippet) "Quick Copy • Hidden" else "Quick Copy Snippet",
+            QsTileIconHelper.clipboardSnippetIconVector(instanceClipboardSnippet.resolvedIcon)
+        )
+        ComplicationMicroWindowType.EXPANDABLE_ROW -> Triple(
+            instanceExpandableRow.resolvedLabel,
+            "${instanceExpandableRow.compactSubline} • Floating Folder",
+            QsTileIconHelper.expandableRowIconVector(instanceExpandableRow.resolvedHeaderIcon)
+        )
+        ComplicationMicroWindowType.RANDOMIZER -> Triple(
+            instanceRandomizer.resolvedTitle,
+            instanceRandomizer.mode.label,
+            Icons.Default.Casino
+        )
+        ComplicationMicroWindowType.NOTIFICATION_RADAR -> Triple(
+            instanceNotificationRadar.resolvedTitle,
+            instanceNotificationRadar.mode.label,
+            Icons.Default.NotificationsActive
+        )
+        ComplicationMicroWindowType.TILT_FLUID -> Triple(
+            instanceTiltFluid.customLabel.ifBlank { "Tilt Fluid Pill" },
+            instanceTiltFluid.fillMode.label,
+            Icons.Default.WaterDrop
         )
     }
 
@@ -337,6 +375,11 @@ fun ComplicationMicroWindowBody(
     val resolvedGoalProgressId = tileId?.takeIf { it.isNotBlank() } ?: "comp_goal_progress"
     val resolvedPhotoId = tileId?.takeIf { it.isNotBlank() } ?: "comp_photo"
     val resolvedTextNameId = tileId?.takeIf { it.isNotBlank() } ?: "comp_text_name"
+    val resolvedClipboardSnippetId = tileId?.takeIf { it.isNotBlank() } ?: "comp_clipboard_snippet"
+    val resolvedExpandableRowId = tileId?.takeIf { it.isNotBlank() } ?: "comp_expandable_row"
+    val resolvedRandomizerId = tileId?.takeIf { it.isNotBlank() } ?: "comp_randomizer"
+    val resolvedNotificationRadarId = tileId?.takeIf { it.isNotBlank() } ?: "comp_notification_radar"
+    val resolvedTiltFluidId = tileId?.takeIf { it.isNotBlank() } ?: "comp_tilt_fluid"
     val safeDismiss: () -> Unit = if (embeddedInCustomizer) ({}) else onDismissRequest
 
     Column(
@@ -406,6 +449,37 @@ fun ComplicationMicroWindowBody(
             )
             ComplicationMicroWindowType.TEXT_NAME -> TextNameComplicationMicroContent(
                 instanceId = resolvedTextNameId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.CLIPBOARD_SNIPPET -> ClipboardSnippetMicroContent(
+                instanceId = resolvedClipboardSnippetId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.EXPANDABLE_ROW -> ExpandableRowMicroContent(
+                instanceId = resolvedExpandableRowId,
+                snapshot = snapshot,
+                allTiles = allTiles,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.RANDOMIZER -> RandomizerMicroContent(
+                instanceId = resolvedRandomizerId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.NOTIFICATION_RADAR -> NotificationRadarMicroContent(
+                instanceId = resolvedNotificationRadarId,
+                snapshot = snapshot,
+                onDismiss = safeDismiss,
+                embeddedInCustomizer = embeddedInCustomizer
+            )
+            ComplicationMicroWindowType.TILT_FLUID -> TiltFluidMicroContent(
+                instanceId = resolvedTiltFluidId,
                 snapshot = snapshot,
                 onDismiss = safeDismiss,
                 embeddedInCustomizer = embeddedInCustomizer

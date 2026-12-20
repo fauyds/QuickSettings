@@ -15,6 +15,11 @@ const val COMP_HABIT_COUNTER_BASE_ID = "comp_habit_counter"
 const val COMP_GOAL_PROGRESS_BASE_ID = "comp_goal_progress"
 const val COMP_PHOTO_BASE_ID = "comp_photo"
 const val COMP_TEXT_NAME_BASE_ID = "comp_text_name"
+const val COMP_CLIPBOARD_SNIPPET_BASE_ID = "comp_clipboard_snippet"
+const val COMP_EXPANDABLE_ROW_BASE_ID = "comp_expandable_row"
+const val COMP_RANDOMIZER_BASE_ID = "comp_randomizer"
+const val COMP_NOTIFICATION_RADAR_BASE_ID = "comp_notification_radar"
+const val COMP_TILT_FLUID_BASE_ID = "comp_tilt_fluid"
 
 /**
  * Complication base IDs that support creating unlimited independent instances in Quick Settings.
@@ -31,7 +36,12 @@ val MULTI_INSTANCE_COMPLICATION_BASE_IDS: Set<String> = linkedSetOf(
     COMP_HABIT_COUNTER_BASE_ID,
     COMP_GOAL_PROGRESS_BASE_ID,
     COMP_PHOTO_BASE_ID,
-    COMP_TEXT_NAME_BASE_ID
+    COMP_TEXT_NAME_BASE_ID,
+    COMP_CLIPBOARD_SNIPPET_BASE_ID,
+    COMP_EXPANDABLE_ROW_BASE_ID,
+    COMP_RANDOMIZER_BASE_ID,
+    COMP_NOTIFICATION_RADAR_BASE_ID,
+    COMP_TILT_FLUID_BASE_ID
 )
 
 /**
@@ -97,6 +107,36 @@ fun isPhotoComplicationId(tileId: String?): Boolean =
  */
 fun isTextNameComplicationId(tileId: String?): Boolean =
     complicationBaseId(tileId) == COMP_TEXT_NAME_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Clipboard Snippet / Quick Copy complication.
+ */
+fun isClipboardSnippetComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_CLIPBOARD_SNIPPET_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Expandable Row / Hidden Folder container.
+ */
+fun isExpandableRowComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_EXPANDABLE_ROW_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Randomizer / RNG complication.
+ */
+fun isRandomizerComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_RANDOMIZER_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Notification Radar / Counter complication.
+ */
+fun isNotificationRadarComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_NOTIFICATION_RADAR_BASE_ID
+
+/**
+ * Returns true if [tileId] refers to any instance of the Tilt Fluid Pill complication.
+ */
+fun isTiltFluidComplicationId(tileId: String?): Boolean =
+    complicationBaseId(tileId) == COMP_TILT_FLUID_BASE_ID
 
 /**
  * Generates a unique, deterministic instance ID for [baseId] that does not collide with [existingIds].
@@ -683,3 +723,343 @@ data class TextNameComplicationConfig(
         const val DEFAULT_CUSTOM_COLOR_ARGB: Int = 0xFF6750A4.toInt()
     }
 }
+
+/**
+ * Clean Material 3 icon choices for each Clipboard Snippet / Quick Copy complication instance.
+ */
+enum class ClipboardSnippetIcon(
+    val id: String,
+    val label: String
+) {
+    CLIPBOARD("clipboard", "Copy"),
+    EMAIL("email", "Email"),
+    LOCATION("location", "Address"),
+    TAG("tag", "Code"),
+    CHAT("chat", "Reply"),
+    KEY("key", "Key"),
+    LINK("link", "Link"),
+    PHONE("phone", "Phone"),
+    STAR("star", "Favorite"),
+    PERSON("person", "Contact");
+
+    companion object {
+        fun fromId(id: String?): ClipboardSnippetIcon =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: CLIPBOARD
+    }
+}
+
+/**
+ * Per-instance configuration for a Clipboard Snippet / Quick Copy multi-complication.
+ */
+@Immutable
+data class ClipboardSnippetComplicationConfig(
+    val title: String = DEFAULT_TITLE,
+    val snippetText: String = "",
+    val maskPreview: Boolean = false,
+    val iconId: String = ClipboardSnippetIcon.CLIPBOARD.id,
+    val customAccentColorArgb: Int? = null,
+    val showToastOnCopy: Boolean = true
+) {
+    val resolvedTitle: String
+        get() = title.trim().ifEmpty { DEFAULT_TITLE }
+
+    val hasSnippet: Boolean
+        get() = snippetText.isNotEmpty()
+
+    val resolvedIcon: ClipboardSnippetIcon
+        get() = ClipboardSnippetIcon.fromId(iconId)
+
+    val previewLine: String
+        get() = when {
+            snippetText.isBlank() -> "No snippet set"
+            maskPreview -> "••••••••"
+            else -> snippetText.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: snippetText.trim()
+        }
+
+    val compactSubline: String
+        get() = when {
+            snippetText.isBlank() -> "Empty"
+            maskPreview -> "Hidden"
+            else -> previewLine.take(18)
+        }
+
+    companion object {
+        const val DEFAULT_TITLE = "Quick Copy"
+        const val MAX_TITLE_LENGTH = 36
+        const val MAX_SNIPPET_LENGTH = 2000
+    }
+}
+
+/**
+ * Expanded drawer layout mode for an Expandable Row / Hidden Folder container.
+ */
+enum class ExpandableRowLayoutMode(
+    val id: String,
+    val label: String,
+    val description: String
+) {
+    ROW("row", "Row", "Single horizontal row of nested items"),
+    GRID("grid", "Grid", "Multi-row grid of nested items");
+
+    companion object {
+        fun fromId(id: String?): ExpandableRowLayoutMode =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: GRID
+    }
+}
+
+/**
+ * Header toggle icon options for an Expandable Row / Hidden Folder container.
+ */
+enum class ExpandableRowHeaderIcon(
+    val id: String,
+    val label: String
+) {
+    MORE_HORIZ("more_horiz", "More"),
+    APPS("apps", "Apps"),
+    FOLDER("folder", "Folder"),
+    TUNE("tune", "Tools"),
+    WIDGETS("widgets", "Widgets"),
+    STAR("star", "Favorites");
+
+    companion object {
+        fun fromId(id: String?): ExpandableRowHeaderIcon =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: MORE_HORIZ
+    }
+}
+
+/**
+ * Size category for per-span collapsed Folder tile layout styles.
+ */
+enum class FolderSpanCategory(
+    val id: String,
+    val chipLabel: String,
+    val badgeLabel: String,
+    val previewColSpan: Int,
+    val previewRowSpan: Int
+) {
+    COMPACT("compact", "1×1", "Compact", 1, 1),
+    WIDE("wide", "Wide", "Wide", 2, 1),
+    VERTICAL("vertical", "1×2", "Vertical", 1, 2),
+    LARGE("large", "2×2", "Large", 2, 2);
+
+    companion object {
+        fun fromId(id: String?): FolderSpanCategory? =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) }
+
+        fun fromSpan(colSpan: Int, rowSpan: Int): FolderSpanCategory {
+            val c = colSpan.coerceAtLeast(1)
+            val r = rowSpan.coerceAtLeast(1)
+            return when {
+                c >= 2 && r >= 2 -> LARGE
+                c >= 2 && r == 1 -> WIDE
+                c == 1 && r >= 2 -> VERTICAL
+                else -> COMPACT
+            }
+        }
+    }
+}
+
+/**
+ * Responsive collapsed layout styles for an Expandable Folder tile, keyed per [FolderSpanCategory].
+ */
+enum class FolderCollapsedStyle(
+    val id: String,
+    val span: FolderSpanCategory,
+    val label: String,
+    val description: String,
+    val hidesExternalLabel: Boolean = false
+) {
+    // 1x1 (Compact)
+    COMPACT_MINI_GRID_2X2(
+        id = "compact_mini_grid_2x2",
+        span = FolderSpanCategory.COMPACT,
+        label = "2x2 Mini Grid",
+        description = "Tight 2×2 mini-icon preview cluster inside the tile"
+    ),
+    COMPACT_MINI_GRID_ARROW(
+        id = "compact_mini_grid_arrow",
+        span = FolderSpanCategory.COMPACT,
+        label = "2x2 + Corner Arrow",
+        description = "2×2 mini grid with a subtle bottom-right chevron"
+    ),
+    COMPACT_FOLDER_ICON(
+        id = "compact_folder_icon",
+        span = FolderSpanCategory.COMPACT,
+        label = "Folder Icon",
+        description = "Single clean folder glyph centered inside the tile"
+    ),
+
+    // Horizontal / Wide (2x1, 3x1, 4x1)
+    WIDE_PREVIEW_TITLE_ARROW(
+        id = "wide_preview_title_arrow",
+        span = FolderSpanCategory.WIDE,
+        label = "Preview + Title + Arrow",
+        description = "Mini preview icons on left, title & count, chevron on right",
+        hidesExternalLabel = true
+    ),
+    WIDE_TITLE_ARROW(
+        id = "wide_title_arrow",
+        span = FolderSpanCategory.WIDE,
+        label = "Title + Arrow",
+        description = "Clean text-only pill with title & count and chevron",
+        hidesExternalLabel = true
+    ),
+    WIDE_ICON_STRIP_ARROW(
+        id = "wide_icon_strip_arrow",
+        span = FolderSpanCategory.WIDE,
+        label = "Icon Strip + Arrow",
+        description = "Horizontal row of up to 4 mini icons with chevron on right",
+        hidesExternalLabel = false
+    ),
+
+    // Vertical (1x2, 1x3+)
+    VERTICAL_STACKED_ICONS_ARROW(
+        id = "vertical_stacked_icons_arrow",
+        span = FolderSpanCategory.VERTICAL,
+        label = "Stacked Icons + Arrow",
+        description = "Vertical stack of mini icons with centered bottom chevron"
+    ),
+    VERTICAL_GRID_2X2_ARROW(
+        id = "vertical_grid_2x2_arrow",
+        span = FolderSpanCategory.VERTICAL,
+        label = "2x2 Grid + Arrow",
+        description = "2×2 mini-icon cluster above with expand chevron below"
+    ),
+    VERTICAL_GRID_2X2_TITLE(
+        id = "vertical_grid_2x2_title",
+        span = FolderSpanCategory.VERTICAL,
+        label = "2x2 Grid + Title",
+        description = "2×2 mini-icon cluster with compact folder title below",
+        hidesExternalLabel = true
+    ),
+
+    // 2x2+ (Large)
+    LARGE_GRID_2X2_FOOTER(
+        id = "large_grid_2x2_footer",
+        span = FolderSpanCategory.LARGE,
+        label = "2x2 Grid + Footer",
+        description = "Large 2×2 icon grid with title, count & chevron footer",
+        hidesExternalLabel = true
+    ),
+    LARGE_GRID_3X3_FOOTER(
+        id = "large_grid_3x3_footer",
+        span = FolderSpanCategory.LARGE,
+        label = "3x3 Grid + Footer",
+        description = "Dense 3×3 icon preview grid with title & chevron footer",
+        hidesExternalLabel = true
+    ),
+    LARGE_PREVIEW_ONLY(
+        id = "large_preview_only",
+        span = FolderSpanCategory.LARGE,
+        label = "Preview Only",
+        description = "Clean icon preview grid with no footer or chevron",
+        hidesExternalLabel = false
+    );
+
+    companion object {
+        fun defaultForSpan(span: FolderSpanCategory): FolderCollapsedStyle = when (span) {
+            FolderSpanCategory.COMPACT -> COMPACT_MINI_GRID_2X2
+            FolderSpanCategory.WIDE -> WIDE_PREVIEW_TITLE_ARROW
+            FolderSpanCategory.VERTICAL -> VERTICAL_STACKED_ICONS_ARROW
+            FolderSpanCategory.LARGE -> LARGE_GRID_2X2_FOOTER
+        }
+
+        fun stylesForSpan(span: FolderSpanCategory): List<FolderCollapsedStyle> =
+            entries.filter { it.span == span }
+
+        fun fromIdForSpan(id: String?, span: FolderSpanCategory): FolderCollapsedStyle =
+            entries.firstOrNull { it.span == span && it.id.equals(id?.trim(), ignoreCase = true) }
+                ?: defaultForSpan(span)
+    }
+}
+
+/**
+ * Per-instance configuration for an Expandable Row / Hidden Folder multi-complication.
+ *
+ * Strictly rejects any [COMP_EXPANDABLE_ROW_BASE_ID] (base or instance) in [sanitizedItemIds]
+ * to prevent infinite container nesting.
+ */
+@Immutable
+data class ExpandableRowComplicationConfig(
+    val label: String = DEFAULT_LABEL,
+    val itemTileIds: List<String> = emptyList(),
+    val layoutMode: ExpandableRowLayoutMode = ExpandableRowLayoutMode.GRID,
+    val gridColumns: Int = DEFAULT_GRID_COLUMNS,
+    val autoCollapseOnClose: Boolean = true,
+    val headerIconId: String = ExpandableRowHeaderIcon.MORE_HORIZ.id,
+    val stylesBySpan: Map<FolderSpanCategory, String> = emptyMap(),
+    val showExpandChevron: Boolean = true,
+    val showItemCountSubtitle: Boolean = true
+) {
+    val resolvedLabel: String
+        get() = label.trim().ifEmpty { DEFAULT_LABEL }
+
+    val resolvedHeaderIcon: ExpandableRowHeaderIcon
+        get() = ExpandableRowHeaderIcon.fromId(headerIconId)
+
+    val safeGridColumns: Int
+        get() = gridColumns.coerceIn(MIN_GRID_COLUMNS, MAX_GRID_COLUMNS)
+
+    val sanitizedItemIds: List<String>
+        get() = itemTileIds
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !isExpandableRowComplicationId(it) }
+            .distinct()
+            .take(MAX_ITEMS)
+            .toList()
+
+    val itemCount: Int
+        get() = sanitizedItemIds.size
+
+    val compactSubline: String
+        get() = when (itemCount) {
+            0 -> "Empty"
+            1 -> "1 item"
+            else -> "$itemCount items"
+        }
+
+    fun styleForSpan(span: FolderSpanCategory): FolderCollapsedStyle =
+        FolderCollapsedStyle.fromIdForSpan(stylesBySpan[span], span)
+
+    fun styleForGridSpan(colSpan: Int, rowSpan: Int): FolderCollapsedStyle =
+        styleForSpan(FolderSpanCategory.fromSpan(colSpan, rowSpan))
+
+    fun withStyleForSpan(span: FolderSpanCategory, style: FolderCollapsedStyle): ExpandableRowComplicationConfig {
+        val next = stylesBySpan.toMutableMap()
+        next[span] = style.id
+        return copy(stylesBySpan = next)
+    }
+
+    fun computeRowCount(): Int {
+        val count = itemCount
+        if (count == 0) return 1
+        return when (layoutMode) {
+            ExpandableRowLayoutMode.ROW -> 1
+            ExpandableRowLayoutMode.GRID -> {
+                val cols = safeGridColumns
+                ((count + cols - 1) / cols).coerceAtLeast(1)
+            }
+        }
+    }
+
+    fun computeDrawerContentHeightDp(isQqsCompact: Boolean = false): Float {
+        if (itemCount == 0) return if (isQqsCompact) 58f else 66f
+        val rows = computeRowCount()
+        val itemRowHeight = if (isQqsCompact) 56f else 64f
+        val verticalPadding = 16f
+        val interRowGap = 4f
+        return verticalPadding + (rows * itemRowHeight) + ((rows - 1).coerceAtLeast(0) * interRowGap)
+    }
+
+    companion object {
+        const val DEFAULT_LABEL = "More"
+        const val MAX_LABEL_LENGTH = 28
+        const val MAX_ITEMS = 12
+        const val MIN_GRID_COLUMNS = 2
+        const val MAX_GRID_COLUMNS = 4
+        const val DEFAULT_GRID_COLUMNS = 4
+        const val HEADER_DRAWER_GAP_DP = 4f
+    }
+}
+

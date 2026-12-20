@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.onAllNodesWithTag
+import com.example.data.LayoutJsonBackupManager
+import com.example.data.LayoutJsonTransferBridge
 import com.example.data.PanelPreferences
 import com.example.model.BrightnessTileSliderStyle
 import com.example.model.ComplicationSublinePlacement
@@ -432,6 +435,13 @@ class LayoutPresetsAndWidthScaleTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("layout_presets_empty_state").assertIsDisplayed()
+        // Import button stays in place in the JSON card; standalone top export button is removed
+        composeTestRule.onNodeWithTag("layout_presets_import_json_btn").assertIsDisplayed()
+        assertTrue(
+            composeTestRule.onAllNodesWithTag("layout_presets_export_json_btn")
+                .fetchSemanticsNodes().isEmpty()
+        )
+
         composeTestRule.onNodeWithTag("layout_presets_name_input")
             .performTextInput("Daily Desk")
         composeTestRule.onNodeWithTag("layout_presets_save_btn")
@@ -442,6 +452,9 @@ class LayoutPresetsAndWidthScaleTest {
         assertNotNull(createdPreset)
         assertEquals("Daily Desk", createdPreset!!.name)
         composeTestRule.onNodeWithTag("layout_preset_card_${createdPreset.id}").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("layout_preset_export_btn_${createdPreset.id}")
+            .performScrollTo()
+            .assertIsDisplayed()
 
         // Apply
         composeTestRule.onNodeWithTag("layout_preset_apply_btn_${createdPreset.id}")
@@ -464,6 +477,52 @@ class LayoutPresetsAndWidthScaleTest {
         composeTestRule.onNodeWithTag("layout_preset_delete_btn_${createdPreset.id}").performClick()
         composeTestRule.waitForIdle()
         assertTrue(PanelPreferences.savedLayoutPresets.value.isEmpty())
+    }
+
+    @Test
+    fun `exportSavedPresetJson serializes the chosen saved preset and reopen bridge restores layout presets`() {
+        val tiles = sampleTiles()
+        PanelPreferences.setGridLayout(context, QsGridLayout.GRID_4X4)
+        PanelPreferences.setComplicationWidthScale(context, 0.72f)
+        val savedPreset = PanelPreferences.saveCustomLayoutPreset(
+            context = context,
+            name = "Morning Focus!",
+            activeTiles = tiles,
+            tileSpansOverride = mapOf("wifi" to TileGridSpan(2, 1)),
+            tilePositionsOverride = mapOf("wifi" to TileGridPosition(0, 0, 0))
+        )
+
+        // Mutate live state away from savedPreset to verify export uses the saved preset, not live state
+        PanelPreferences.setGridLayout(context, QsGridLayout.GRID_3X3)
+        PanelPreferences.setComplicationWidthScale(context, 1.0f)
+
+        val exportedJson = LayoutJsonBackupManager.exportSavedPresetJson(
+            context = context,
+            preset = savedPreset,
+            nowMs = 1_766_188_800_000L
+        )
+        val parsed = LayoutJsonBackupManager.parseAndValidateLayoutJson(exportedJson).getOrThrow()
+        assertEquals("Morning Focus!", parsed.layoutName)
+        assertEquals(TileGridSpan(2, 1), parsed.preset.tileSpans["wifi"])
+        assertEquals(0.72f, parsed.preset.complicationStyling.widthScale, 0.001f)
+
+        val suggestedFile = LayoutJsonBackupManager.defaultExportFileNameForPreset(
+            presetName = "Morning Focus!",
+            nowMs = 1_766_188_800_000L
+        )
+        assertTrue(suggestedFile.startsWith("quicksettings_morning_focus_"))
+        assertTrue(suggestedFile.endsWith(".json"))
+
+        // Verify bridge reopen flags consume cleanly once for Edit Mode + Layout Presets dialog
+        LayoutJsonTransferBridge.clearReopenLayoutPresets()
+        assertFalse(LayoutJsonTransferBridge.consumeReopenEditModeForLayoutPresets())
+        assertFalse(LayoutJsonTransferBridge.consumeReopenLayoutPresetsDialog())
+
+        LayoutJsonTransferBridge.requestReopenLayoutPresets()
+        assertTrue(LayoutJsonTransferBridge.consumeReopenEditModeForLayoutPresets())
+        assertFalse(LayoutJsonTransferBridge.consumeReopenEditModeForLayoutPresets())
+        assertTrue(LayoutJsonTransferBridge.consumeReopenLayoutPresetsDialog())
+        assertFalse(LayoutJsonTransferBridge.consumeReopenLayoutPresetsDialog())
     }
 
     @Test

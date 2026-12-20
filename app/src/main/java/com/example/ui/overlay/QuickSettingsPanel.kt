@@ -428,6 +428,12 @@ fun QuickSettingsPanel(
         isEditingTiles = true
     }
 
+    LaunchedEffect(tiles.isNotEmpty()) {
+        if (tiles.isNotEmpty() && com.example.data.LayoutJsonTransferBridge.consumeReopenEditModeForLayoutPresets()) {
+            enterEditMode()
+        }
+    }
+
     val persistReorder: (List<QsTileModel>, List<QsTileModel>) -> Unit = { activeList, inactiveList ->
         coroutineScope.launch(Dispatchers.IO) {
             try {
@@ -905,10 +911,31 @@ fun QuickSettingsPanel(
         }
     }
 
+    val folderAnchorBounds = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+    val registerFolderAnchor = remember {
+        { id: String, rect: androidx.compose.ui.geometry.Rect ->
+            val prev = folderAnchorBounds[id]
+            if (prev == null ||
+                kotlin.math.abs(prev.left - rect.left) > 0.5f ||
+                kotlin.math.abs(prev.top - rect.top) > 0.5f ||
+                kotlin.math.abs(prev.right - rect.right) > 0.5f ||
+                kotlin.math.abs(prev.bottom - rect.bottom) > 0.5f
+            ) {
+                folderAnchorBounds[id] = rect
+            }
+        }
+    }
+    LaunchedEffect(expansionStage, isEditingTiles) {
+        if (expansionStage == QsExpansionStage.COLLAPSED || isEditingTiles) {
+            com.example.system.ComplicationDataHub.closeAllExpandedFolders()
+        }
+    }
+
     CompositionLocalProvider(
         LocalOnSliderInteractionChanged provides onSliderInteractionChanged,
         LocalIsSliderInteracting provides (activeSliderInteractionCountState.intValue > 0),
-        LocalAllQsTiles provides tiles
+        LocalAllQsTiles provides tiles,
+        LocalRegisterFolderAnchor provides registerFolderAnchor
     ) {
         Box(
             modifier = modifier
@@ -1328,6 +1355,24 @@ fun QuickSettingsPanel(
             if (isNotificationManagerOpen) {
                 com.example.ui.customizer.NotificationManagerBottomSheet(
                     onDismissRequest = { isNotificationManagerOpen = false }
+                )
+            }
+
+            val activeExpandedFolderId by com.example.system.ComplicationDataHub.activeExpandedFolderId.collectAsState()
+            if (!isEditingTiles && expansionStage != QsExpansionStage.COLLAPSED) {
+                ExpandableFolderFloatingOverlay(
+                    activeFolderId = activeExpandedFolderId,
+                    allTiles = tiles,
+                    anchorBoundsMap = folderAnchorBounds,
+                    onDismiss = { com.example.system.ComplicationDataHub.closeAllExpandedFolders() },
+                    onNestedTileClick = { nestedTile -> onTileClick(nestedTile) },
+                    onNestedTileLongClick = { nestedTile ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (nestedTile.id == "screenrecord") {
+                            isScreenRecordConfigOpen = true
+                        }
+                        onTileLongClick(nestedTile)
+                    }
                 )
             }
 
@@ -6868,6 +6913,11 @@ internal fun buildAvailableMultiComplicationTemplate(
         com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
         com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
         com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
+        com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard Snippet"
+        com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> "Expandable Row"
+        com.example.model.COMP_RANDOMIZER_BASE_ID -> "Randomizer"
+        com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> "Notification Radar"
+        com.example.model.COMP_TILT_FLUID_BASE_ID -> "Tilt Fluid Pill"
         else -> source.label
     }
     val neutralSpec = source.complicationSpec?.copy(
@@ -7208,7 +7258,11 @@ fun EditModeTileStudio(
     var copiedStyleSnapshot by remember { mutableStateOf<CopiedTileStyleSnapshot?>(null) }
     var selectedCopyTargetIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBatchPasteParametersDialog by remember { mutableStateOf(false) }
-    var showLayoutPresetsDialog by remember { mutableStateOf(false) }
+    var showLayoutPresetsDialog by remember {
+        mutableStateOf(
+            com.example.data.LayoutJsonTransferBridge.consumeReopenLayoutPresetsDialog()
+        )
+    }
     var showResetLayoutConfirmDialog by remember { mutableStateOf(false) }
     var showSyncStyleDirectionPopup by remember { mutableStateOf(false) }
     var hasMutatedLandscapeQs by remember(isLandscapeQsEditor) { mutableStateOf(false) }
@@ -10819,6 +10873,28 @@ fun EditModeTileStudio(
                                                                     dragHoldProgress = if (hovered4SlotTargetId == tile.id) hovered4SlotHoldProgress else 0f,
                                                                     dragHoldTileLabel = if (hovered4SlotTargetId == tile.id) draggedTileObj?.label else null
                                                                 )
+                                                            } else if (com.example.model.isExpandableRowComplicationId(tile.id)) {
+                                                                val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = tile.state == TileState.ACTIVE,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                ExpandableRowHeaderCell(
+                                                                    tile = tile,
+                                                                    isExpanded = false,
+                                                                    cornerDp = widgetCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH,
+                                                                    colSpan = snappedPreviewSpan.colSpan,
+                                                                    rowSpan = snappedPreviewSpan.rowSpan
+                                                                )
                                                             } else if (liveRichCompKind != null) {
                                                                 val widgetCornerDp = resolveEffectiveTileCornerDp(
                                                                     isActive = tile.state == TileState.ACTIVE,
@@ -12099,6 +12175,11 @@ fun EditModeTileStudio(
                             com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
                             com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
                             com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
+                            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard Snippet"
+                            com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> "Expandable Row"
+                            com.example.model.COMP_RANDOMIZER_BASE_ID -> "Randomizer"
+                            com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> "Notification Radar"
+                            com.example.model.COMP_TILT_FLUID_BASE_ID -> "Tilt Fluid Pill"
                             else -> targetTile.label
                         }
                         val resolvedLabel = when (baseId) {
@@ -12116,6 +12197,18 @@ fun EditModeTileStudio(
                                 com.example.system.ComplicationDataHub.snapshot.value.goalProgressFor(newInstanceId).resolvedTitle
                             com.example.model.COMP_TEXT_NAME_BASE_ID ->
                                 com.example.system.ComplicationDataHub.snapshot.value.textNameFor(newInstanceId).resolvedText
+                            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.clipboardSnippetFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_EXPANDABLE_ROW_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.expandableRowFor(newInstanceId).resolvedLabel
+                            com.example.model.COMP_RANDOMIZER_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.randomizerFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.notificationRadarFor(newInstanceId).resolvedTitle
+                            com.example.model.COMP_TILT_FLUID_BASE_ID ->
+                                com.example.system.ComplicationDataHub.snapshot.value.tiltFluidFor(newInstanceId).customLabel.ifBlank {
+                                    if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
+                                }
                             else -> if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
                         }
                         val updatedSpec = targetTile.complicationSpec?.let { spec ->
@@ -12144,6 +12237,16 @@ fun EditModeTileStudio(
                                     com.example.model.ComplicationAction.Shortcut("micro:PHOTO:$newInstanceId")
                                 com.example.model.COMP_TEXT_NAME_BASE_ID ->
                                     com.example.model.ComplicationAction.Shortcut("micro:TEXT_NAME:$newInstanceId")
+                                com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("clipboard_copy:$newInstanceId")
+                                com.example.model.COMP_EXPANDABLE_ROW_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("expandable_row_toggle:$newInstanceId")
+                                com.example.model.COMP_RANDOMIZER_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("randomizer_roll:$newInstanceId")
+                                com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("notification_radar_tap:$newInstanceId")
+                                com.example.model.COMP_TILT_FLUID_BASE_ID ->
+                                    com.example.model.ComplicationAction.Shortcut("tilt_fluid_tap:$newInstanceId")
                                 else -> spec.tapAction
                             }
                             spec.copy(id = newInstanceId, title = resolvedLabel, tapAction = newTapAction)
@@ -13643,6 +13746,33 @@ fun EditModeTileStudio(
                                 } else {
                                     null
                                 }
+                            )
+                        } else if (com.example.model.isExpandableRowComplicationId(draggedTile.id)) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = draggedTile.state == TileState.ACTIVE,
+                                perTileCornerStyle = if (isInactiveMultiTemplateDrag) null else tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            ExpandableRowHeaderCell(
+                                tile = draggedTile,
+                                configOverride = if (dragSourceKind == "inactive") {
+                                    com.example.model.ExpandableRowComplicationConfig()
+                                } else {
+                                    null
+                                },
+                                isExpanded = false,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH,
+                                colSpan = cSpan,
+                                rowSpan = rSpan
                             )
                         } else if (!isInactiveMultiTemplateDrag && resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null) {
                             val dragRichKind = resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan)!!
@@ -18048,6 +18178,8 @@ private fun TilePageGrid(
         } else {
             List(maxRows.coerceAtLeast(1)) { idx -> rowHeights.getOrElse(idx) { advancedRowHeight } }
         }
+        val gridExpandedRowIds by com.example.system.ComplicationDataHub.expandedRowIds.collectAsState()
+
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxWidth()
@@ -18602,6 +18734,32 @@ private fun TilePageGrid(
                                 onSlotComplicationClick = { compTile -> onTileClick(compTile) },
                                 onSlotComplicationLongClick = { compTile -> onTileLongClick(compTile) }
                             )
+                        } else if (com.example.model.isExpandableRowComplicationId(placed.tile.id)) {
+                            val widgetCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = placed.tile.id in gridExpandedRowIds,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            ExpandableRowHeaderCell(
+                                tile = placed.tile,
+                                isExpanded = placed.tile.id in gridExpandedRowIds,
+                                cornerDp = widgetCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                colSpan = placed.colSpan,
+                                rowSpan = placed.rowSpan,
+                                onToggleExpand = {
+                                    com.example.system.ComplicationDataHub.toggleExpandableRow(placed.tile.id)
+                                },
+                                onLongClick = { onTileLongClick(placed.tile) }
+                            )
                         } else if (resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan) != null) {
                             val richKind = resolveRichComplicationWidgetKind(placed.tile.id, placed.colSpan, placed.rowSpan)!!
                             val widgetCornerDp = resolveEffectiveTileCornerDp(
@@ -18680,6 +18838,7 @@ private fun TilePageGrid(
         else -> 74.dp
     }
     val isCompactColumns = columns == 3 || columns == 4
+    val registerFolderAnchor = LocalRegisterFolderAnchor.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -18697,14 +18856,25 @@ private fun TilePageGrid(
                     val rowTiles = rows[rowIndex]
                     rowTiles.forEach { tile ->
                         key(tile.id) {
-                            CircularQsTile(
-                                tile = tile,
-                                morphProgress = 1f,
-                                tileWidth = targetTileWidth,
-                                columns = columns,
-                                onClick = { onTileClick(tile) },
-                                onLongClick = { onTileLongClick(tile) }
-                            )
+                            val anchorMod = if (com.example.model.isExpandableRowComplicationId(tile.id)) {
+                                Modifier.onGloballyPositioned { coords ->
+                                    if (coords.isAttached) {
+                                        registerFolderAnchor(tile.id, coords.boundsInRoot())
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            }
+                            Box(modifier = anchorMod) {
+                                CircularQsTile(
+                                    tile = tile,
+                                    morphProgress = 1f,
+                                    tileWidth = targetTileWidth,
+                                    columns = columns,
+                                    onClick = { onTileClick(tile) },
+                                    onLongClick = { onTileLongClick(tile) }
+                                )
+                            }
                         }
                     }
                     repeat(columns - rowTiles.size) {

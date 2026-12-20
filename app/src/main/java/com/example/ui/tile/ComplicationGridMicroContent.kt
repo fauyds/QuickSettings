@@ -57,6 +57,7 @@ import com.example.model.ComplicationGridLayoutMode
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
 import com.example.model.isComplicationGridComplicationId
+import com.example.model.isExpandableRowComplicationId
 import com.example.system.ComplicationDataHub
 import com.example.system.ComplicationSnapshot
 import com.example.ui.overlay.isComplicationAnyTile
@@ -99,6 +100,7 @@ internal fun ComplicationGridMicroContent(
             isComplicationAnyTile(candidate) &&
                 candidate.category != TileCategory.WIDGET &&
                 !isComplicationGridComplicationId(candidate.id) &&
+                !isExpandableRowComplicationId(candidate.id) &&
                 (q.isEmpty() ||
                     candidate.label.lowercase().contains(q) ||
                     candidate.subtitle.lowercase().contains(q) ||

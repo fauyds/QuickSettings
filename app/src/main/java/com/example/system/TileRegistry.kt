@@ -16,8 +16,11 @@ import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CellTower
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DoNotDisturb
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Photo
@@ -163,7 +167,12 @@ class TileRegistry(
             TileEntity("comp_habit_counter", "Habit Counter", "0", TileCategory.COMPLICATION.name, 45, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_goal_progress", "Goal Progress", "0/10", TileCategory.COMPLICATION.name, 46, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_photo", "Photo", "Tap to pick", TileCategory.COMPLICATION.name, 48, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
-            TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS)
+            TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_clipboard_snippet", "Clipboard Snippet", "Quick Copy", TileCategory.COMPLICATION.name, 50, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_expandable_row", "Expandable Row", "More", TileCategory.COMPLICATION.name, 51, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_randomizer", "Randomizer", "Tap to roll", TileCategory.COMPLICATION.name, 52, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_notification_radar", "Notification Radar", "0 unread", TileCategory.COMPLICATION.name, 53, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            TileEntity("comp_tilt_fluid", "Tilt Fluid Pill", "Battery fluid", TileCategory.COMPLICATION.name, 54, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS)
         )
 
         internal fun resolveWifiSubtitle(
@@ -346,6 +355,21 @@ class TileRegistry(
                     }
                     if (currentList.none { it.tileId == "comp_text_name" }) {
                         repository.insert(TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_clipboard_snippet" }) {
+                        repository.insert(TileEntity("comp_clipboard_snippet", "Clipboard Snippet", "Quick Copy", TileCategory.COMPLICATION.name, 50, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_expandable_row" }) {
+                        repository.insert(TileEntity("comp_expandable_row", "Expandable Row", "More", TileCategory.COMPLICATION.name, 51, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_randomizer" }) {
+                        repository.insert(TileEntity("comp_randomizer", "Randomizer", "Tap to roll", TileCategory.COMPLICATION.name, 52, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_notification_radar" }) {
+                        repository.insert(TileEntity("comp_notification_radar", "Notification Radar", "0 unread", TileCategory.COMPLICATION.name, 53, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                    if (currentList.none { it.tileId == "comp_tilt_fluid" }) {
+                        repository.insert(TileEntity("comp_tilt_fluid", "Tilt Fluid Pill", "Battery fluid", TileCategory.COMPLICATION.name, 54, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
                     }
                 }
             }
@@ -716,6 +740,47 @@ class TileRegistry(
                             if (cfg.text.isNotBlank()) TileState.ACTIVE else TileState.INACTIVE,
                             Icons.Default.TextFields,
                             cfg.compactSubline
+                        )
+                    }
+                    "comp_clipboard_snippet" -> {
+                        val cfg = compSnap.clipboardSnippetFor(entity.tileId)
+                        Triple(
+                            if (cfg.hasSnippet) TileState.ACTIVE else TileState.INACTIVE,
+                            com.example.ui.tile.QsTileIconHelper.clipboardSnippetIconVector(cfg.resolvedIcon),
+                            cfg.previewLine
+                        )
+                    }
+                    "comp_expandable_row" -> {
+                        val cfg = compSnap.expandableRowFor(entity.tileId)
+                        Triple(
+                            if (cfg.itemCount > 0) TileState.ACTIVE else TileState.INACTIVE,
+                            com.example.ui.tile.QsTileIconHelper.expandableRowIconVector(cfg.resolvedHeaderIcon),
+                            cfg.compactSubline
+                        )
+                    }
+                    "comp_randomizer" -> {
+                        val cfg = compSnap.randomizerFor(entity.tileId)
+                        Triple(
+                            if (cfg.lastResult.isNotBlank()) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.Casino,
+                            cfg.displayResult
+                        )
+                    }
+                    "comp_notification_radar" -> {
+                        val cfg = compSnap.notificationRadarFor(entity.tileId)
+                        val today = ComplicationDataHub.dailyNotificationCount.value
+                        Triple(
+                            if (today > 0) TileState.ACTIVE else TileState.INACTIVE,
+                            Icons.Default.NotificationsActive,
+                            "${cfg.mode.label} • $today today"
+                        )
+                    }
+                    "comp_tilt_fluid" -> {
+                        val cfg = compSnap.tiltFluidFor(entity.tileId)
+                        Triple(
+                            TileState.ACTIVE,
+                            Icons.Default.WaterDrop,
+                            cfg.fillMode.label
                         )
                     }
 
@@ -1158,6 +1223,88 @@ class TileRegistry(
                             settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
                         )
                     }
+                    "comp_clipboard_snippet" -> {
+                        val cfg = compSnap.clipboardSnippetFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.compactSubline,
+                            progress = if (cfg.hasSnippet) 1f else 0f,
+                            icon = com.example.ui.tile.QsTileIconHelper.clipboardSnippetIconVector(cfg.resolvedIcon),
+                            accentColor = cfg.customAccentColorArgb?.let { Color(it) },
+                            isActive = cfg.hasSnippet,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "clipboard_copy:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_expandable_row" -> {
+                        val cfg = compSnap.expandableRowFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedLabel,
+                            subline = cfg.compactSubline,
+                            progress = if (cfg.itemCount > 0) 1f else 0f,
+                            icon = com.example.ui.tile.QsTileIconHelper.expandableRowIconVector(cfg.resolvedHeaderIcon),
+                            accentColor = null,
+                            isActive = cfg.itemCount > 0,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "expandable_row_toggle:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_randomizer" -> {
+                        val cfg = compSnap.randomizerFor(entity.tileId)
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = cfg.displayResult,
+                            progress = if (cfg.lastResult.isNotBlank()) 1f else 0f,
+                            icon = Icons.Default.Casino,
+                            accentColor = null,
+                            isActive = cfg.lastResult.isNotBlank(),
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "randomizer_roll:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
+                    "comp_notification_radar" -> {
+                        val cfg = compSnap.notificationRadarFor(entity.tileId)
+                        val today = ComplicationDataHub.dailyNotificationCount.value
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.resolvedTitle,
+                            subline = "$today today",
+                            progress = (today / 50f).coerceIn(0f, 1f),
+                            icon = Icons.Default.NotificationsActive,
+                            accentColor = null,
+                            isActive = today > 0,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "notification_radar_tap:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+                        )
+                    }
+                    "comp_tilt_fluid" -> {
+                        val cfg = compSnap.tiltFluidFor(entity.tileId)
+                        val pct = if (cfg.fillMode == com.example.model.TiltFluidFillMode.BATTERY) batteryPct else cfg.safeCustomFillPercent
+                        ComplicationTileModel(
+                            id = entity.tileId,
+                            title = cfg.customLabel.ifBlank { "Tilt Fluid Pill" },
+                            subline = "$pct%",
+                            progress = (pct / 100f).coerceIn(0f, 1f),
+                            icon = Icons.Default.WaterDrop,
+                            accentColor = null,
+                            isActive = true,
+                            sublinePlacement = sublinePlacement,
+                            layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "tilt_fluid_tap:${entity.tileId}"),
+                            settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
+                        )
+                    }
                     else -> null
                 }
 
@@ -1191,6 +1338,11 @@ class TileRegistry(
                     "comp_habit_counter" -> compSnap.habitCounterFor(entity.tileId).resolvedTitle
                     "comp_goal_progress" -> compSnap.goalProgressFor(entity.tileId).resolvedTitle
                     "comp_text_name" -> compSnap.textNameFor(entity.tileId).resolvedText
+                    "comp_clipboard_snippet" -> compSnap.clipboardSnippetFor(entity.tileId).resolvedTitle
+                    "comp_expandable_row" -> compSnap.expandableRowFor(entity.tileId).resolvedLabel
+                    "comp_randomizer" -> compSnap.randomizerFor(entity.tileId).resolvedTitle
+                    "comp_notification_radar" -> compSnap.notificationRadarFor(entity.tileId).resolvedTitle
+                    "comp_tilt_fluid" -> compSnap.tiltFluidFor(entity.tileId).customLabel.ifBlank { entity.label }
                     else -> entity.label
                 }
 
@@ -2012,11 +2164,16 @@ class TileRegistry(
             "comp_goal_progress" -> "Goal Progress"
             "comp_photo" -> "Photo"
             "comp_text_name" -> "Text / Name"
+            "comp_clipboard_snippet" -> "Clipboard Snippet"
+            "comp_expandable_row" -> "Expandable Row"
+            "comp_randomizer" -> "Randomizer"
+            "comp_notification_radar" -> "Notification Radar"
+            "comp_tilt_fluid" -> "Tilt Fluid Pill"
             else -> "Complication"
         }
         val label = if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
         val settingsAction = baseDef?.settingsAction ?: Settings.ACTION_SETTINGS
-        val orderIndex = (allTiles.value.maxOfOrNull { it.orderIndex } ?: 49) + 1
+        val orderIndex = (allTiles.value.maxOfOrNull { it.orderIndex } ?: 50) + 1
 
         ComplicationDataHub.ensureMultiInstanceInitialized(newId)
 
@@ -2048,6 +2205,11 @@ class TileRegistry(
             "comp_goal_progress" -> Icons.Default.Flag
             "comp_photo" -> Icons.Default.Photo
             "comp_text_name" -> Icons.Default.TextFields
+            "comp_clipboard_snippet" -> Icons.Default.ContentCopy
+            "comp_expandable_row" -> Icons.Default.MoreHoriz
+            "comp_randomizer" -> Icons.Default.Casino
+            "comp_notification_radar" -> Icons.Default.NotificationsActive
+            "comp_tilt_fluid" -> Icons.Default.WaterDrop
             else -> Icons.Default.Widgets
         }
         val (resolvedLabel, sub, compSpec) = when (canonicalBase) {
@@ -2287,6 +2449,107 @@ class TileRegistry(
                         sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
                         layoutMode = ComplicationLayoutMode.ADAPTIVE,
                         tapAction = ComplicationAction.Shortcut(shortcutId = "micro:TEXT_NAME:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_clipboard_snippet" -> {
+                val cfg = compSnap.clipboardSnippetFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    cfg.previewLine,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.compactSubline,
+                        progress = if (cfg.hasSnippet) 1f else 0f,
+                        icon = com.example.ui.tile.QsTileIconHelper.clipboardSnippetIconVector(cfg.resolvedIcon),
+                        accentColor = cfg.customAccentColorArgb?.let { Color(it) },
+                        isActive = cfg.hasSnippet,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "clipboard_copy:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_expandable_row" -> {
+                val cfg = compSnap.expandableRowFor(newId)
+                Triple(
+                    cfg.resolvedLabel,
+                    cfg.compactSubline,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedLabel,
+                        subline = cfg.compactSubline,
+                        progress = if (cfg.itemCount > 0) 1f else 0f,
+                        icon = com.example.ui.tile.QsTileIconHelper.expandableRowIconVector(cfg.resolvedHeaderIcon),
+                        accentColor = null,
+                        isActive = cfg.itemCount > 0,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "expandable_row_toggle:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_randomizer" -> {
+                val cfg = compSnap.randomizerFor(newId)
+                Triple(
+                    cfg.resolvedTitle,
+                    cfg.displayResult,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = cfg.displayResult,
+                        progress = if (cfg.lastResult.isNotBlank()) 1f else 0f,
+                        icon = Icons.Default.Casino,
+                        accentColor = null,
+                        isActive = cfg.lastResult.isNotBlank(),
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "randomizer_roll:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_notification_radar" -> {
+                val cfg = compSnap.notificationRadarFor(newId)
+                val today = ComplicationDataHub.dailyNotificationCount.value
+                Triple(
+                    cfg.resolvedTitle,
+                    "$today today",
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.resolvedTitle,
+                        subline = "$today today",
+                        progress = (today / 50f).coerceIn(0f, 1f),
+                        icon = Icons.Default.NotificationsActive,
+                        accentColor = null,
+                        isActive = today > 0,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "notification_radar_tap:$newId"),
+                        settingsAction = settingsAction
+                    )
+                )
+            }
+            "comp_tilt_fluid" -> {
+                val cfg = compSnap.tiltFluidFor(newId)
+                Triple(
+                    cfg.customLabel.ifBlank { label },
+                    cfg.fillMode.label,
+                    ComplicationTileModel(
+                        id = newId,
+                        title = cfg.customLabel.ifBlank { label },
+                        subline = "${cfg.safeCustomFillPercent}%",
+                        progress = cfg.safeCustomFillPercent / 100f,
+                        icon = Icons.Default.WaterDrop,
+                        accentColor = null,
+                        isActive = true,
+                        sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
+                        layoutMode = ComplicationLayoutMode.ADAPTIVE,
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "tilt_fluid_tap:$newId"),
                         settingsAction = settingsAction
                     )
                 )

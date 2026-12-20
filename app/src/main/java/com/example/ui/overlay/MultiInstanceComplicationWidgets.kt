@@ -112,6 +112,9 @@ fun MultiInstanceComplicationWidgetCell(
     val goalCfg = snapshot.goalProgressFor(tile.id)
     val photoCfg = snapshot.photoFor(tile.id)
     val textNameCfg = snapshot.textNameFor(tile.id)
+    val clipboardCfg = snapshot.clipboardSnippetFor(tile.id)
+    val clipboardCopiedIds by ComplicationDataHub.clipboardCopiedIds.collectAsState()
+    val isClipboardCopied = tile.id in clipboardCopiedIds
 
     val (fallbackLabel, outsideSub) = when (kind) {
         RichComplicationWidgetKind.NOTES -> notesCfg.resolvedTitle to notesCfg.previewLine
@@ -121,6 +124,8 @@ fun MultiInstanceComplicationWidgetCell(
         RichComplicationWidgetKind.GOAL_PROGRESS -> goalCfg.resolvedTitle to goalCfg.formattedRatio
         RichComplicationWidgetKind.PHOTO -> "Photo" to photoCfg.compactSubline
         RichComplicationWidgetKind.TEXT_NAME -> textNameCfg.resolvedText to textNameCfg.compactSubline
+        RichComplicationWidgetKind.CLIPBOARD_SNIPPET ->
+            (if (isClipboardCopied) "Copied!" else clipboardCfg.resolvedTitle) to clipboardCfg.previewLine
         else -> tile.label to tile.subtitle
     }
 
@@ -286,6 +291,27 @@ fun MultiInstanceComplicationWidgetCell(
                 largeTileStyle = largeTileStyle,
                 onCardClick = {
                     if (isInteractive) ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.TEXT_NAME, tile.id) else onClick()
+                },
+                onLongClick = onLongClick,
+                modifier = cardMod
+            )
+            RichComplicationWidgetKind.CLIPBOARD_SNIPPET -> ClipboardSnippetComplicationCard(
+                tileId = tile.id,
+                config = clipboardCfg,
+                isCopied = isClipboardCopied,
+                cornerDp = cornerDp,
+                accentColor = accentColor,
+                inactiveTrackColor = inactiveTrackColor,
+                isInteractive = isInteractive,
+                showInsideLabel = showInsideLabel,
+                largeTileStyle = largeTileStyle,
+                isExtraLarge = isExtraLarge,
+                onCardClick = {
+                    if (isInteractive) {
+                        ComplicationDataHub.copyClipboardSnippet(context, tile.id)
+                    } else {
+                        onClick()
+                    }
                 },
                 onLongClick = onLongClick,
                 modifier = cardMod

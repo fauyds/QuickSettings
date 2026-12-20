@@ -10,15 +10,26 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CellTower
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.FlashlightOff
@@ -44,6 +55,9 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Wifi
@@ -118,6 +132,17 @@ object QsTileIconHelper {
             "comp_goal_progress" -> Icons.Default.Flag
             "comp_photo" -> Icons.Default.Photo
             "comp_text_name" -> Icons.Default.TextFields
+            "comp_clipboard_snippet" -> {
+                val cfg = com.example.system.ComplicationDataHub.snapshot.value.clipboardSnippetFor(tile.id)
+                clipboardSnippetIconVector(cfg.resolvedIcon)
+            }
+            "comp_expandable_row" -> {
+                val cfg = com.example.system.ComplicationDataHub.snapshot.value.expandableRowFor(tile.id)
+                expandableRowIconVector(cfg.resolvedHeaderIcon)
+            }
+            "comp_randomizer" -> Icons.Default.Casino
+            "comp_notification_radar" -> Icons.Default.NotificationsActive
+            "comp_tilt_fluid" -> Icons.Default.WaterDrop
             else -> {
                 if (tile.category == TileCategory.WIDGET || com.example.ui.overlay.isAppWidgetTileId(tile.id)) {
                     Icons.Default.Widgets
@@ -209,5 +234,27 @@ object QsTileIconHelper {
         }
 
         return ContextCompat.getDrawable(context, R.drawable.ic_qs_wifi)
+    }
+
+    fun clipboardSnippetIconVector(icon: com.example.model.ClipboardSnippetIcon): ImageVector = when (icon) {
+        com.example.model.ClipboardSnippetIcon.CLIPBOARD -> Icons.Default.ContentCopy
+        com.example.model.ClipboardSnippetIcon.EMAIL -> Icons.Default.Email
+        com.example.model.ClipboardSnippetIcon.LOCATION -> Icons.Default.LocationOn
+        com.example.model.ClipboardSnippetIcon.TAG -> Icons.Default.LocalOffer
+        com.example.model.ClipboardSnippetIcon.CHAT -> Icons.Default.ChatBubbleOutline
+        com.example.model.ClipboardSnippetIcon.KEY -> Icons.Default.Key
+        com.example.model.ClipboardSnippetIcon.LINK -> Icons.Default.Link
+        com.example.model.ClipboardSnippetIcon.PHONE -> Icons.Default.Phone
+        com.example.model.ClipboardSnippetIcon.STAR -> Icons.Default.Star
+        com.example.model.ClipboardSnippetIcon.PERSON -> Icons.Default.Person
+    }
+
+    fun expandableRowIconVector(icon: com.example.model.ExpandableRowHeaderIcon): ImageVector = when (icon) {
+        com.example.model.ExpandableRowHeaderIcon.MORE_HORIZ -> Icons.Default.MoreHoriz
+        com.example.model.ExpandableRowHeaderIcon.APPS -> Icons.Default.Apps
+        com.example.model.ExpandableRowHeaderIcon.FOLDER -> Icons.Default.Folder
+        com.example.model.ExpandableRowHeaderIcon.TUNE -> Icons.Default.Tune
+        com.example.model.ExpandableRowHeaderIcon.WIDGETS -> Icons.Default.Widgets
+        com.example.model.ExpandableRowHeaderIcon.STAR -> Icons.Default.Star
     }
 }

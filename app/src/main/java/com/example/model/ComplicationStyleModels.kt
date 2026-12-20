@@ -524,6 +524,27 @@ fun complicationInsideElementsFor(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Badge Avatar", "Show circular avatar image when Combined Badge mode is enabled"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Custom Text", "Show styled text or name inside the complication")
         )
+        "comp_clipboard_snippet" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Snippet Icon", "Show snippet or copied checkmark icon"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Label", "Show snippet display title inside the tile"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Snippet Preview", "Show text preview or masked dots on larger tiles")
+        )
+        "comp_expandable_row" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Toggle Icon", "Show header folder/more icon"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Header Label", "Show custom label on the toggle pill"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Item Count Badge", "Show count of nested tiles inside the header")
+        )
+        "comp_randomizer" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Mode Icon", "Show coin, dice, or list icon"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Label", "Show custom title on the randomizer tile")
+        )
+        "comp_notification_radar" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Radar Icon", "Show notification radar status icon"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Label", "Show tile title inside notification radar")
+        )
+        "comp_tilt_fluid" -> listOf(
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Overlay Label", "Show percentage or custom overlay text over the liquid")
+        )
         "comp_battery" -> listOf(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Battery Icon", "Show battery level or charging icon"),
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Title Label", "Show Battery title text inside the tile"),

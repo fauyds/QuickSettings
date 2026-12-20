@@ -835,11 +835,12 @@ fun ComplicationWidgetGridCellWrapper(
     shapeWidth: Dp,
     shapeHeight: Dp,
     modifier: Modifier = Modifier,
+    forceHideOutsideLabel: Boolean = false,
     cardContent: @Composable (cardWidth: Dp, cardHeight: Dp, showInsideLabel: Boolean) -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
     val fontScale = LocalDensity.current.fontScale
-    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
+    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current || forceHideOutsideLabel
     val scope = currentEffectiveTileStylingScope()
     val isQqsSurface = scope == TileStylingScope.QQS
     val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS

@@ -53,6 +53,7 @@ import com.example.model.nextComplicationInstanceId
 import com.example.model.resolveBatteryComplicationIndicatorStyle
 import com.example.ui.customizer.TabbedBatteryStyleChooser
 import com.example.system.ComplicationDataHub
+import com.example.system.ComplicationMicroWindowType
 import com.example.system.EventCountdownState
 import com.example.system.StopwatchComplicationState
 import com.example.system.TimerComplicationState
@@ -1787,34 +1788,8 @@ class MultiInstanceComplicationsAndTileGridTest {
     }
 
     @Test
-    fun complicationCustomizerMapper_coversEveryKnownComplicationAndExcludesRegularTiles() {
-        com.example.data.ComplicationCommandRepository.knownComplications.forEach { def ->
-            org.junit.Assert.assertNotNull(
-                "Expected embedded options type for ${def.id}",
-                com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(def.id)
-            )
-        }
-        listOf(
-            "complication_brightness",
-            "complication_volume",
-            "complication_media",
-            "complication_visualizer",
-            "battery",
-            "comp_photo__inst_1",
-            "comp_text_name__inst_2",
-            "comp_comp_grid__inst_3",
-            "comp_tile_grid__inst_4"
-        ).forEach { id ->
-            org.junit.Assert.assertNotNull("Expected options for $id", com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(id))
-        }
-        listOf("wifi", "bluetooth", "flashlight", "dnd").forEach { id ->
-            assertNull(com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(id))
-        }
-    }
-
-    @Test
     @Config(qualifiers = "w411dp-h840dp-xxhdpi")
-    fun tileCustomizer_1x1Complication_exposesOptionsTabWithoutTapOrLongPressActions() {
+    fun tileCustomizer_1x1Complication_excludesEmbeddedComplicationScreenAndActions() {
         val luxTile = QsTileModel(
             id = "comp_lux",
             label = "Lux Meter",
@@ -1848,7 +1823,7 @@ class MultiInstanceComplicationsAndTileGridTest {
         }
         composeRule.waitForIdle()
 
-        // Settings/Options tab is completely removed from the tile styling screen
+        // Settings/Options tab and embedded long-tap complication screen are both removed
         assertEquals(
             0,
             composeRule.onAllNodesWithTag("unified_tile_tab_options").fetchSemanticsNodes().size
@@ -1857,26 +1832,24 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("unified_tile_cat_comp_options_main").assertIsDisplayed()
-        // Both Single Tap and Long Press actions are removed from the tile style editor screen
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("unified_tile_cat_comp_options_main").fetchSemanticsNodes().size
+        )
         assertEquals(
             0,
             composeRule.onAllNodesWithTag("unified_tile_cat_comp_options_actions").fetchSemanticsNodes().size
         )
-        assertEquals(
-            0,
-            composeRule.onAllNodesWithTag("comp_actions_customizer_section_comp_lux").fetchSemanticsNodes().size
-        )
+        composeRule.onNodeWithTag("unified_tile_cat_comp_inside_elements").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "w411dp-h840dp-xxhdpi")
-    fun tileCustomizer_movesInsideContentAndVisualOptionsToInsideTab() {
-        // Text/Name options live in Inside tab and no redundant Options tab is shown
-        val textTile = QsTileModel(
-            id = "comp_text_name__inst_1",
-            label = "Text / Name",
-            subtitle = "Default",
+    fun tileCustomizer_compGridContainerLivesInInsideTabWithoutEmbeddedComplicationScreen() {
+        val compGridTile = QsTileModel(
+            id = "comp_comp_grid__inst_1",
+            label = "Complication Grid",
+            subtitle = "Grid",
             state = TileState.ACTIVE,
             category = TileCategory.COMPLICATION,
             iconVector = Icons.Default.GridView
@@ -1884,9 +1857,9 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.setContent {
             QuickPanelTheme(darkTheme = true) {
                 UnifiedTileCustomizePopup(
-                    tile = textTile,
+                    tile = compGridTile,
                     colSpan = 2,
-                    rowSpan = 1,
+                    rowSpan = 2,
                     currentPerTileShapeId = null,
                     globalShapeId = "circle",
                     currentLargeStyle = null,
@@ -1905,23 +1878,25 @@ class MultiInstanceComplicationsAndTileGridTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("unified_tile_cat_comp_options_main").assertIsDisplayed()
-
         assertEquals(
             0,
             composeRule.onAllNodesWithTag("unified_tile_tab_options").fetchSemanticsNodes().size
         )
+
+        composeRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("unified_tile_cat_comp_grid_layout").assertIsDisplayed()
         assertEquals(
             0,
-            composeRule.onAllNodesWithTag("unified_tile_cat_comp_options_actions").fetchSemanticsNodes().size
+            composeRule.onAllNodesWithTag("unified_tile_cat_comp_options_main").fetchSemanticsNodes().size
         )
     }
 
     @Test
     @Config(qualifiers = "w411dp-h840dp-xxhdpi")
-    fun tileCustomizer_richComplicationQuickConfigure_opensEmbeddedOptionsWithoutDismissing() {
+    fun tileCustomizer_richComplicationQuickConfigure_opensStandaloneMicroWindow() {
+        ComplicationDataHub.closeMicroWindow()
         var dismissed = false
         val textTile = QsTileModel(
             id = "comp_text_name__inst_1",
@@ -1959,12 +1934,10 @@ class MultiInstanceComplicationsAndTileGridTest {
         composeRule.onNodeWithTag("rich_comp_open_config_btn").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
-        assertFalse("Customizer should remain open when tapping quick configure", dismissed)
-        composeRule.onNodeWithTag("text_name_input_field").assertExists()
-        assertEquals(
-            0,
-            composeRule.onAllNodesWithTag("text_name_done_button").fetchSemanticsNodes().size
-        )
+        assertTrue("Quick configure should dismiss tile style editor and open standalone micro-window", dismissed)
+        assertEquals(ComplicationMicroWindowType.TEXT_NAME, ComplicationDataHub.activeMicroWindow.value)
+        assertEquals("comp_text_name__inst_1", ComplicationDataHub.activeMicroWindowTileId.value)
+        ComplicationDataHub.closeMicroWindow()
     }
 
     @Test

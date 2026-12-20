@@ -509,9 +509,13 @@ fun UnifiedTileCustomizePopup(
     val isTileGrid4Slot = com.example.model.isTileGrid4SlotComplicationId(tile.id)
     val isComplicationGrid = com.example.model.isComplicationGridComplicationId(tile.id)
     val isAppLauncherComp = com.example.model.isAppLauncherComplicationId(tile.id)
+    val isExpandableFolder = com.example.model.isExpandableRowComplicationId(tile.id)
     val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
-    val complicationOptionsMicroType = remember(tile.id) {
-        com.example.ui.tile.resolveComplicationMicroWindowTypeForCustomizer(tile.id)
+    val defaultFolderSpan = remember(colSpan, rowSpan) {
+        com.example.model.FolderSpanCategory.fromSpan(colSpan, rowSpan)
+    }
+    var folderPreviewSpan by remember(tile.id, defaultFolderSpan) {
+        mutableStateOf(defaultFolderSpan)
     }
 
     val availableTabs = remember(
@@ -551,7 +555,6 @@ fun UnifiedTileCustomizePopup(
     if (selectedTab !in availableTabs) {
         selectedTab = availableTabs.first()
     }
-    var optionsExpandTrigger by remember(tile.id) { mutableIntStateOf(0) }
 
     var previewSliderValue by remember(tile.id, isVolumeSlider, isVolume2x2) {
         mutableIntStateOf(if (isVolumeSlider || isVolume2x2) 650 else 1280)
@@ -804,52 +807,22 @@ fun UnifiedTileCustomizePopup(
         else -> qsGlobalWidgetPaddingDp
     }
 
-    val complicationOptionsCategoryItem: ExpressiveCategoryItem? = complicationOptionsMicroType?.let { microType ->
-        val meta = com.example.ui.tile.resolveComplicationOptionCategoryMeta(
-            type = microType,
-            tileId = tile.id,
-            snapshot = tileGridLiveSnap
-        )
-        ExpressiveCategoryItem(
-            id = "comp_options_main",
-            label = meta.label,
-            icon = meta.icon,
-            summary = meta.summary,
-            hasOverride = false,
-            testTag = "unified_tile_cat_comp_options_main"
-        ) {
-            com.example.ui.tile.ComplicationMicroWindowBody(
-                type = microType,
-                tileId = tile.id,
-                snapshot = tileGridLiveSnap,
-                allTiles = LocalAllQsTiles.current,
-                onDismissRequest = {},
-                embeddedInCustomizer = true
-            )
-        }
-    }
-
     val currentTabCategories: List<ExpressiveCategoryItem> = when (selectedTab) {
-        TileCustomizeTab.MEDIA_4X1 -> buildList {
-            add(
-                ExpressiveCategoryItem(
-                    id = "media_4x1_controls",
-                    label = "Controls",
-                    icon = Icons.Default.MusicNote,
-                    summary = if (currentMedia4x1Config.hideArtwork) "Compact" else "Artwork",
-                    hasOverride = !currentMedia4x1Config.isDefault,
-                    testTag = "unified_tile_cat_media_controls"
-                ) {
-                    Media4x1SettingsSection(
-                        config = currentMedia4x1Config,
-                        onConfigChange = onMedia4x1ConfigChange
-                    )
-                }
-            )
-            if (hideInsideTabForStandardCustomComp && complicationOptionsCategoryItem != null) {
-                add(complicationOptionsCategoryItem)
+        TileCustomizeTab.MEDIA_4X1 -> listOf(
+            ExpressiveCategoryItem(
+                id = "media_4x1_controls",
+                label = "Controls",
+                icon = Icons.Default.MusicNote,
+                summary = if (currentMedia4x1Config.hideArtwork) "Compact" else "Artwork",
+                hasOverride = !currentMedia4x1Config.isDefault,
+                testTag = "unified_tile_cat_media_controls"
+            ) {
+                Media4x1SettingsSection(
+                    config = currentMedia4x1Config,
+                    onConfigChange = onMedia4x1ConfigChange
+                )
             }
-        }
+        )
 
         TileCustomizeTab.SHAPE -> listOf(
             ExpressiveCategoryItem(
@@ -944,9 +917,6 @@ fun UnifiedTileCustomizePopup(
                         }
                     )
                 }
-            }
-            if (hideInsideTabForStandardCustomComp && !isMedia4x1 && complicationOptionsCategoryItem != null) {
-                add(complicationOptionsCategoryItem)
             }
             if (isTileGrid4Slot) {
                 val currentGridStyle = tileGridLiveSnap.tileGridConfigFor(tile.id).style
@@ -1108,8 +1078,39 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
+            if (isExpandableFolder) {
+                val folderCfg = tileGridLiveSnap.expandableRowFor(tile.id)
+                val activeFolderStyle = folderCfg.styleForSpan(folderPreviewSpan)
+                add(
+                    ExpressiveCategoryItem(
+                        id = "folder_comp_style",
+                        label = "Comp Style",
+                        icon = Icons.Default.ViewQuilt,
+                        summary = "${folderPreviewSpan.badgeLabel} • ${activeFolderStyle.label}",
+                        hasOverride = folderCfg.stylesBySpan.isNotEmpty() ||
+                            !folderCfg.showExpandChevron ||
+                            !folderCfg.showItemCountSubtitle,
+                        testTag = "unified_tile_cat_complication_style"
+                    ) {
+                        FolderCompStyleControlsContent(
+                            config = folderCfg,
+                            selectedSpan = folderPreviewSpan,
+                            onSelectSpan = { span -> folderPreviewSpan = span },
+                            onSelectStyle = { span, style ->
+                                ComplicationDataHub.setExpandableRowStyleForSpan(tile.id, span, style)
+                            },
+                            onToggleShowChevron = { show ->
+                                ComplicationDataHub.setExpandableRowShowChevron(tile.id, show)
+                            },
+                            onToggleShowItemCount = { show ->
+                                ComplicationDataHub.setExpandableRowShowItemCount(tile.id, show)
+                            }
+                        )
+                    }
+                )
+            }
             // Complication Grid Container layout options moved into the Inside tab alongside its Slots
-            if (isAnyComplication && !isTileGrid4Slot && !isComplicationGrid && !isAppLauncherComp && !isBatteryWidget) {
+            if (isAnyComplication && !isTileGrid4Slot && !isComplicationGrid && !isAppLauncherComp && !isBatteryWidget && !isExpandableFolder) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
                         isVisualizerComplication = isVisualizerComplication,
@@ -1572,9 +1573,6 @@ fun UnifiedTileCustomizePopup(
 
         TileCustomizeTab.INSIDE -> if (isAnyComplication) {
             buildList {
-                if (complicationOptionsCategoryItem != null) {
-                    add(complicationOptionsCategoryItem)
-                }
                 if (isComplicationGrid) {
                     val cg = tileGridLiveSnap.complicationGridConfigFor(tile.id)
                     add(
@@ -1926,7 +1924,6 @@ fun UnifiedTileCustomizePopup(
         },
         tabBarTestTag = "unified_tile_customize_tabs",
         embeddedInSplitPane = embeddedInSplitPane,
-        expandCategoryTrigger = optionsExpandTrigger,
         landscapePreviewCategory = run {
             val renderActionChip: @Composable (Boolean) -> Unit = { forceVisible ->
                 if (isVisualizerComplication && (forceVisible || isPreviewExpanded) && !liveVisualizerFrame.hasPermission) {
@@ -2348,6 +2345,44 @@ fun UnifiedTileCustomizePopup(
                                         rowSpan = rowSpan
                                     )
                                 }
+                            } else if (isExpandableFolder) {
+                                val fCols = folderPreviewSpan.previewColSpan
+                                val fRows = folderPreviewSpan.previewRowSpan
+                                val isCurrentSpan = folderPreviewSpan == defaultFolderSpan
+                                val fPreviewW = if (isCurrentSpan) {
+                                    realisticTileW
+                                } else {
+                                    fallbackCellW * fCols + fallbackGap * (fCols - 1).coerceAtLeast(0)
+                                }
+                                val fPreviewH = if (isCurrentSpan) {
+                                    realisticTileH
+                                } else {
+                                    fallbackRowH * fRows + fallbackGap * (fRows - 1).coerceAtLeast(0)
+                                }
+                                val fShapeW = if (isCurrentSpan) realisticShapeW else fPreviewW
+                                val fShapeH = if (isCurrentSpan) realisticShapeH else fPreviewH
+                                ScaledRealTilePreviewBox(
+                                    realWidthDp = fPreviewW,
+                                    realHeightDp = fPreviewH,
+                                    maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                                ) { renderW, renderH ->
+                                    ExpandableRowHeaderCell(
+                                        tile = tile,
+                                        isExpanded = false,
+                                        cornerDp = effectiveActiveCornerDp,
+                                        accentColor = previewElementAccent,
+                                        inactiveTrackColor = previewInactiveElementColor,
+                                        isInteractive = false,
+                                        largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                        tileWidth = renderW,
+                                        tileHeight = renderH,
+                                        shapeWidth = fShapeW,
+                                        shapeHeight = fShapeH,
+                                        colSpan = fCols,
+                                        rowSpan = fRows,
+                                        spanOverride = folderPreviewSpan
+                                    )
+                                }
                             } else if (richCompKind != null) {
                                 ScaledRealTilePreviewBox(
                                     realWidthDp = realisticTileW,
@@ -2362,7 +2397,7 @@ fun UnifiedTileCustomizePopup(
                                         cornerDp = effectiveActiveCornerDp,
                                         accentColor = previewElementAccent,
                                         inactiveTrackColor = previewInactiveElementColor,
-                                        isInteractive = true,
+                                        isInteractive = false,
                                         largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                                         tileWidth = renderW,
                                         tileHeight = renderH,
@@ -2822,12 +2857,11 @@ fun UnifiedTileCustomizePopup(
                     }
                     OutlinedButton(
                         onClick = {
-                            selectedTab = if (!hideInsideTabForStandardCustomComp) {
-                                TileCustomizeTab.INSIDE
-                            } else {
-                                TileCustomizeTab.STYLE
-                            }
-                            optionsExpandTrigger += 1
+                            onDismiss()
+                            ComplicationDataHub.openMicroWindow(
+                                ComplicationMicroWindowType.TILE_GRID_4_SLOT,
+                                tile.id
+                            )
                         },
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier
@@ -2869,12 +2903,11 @@ fun UnifiedTileCustomizePopup(
                     }
                     OutlinedButton(
                         onClick = {
-                            selectedTab = if (!hideInsideTabForStandardCustomComp) {
-                                TileCustomizeTab.INSIDE
-                            } else {
-                                TileCustomizeTab.STYLE
-                            }
-                            optionsExpandTrigger += 1
+                            onDismiss()
+                            ComplicationDataHub.openMicroWindow(
+                                ComplicationMicroWindowType.COMPLICATION_GRID,
+                                tile.id
+                            )
                         },
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier
@@ -2892,6 +2925,68 @@ fun UnifiedTileCustomizePopup(
                             fontSize = 12.sp
                         )
                     }
+                } else if (isExpandableFolder) {
+                    val fCols = folderPreviewSpan.previewColSpan
+                    val fRows = folderPreviewSpan.previewRowSpan
+                    val isCurrentSpan = folderPreviewSpan == defaultFolderSpan
+                    val fPreviewW = if (isCurrentSpan) {
+                        realisticTileW
+                    } else {
+                        fallbackCellW * fCols + fallbackGap * (fCols - 1).coerceAtLeast(0)
+                    }
+                    val fPreviewH = if (isCurrentSpan) {
+                        realisticTileH
+                    } else {
+                        fallbackRowH * fRows + fallbackGap * (fRows - 1).coerceAtLeast(0)
+                    }
+                    val fShapeW = if (isCurrentSpan) realisticShapeW else fPreviewW
+                    val fShapeH = if (isCurrentSpan) realisticShapeH else fPreviewH
+                    ScaledRealTilePreviewBox(
+                        realWidthDp = fPreviewW,
+                        realHeightDp = fPreviewH,
+                        maxViewportHeightDp = adaptivePreviewMaxHeightDp
+                    ) { renderW, renderH ->
+                        ExpandableRowHeaderCell(
+                            tile = tile,
+                            isExpanded = false,
+                            cornerDp = effectiveActiveCornerDp,
+                            accentColor = previewElementAccent,
+                            inactiveTrackColor = previewInactiveElementColor,
+                            isInteractive = false,
+                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                            tileWidth = renderW,
+                            tileHeight = renderH,
+                            shapeWidth = fShapeW,
+                            shapeHeight = fShapeH,
+                            colSpan = fCols,
+                            rowSpan = fRows,
+                            spanOverride = folderPreviewSpan
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            ComplicationDataHub.openMicroWindow(
+                                ComplicationMicroWindowType.EXPANDABLE_ROW,
+                                tile.id
+                            )
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("expandable_row_open_config_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Configure Folder Items",
+                            fontSize = 12.sp
+                        )
+                    }
                 } else if (richCompKind != null) {
                     ScaledRealTilePreviewBox(
                         realWidthDp = realisticTileW,
@@ -2906,7 +3001,7 @@ fun UnifiedTileCustomizePopup(
                             cornerDp = effectiveActiveCornerDp,
                             accentColor = previewElementAccent,
                             inactiveTrackColor = previewInactiveElementColor,
-                            isInteractive = true,
+                            isInteractive = false,
                             largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                             tileWidth = renderW,
                             tileHeight = renderH,
@@ -2927,17 +3022,17 @@ fun UnifiedTileCustomizePopup(
                         RichComplicationWidgetKind.GOAL_PROGRESS -> ComplicationMicroWindowType.GOAL_PROGRESS
                         RichComplicationWidgetKind.PHOTO -> ComplicationMicroWindowType.PHOTO
                         RichComplicationWidgetKind.TEXT_NAME -> ComplicationMicroWindowType.TEXT_NAME
+                        RichComplicationWidgetKind.CLIPBOARD_SNIPPET -> ComplicationMicroWindowType.CLIPBOARD_SNIPPET
+                        RichComplicationWidgetKind.RANDOMIZER -> ComplicationMicroWindowType.RANDOMIZER
+                        RichComplicationWidgetKind.NOTIFICATION_RADAR -> ComplicationMicroWindowType.NOTIFICATION_RADAR
+                        RichComplicationWidgetKind.TILT_FLUID -> ComplicationMicroWindowType.TILT_FLUID
                         else -> null
                     }
                     if (microType != null) {
                         OutlinedButton(
                             onClick = {
-                                selectedTab = if (!hideInsideTabForStandardCustomComp) {
-                                    TileCustomizeTab.INSIDE
-                                } else {
-                                    TileCustomizeTab.STYLE
-                                }
-                                optionsExpandTrigger += 1
+                                onDismiss()
+                                ComplicationDataHub.openMicroWindow(microType, tile.id)
                             },
                             shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier
@@ -2962,6 +3057,10 @@ fun UnifiedTileCustomizePopup(
                                     RichComplicationWidgetKind.GOAL_PROGRESS -> "Configure Goal"
                                     RichComplicationWidgetKind.PHOTO -> "Configure Photo"
                                     RichComplicationWidgetKind.TEXT_NAME -> "Edit Text & Font"
+                                    RichComplicationWidgetKind.CLIPBOARD_SNIPPET -> "Edit Clipboard Snippet"
+                                    RichComplicationWidgetKind.RANDOMIZER -> "Configure Randomizer"
+                                    RichComplicationWidgetKind.NOTIFICATION_RADAR -> "Configure Notification Radar"
+                                    RichComplicationWidgetKind.TILT_FLUID -> "Configure Tilt Fluid"
                                     else -> "Open Monitor"
                                 },
                                 fontSize = 12.sp

@@ -72,6 +72,42 @@ object LayoutJsonBackupManager {
         return "quicksettings_layout_$dateStamp.json"
     }
 
+    fun defaultExportFileNameForPreset(
+        presetName: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): String {
+        val dateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(nowMs))
+        val slug = presetName.trim()
+            .lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .take(32)
+        return if (slug.isEmpty()) {
+            "quicksettings_layout_$dateStamp.json"
+        } else {
+            "quicksettings_${slug}_$dateStamp.json"
+        }
+    }
+
+    /**
+     * Serializes a specific saved [SavedLayoutPreset] along with portable multi-complication
+     * instances and complication actions into a clean, pretty-printed JSON string.
+     */
+    fun exportSavedPresetJson(
+        context: Context,
+        preset: SavedLayoutPreset,
+        nowMs: Long = System.currentTimeMillis()
+    ): String {
+        val appCtx = context.applicationContext
+        val cleanName = preset.name.trim().ifEmpty { "Quick Settings Layout" }
+        return buildExportJsonEnvelope(
+            appCtx = appCtx,
+            preset = preset,
+            layoutName = cleanName,
+            nowMs = nowMs
+        )
+    }
+
     /**
      * Captures the active Quick Settings & QQS configuration, multi-complication instances,
      * and relevant Monet/design settings into a clean, pretty-printed JSON string.
@@ -99,8 +135,21 @@ object LayoutJsonBackupManager {
             qqsTileSpansOverride = qqsTileSpansOverride,
             qqsTilePositionsOverride = qqsTilePositionsOverride
         )
+        return buildExportJsonEnvelope(
+            appCtx = appCtx,
+            preset = captured,
+            layoutName = cleanName,
+            nowMs = nowMs
+        )
+    }
 
-        val layoutObj = PanelPreferences.serializeLayoutPresetToJsonObject(captured).apply {
+    private fun buildExportJsonEnvelope(
+        appCtx: Context,
+        preset: SavedLayoutPreset,
+        layoutName: String,
+        nowMs: Long
+    ): String {
+        val layoutObj = PanelPreferences.serializeLayoutPresetToJsonObject(preset).apply {
             // Keep exported JSON clean and portable by omitting internal local preset IDs
             remove("id")
             remove("createdAtMs")
@@ -121,7 +170,7 @@ object LayoutJsonBackupManager {
             put("type", LAYOUT_FILE_TYPE)
             put("exportedAt", isoUtc)
             put("exportedAtMs", nowMs)
-            put("layoutName", cleanName)
+            put("layoutName", layoutName)
             put("layout", layoutObj)
             put("multiComplications", multiCompObj)
             put("complicationActions", actionsObj)
@@ -274,7 +323,12 @@ object LayoutJsonBackupManager {
             "habitCounters",
             "goalProgress",
             "photos",
-            "textNames"
+            "textNames",
+            "clipboardSnippets",
+            "expandableRows",
+            "randomizers",
+            "notificationRadars",
+            "tiltFluids"
         ).forEach { key ->
             total += multiCompObj.optJSONObject(key)?.length() ?: 0
         }
@@ -287,7 +341,11 @@ object LayoutJsonBackupManager {
 sealed interface LayoutJsonPickerEvent {
     val eventId: Long
 
-    data class ExportSuccess(override val eventId: Long, val fileName: String) : LayoutJsonPickerEvent
+    data class ExportSuccess(
+        override val eventId: Long,
+        val fileName: String,
+        val presetName: String? = null
+    ) : LayoutJsonPickerEvent
     data class ExportError(override val eventId: Long, val message: String) : LayoutJsonPickerEvent
     data class ImportLoaded(override val eventId: Long, val rawJson: String, val fileName: String?) : LayoutJsonPickerEvent
     data class ImportError(override val eventId: Long, val message: String) : LayoutJsonPickerEvent
@@ -306,11 +364,46 @@ object LayoutJsonTransferBridge {
     @Volatile
     var pendingExportFileName: String = LayoutJsonBackupManager.defaultExportFileName()
 
+    @Volatile
+    var pendingExportPresetName: String? = null
+
+    @Volatile
+    private var reopenEditModeForLayoutPresets: Boolean = false
+
+    @Volatile
+    private var reopenLayoutPresetsDialog: Boolean = false
+
     private val _events = MutableStateFlow<LayoutJsonPickerEvent?>(null)
     val events: StateFlow<LayoutJsonPickerEvent?> = _events.asStateFlow()
 
-    fun emitExportSuccess(fileName: String) {
-        _events.value = LayoutJsonPickerEvent.ExportSuccess(nextId.getAndIncrement(), fileName)
+    fun requestReopenLayoutPresets() {
+        reopenEditModeForLayoutPresets = true
+        reopenLayoutPresetsDialog = true
+    }
+
+    fun clearReopenLayoutPresets() {
+        reopenEditModeForLayoutPresets = false
+        reopenLayoutPresetsDialog = false
+    }
+
+    fun consumeReopenEditModeForLayoutPresets(): Boolean {
+        val pending = reopenEditModeForLayoutPresets
+        reopenEditModeForLayoutPresets = false
+        return pending
+    }
+
+    fun consumeReopenLayoutPresetsDialog(): Boolean {
+        val pending = reopenLayoutPresetsDialog
+        reopenLayoutPresetsDialog = false
+        return pending
+    }
+
+    fun emitExportSuccess(fileName: String, presetName: String? = null) {
+        _events.value = LayoutJsonPickerEvent.ExportSuccess(
+            eventId = nextId.getAndIncrement(),
+            fileName = fileName,
+            presetName = presetName
+        )
     }
 
     fun emitExportError(message: String) {

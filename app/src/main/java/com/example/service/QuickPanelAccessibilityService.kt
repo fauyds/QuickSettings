@@ -2009,7 +2009,14 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             isFocusableInTouchMode = true
             requestFocus()
             setOnKeyListener { _, keyCode, event ->
-                if (PanelPreferences.enableCustomVolumePanel.value &&
+                if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+                    com.example.system.ComplicationDataHub.activeExpandedFolderId.value != null
+                ) {
+                    if (event.action == android.view.KeyEvent.ACTION_UP) {
+                        com.example.system.ComplicationDataHub.closeAllExpandedFolders()
+                    }
+                    true
+                } else if (PanelPreferences.enableCustomVolumePanel.value &&
                     (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
                      keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ||
                      keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE)
@@ -2572,6 +2579,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         dismissAnimatedCallback = null
         clearCapturedBackdropBitmap()
         com.example.system.ComplicationDataHub.closeMicroWindow()
+        com.example.system.ComplicationDataHub.closeAllExpandedFolders()
         if (QuickSettingsOverlayService.instance?.isPanelShowing != true) {
             com.example.system.QsAppWidgetHostManager.stopListening()
         }

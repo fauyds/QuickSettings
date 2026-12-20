@@ -21,6 +21,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.telephony.TelephonyManager
+import android.widget.Toast
 import androidx.compose.ui.graphics.Color
 import com.example.model.AppLauncherComplicationConfig
 import com.example.model.AppLauncherShortcut
@@ -52,12 +53,38 @@ import com.example.model.TextComplicationAlignment
 import com.example.model.TextComplicationBackgroundMode
 import com.example.model.TextComplicationColorMode
 import com.example.model.TextComplicationWeight
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.PersistableBundle
+import com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID
+import com.example.model.COMP_EXPANDABLE_ROW_BASE_ID
+import com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID
+import com.example.model.COMP_RANDOMIZER_BASE_ID
+import com.example.model.COMP_TILT_FLUID_BASE_ID
+import com.example.model.ClipboardSnippetComplicationConfig
+import com.example.model.ClipboardSnippetIcon
+import com.example.model.ExpandableRowComplicationConfig
+import com.example.model.ExpandableRowHeaderIcon
+import com.example.model.ExpandableRowLayoutMode
+import com.example.model.FolderCollapsedStyle
+import com.example.model.FolderSpanCategory
+import com.example.model.NotificationRadarComplicationConfig
+import com.example.model.NotificationRadarFilterMode
+import com.example.model.NotificationRadarMode
+import com.example.model.NotificationRadarTapAction
+import com.example.model.RandomizerComplicationConfig
+import com.example.model.RandomizerMode
 import com.example.model.TextNameComplicationConfig
 import com.example.model.TileGridComplicationConfig
 import com.example.model.TileGridComplicationStyle
+import com.example.model.TiltFluidColorMode
+import com.example.model.TiltFluidComplicationConfig
+import com.example.model.TiltFluidFillMode
 import com.example.model.complicationBaseId
 import com.example.model.complicationInstanceNumber
 import com.example.model.isComplicationGridComplicationId
+import com.example.model.isExpandableRowComplicationId
 import com.example.model.isTileGrid4SlotComplicationId
 import com.example.service.MediaSessionManagerHelper
 import com.example.service.QuickPanelAccessibilityService
@@ -104,7 +131,12 @@ enum class ComplicationMicroWindowType {
     HABIT_COUNTER,
     GOAL_PROGRESS,
     PHOTO,
-    TEXT_NAME
+    TEXT_NAME,
+    CLIPBOARD_SNIPPET,
+    EXPANDABLE_ROW,
+    RANDOMIZER,
+    NOTIFICATION_RADAR,
+    TILT_FLUID
 }
 
 data class ExternalClockTicker(
@@ -264,7 +296,13 @@ data class ComplicationSnapshot(
     val habitCounterConfigs: Map<String, HabitCounterComplicationConfig> = emptyMap(),
     val goalProgressConfigs: Map<String, GoalProgressComplicationConfig> = emptyMap(),
     val photoConfigs: Map<String, PhotoComplicationConfig> = emptyMap(),
-    val textNameConfigs: Map<String, TextNameComplicationConfig> = emptyMap()
+    val textNameConfigs: Map<String, TextNameComplicationConfig> = emptyMap(),
+    val clipboardSnippetConfigs: Map<String, ClipboardSnippetComplicationConfig> = emptyMap(),
+    val expandableRowConfigs: Map<String, ExpandableRowComplicationConfig> = emptyMap(),
+    val randomizerConfigs: Map<String, RandomizerComplicationConfig> = emptyMap(),
+    val notificationRadarConfigs: Map<String, NotificationRadarComplicationConfig> = emptyMap(),
+    val tiltFluidConfigs: Map<String, TiltFluidComplicationConfig> = emptyMap(),
+    val tickCount: Long = 0L
 ) {
     fun countdownFor(tileId: String?): EventCountdownState {
         val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_COUNTDOWN_BASE_ID
@@ -325,6 +363,31 @@ data class ComplicationSnapshot(
         val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_TEXT_NAME_BASE_ID
         return textNameConfigs[key] ?: TextNameComplicationConfig()
     }
+
+    fun clipboardSnippetFor(tileId: String?): ClipboardSnippetComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
+        return clipboardSnippetConfigs[key] ?: ClipboardSnippetComplicationConfig()
+    }
+
+    fun expandableRowFor(tileId: String?): ExpandableRowComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_EXPANDABLE_ROW_BASE_ID
+        return expandableRowConfigs[key] ?: ExpandableRowComplicationConfig()
+    }
+
+    fun randomizerFor(tileId: String?): RandomizerComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_RANDOMIZER_BASE_ID
+        return randomizerConfigs[key] ?: RandomizerComplicationConfig()
+    }
+
+    fun notificationRadarFor(tileId: String?): NotificationRadarComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_NOTIFICATION_RADAR_BASE_ID
+        return notificationRadarConfigs[key] ?: NotificationRadarComplicationConfig()
+    }
+
+    fun tiltFluidFor(tileId: String?): TiltFluidComplicationConfig {
+        val key = tileId?.takeIf { it.isNotBlank() } ?: COMP_TILT_FLUID_BASE_ID
+        return tiltFluidConfigs[key] ?: TiltFluidComplicationConfig()
+    }
 }
 
 object ComplicationDataHub {
@@ -345,6 +408,13 @@ object ComplicationDataHub {
     private const val KEY_GOAL_PROGRESS_INSTANCES_JSON = "goal_progress_instances_json"
     private const val KEY_PHOTO_INSTANCES_JSON = "photo_instances_json"
     private const val KEY_TEXT_NAME_INSTANCES_JSON = "text_name_instances_json"
+    private const val KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON = "clipboard_snippet_instances_json"
+    private const val KEY_EXPANDABLE_ROW_INSTANCES_JSON = "expandable_row_instances_json"
+    private const val KEY_RANDOMIZER_INSTANCES_JSON = "randomizer_instances_json"
+    private const val KEY_NOTIFICATION_RADAR_INSTANCES_JSON = "notification_radar_instances_json"
+    private const val KEY_TILT_FLUID_INSTANCES_JSON = "tilt_fluid_instances_json"
+    private const val KEY_DAILY_NOTIF_DATE = "daily_notif_date_key"
+    private const val KEY_DAILY_NOTIF_COUNT = "daily_notif_count"
     private const val KEY_NET_SCALE_MBPS = "net_speed_scale_mbps"
     private const val KEY_LUX_MAX_SCALE = "lux_max_scale"
 
@@ -400,6 +470,28 @@ object ComplicationDataHub {
     private val goalProgressRecords = ConcurrentHashMap<String, GoalProgressComplicationConfig>()
     private val photoRecords = ConcurrentHashMap<String, PhotoComplicationConfig>()
     private val textNameRecords = ConcurrentHashMap<String, TextNameComplicationConfig>()
+    private val clipboardSnippetRecords = ConcurrentHashMap<String, ClipboardSnippetComplicationConfig>()
+    private val expandableRowRecords = ConcurrentHashMap<String, ExpandableRowComplicationConfig>()
+    private val randomizerRecords = ConcurrentHashMap<String, RandomizerComplicationConfig>()
+    private val notificationRadarRecords = ConcurrentHashMap<String, NotificationRadarComplicationConfig>()
+    private val tiltFluidRecords = ConcurrentHashMap<String, TiltFluidComplicationConfig>()
+
+    private val _dailyNotificationCount = MutableStateFlow(0)
+    val dailyNotificationCount: StateFlow<Int> = _dailyNotificationCount.asStateFlow()
+    @Volatile
+    private var dailyNotificationDateKey: String = ""
+    private val recentNotificationPostTimes = ConcurrentHashMap<String, Long>()
+    private val dailyNotifLock = Any()
+
+    private val _clipboardCopiedIds = MutableStateFlow<Set<String>>(emptySet())
+    val clipboardCopiedIds: StateFlow<Set<String>> = _clipboardCopiedIds.asStateFlow()
+    private val clipboardCopiedJobs = ConcurrentHashMap<String, Job>()
+
+    private val _expandedRowIds = MutableStateFlow<Set<String>>(emptySet())
+    val expandedRowIds: StateFlow<Set<String>> = _expandedRowIds.asStateFlow()
+
+    private val _activeExpandedFolderId = MutableStateFlow<String?>(null)
+    val activeExpandedFolderId: StateFlow<String?> = _activeExpandedFolderId.asStateFlow()
 
     private val _customFontImportError = MutableStateFlow<Pair<String, String>?>(null)
     val customFontImportError: StateFlow<Pair<String, String>?> = _customFontImportError.asStateFlow()
@@ -926,6 +1018,196 @@ object ComplicationDataHub {
         if (!textNameRecords.containsKey(COMP_TEXT_NAME_BASE_ID)) {
             textNameRecords[COMP_TEXT_NAME_BASE_ID] = TextNameComplicationConfig()
         }
+
+        // Load multi-instance Clipboard Snippet / Quick Copy configs
+        clipboardSnippetRecords.clear()
+        val rawClipboardJson = prefs.getString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, null)
+        if (!rawClipboardJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawClipboardJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val hasCustomAccent = obj.has("customAccentColorArgb") && !obj.isNull("customAccentColorArgb")
+                    clipboardSnippetRecords[key] = ClipboardSnippetComplicationConfig(
+                        title = obj.optString("title", ClipboardSnippetComplicationConfig.DEFAULT_TITLE)
+                            .take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH),
+                        snippetText = obj.optString("snippetText", "")
+                            .take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH),
+                        maskPreview = obj.optBoolean("maskPreview", false),
+                        iconId = ClipboardSnippetIcon.fromId(obj.optString("iconId", "")).id,
+                        customAccentColorArgb = if (hasCustomAccent) obj.optInt("customAccentColorArgb") else null,
+                        showToastOnCopy = obj.optBoolean("showToastOnCopy", true)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!clipboardSnippetRecords.containsKey(COMP_CLIPBOARD_SNIPPET_BASE_ID)) {
+            clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID] = ClipboardSnippetComplicationConfig()
+        }
+
+        // Load multi-instance Expandable Row / Hidden Folder configs
+        expandableRowRecords.clear()
+        val rawExpandableJson = prefs.getString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, null)
+        if (!rawExpandableJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawExpandableJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val itemsArr = obj.optJSONArray("itemTileIds")
+                    val items = mutableListOf<String>()
+                    if (itemsArr != null) {
+                        for (i in 0 until itemsArr.length()) {
+                            val id = itemsArr.optString(i, "").trim()
+                            if (id.isNotEmpty() && !isExpandableRowComplicationId(id) && id !in items) {
+                                items.add(id)
+                            }
+                        }
+                    }
+                    val stylesMap = mutableMapOf<FolderSpanCategory, String>()
+                    obj.optJSONObject("stylesBySpan")?.let { stylesObj ->
+                        val sKeys = stylesObj.keys()
+                        while (sKeys.hasNext()) {
+                            val spanKey = sKeys.next()
+                            val spanCat = FolderSpanCategory.fromId(spanKey) ?: continue
+                            val styleVal = FolderCollapsedStyle.fromIdForSpan(stylesObj.optString(spanKey, ""), spanCat)
+                            stylesMap[spanCat] = styleVal.id
+                        }
+                    }
+                    expandableRowRecords[key] = ExpandableRowComplicationConfig(
+                        label = obj.optString("label", ExpandableRowComplicationConfig.DEFAULT_LABEL)
+                            .take(ExpandableRowComplicationConfig.MAX_LABEL_LENGTH),
+                        itemTileIds = items.take(ExpandableRowComplicationConfig.MAX_ITEMS),
+                        layoutMode = ExpandableRowLayoutMode.fromId(obj.optString("layoutMode", "")),
+                        gridColumns = obj.optInt("gridColumns", ExpandableRowComplicationConfig.DEFAULT_GRID_COLUMNS)
+                            .coerceIn(
+                                ExpandableRowComplicationConfig.MIN_GRID_COLUMNS,
+                                ExpandableRowComplicationConfig.MAX_GRID_COLUMNS
+                            ),
+                        autoCollapseOnClose = obj.optBoolean("autoCollapseOnClose", true),
+                        headerIconId = ExpandableRowHeaderIcon.fromId(obj.optString("headerIconId", "")).id,
+                        stylesBySpan = stylesMap,
+                        showExpandChevron = obj.optBoolean("showExpandChevron", true),
+                        showItemCountSubtitle = obj.optBoolean("showItemCountSubtitle", true)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!expandableRowRecords.containsKey(COMP_EXPANDABLE_ROW_BASE_ID)) {
+            expandableRowRecords[COMP_EXPANDABLE_ROW_BASE_ID] = ExpandableRowComplicationConfig()
+        }
+
+        // Load multi-instance Randomizer / RNG configs
+        randomizerRecords.clear()
+        val rawRandomizerJson = prefs.getString(KEY_RANDOMIZER_INSTANCES_JSON, null)
+        if (!rawRandomizerJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawRandomizerJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    randomizerRecords[key] = RandomizerComplicationConfig(
+                        title = obj.optString("title", RandomizerComplicationConfig.DEFAULT_TITLE)
+                            .take(RandomizerComplicationConfig.MAX_TITLE_LENGTH),
+                        mode = RandomizerMode.fromId(obj.optString("mode", "")),
+                        minValue = obj.optInt("minValue", RandomizerComplicationConfig.DEFAULT_MIN),
+                        maxValue = obj.optInt("maxValue", RandomizerComplicationConfig.DEFAULT_MAX),
+                        customItemsRaw = obj.optString("customItemsRaw", RandomizerComplicationConfig.DEFAULT_CUSTOM_ITEMS)
+                            .take(RandomizerComplicationConfig.MAX_CUSTOM_RAW_LENGTH),
+                        lastResult = obj.optString("lastResult", ""),
+                        hapticsEnabled = obj.optBoolean("hapticFeedback", obj.optBoolean("hapticsEnabled", true)),
+                        showTitle = obj.optBoolean("showTitle", true)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!randomizerRecords.containsKey(COMP_RANDOMIZER_BASE_ID)) {
+            randomizerRecords[COMP_RANDOMIZER_BASE_ID] = RandomizerComplicationConfig()
+        }
+
+        // Load multi-instance Notification Radar configs
+        notificationRadarRecords.clear()
+        val rawRadarJson = prefs.getString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, null)
+        if (!rawRadarJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawRadarJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val pkgs = LinkedHashSet<String>()
+                    obj.optJSONArray("filteredPackages")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            val p = arr.optString(i, "").trim()
+                            if (p.isNotEmpty()) pkgs.add(p)
+                        }
+                    }
+                    notificationRadarRecords[key] = NotificationRadarComplicationConfig(
+                        title = obj.optString("title", NotificationRadarComplicationConfig.DEFAULT_TITLE)
+                            .take(NotificationRadarComplicationConfig.MAX_TITLE_LENGTH),
+                        mode = NotificationRadarMode.fromId(obj.optString("mode", "")),
+                        ignoreOngoingAndSilent = obj.optBoolean("ignoreOngoingAndSilent", true),
+                        filterMode = NotificationRadarFilterMode.fromId(obj.optString("filterMode", "")),
+                        filterPackages = pkgs.toList(),
+                        tapAction = NotificationRadarTapAction.fromId(obj.optString("tapAction", ""))
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!notificationRadarRecords.containsKey(COMP_NOTIFICATION_RADAR_BASE_ID)) {
+            notificationRadarRecords[COMP_NOTIFICATION_RADAR_BASE_ID] = NotificationRadarComplicationConfig()
+        }
+
+        // Load persisted Daily Notification Counter with automatic midnight rollover
+        synchronized(dailyNotifLock) {
+            val today = currentLocalDateKey()
+            val storedDate = prefs.getString(KEY_DAILY_NOTIF_DATE, "") ?: ""
+            if (storedDate == today) {
+                dailyNotificationDateKey = storedDate
+                _dailyNotificationCount.value = prefs.getInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0)
+            } else {
+                dailyNotificationDateKey = today
+                _dailyNotificationCount.value = 0
+                prefs.edit()
+                    .putString(KEY_DAILY_NOTIF_DATE, today)
+                    .putInt(KEY_DAILY_NOTIF_COUNT, 0)
+                    .apply()
+            }
+        }
+
+        // Load multi-instance Tilt Fluid Pill configs
+        tiltFluidRecords.clear()
+        val rawTiltJson = prefs.getString(KEY_TILT_FLUID_INSTANCES_JSON, null)
+        if (!rawTiltJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawTiltJson)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    tiltFluidRecords[key] = TiltFluidComplicationConfig(
+                        fillMode = TiltFluidFillMode.fromId(obj.optString("fillMode", "")),
+                        customFillPercent = obj.optInt("customLevelPercent", TiltFluidComplicationConfig.DEFAULT_CUSTOM_FILL_PERCENT)
+                            .coerceIn(TiltFluidComplicationConfig.MIN_CUSTOM_FILL_PERCENT, TiltFluidComplicationConfig.MAX_CUSTOM_FILL_PERCENT),
+                        colorMode = TiltFluidColorMode.fromId(obj.optString("colorMode", "")),
+                        solidColorArgb = obj.optInt("customColorArgb", TiltFluidComplicationConfig.DEFAULT_SOLID_COLOR_ARGB),
+                        gradientTopArgb = obj.optInt("gradientTopArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_TOP_ARGB),
+                        gradientBottomArgb = obj.optInt("gradientBottomArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_BOTTOM_ARGB),
+                        sloshiness = obj.optDouble("sloshiness", TiltFluidComplicationConfig.DEFAULT_SLOSHINESS.toDouble())
+                            .toFloat().coerceIn(0f, 1f),
+                        showLabel = obj.optBoolean("showOverlayLabel", true),
+                        customLabel = obj.optString("customLabel", "").take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH)
+                    )
+                }
+            } catch (_: Throwable) {}
+        }
+        if (!tiltFluidRecords.containsKey(COMP_TILT_FLUID_BASE_ID)) {
+            tiltFluidRecords[COMP_TILT_FLUID_BASE_ID] = TiltFluidComplicationConfig()
+        }
     }
 
     private fun initLuxSensor(ctx: Context) {
@@ -1029,6 +1311,12 @@ object ComplicationDataHub {
             val goalProgressMap = goalProgressRecords.toMap()
             val photoMap = photoRecords.toMap()
             val textNameMap = textNameRecords.toMap()
+            val clipboardSnippetMap = clipboardSnippetRecords.toMap()
+            val expandableRowMap = expandableRowRecords.toMap()
+            val randomizerMap = randomizerRecords.toMap()
+            val notificationRadarMap = notificationRadarRecords.toMap()
+            val tiltFluidMap = tiltFluidRecords.toMap()
+            ensureDailyNotificationDateCurrent(ctx)
             val signal = sampleSignalQuality(ctx)
             val downloads = sampleDownloadProgress(ctx, net.rxBytesPerSec)
             val lux = buildLuxState(ctx)
@@ -1054,7 +1342,13 @@ object ComplicationDataHub {
                 habitCounterConfigs = habitCounterMap,
                 goalProgressConfigs = goalProgressMap,
                 photoConfigs = photoMap,
-                textNameConfigs = textNameMap
+                textNameConfigs = textNameMap,
+                clipboardSnippetConfigs = clipboardSnippetMap,
+                expandableRowConfigs = expandableRowMap,
+                randomizerConfigs = randomizerMap,
+                notificationRadarConfigs = notificationRadarMap,
+                tiltFluidConfigs = tiltFluidMap,
+                tickCount = _snapshot.value.tickCount + 1L
             )
         } catch (_: Throwable) {
         }
@@ -3103,6 +3397,713 @@ object ComplicationDataHub {
         setTextNameBadgeImage(instanceId, null)
     }
 
+    // -------------------------------------------------------------------------
+    // Clipboard Snippet / Quick Copy Multi-Complication (Per-Instance)
+    // -------------------------------------------------------------------------
+
+    private fun persistClipboardSnippetRecords() {
+        val ctx = appContext ?: return
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = org.json.JSONObject()
+        clipboardSnippetRecords.forEach { (key, cfg) ->
+            root.put(key, org.json.JSONObject().apply {
+                put("title", cfg.title)
+                put("snippetText", cfg.snippetText)
+                put("maskPreview", cfg.maskPreview)
+                put("iconId", cfg.iconId)
+                if (cfg.customAccentColorArgb != null) {
+                    put("customAccentColorArgb", cfg.customAccentColorArgb)
+                }
+                put("showToastOnCopy", cfg.showToastOnCopy)
+            })
+        }
+        prefs.edit().putString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, root.toString()).apply()
+    }
+
+    fun getClipboardSnippetConfig(
+        instanceId: String = COMP_CLIPBOARD_SNIPPET_BASE_ID
+    ): ClipboardSnippetComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
+        return clipboardSnippetRecords[key] ?: ClipboardSnippetComplicationConfig()
+    }
+
+    fun ensureClipboardSnippetInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
+        if (!clipboardSnippetRecords.containsKey(key)) {
+            val instNum = complicationInstanceNumber(key)
+            val defaultTitle = if (instNum != null) "Quick Copy $instNum" else ClipboardSnippetComplicationConfig.DEFAULT_TITLE
+            clipboardSnippetRecords[key] = ClipboardSnippetComplicationConfig(title = defaultTitle)
+            persistClipboardSnippetRecords()
+            refreshTelemetryNow()
+        }
+    }
+
+    fun updateClipboardSnippetConfig(
+        instanceId: String,
+        transform: (ClipboardSnippetComplicationConfig) -> ClipboardSnippetComplicationConfig
+    ) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
+        val current = clipboardSnippetRecords[key] ?: ClipboardSnippetComplicationConfig()
+        val updated = transform(current).let { cfg ->
+            cfg.copy(
+                title = cfg.title.take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH),
+                snippetText = cfg.snippetText.take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH),
+                iconId = ClipboardSnippetIcon.fromId(cfg.iconId).id
+            )
+        }
+        clipboardSnippetRecords[key] = updated
+        persistClipboardSnippetRecords()
+        refreshTelemetryNow()
+    }
+
+    fun setClipboardSnippetTitle(instanceId: String, title: String) {
+        updateClipboardSnippetConfig(instanceId) { it.copy(title = title) }
+    }
+
+    fun setClipboardSnippetText(instanceId: String, snippetText: String) {
+        updateClipboardSnippetConfig(instanceId) { it.copy(snippetText = snippetText) }
+    }
+
+    fun setClipboardSnippetMaskPreview(instanceId: String, maskPreview: Boolean) {
+        updateClipboardSnippetConfig(instanceId) { it.copy(maskPreview = maskPreview) }
+    }
+
+    fun setClipboardSnippetIcon(instanceId: String, iconId: String) {
+        updateClipboardSnippetConfig(instanceId) { it.copy(iconId = iconId) }
+    }
+
+    fun setClipboardSnippetAccentColor(instanceId: String, accentColorArgb: Int?) {
+        updateClipboardSnippetConfig(instanceId) { it.copy(customAccentColorArgb = accentColorArgb) }
+    }
+
+    fun setClipboardSnippetShowToast(instanceId: String, showToast: Boolean) {
+        updateClipboardSnippetConfig(instanceId) { it.copy(showToastOnCopy = showToast) }
+    }
+
+    /**
+     * Copies the configured snippet text for [instanceId] directly to Android's system clipboard
+     * and triggers a ~1.5-second copied confirmation state on the tile.
+     */
+    fun copyClipboardSnippet(context: Context, instanceId: String): Boolean {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
+        val cfg = getClipboardSnippetConfig(key)
+        if (cfg.snippetText.isEmpty()) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(
+                    appCtx,
+                    "No text saved for \"${cfg.resolvedTitle}\" — configure in Edit Mode",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            return false
+        }
+        val clipboard = appCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            ?: return false
+        val clip = ClipData.newPlainText(cfg.resolvedTitle, cfg.snippetText).apply {
+            if (cfg.maskPreview && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                description.extras = PersistableBundle().apply {
+                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
+            }
+        }
+        clipboard.setPrimaryClip(clip)
+
+        _clipboardCopiedIds.value = _clipboardCopiedIds.value + key
+        clipboardCopiedJobs.remove(key)?.cancel()
+        clipboardCopiedJobs[key] = scope.launch {
+            delay(1500L)
+            _clipboardCopiedIds.value = _clipboardCopiedIds.value - key
+            clipboardCopiedJobs.remove(key)
+        }
+
+        if (cfg.showToastOnCopy) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(
+                    appCtx,
+                    "Copied \"${cfg.resolvedTitle}\"",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        return true
+    }
+
+    // =========================================================================
+    // 5n. Expandable Row / Hidden Folder Multi-Complication (Per-Instance)
+    // =========================================================================
+
+    private fun persistExpandableRowRecords() {
+        val ctx = appContext ?: return
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = org.json.JSONObject()
+        expandableRowRecords.forEach { (key, cfg) ->
+            val itemsArr = org.json.JSONArray()
+            cfg.sanitizedItemIds.forEach { itemsArr.put(it) }
+            val stylesObj = org.json.JSONObject()
+            cfg.stylesBySpan.forEach { (spanCat, styleId) ->
+                stylesObj.put(spanCat.id, FolderCollapsedStyle.fromIdForSpan(styleId, spanCat).id)
+            }
+            val obj = org.json.JSONObject().apply {
+                put("label", cfg.label.take(ExpandableRowComplicationConfig.MAX_LABEL_LENGTH))
+                put("itemTileIds", itemsArr)
+                put("layoutMode", cfg.layoutMode.id)
+                put("gridColumns", cfg.safeGridColumns)
+                put("autoCollapseOnClose", cfg.autoCollapseOnClose)
+                put("headerIconId", cfg.resolvedHeaderIcon.id)
+                put("stylesBySpan", stylesObj)
+                put("showExpandChevron", cfg.showExpandChevron)
+                put("showItemCountSubtitle", cfg.showItemCountSubtitle)
+            }
+            root.put(key, obj)
+        }
+        prefs.edit().putString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, root.toString()).apply()
+    }
+
+    fun getExpandableRowConfig(
+        instanceId: String = COMP_EXPANDABLE_ROW_BASE_ID
+    ): ExpandableRowComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_EXPANDABLE_ROW_BASE_ID
+        return expandableRowRecords[key] ?: ExpandableRowComplicationConfig()
+    }
+
+    fun ensureExpandableRowInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_EXPANDABLE_ROW_BASE_ID
+        if (!expandableRowRecords.containsKey(key)) {
+            val num = complicationInstanceNumber(key)
+            val defaultLabel = if (num != null) "More $num" else ExpandableRowComplicationConfig.DEFAULT_LABEL
+            expandableRowRecords[key] = ExpandableRowComplicationConfig(label = defaultLabel)
+            persistExpandableRowRecords()
+            refreshTelemetryNow()
+        }
+    }
+
+    fun updateExpandableRowConfig(
+        instanceId: String,
+        transform: (ExpandableRowComplicationConfig) -> ExpandableRowComplicationConfig
+    ) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_EXPANDABLE_ROW_BASE_ID
+        val current = expandableRowRecords[key] ?: ExpandableRowComplicationConfig()
+        val rawNext = transform(current)
+        val sanitized = rawNext.copy(
+            label = rawNext.label.take(ExpandableRowComplicationConfig.MAX_LABEL_LENGTH),
+            itemTileIds = rawNext.sanitizedItemIds,
+            gridColumns = rawNext.safeGridColumns,
+            headerIconId = rawNext.resolvedHeaderIcon.id
+        )
+        expandableRowRecords[key] = sanitized
+        persistExpandableRowRecords()
+        _snapshot.value = _snapshot.value.copy(expandableRowConfigs = expandableRowRecords.toMap())
+    }
+
+    fun setExpandableRowLabel(instanceId: String, label: String) {
+        updateExpandableRowConfig(instanceId) { it.copy(label = label) }
+    }
+
+    fun setExpandableRowLayoutMode(instanceId: String, mode: ExpandableRowLayoutMode) {
+        updateExpandableRowConfig(instanceId) { it.copy(layoutMode = mode) }
+    }
+
+    fun setExpandableRowGridColumns(instanceId: String, columns: Int) {
+        updateExpandableRowConfig(instanceId) { it.copy(gridColumns = columns) }
+    }
+
+    fun setExpandableRowAutoCollapseOnClose(instanceId: String, enabled: Boolean) {
+        updateExpandableRowConfig(instanceId) { it.copy(autoCollapseOnClose = enabled) }
+    }
+
+    fun setExpandableRowHeaderIcon(instanceId: String, iconId: String) {
+        updateExpandableRowConfig(instanceId) {
+            it.copy(headerIconId = ExpandableRowHeaderIcon.fromId(iconId).id)
+        }
+    }
+
+    fun setExpandableRowStyleForSpan(
+        instanceId: String,
+        span: FolderSpanCategory,
+        style: FolderCollapsedStyle
+    ) {
+        updateExpandableRowConfig(instanceId) { it.withStyleForSpan(span, style) }
+    }
+
+    fun setExpandableRowShowChevron(instanceId: String, show: Boolean) {
+        updateExpandableRowConfig(instanceId) { it.copy(showExpandChevron = show) }
+    }
+
+    fun setExpandableRowShowItemCount(instanceId: String, show: Boolean) {
+        updateExpandableRowConfig(instanceId) { it.copy(showItemCountSubtitle = show) }
+    }
+
+    fun addExpandableRowItem(instanceId: String, tileId: String): Boolean {
+        val cleanId = tileId.trim()
+        if (cleanId.isEmpty() || isExpandableRowComplicationId(cleanId)) return false
+        val current = getExpandableRowConfig(instanceId).sanitizedItemIds
+        if (cleanId in current || current.size >= ExpandableRowComplicationConfig.MAX_ITEMS) return false
+        updateExpandableRowConfig(instanceId) { cfg ->
+            cfg.copy(itemTileIds = cfg.sanitizedItemIds + cleanId)
+        }
+        return true
+    }
+
+    fun removeExpandableRowItem(instanceId: String, tileId: String) {
+        updateExpandableRowConfig(instanceId) { cfg ->
+            cfg.copy(itemTileIds = cfg.sanitizedItemIds.filterNot { it == tileId })
+        }
+    }
+
+    fun moveExpandableRowItem(instanceId: String, fromIndex: Int, toIndex: Int) {
+        updateExpandableRowConfig(instanceId) { cfg ->
+            val list = cfg.sanitizedItemIds.toMutableList()
+            if (fromIndex !in list.indices || toIndex !in list.indices || fromIndex == toIndex) {
+                cfg
+            } else {
+                val moved = list.removeAt(fromIndex)
+                list.add(toIndex, moved)
+                cfg.copy(itemTileIds = list)
+            }
+        }
+    }
+
+    fun clearExpandableRowItems(instanceId: String) {
+        updateExpandableRowConfig(instanceId) { it.copy(itemTileIds = emptyList()) }
+    }
+
+    fun toggleExpandableRow(instanceId: String): Boolean {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_EXPANDABLE_ROW_BASE_ID
+        val cur = _expandedRowIds.value
+        val nextExpanded = key !in cur
+        if (nextExpanded) {
+            _expandedRowIds.value = setOf(key)
+            _activeExpandedFolderId.value = key
+        } else {
+            val next = cur - key
+            _expandedRowIds.value = next
+            _activeExpandedFolderId.value = next.lastOrNull()
+        }
+        return nextExpanded
+    }
+
+    fun setExpandableRowExpanded(instanceId: String, expanded: Boolean) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_EXPANDABLE_ROW_BASE_ID
+        val cur = _expandedRowIds.value
+        val next = if (expanded) cur + key else cur - key
+        if (next != cur) {
+            _expandedRowIds.value = next
+        }
+        _activeExpandedFolderId.value = when {
+            expanded -> key
+            _activeExpandedFolderId.value == key -> next.lastOrNull()
+            else -> _activeExpandedFolderId.value
+        }
+    }
+
+    /**
+     * Immediately closes any open floating folder overlay (e.g. outside scrim tap, Back key,
+     * entering Edit Mode, or dismissing the Quick Settings panel).
+     */
+    fun closeAllExpandedFolders() {
+        if (_expandedRowIds.value.isNotEmpty() || _activeExpandedFolderId.value != null) {
+            _expandedRowIds.value = emptySet()
+            _activeExpandedFolderId.value = null
+        }
+    }
+
+    /**
+     * Collapses all Expandable Row instances that have `autoCollapseOnClose = true`.
+     */
+    fun collapseAllAutoCollapseRows() {
+        val cur = _expandedRowIds.value
+        if (cur.isEmpty()) return
+        val remaining = cur.filterTo(LinkedHashSet()) { id ->
+            !getExpandableRowConfig(id).autoCollapseOnClose
+        }
+        if (remaining.size != cur.size) {
+            _expandedRowIds.value = remaining
+            if (_activeExpandedFolderId.value !in remaining) {
+                _activeExpandedFolderId.value = remaining.lastOrNull()
+            }
+        }
+    }
+
+    // =========================================================================
+    // 5o. Randomizer / RNG Multi-Complication (Per-Instance)
+    // =========================================================================
+
+    private fun persistRandomizerRecords(ctx: Context? = appContext) {
+        val targetCtx = ctx?.applicationContext ?: return
+        val prefs = targetCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = org.json.JSONObject()
+        randomizerRecords.forEach { (key, cfg) ->
+            root.put(key, org.json.JSONObject().apply {
+                put("title", cfg.title.take(RandomizerComplicationConfig.MAX_TITLE_LENGTH))
+                put("mode", cfg.mode.id)
+                put("minValue", cfg.safeMin)
+                put("maxValue", cfg.safeMax)
+                put("customItemsRaw", cfg.customItemsRaw.take(RandomizerComplicationConfig.MAX_CUSTOM_RAW_LENGTH))
+                put("lastResult", cfg.lastResult)
+                put("showTitle", cfg.showTitle)
+                put("hapticFeedback", cfg.hapticsEnabled)
+            })
+        }
+        prefs.edit().putString(KEY_RANDOMIZER_INSTANCES_JSON, root.toString()).apply()
+    }
+
+    fun getRandomizerConfig(instanceId: String = COMP_RANDOMIZER_BASE_ID): RandomizerComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_RANDOMIZER_BASE_ID
+        return randomizerRecords[key] ?: RandomizerComplicationConfig()
+    }
+
+    fun ensureRandomizerInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_RANDOMIZER_BASE_ID
+        if (!randomizerRecords.containsKey(key)) {
+            val num = complicationInstanceNumber(key)
+            val defaultTitle = if (num != null) "Randomizer $num" else RandomizerComplicationConfig.DEFAULT_TITLE
+            randomizerRecords[key] = RandomizerComplicationConfig(title = defaultTitle)
+            persistRandomizerRecords()
+            refreshTelemetryNow()
+        }
+    }
+
+    private fun updateRandomizerConfig(
+        context: Context?,
+        instanceId: String,
+        transform: (RandomizerComplicationConfig) -> RandomizerComplicationConfig
+    ): RandomizerComplicationConfig {
+        context?.applicationContext?.let { appContext = it }
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_RANDOMIZER_BASE_ID
+        val current = randomizerRecords[key] ?: RandomizerComplicationConfig()
+        val raw = transform(current)
+        val sanitized = raw.copy(
+            title = raw.title.take(RandomizerComplicationConfig.MAX_TITLE_LENGTH),
+            minValue = raw.safeMin,
+            maxValue = raw.safeMax,
+            customItemsRaw = raw.customItemsRaw.take(RandomizerComplicationConfig.MAX_CUSTOM_RAW_LENGTH)
+        )
+        randomizerRecords[key] = sanitized
+        persistRandomizerRecords(context ?: appContext)
+        _snapshot.value = _snapshot.value.copy(randomizerConfigs = randomizerRecords.toMap())
+        return sanitized
+    }
+
+    fun setRandomizerMode(context: Context?, instanceId: String, mode: RandomizerMode) {
+        updateRandomizerConfig(context, instanceId) { it.copy(mode = mode, lastResult = "") }
+    }
+
+    fun setRandomizerBounds(context: Context?, instanceId: String, minValue: Int, maxValue: Int) {
+        val lo = minValue.coerceIn(-999_999, 999_999)
+        val hi = maxValue.coerceIn(-999_999, 999_999)
+        updateRandomizerConfig(context, instanceId) {
+            it.copy(minValue = minOf(lo, hi), maxValue = maxOf(lo, hi))
+        }
+    }
+
+    fun setRandomizerCustomItems(context: Context?, instanceId: String, rawItems: String) {
+        updateRandomizerConfig(context, instanceId) { it.copy(customItemsRaw = rawItems) }
+    }
+
+    fun setRandomizerTitle(context: Context?, instanceId: String, title: String) {
+        updateRandomizerConfig(context, instanceId) { it.copy(title = title) }
+    }
+
+    fun setRandomizerShowTitle(context: Context?, instanceId: String, showTitle: Boolean) {
+        updateRandomizerConfig(context, instanceId) { it.copy(showTitle = showTitle) }
+    }
+
+    fun setRandomizerHaptic(context: Context?, instanceId: String, enabled: Boolean) {
+        updateRandomizerConfig(context, instanceId) { it.copy(hapticsEnabled = enabled) }
+    }
+
+    fun rollRandomizer(
+        context: Context?,
+        instanceId: String,
+        random: kotlin.random.Random = kotlin.random.Random.Default
+    ): String {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_RANDOMIZER_BASE_ID
+        val cfg = randomizerRecords[key] ?: RandomizerComplicationConfig()
+        val rolled = when (cfg.mode) {
+            RandomizerMode.COIN_FLIP -> if (random.nextBoolean()) "Heads" else "Tails"
+            RandomizerMode.RANDOM_NUMBER -> {
+                val lo = cfg.safeMin
+                val hi = cfg.safeMax
+                if (lo == hi) lo.toString() else random.nextInt(lo, hi + 1).toString()
+            }
+            RandomizerMode.CUSTOM_LIST -> {
+                val items = cfg.parsedCustomItems
+                if (items.isEmpty()) "No items" else items[random.nextInt(items.size)]
+            }
+        }
+        updateRandomizerConfig(context, key) { it.copy(lastResult = rolled) }
+        return rolled
+    }
+
+    // =========================================================================
+    // 5p. Notification Radar / Counter Multi-Complication & Daily Tracker
+    // =========================================================================
+
+    fun currentLocalDateKey(nowMs: Long = System.currentTimeMillis()): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+        return String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    private fun ensureDailyNotificationDateCurrent(context: Context?, nowMs: Long = System.currentTimeMillis()) {
+        val today = currentLocalDateKey(nowMs)
+        synchronized(dailyNotifLock) {
+            if (dailyNotificationDateKey != today) {
+                dailyNotificationDateKey = today
+                _dailyNotificationCount.value = 0
+                recentNotificationPostTimes.clear()
+                (context?.applicationContext ?: appContext)
+                    ?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    ?.edit()
+                    ?.putString(KEY_DAILY_NOTIF_DATE, today)
+                    ?.putInt(KEY_DAILY_NOTIF_COUNT, 0)
+                    ?.apply()
+            }
+        }
+    }
+
+    fun recordNotificationPosted(
+        context: Context,
+        notificationKey: String,
+        packageName: String,
+        postTimeMs: Long = System.currentTimeMillis(),
+        isOngoing: Boolean = false,
+        isGroupSummary: Boolean = false,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (isGroupSummary || isOngoing) return false
+        if (packageName.isBlank()) return false
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        val today = currentLocalDateKey(nowMs)
+
+        synchronized(dailyNotifLock) {
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val storedDate = dailyNotificationDateKey.ifEmpty {
+                prefs.getString(KEY_DAILY_NOTIF_DATE, "") ?: ""
+            }
+            if (storedDate != today) {
+                dailyNotificationDateKey = today
+                _dailyNotificationCount.value = 0
+                recentNotificationPostTimes.clear()
+            } else if (dailyNotificationDateKey.isEmpty()) {
+                dailyNotificationDateKey = storedDate
+                _dailyNotificationCount.value = prefs.getInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0)
+            }
+
+            // Deduplicate identical postTime/key callbacks (e.g. dual onNotificationPosted overloads)
+            val prevPost = recentNotificationPostTimes[notificationKey]
+            if (prevPost != null && prevPost == postTimeMs) {
+                return false
+            }
+            recentNotificationPostTimes[notificationKey] = postTimeMs
+            if (recentNotificationPostTimes.size > 256) {
+                recentNotificationPostTimes.clear()
+                recentNotificationPostTimes[notificationKey] = postTimeMs
+            }
+
+            val nextCount = _dailyNotificationCount.value + 1
+            _dailyNotificationCount.value = nextCount
+            prefs.edit()
+                .putString(KEY_DAILY_NOTIF_DATE, today)
+                .putInt(KEY_DAILY_NOTIF_COUNT, nextCount)
+                .apply()
+            return true
+        }
+    }
+
+    fun resetDailyNotificationCount(context: Context?, nowMs: Long = System.currentTimeMillis()) {
+        val today = currentLocalDateKey(nowMs)
+        synchronized(dailyNotifLock) {
+            dailyNotificationDateKey = today
+            _dailyNotificationCount.value = 0
+            recentNotificationPostTimes.clear()
+            (context?.applicationContext ?: appContext)
+                ?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putString(KEY_DAILY_NOTIF_DATE, today)
+                ?.putInt(KEY_DAILY_NOTIF_COUNT, 0)
+                ?.apply()
+        }
+    }
+
+    private fun persistNotificationRadarRecords(ctx: Context? = appContext) {
+        val targetCtx = ctx?.applicationContext ?: return
+        val prefs = targetCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = org.json.JSONObject()
+        notificationRadarRecords.forEach { (key, cfg) ->
+            val pkgArr = org.json.JSONArray()
+            cfg.normalizedFilterPackages.forEach { if (it.isNotBlank()) pkgArr.put(it) }
+            root.put(key, org.json.JSONObject().apply {
+                put("title", cfg.title.take(NotificationRadarComplicationConfig.MAX_TITLE_LENGTH))
+                put("mode", cfg.mode.id)
+                put("ignoreOngoingAndSilent", cfg.ignoreOngoingAndSilent)
+                put("filterMode", cfg.filterMode.id)
+                put("filteredPackages", pkgArr)
+                put("tapAction", cfg.tapAction.id)
+            })
+        }
+        prefs.edit().putString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, root.toString()).apply()
+    }
+
+    fun getNotificationRadarConfig(
+        instanceId: String = COMP_NOTIFICATION_RADAR_BASE_ID
+    ): NotificationRadarComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTIFICATION_RADAR_BASE_ID
+        return notificationRadarRecords[key] ?: NotificationRadarComplicationConfig()
+    }
+
+    fun ensureNotificationRadarInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTIFICATION_RADAR_BASE_ID
+        if (!notificationRadarRecords.containsKey(key)) {
+            val num = complicationInstanceNumber(key)
+            val defaultTitle = if (num != null) "Notif Radar $num" else NotificationRadarComplicationConfig.DEFAULT_TITLE
+            notificationRadarRecords[key] = NotificationRadarComplicationConfig(title = defaultTitle)
+            persistNotificationRadarRecords()
+            refreshTelemetryNow()
+        }
+    }
+
+    private fun updateNotificationRadarConfig(
+        context: Context?,
+        instanceId: String,
+        transform: (NotificationRadarComplicationConfig) -> NotificationRadarComplicationConfig
+    ) {
+        context?.applicationContext?.let { appContext = it }
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_NOTIFICATION_RADAR_BASE_ID
+        val current = notificationRadarRecords[key] ?: NotificationRadarComplicationConfig()
+        val raw = transform(current)
+        val sanitized = raw.copy(
+            title = raw.title.take(NotificationRadarComplicationConfig.MAX_TITLE_LENGTH),
+            filterPackages = raw.filterPackages.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        )
+        notificationRadarRecords[key] = sanitized
+        persistNotificationRadarRecords(context ?: appContext)
+        _snapshot.value = _snapshot.value.copy(notificationRadarConfigs = notificationRadarRecords.toMap())
+    }
+
+    fun setNotificationRadarTitle(context: Context?, instanceId: String, title: String) {
+        updateNotificationRadarConfig(context, instanceId) { it.copy(title = title) }
+    }
+
+    fun setNotificationRadarMode(context: Context?, instanceId: String, mode: NotificationRadarMode) {
+        updateNotificationRadarConfig(context, instanceId) { it.copy(mode = mode) }
+    }
+
+    fun setNotificationRadarIgnoreOngoing(context: Context?, instanceId: String, ignore: Boolean) {
+        updateNotificationRadarConfig(context, instanceId) { it.copy(ignoreOngoingAndSilent = ignore) }
+    }
+
+    fun setNotificationRadarFilterMode(context: Context?, instanceId: String, mode: NotificationRadarFilterMode) {
+        updateNotificationRadarConfig(context, instanceId) { it.copy(filterMode = mode) }
+    }
+
+    fun setNotificationRadarFilteredPackages(context: Context?, instanceId: String, packages: Collection<String>) {
+        updateNotificationRadarConfig(context, instanceId) { it.copy(filterPackages = packages.toList()) }
+    }
+
+    fun setNotificationRadarTapAction(context: Context?, instanceId: String, action: NotificationRadarTapAction) {
+        updateNotificationRadarConfig(context, instanceId) { it.copy(tapAction = action) }
+    }
+
+    // =========================================================================
+    // 5q. Tilt Fluid Pill Multi-Complication (Per-Instance)
+    // =========================================================================
+
+    private fun persistTiltFluidRecords(ctx: Context? = appContext) {
+        val targetCtx = ctx?.applicationContext ?: return
+        val prefs = targetCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = org.json.JSONObject()
+        tiltFluidRecords.forEach { (key, cfg) ->
+            root.put(key, org.json.JSONObject().apply {
+                put("fillMode", cfg.fillMode.id)
+                put("customLevelPercent", cfg.safeCustomFillPercent)
+                put("colorMode", cfg.colorMode.id)
+                put("customColorArgb", cfg.solidColorArgb)
+                put("gradientTopArgb", cfg.gradientTopArgb)
+                put("gradientBottomArgb", cfg.gradientBottomArgb)
+                put("sloshiness", cfg.safeSloshiness.toDouble())
+                put("showOverlayLabel", cfg.showLabel)
+                put("customLabel", cfg.customLabel.take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH))
+            })
+        }
+        prefs.edit().putString(KEY_TILT_FLUID_INSTANCES_JSON, root.toString()).apply()
+    }
+
+    fun getTiltFluidConfig(instanceId: String = COMP_TILT_FLUID_BASE_ID): TiltFluidComplicationConfig {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILT_FLUID_BASE_ID
+        return tiltFluidRecords[key] ?: TiltFluidComplicationConfig()
+    }
+
+    fun ensureTiltFluidInstanceInitialized(instanceId: String) {
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILT_FLUID_BASE_ID
+        if (!tiltFluidRecords.containsKey(key)) {
+            tiltFluidRecords[key] = TiltFluidComplicationConfig()
+            persistTiltFluidRecords()
+            refreshTelemetryNow()
+        }
+    }
+
+    private fun updateTiltFluidConfig(
+        context: Context?,
+        instanceId: String,
+        transform: (TiltFluidComplicationConfig) -> TiltFluidComplicationConfig
+    ) {
+        context?.applicationContext?.let { appContext = it }
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_TILT_FLUID_BASE_ID
+        val current = tiltFluidRecords[key] ?: TiltFluidComplicationConfig()
+        val raw = transform(current)
+        val sanitized = raw.copy(
+            customFillPercent = raw.safeCustomFillPercent,
+            sloshiness = raw.safeSloshiness,
+            customLabel = raw.customLabel.take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH)
+        )
+        tiltFluidRecords[key] = sanitized
+        persistTiltFluidRecords(context ?: appContext)
+        _snapshot.value = _snapshot.value.copy(tiltFluidConfigs = tiltFluidRecords.toMap())
+    }
+
+    fun setTiltFluidFillMode(context: Context?, instanceId: String, mode: TiltFluidFillMode) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(fillMode = mode) }
+    }
+
+    fun setTiltFluidCustomPercent(context: Context?, instanceId: String, percent: Int) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(customFillPercent = percent) }
+    }
+
+    fun setTiltFluidColorMode(context: Context?, instanceId: String, mode: TiltFluidColorMode) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(colorMode = mode) }
+    }
+
+    fun setTiltFluidCustomColor(context: Context?, instanceId: String, argb: Int) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(solidColorArgb = argb) }
+    }
+
+    fun setTiltFluidGradientColors(context: Context?, instanceId: String, topArgb: Int, bottomArgb: Int) {
+        updateTiltFluidConfig(context, instanceId) {
+            it.copy(gradientTopArgb = topArgb, gradientBottomArgb = bottomArgb)
+        }
+    }
+
+    fun setTiltFluidSloshiness(context: Context?, instanceId: String, sloshiness: Float) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(sloshiness = sloshiness) }
+    }
+
+    fun setTiltFluidShowOverlayLabel(context: Context?, instanceId: String, show: Boolean) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(showLabel = show) }
+    }
+
+    fun setTiltFluidCustomLabel(context: Context?, instanceId: String, label: String) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(customLabel = label) }
+    }
+
     fun ensureMultiInstanceInitialized(instanceId: String) {
         when (complicationBaseId(instanceId)) {
             COMP_COUNTDOWN_BASE_ID -> ensureCountdownInstanceInitialized(instanceId)
@@ -3115,6 +4116,11 @@ object ComplicationDataHub {
             COMP_GOAL_PROGRESS_BASE_ID -> ensureGoalProgressInstanceInitialized(instanceId)
             COMP_PHOTO_BASE_ID -> ensurePhotoInstanceInitialized(instanceId)
             COMP_TEXT_NAME_BASE_ID -> ensureTextNameInstanceInitialized(instanceId)
+            COMP_CLIPBOARD_SNIPPET_BASE_ID -> ensureClipboardSnippetInstanceInitialized(instanceId)
+            COMP_EXPANDABLE_ROW_BASE_ID -> ensureExpandableRowInstanceInitialized(instanceId)
+            COMP_RANDOMIZER_BASE_ID -> ensureRandomizerInstanceInitialized(instanceId)
+            COMP_NOTIFICATION_RADAR_BASE_ID -> ensureNotificationRadarInstanceInitialized(instanceId)
+            COMP_TILT_FLUID_BASE_ID -> ensureTiltFluidInstanceInitialized(instanceId)
             COMP_TIMER_BASE_ID -> {
                 if (instanceId != COMP_TIMER_BASE_ID && !extraTimerRecords.containsKey(instanceId)) {
                     extraTimerRecords[instanceId] = LocalTimerRecord()
@@ -3186,6 +4192,32 @@ object ComplicationDataHub {
                 persistTextNameRecords()
                 changed = true
             }
+        }
+        if (instanceId != COMP_CLIPBOARD_SNIPPET_BASE_ID && clipboardSnippetRecords.remove(instanceId) != null) {
+            clipboardCopiedJobs.remove(instanceId)?.cancel()
+            _clipboardCopiedIds.value = _clipboardCopiedIds.value - instanceId
+            persistClipboardSnippetRecords()
+            changed = true
+        }
+        if (instanceId != COMP_EXPANDABLE_ROW_BASE_ID && expandableRowRecords.remove(instanceId) != null) {
+            _expandedRowIds.value = _expandedRowIds.value - instanceId
+            if (_activeExpandedFolderId.value == instanceId) {
+                _activeExpandedFolderId.value = _expandedRowIds.value.lastOrNull()
+            }
+            persistExpandableRowRecords()
+            changed = true
+        }
+        if (instanceId != COMP_RANDOMIZER_BASE_ID && randomizerRecords.remove(instanceId) != null) {
+            persistRandomizerRecords()
+            changed = true
+        }
+        if (instanceId != COMP_NOTIFICATION_RADAR_BASE_ID && notificationRadarRecords.remove(instanceId) != null) {
+            persistNotificationRadarRecords()
+            changed = true
+        }
+        if (instanceId != COMP_TILT_FLUID_BASE_ID && tiltFluidRecords.remove(instanceId) != null) {
+            persistTiltFluidRecords()
+            changed = true
         }
         if (instanceId != COMP_TIMER_BASE_ID && extraTimerRecords.remove(instanceId) != null) {
             persistExtraTimerRecords()
@@ -3631,7 +4663,12 @@ object ComplicationDataHub {
             COMP_HABIT_COUNTER_BASE_ID,
             COMP_GOAL_PROGRESS_BASE_ID,
             COMP_PHOTO_BASE_ID,
-            COMP_TEXT_NAME_BASE_ID
+            COMP_TEXT_NAME_BASE_ID,
+            COMP_CLIPBOARD_SNIPPET_BASE_ID,
+            COMP_EXPANDABLE_ROW_BASE_ID,
+            COMP_RANDOMIZER_BASE_ID,
+            COMP_NOTIFICATION_RADAR_BASE_ID,
+            COMP_TILT_FLUID_BASE_ID
         )
     }
 
@@ -3661,6 +4698,11 @@ object ComplicationDataHub {
             COMP_GOAL_PROGRESS_BASE_ID -> ComplicationMicroWindowType.GOAL_PROGRESS
             COMP_PHOTO_BASE_ID -> ComplicationMicroWindowType.PHOTO
             COMP_TEXT_NAME_BASE_ID -> ComplicationMicroWindowType.TEXT_NAME
+            COMP_CLIPBOARD_SNIPPET_BASE_ID -> ComplicationMicroWindowType.CLIPBOARD_SNIPPET
+            COMP_EXPANDABLE_ROW_BASE_ID -> ComplicationMicroWindowType.EXPANDABLE_ROW
+            COMP_RANDOMIZER_BASE_ID -> ComplicationMicroWindowType.RANDOMIZER
+            COMP_NOTIFICATION_RADAR_BASE_ID -> ComplicationMicroWindowType.NOTIFICATION_RADAR
+            COMP_TILT_FLUID_BASE_ID -> ComplicationMicroWindowType.TILT_FLUID
             else -> null
         } ?: return false
         _activeMicroWindowTileId.value = tileId
@@ -3702,6 +4744,11 @@ object ComplicationDataHub {
         prefs.getString(KEY_GOAL_PROGRESS_INSTANCES_JSON, null)?.let { json.put(KEY_GOAL_PROGRESS_INSTANCES_JSON, it) }
         prefs.getString(KEY_PHOTO_INSTANCES_JSON, null)?.let { json.put(KEY_PHOTO_INSTANCES_JSON, it) }
         prefs.getString(KEY_TEXT_NAME_INSTANCES_JSON, null)?.let { json.put(KEY_TEXT_NAME_INSTANCES_JSON, it) }
+        prefs.getString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, null)?.let { json.put(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, it) }
+        prefs.getString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, null)?.let { json.put(KEY_EXPANDABLE_ROW_INSTANCES_JSON, it) }
+        prefs.getString(KEY_RANDOMIZER_INSTANCES_JSON, null)?.let { json.put(KEY_RANDOMIZER_INSTANCES_JSON, it) }
+        prefs.getString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, null)?.let { json.put(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, it) }
+        prefs.getString(KEY_TILT_FLUID_INSTANCES_JSON, null)?.let { json.put(KEY_TILT_FLUID_INSTANCES_JSON, it) }
         json.put(KEY_NET_SCALE_MBPS, prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
         json.put(KEY_LUX_MAX_SCALE, prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
         return json
@@ -3759,6 +4806,21 @@ object ComplicationDataHub {
         }
         if (json.has(KEY_TEXT_NAME_INSTANCES_JSON) && !json.isNull(KEY_TEXT_NAME_INSTANCES_JSON)) {
             editor.putString(KEY_TEXT_NAME_INSTANCES_JSON, json.optString(KEY_TEXT_NAME_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON) && !json.isNull(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON)) {
+            editor.putString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, json.optString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_EXPANDABLE_ROW_INSTANCES_JSON) && !json.isNull(KEY_EXPANDABLE_ROW_INSTANCES_JSON)) {
+            editor.putString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, json.optString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_RANDOMIZER_INSTANCES_JSON) && !json.isNull(KEY_RANDOMIZER_INSTANCES_JSON)) {
+            editor.putString(KEY_RANDOMIZER_INSTANCES_JSON, json.optString(KEY_RANDOMIZER_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_NOTIFICATION_RADAR_INSTANCES_JSON) && !json.isNull(KEY_NOTIFICATION_RADAR_INSTANCES_JSON)) {
+            editor.putString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, json.optString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_TILT_FLUID_INSTANCES_JSON) && !json.isNull(KEY_TILT_FLUID_INSTANCES_JSON)) {
+            editor.putString(KEY_TILT_FLUID_INSTANCES_JSON, json.optString(KEY_TILT_FLUID_INSTANCES_JSON, ""))
         }
         if (json.has(KEY_NET_SCALE_MBPS) && !json.isNull(KEY_NET_SCALE_MBPS)) {
             editor.putInt(KEY_NET_SCALE_MBPS, json.optInt(KEY_NET_SCALE_MBPS, 0).coerceAtLeast(0))
@@ -3859,6 +4921,11 @@ object ComplicationDataHub {
             put("goalProgress", parseStoredObj(KEY_GOAL_PROGRESS_INSTANCES_JSON))
             put("photos", photosObj)
             put("textNames", textNamesObj)
+            put("clipboardSnippets", parseStoredObj(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON))
+            put("expandableRows", parseStoredObj(KEY_EXPANDABLE_ROW_INSTANCES_JSON))
+            put("randomizers", parseStoredObj(KEY_RANDOMIZER_INSTANCES_JSON))
+            put("notificationRadars", parseStoredObj(KEY_NOTIFICATION_RADAR_INSTANCES_JSON))
+            put("tiltFluids", parseStoredObj(KEY_TILT_FLUID_INSTANCES_JSON))
             put("telemetryScales", org.json.JSONObject().apply {
                 put("netScaleMbps", prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
                 put("luxMaxScale", prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
@@ -4054,6 +5121,159 @@ object ComplicationDataHub {
                 })
             }
             editor.putString(KEY_TEXT_NAME_INSTANCES_JSON, sanitized.toString())
+        }
+        json.optJSONObject("clipboardSnippets")?.let { rawClips ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawClips.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawClips.optJSONObject(id) ?: continue
+                sanitized.put(id, org.json.JSONObject().apply {
+                    put(
+                        "title",
+                        item.optString("title", ClipboardSnippetComplicationConfig.DEFAULT_TITLE)
+                            .take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH)
+                    )
+                    put(
+                        "snippetText",
+                        item.optString("snippetText", "")
+                            .take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
+                    )
+                    put("maskPreview", item.optBoolean("maskPreview", false))
+                    put("iconId", ClipboardSnippetIcon.fromId(item.optString("iconId", "")).id)
+                    if (item.has("customAccentColorArgb") && !item.isNull("customAccentColorArgb")) {
+                        put("customAccentColorArgb", item.optInt("customAccentColorArgb"))
+                    }
+                    put("showToastOnCopy", item.optBoolean("showToastOnCopy", true))
+                })
+            }
+            editor.putString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, sanitized.toString())
+        }
+        json.optJSONObject("expandableRows")?.let { rawRows ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawRows.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawRows.optJSONObject(id) ?: continue
+                val itemsArr = org.json.JSONArray()
+                val seen = LinkedHashSet<String>()
+                item.optJSONArray("itemTileIds")?.let { rawArr ->
+                    for (i in 0 until rawArr.length()) {
+                        val candidate = rawArr.optString(i, "").trim()
+                        if (candidate.isNotEmpty() && !isExpandableRowComplicationId(candidate) && seen.add(candidate)) {
+                            if (itemsArr.length() < ExpandableRowComplicationConfig.MAX_ITEMS) {
+                                itemsArr.put(candidate)
+                            }
+                        }
+                    }
+                }
+                sanitized.put(id, org.json.JSONObject().apply {
+                    put(
+                        "label",
+                        item.optString("label", ExpandableRowComplicationConfig.DEFAULT_LABEL)
+                            .take(ExpandableRowComplicationConfig.MAX_LABEL_LENGTH)
+                    )
+                    put("itemTileIds", itemsArr)
+                    put("layoutMode", ExpandableRowLayoutMode.fromId(item.optString("layoutMode", "")).id)
+                    put(
+                        "gridColumns",
+                        item.optInt("gridColumns", ExpandableRowComplicationConfig.DEFAULT_GRID_COLUMNS)
+                            .coerceIn(
+                                ExpandableRowComplicationConfig.MIN_GRID_COLUMNS,
+                                ExpandableRowComplicationConfig.MAX_GRID_COLUMNS
+                            )
+                    )
+                    val stylesOut = org.json.JSONObject()
+                    item.optJSONObject("stylesBySpan")?.let { rawStyles ->
+                        val sKeys = rawStyles.keys()
+                        while (sKeys.hasNext()) {
+                            val sk = sKeys.next()
+                            val spanCat = FolderSpanCategory.fromId(sk) ?: continue
+                            stylesOut.put(spanCat.id, FolderCollapsedStyle.fromIdForSpan(rawStyles.optString(sk, ""), spanCat).id)
+                        }
+                    }
+                    put("autoCollapseOnClose", item.optBoolean("autoCollapseOnClose", true))
+                    put("headerIconId", ExpandableRowHeaderIcon.fromId(item.optString("headerIconId", "")).id)
+                    put("stylesBySpan", stylesOut)
+                    put("showExpandChevron", item.optBoolean("showExpandChevron", true))
+                    put("showItemCountSubtitle", item.optBoolean("showItemCountSubtitle", true))
+                })
+            }
+            editor.putString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, sanitized.toString())
+        }
+        json.optJSONObject("randomizers")?.let { rawRng ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawRng.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawRng.optJSONObject(id) ?: continue
+                val minV = item.optInt("minValue", RandomizerComplicationConfig.DEFAULT_MIN)
+                val maxV = item.optInt("maxValue", RandomizerComplicationConfig.DEFAULT_MAX)
+                sanitized.put(id, org.json.JSONObject().apply {
+                    put("title", item.optString("title", RandomizerComplicationConfig.DEFAULT_TITLE).take(RandomizerComplicationConfig.MAX_TITLE_LENGTH))
+                    put("mode", RandomizerMode.fromId(item.optString("mode", "")).id)
+                    put("minValue", minOf(minV, maxV))
+                    put("maxValue", maxOf(minV, maxV))
+                    put("customItemsRaw", item.optString("customItemsRaw", RandomizerComplicationConfig.DEFAULT_CUSTOM_ITEMS).take(RandomizerComplicationConfig.MAX_CUSTOM_RAW_LENGTH))
+                    put("lastResult", item.optString("lastResult", ""))
+                    put("showTitle", item.optBoolean("showTitle", true))
+                    put("hapticFeedback", item.optBoolean("hapticFeedback", true))
+                })
+            }
+            editor.putString(KEY_RANDOMIZER_INSTANCES_JSON, sanitized.toString())
+        }
+        json.optJSONObject("notificationRadars")?.let { rawRadar ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawRadar.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawRadar.optJSONObject(id) ?: continue
+                val pkgsArr = org.json.JSONArray()
+                val seen = LinkedHashSet<String>()
+                item.optJSONArray("filteredPackages")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        val pkg = arr.optString(i, "").trim()
+                        if (pkg.isNotEmpty() && seen.add(pkg)) pkgsArr.put(pkg)
+                    }
+                }
+                sanitized.put(id, org.json.JSONObject().apply {
+                    put("title", item.optString("title", NotificationRadarComplicationConfig.DEFAULT_TITLE).take(NotificationRadarComplicationConfig.MAX_TITLE_LENGTH))
+                    put("mode", NotificationRadarMode.fromId(item.optString("mode", "")).id)
+                    put("ignoreOngoingAndSilent", item.optBoolean("ignoreOngoingAndSilent", true))
+                    put("filterMode", NotificationRadarFilterMode.fromId(item.optString("filterMode", "")).id)
+                    put("filteredPackages", pkgsArr)
+                    put("tapAction", NotificationRadarTapAction.fromId(item.optString("tapAction", "")).id)
+                })
+            }
+            editor.putString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, sanitized.toString())
+        }
+        json.optJSONObject("tiltFluids")?.let { rawFluid ->
+            val sanitized = org.json.JSONObject()
+            val keys = rawFluid.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val item = rawFluid.optJSONObject(id) ?: continue
+                sanitized.put(id, org.json.JSONObject().apply {
+                    put("fillMode", TiltFluidFillMode.fromId(item.optString("fillMode", "")).id)
+                    put(
+                        "customLevelPercent",
+                        item.optInt("customLevelPercent", TiltFluidComplicationConfig.DEFAULT_CUSTOM_FILL_PERCENT)
+                            .coerceIn(TiltFluidComplicationConfig.MIN_CUSTOM_FILL_PERCENT, TiltFluidComplicationConfig.MAX_CUSTOM_FILL_PERCENT)
+                    )
+                    put("colorMode", TiltFluidColorMode.fromId(item.optString("colorMode", "")).id)
+                    put("customColorArgb", item.optInt("customColorArgb", TiltFluidComplicationConfig.DEFAULT_SOLID_COLOR_ARGB))
+                    put("gradientTopArgb", item.optInt("gradientTopArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_TOP_ARGB))
+                    put("gradientBottomArgb", item.optInt("gradientBottomArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_BOTTOM_ARGB))
+                    put(
+                        "sloshiness",
+                        item.optDouble("sloshiness", TiltFluidComplicationConfig.DEFAULT_SLOSHINESS.toDouble())
+                            .toFloat().coerceIn(0f, 1f).toDouble()
+                    )
+                    put("showOverlayLabel", item.optBoolean("showOverlayLabel", true))
+                    put("customLabel", item.optString("customLabel", "").take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH))
+                })
+            }
+            editor.putString(KEY_TILT_FLUID_INSTANCES_JSON, sanitized.toString())
         }
 
         json.optJSONObject("telemetryScales")?.let { scales ->

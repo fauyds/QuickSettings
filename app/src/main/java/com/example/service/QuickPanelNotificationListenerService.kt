@@ -581,6 +581,19 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
             return
         }
 
+        if (sbn.packageName != packageName) {
+            val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+            val isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0 || !sbn.isClearable
+            com.example.system.ComplicationDataHub.recordNotificationPosted(
+                context = applicationContext,
+                notificationKey = sbn.key,
+                packageName = sbn.packageName,
+                postTimeMs = sbn.postTime,
+                isOngoing = isOngoing,
+                isGroupSummary = isGroupSummary
+            )
+        }
+
         refreshActiveNotifications(debounceMs = 35L)
         val detection = detectCallOrAlarm(sbn, n)
         handleIncomingCallOrAlarmWake(sbn, n, detection)
@@ -595,6 +608,19 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
         // Skip 1-second ticker/progress updates from active media notifications from flooding the shade or heads-up
         if (isMediaNotification(sbn, n)) {
             return
+        }
+
+        if (sbn.packageName != packageName) {
+            val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+            val isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0 || !sbn.isClearable
+            com.example.system.ComplicationDataHub.recordNotificationPosted(
+                context = applicationContext,
+                notificationKey = sbn.key,
+                packageName = sbn.packageName,
+                postTimeMs = sbn.postTime,
+                isOngoing = isOngoing,
+                isGroupSummary = isGroupSummary
+            )
         }
 
         refreshActiveNotifications(debounceMs = 35L)

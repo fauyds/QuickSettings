@@ -1434,7 +1434,11 @@ enum class RichComplicationWidgetKind {
     HABIT_COUNTER,
     GOAL_PROGRESS,
     PHOTO,
-    TEXT_NAME
+    TEXT_NAME,
+    CLIPBOARD_SNIPPET,
+    RANDOMIZER,
+    NOTIFICATION_RADAR,
+    TILT_FLUID
 }
 
 fun resolveRichComplicationWidgetKind(
@@ -1446,6 +1450,10 @@ fun resolveRichComplicationWidgetKind(
     when (baseId) {
         "comp_photo" -> return RichComplicationWidgetKind.PHOTO
         "comp_text_name" -> return RichComplicationWidgetKind.TEXT_NAME
+        "comp_clipboard_snippet" -> return RichComplicationWidgetKind.CLIPBOARD_SNIPPET
+        "comp_randomizer" -> return RichComplicationWidgetKind.RANDOMIZER
+        "comp_notification_radar" -> return RichComplicationWidgetKind.NOTIFICATION_RADAR
+        "comp_tilt_fluid" -> return RichComplicationWidgetKind.TILT_FLUID
     }
     if (colSpan.coerceAtLeast(1) <= 1 && rowSpan.coerceAtLeast(1) <= 1) return null
     return when (baseId) {
@@ -1515,6 +1523,11 @@ fun isQqsRow2x1ComplicationStyleEligible(
         !com.example.model.isComplicationGridComplicationId(tile.id) &&
         !com.example.model.isPhotoComplicationId(tile.id) &&
         !com.example.model.isTextNameComplicationId(tile.id) &&
+        !com.example.model.isClipboardSnippetComplicationId(tile.id) &&
+        !com.example.model.isExpandableRowComplicationId(tile.id) &&
+        !com.example.model.isRandomizerComplicationId(tile.id) &&
+        !com.example.model.isNotificationRadarComplicationId(tile.id) &&
+        !com.example.model.isTiltFluidComplicationId(tile.id) &&
         isComplicationAnyTile(tile)
 
 data class ResolvedQqsRow2x1ComplicationConfig(
@@ -1542,6 +1555,8 @@ fun resolveEffectiveComplicationLayoutStyle(
         com.example.model.isComplicationGridComplicationId(tile.id) ||
         com.example.model.isPhotoComplicationId(tile.id) ||
         com.example.model.isTextNameComplicationId(tile.id) ||
+        com.example.model.isClipboardSnippetComplicationId(tile.id) ||
+        com.example.model.isExpandableRowComplicationId(tile.id) ||
         !isComplicationAnyTile(tile)
     ) {
         return com.example.model.ComplicationLayoutStyle.DEFAULT

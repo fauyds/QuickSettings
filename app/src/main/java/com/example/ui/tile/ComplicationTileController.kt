@@ -178,6 +178,45 @@ object ComplicationTileController {
                 if (action.shortcutId == "tile_grid_no_tap" || action.shortcutId == "comp_grid_no_tap") {
                     return
                 }
+                if (action.shortcutId.startsWith("clipboard_copy:")) {
+                    val instanceId = action.shortcutId
+                        .removePrefix("clipboard_copy:")
+                        .ifBlank { com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID }
+                    ComplicationDataHub.copyClipboardSnippet(context, instanceId)
+                    return
+                }
+                if (action.shortcutId.startsWith("expandable_row_toggle:")) {
+                    val instanceId = action.shortcutId
+                        .removePrefix("expandable_row_toggle:")
+                        .ifBlank { com.example.model.COMP_EXPANDABLE_ROW_BASE_ID }
+                    ComplicationDataHub.toggleExpandableRow(instanceId)
+                    return
+                }
+                if (action.shortcutId.startsWith("randomizer_roll:")) {
+                    val instanceId = action.shortcutId
+                        .removePrefix("randomizer_roll:")
+                        .ifBlank { com.example.model.COMP_RANDOMIZER_BASE_ID }
+                    ComplicationDataHub.rollRandomizer(context, instanceId)
+                    return
+                }
+                if (action.shortcutId.startsWith("notification_radar_tap:")) {
+                    val instanceId = action.shortcutId
+                        .removePrefix("notification_radar_tap:")
+                        .ifBlank { com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID }
+                    if (!com.example.service.QuickPanelNotificationListenerService.isPermissionGranted(context)) {
+                        com.example.service.QuickPanelNotificationListenerService.openPermissionSettings(context)
+                    } else {
+                        ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.NOTIFICATION_RADAR, instanceId)
+                    }
+                    return
+                }
+                if (action.shortcutId.startsWith("tilt_fluid_tap:")) {
+                    val instanceId = action.shortcutId
+                        .removePrefix("tilt_fluid_tap:")
+                        .ifBlank { com.example.model.COMP_TILT_FLUID_BASE_ID }
+                    ComplicationDataHub.openMicroWindow(ComplicationMicroWindowType.TILT_FLUID, instanceId)
+                    return
+                }
                 if (action.shortcutId.startsWith("micro:")) {
                     val payload = action.shortcutId.removePrefix("micro:")
                     val colonIdx = payload.indexOf(':')

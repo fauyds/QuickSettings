@@ -1,0 +1,418 @@
+package com.example.ui.overlay
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID
+import com.example.model.COMP_RANDOMIZER_BASE_ID
+import com.example.model.COMP_TILT_FLUID_BASE_ID
+import com.example.model.MULTI_INSTANCE_COMPLICATION_BASE_IDS
+import com.example.model.NotificationItem
+import com.example.model.NotificationRadarComplicationConfig
+import com.example.model.NotificationRadarFilterMode
+import com.example.model.NotificationRadarMode
+import com.example.model.NotificationRadarTapAction
+import com.example.model.QsTileModel
+import com.example.model.RandomizerMode
+import com.example.model.TileCategory
+import com.example.model.TileState
+import com.example.model.TiltFluidColorMode
+import com.example.model.TiltFluidComplicationConfig
+import com.example.model.TiltFluidFillMode
+import com.example.model.isMultiInstanceSupportedComplication
+import com.example.system.ComplicationDataHub
+import com.example.system.ComplicationMicroWindowType
+import com.example.system.TiltSensorBus
+import com.example.ui.theme.QuickPanelTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Calendar
+import kotlin.random.Random
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class NewMultiComplicationsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    // =========================================================================
+    // 1. Randomizer / RNG Multi-Complication
+    // =========================================================================
+
+    @Test
+    fun randomizer_modesBoundsCustomListIsolationAndJsonRoundTrip() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        assertTrue(COMP_RANDOMIZER_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertTrue(isMultiInstanceSupportedComplication(COMP_RANDOMIZER_BASE_ID))
+
+        val coinInst = "comp_randomizer__inst_coin"
+        val diceInst = "comp_randomizer__inst_dice"
+        val listInst = "comp_randomizer__inst_list"
+
+        // Coin Flip mode
+        ComplicationDataHub.setRandomizerTitle(context, coinInst, "Coin")
+        ComplicationDataHub.setRandomizerMode(context, coinInst, RandomizerMode.COIN_FLIP)
+        val coinRoll = ComplicationDataHub.rollRandomizer(context, coinInst, Random(42))
+        assertTrue(coinRoll == "Heads" || coinRoll == "Tails")
+        assertEquals(coinRoll, ComplicationDataHub.getRandomizerConfig(coinInst).lastResult)
+
+        // Random Number / Dice mode with bounds
+        ComplicationDataHub.setRandomizerTitle(context, diceInst, "D20")
+        ComplicationDataHub.setRandomizerMode(context, diceInst, RandomizerMode.RANDOM_NUMBER)
+        ComplicationDataHub.setRandomizerBounds(context, diceInst, 1, 20)
+        repeat(15) { i ->
+            val rolled = ComplicationDataHub.rollRandomizer(context, diceInst, Random(i + 100)).toInt()
+            assertTrue("Expected $rolled in 1..20", rolled in 1..20)
+        }
+
+        // Custom List Picker (mixed newline and comma separated)
+        ComplicationDataHub.setRandomizerTitle(context, listInst, "Lunch")
+        ComplicationDataHub.setRandomizerMode(context, listInst, RandomizerMode.CUSTOM_LIST)
+        ComplicationDataHub.setRandomizerCustomItems(context, listInst, "Ramen, Tacos\nSushi\nPizza")
+        ComplicationDataHub.setRandomizerHaptic(context, listInst, false)
+        val parsed = ComplicationDataHub.getRandomizerConfig(listInst).parsedCustomItems
+        assertEquals(listOf("Ramen", "Tacos", "Sushi", "Pizza"), parsed)
+        val picked = ComplicationDataHub.rollRandomizer(context, listInst, Random(7))
+        assertTrue(picked in parsed)
+
+        // Micro-window routing
+        assertTrue(ComplicationDataHub.opensMicroWindowOnLongClick(diceInst))
+        assertTrue(ComplicationDataHub.openMicroWindowForTile(diceInst))
+        assertEquals(ComplicationMicroWindowType.RANDOMIZER, ComplicationDataHub.activeMicroWindow.value)
+        ComplicationDataHub.closeMicroWindow()
+
+        // Portable JSON export & import round-trip preserves independent instances
+        val json = ComplicationDataHub.exportPortableLayoutJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData(coinInst)
+        ComplicationDataHub.deleteComplicationInstanceData(diceInst)
+        ComplicationDataHub.deleteComplicationInstanceData(listInst)
+
+        ComplicationDataHub.importPortableLayoutJson(context, json)
+        assertEquals(RandomizerMode.COIN_FLIP, ComplicationDataHub.getRandomizerConfig(coinInst).mode)
+        assertEquals(coinRoll, ComplicationDataHub.getRandomizerConfig(coinInst).lastResult)
+        assertEquals(1, ComplicationDataHub.getRandomizerConfig(diceInst).safeMin)
+        assertEquals(20, ComplicationDataHub.getRandomizerConfig(diceInst).safeMax)
+        assertEquals(RandomizerMode.CUSTOM_LIST, ComplicationDataHub.getRandomizerConfig(listInst).mode)
+        assertFalse(ComplicationDataHub.getRandomizerConfig(listInst).hapticsEnabled)
+        assertEquals(picked, ComplicationDataHub.getRandomizerConfig(listInst).lastResult)
+    }
+
+    @Test
+    fun randomizerCard_tapTriggersRollAndDisplaysResult() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        val tileId = "comp_randomizer__inst_ui"
+        ComplicationDataHub.setRandomizerMode(context, tileId, RandomizerMode.COIN_FLIP)
+        ComplicationDataHub.setRandomizerTitle(context, tileId, "Decision")
+
+        var rollCalls = 0
+        composeRule.setContent {
+            QuickPanelTheme {
+                RandomizerComplicationCard(
+                    tile = QsTileModel(
+                        id = tileId,
+                        label = "Decision",
+                        subtitle = "",
+                        state = TileState.ACTIVE,
+                        category = TileCategory.COMPLICATION
+                    ),
+                    colSpan = 2,
+                    rowSpan = 1,
+                    cornerDp = 22f,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    isInteractive = true,
+                    tileWidth = 200.dp,
+                    tileHeight = 74.dp,
+                    shapeWidth = 200.dp,
+                    shapeHeight = 74.dp,
+                    onRoll = {
+                        rollCalls += 1
+                        ComplicationDataHub.rollRandomizer(context, tileId, Random(99))
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("randomizer_card_$tileId").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, rollCalls)
+        val result = ComplicationDataHub.getRandomizerConfig(tileId).lastResult
+        assertTrue(result == "Heads" || result == "Tails")
+    }
+
+    // =========================================================================
+    // 2. Notification Radar / Counter Multi-Complication
+    // =========================================================================
+
+    @Test
+    fun notificationRadar_dailyCounterMidnightRolloverFilteringAndJsonRoundTrip() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+
+        assertTrue(COMP_NOTIFICATION_RADAR_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertTrue(isMultiInstanceSupportedComplication(COMP_NOTIFICATION_RADAR_BASE_ID))
+
+        val day1Ms = Calendar.getInstance().apply {
+            set(2026, Calendar.JUNE, 10, 14, 30, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val day2Ms = Calendar.getInstance().apply {
+            set(2026, Calendar.JUNE, 11, 0, 5, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        ComplicationDataHub.resetDailyNotificationCount(context, nowMs = day1Ms)
+        assertEquals(0, ComplicationDataHub.dailyNotificationCount.value)
+
+        // Count normal notifications, deduplicate same key+postTime, skip ongoing & group summary
+        assertTrue(ComplicationDataHub.recordNotificationPosted(context, "k1", "com.chat.app", postTimeMs = 1000L, nowMs = day1Ms))
+        assertFalse(ComplicationDataHub.recordNotificationPosted(context, "k1", "com.chat.app", postTimeMs = 1000L, nowMs = day1Ms))
+        assertFalse(ComplicationDataHub.recordNotificationPosted(context, "k2", "com.sys.ongoing", postTimeMs = 1001L, isOngoing = true, nowMs = day1Ms))
+        assertFalse(ComplicationDataHub.recordNotificationPosted(context, "k3", "com.chat.app", postTimeMs = 1002L, isGroupSummary = true, nowMs = day1Ms))
+        assertTrue(ComplicationDataHub.recordNotificationPosted(context, "k4", "com.mail.app", postTimeMs = 1003L, nowMs = day1Ms))
+        assertEquals(2, ComplicationDataHub.dailyNotificationCount.value)
+
+        // Midnight date rollover resets previous day's total before counting the new day's notification
+        assertTrue(ComplicationDataHub.recordNotificationPosted(context, "k5", "com.chat.app", postTimeMs = 2000L, nowMs = day2Ms))
+        assertEquals(1, ComplicationDataHub.dailyNotificationCount.value)
+
+        // Filtering & top-apps breakdown stats
+        val sampleNotifs = listOf(
+            NotificationItem("n1", 1, "com.chat.app", "Chat", "Hi", "Msg 1"),
+            NotificationItem("n2", 2, "com.chat.app", "Chat", "Hi", "Msg 2"),
+            NotificationItem("n3", 3, "com.mail.app", "Mail", "Inbox", "Update"),
+            NotificationItem("n4", 4, "com.music.app", "Music", "Playing", "Song", isOngoing = true)
+        )
+
+        val defaultCfg = NotificationRadarComplicationConfig(ignoreOngoingAndSilent = true)
+        val (activeAll, topAll) = computeNotificationRadarStats(sampleNotifs, defaultCfg)
+        assertEquals(3, activeAll)
+        assertEquals("com.chat.app", topAll.first().packageName)
+        assertEquals(2, topAll.first().count)
+
+        val allowCfg = NotificationRadarComplicationConfig(
+            ignoreOngoingAndSilent = true,
+            filterMode = NotificationRadarFilterMode.ALLOWLIST,
+            filterPackages = listOf("com.mail.app")
+        )
+        val (activeAllow, topAllow) = computeNotificationRadarStats(sampleNotifs, allowCfg)
+        assertEquals(1, activeAllow)
+        assertEquals(listOf("com.mail.app"), topAllow.map { it.packageName })
+
+        val blockCfg = NotificationRadarComplicationConfig(
+            ignoreOngoingAndSilent = true,
+            filterMode = NotificationRadarFilterMode.BLOCKLIST,
+            filterPackages = listOf("com.chat.app")
+        )
+        val (activeBlock, _) = computeNotificationRadarStats(sampleNotifs, blockCfg)
+        assertEquals(1, activeBlock)
+
+        // Multi-instance config + JSON round-trip
+        val instRadar = "comp_notification_radar__inst_work"
+        ComplicationDataHub.setNotificationRadarTitle(context, instRadar, "Work Inbox")
+        ComplicationDataHub.setNotificationRadarMode(context, instRadar, NotificationRadarMode.TOP_APPS)
+        ComplicationDataHub.setNotificationRadarFilterMode(context, instRadar, NotificationRadarFilterMode.ALLOWLIST)
+        ComplicationDataHub.setNotificationRadarFilteredPackages(context, instRadar, setOf("com.mail.app", "com.slack"))
+        ComplicationDataHub.setNotificationRadarTapAction(context, instRadar, NotificationRadarTapAction.CLEAR_NOTIFICATIONS)
+
+        val json = ComplicationDataHub.exportPortableLayoutJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData(instRadar)
+        ComplicationDataHub.importPortableLayoutJson(context, json)
+
+        val restored = ComplicationDataHub.getNotificationRadarConfig(instRadar)
+        assertEquals("Work Inbox", restored.title)
+        assertEquals(NotificationRadarMode.TOP_APPS, restored.mode)
+        assertEquals(NotificationRadarFilterMode.ALLOWLIST, restored.filterMode)
+        assertEquals(setOf("com.mail.app", "com.slack"), restored.normalizedFilterPackages)
+        assertEquals(NotificationRadarTapAction.CLEAR_NOTIFICATIONS, restored.tapAction)
+    }
+
+    @Test
+    fun notificationRadarCard_showsPermissionFallbackAndCombinedCounts() {
+        val tileId = "comp_notification_radar__inst_ui"
+        var granted by mutableStateOf(false)
+        val cfg = NotificationRadarComplicationConfig(
+            title = "Radar",
+            mode = NotificationRadarMode.COMBINED
+        )
+        val items = listOf(
+            NotificationItem("a", 1, "com.chat.app", "Chat", "A", "Hello"),
+            NotificationItem("b", 2, "com.chat.app", "Chat", "B", "World"),
+            NotificationItem("c", 3, "com.mail.app", "Mail", "C", "Inbox")
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                NotificationRadarComplicationCard(
+                    tile = QsTileModel(
+                        id = tileId,
+                        label = "Radar",
+                        subtitle = "",
+                        state = TileState.ACTIVE,
+                        category = TileCategory.COMPLICATION
+                    ),
+                    configOverride = cfg,
+                    notificationsOverride = items,
+                    dailyCountOverride = 42,
+                    permissionGrantedOverride = granted,
+                    colSpan = 2,
+                    rowSpan = 1,
+                    cornerDp = 22f,
+                    accentColor = Color(0xFF4285F4),
+                    inactiveTrackColor = Color(0xFF333333),
+                    isInteractive = true,
+                    tileWidth = 220.dp,
+                    tileHeight = 76.dp,
+                    shapeWidth = 220.dp,
+                    shapeHeight = 76.dp
+                )
+            }
+        }
+
+        // Permission missing -> fallback prompt displayed
+        composeRule.onNodeWithText("Enable Access", substring = true).assertIsDisplayed()
+
+        // Permission granted -> combined active + daily count displayed
+        granted = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("3 active • 42 today", substring = true).assertIsDisplayed()
+    }
+
+    // =========================================================================
+    // 3. Tilt Fluid Pill Multi-Complication
+    // =========================================================================
+
+    @Test
+    fun tiltFluid_fillStateSensorBusLifecycleIsolationAndJsonRoundTrip() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+        TiltSensorBus.resetForTest()
+
+        assertTrue(COMP_TILT_FLUID_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertTrue(isMultiInstanceSupportedComplication(COMP_TILT_FLUID_BASE_ID))
+
+        // Fill level & overlay label helper tests
+        val batteryCfg = TiltFluidComplicationConfig(fillMode = TiltFluidFillMode.BATTERY)
+        val (batFrac, batLabel) = resolveTiltFluidFillState(batteryCfg, batteryPercent = 64, isCharging = true)
+        assertEquals(0.64f, batFrac, 0.001f)
+        assertEquals("64% ⚡", batLabel)
+
+        val fixedCfg = TiltFluidComplicationConfig(
+            fillMode = TiltFluidFillMode.CUSTOM,
+            customFillPercent = 45,
+            customLabel = "Hydrate"
+        )
+        val (fixFrac, fixLabel) = resolveTiltFluidFillState(fixedCfg, batteryPercent = 90, isCharging = false)
+        assertEquals(0.45f, fixFrac, 0.001f)
+        assertEquals("Hydrate", fixLabel)
+
+        // Ref-counted TiltSensorBus lease lifecycle
+        assertEquals(0, TiltSensorBus.activeLeaseCount)
+        TiltSensorBus.acquire(context)
+        assertEquals(1, TiltSensorBus.activeLeaseCount)
+        TiltSensorBus.acquire(context)
+        assertEquals(2, TiltSensorBus.activeLeaseCount)
+        TiltSensorBus.setSyntheticTiltForTest(0.55f)
+        assertEquals(0.55f, TiltSensorBus.tiltX.value, 0.001f)
+        TiltSensorBus.release()
+        assertEquals(1, TiltSensorBus.activeLeaseCount)
+        TiltSensorBus.release()
+        assertEquals(0, TiltSensorBus.activeLeaseCount)
+
+        // Per-instance persistence + portable JSON export/import
+        val instFluid = "comp_tilt_fluid__inst_wave"
+        ComplicationDataHub.setTiltFluidFillMode(context, instFluid, TiltFluidFillMode.CUSTOM)
+        ComplicationDataHub.setTiltFluidCustomPercent(context, instFluid, 72)
+        ComplicationDataHub.setTiltFluidColorMode(context, instFluid, TiltFluidColorMode.GRADIENT)
+        ComplicationDataHub.setTiltFluidGradientColors(context, instFluid, 0xFF00BCD4.toInt(), 0xFF1E3A8A.toInt())
+        ComplicationDataHub.setTiltFluidSloshiness(context, instFluid, 0.85f)
+        ComplicationDataHub.setTiltFluidShowOverlayLabel(context, instFluid, false)
+        ComplicationDataHub.setTiltFluidCustomLabel(context, instFluid, "Ocean")
+
+        val json = ComplicationDataHub.exportPortableLayoutJson(context)
+        ComplicationDataHub.deleteComplicationInstanceData(instFluid)
+        ComplicationDataHub.importPortableLayoutJson(context, json)
+
+        val restored = ComplicationDataHub.getTiltFluidConfig(instFluid)
+        assertEquals(TiltFluidFillMode.CUSTOM, restored.fillMode)
+        assertEquals(72, restored.safeCustomFillPercent)
+        assertEquals(TiltFluidColorMode.GRADIENT, restored.colorMode)
+        assertEquals(0xFF00BCD4.toInt(), restored.gradientTopArgb)
+        assertEquals(0xFF1E3A8A.toInt(), restored.gradientBottomArgb)
+        assertEquals(0.85f, restored.safeSloshiness, 0.01f)
+        assertFalse(restored.showLabel)
+        assertEquals("Ocean", restored.customLabel)
+    }
+
+    @Test
+    fun tiltFluidCard_acquiresAndReleasesSensorLeaseWithVisibility() {
+        TiltSensorBus.resetForTest()
+        composeRule.mainClock.autoAdvance = false
+        val tileId = "comp_tilt_fluid__inst_ui"
+        var visible by mutableStateOf(true)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                if (visible) {
+                    TiltFluidComplicationCard(
+                        tile = QsTileModel(
+                            id = tileId,
+                            label = "Tilt Fluid",
+                            subtitle = "",
+                            state = TileState.ACTIVE,
+                            category = TileCategory.COMPLICATION
+                        ),
+                        configOverride = TiltFluidComplicationConfig(
+                            fillMode = TiltFluidFillMode.BATTERY,
+                            showLabel = true
+                        ),
+                        batteryPercentOverride = 82,
+                        isChargingOverride = true,
+                        colSpan = 2,
+                        rowSpan = 1,
+                        cornerDp = 24f,
+                        accentColor = Color(0xFF2196F3),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileWidth = 210.dp,
+                        tileHeight = 76.dp,
+                        shapeWidth = 210.dp,
+                        shapeHeight = 76.dp
+                    )
+                }
+            }
+        }
+
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(32L)
+        composeRule.onNodeWithTag("tilt_fluid_card_$tileId").assertIsDisplayed()
+        composeRule.onNodeWithText("82% ⚡").assertIsDisplayed()
+        assertEquals(1, TiltSensorBus.activeLeaseCount)
+
+        // Closing/hiding tile immediately unregisters the accelerometer/gravity lease
+        visible = false
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(32L)
+        assertEquals(0, TiltSensorBus.activeLeaseCount)
+    }
+}

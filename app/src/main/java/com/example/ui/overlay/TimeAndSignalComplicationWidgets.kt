@@ -137,7 +137,8 @@ fun RichComplicationWidgetCell(
         RichComplicationWidgetKind.HABIT_COUNTER,
         RichComplicationWidgetKind.GOAL_PROGRESS,
         RichComplicationWidgetKind.PHOTO,
-        RichComplicationWidgetKind.TEXT_NAME -> MultiInstanceComplicationWidgetCell(
+        RichComplicationWidgetKind.TEXT_NAME,
+        RichComplicationWidgetKind.CLIPBOARD_SNIPPET -> MultiInstanceComplicationWidgetCell(
             kind = kind,
             tile = tile,
             colSpan = colSpan,
@@ -152,6 +153,57 @@ fun RichComplicationWidgetCell(
             shapeWidth = shapeWidth,
             shapeHeight = shapeHeight,
             onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = modifier
+        )
+
+        RichComplicationWidgetKind.RANDOMIZER -> RandomizerComplicationCard(
+            tile = tile,
+            colSpan = colSpan,
+            rowSpan = rowSpan,
+            cornerDp = cornerDp,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            isInteractive = isInteractive,
+            largeTileStyle = largeTileStyle,
+            tileWidth = tileWidth,
+            tileHeight = tileHeight,
+            shapeWidth = shapeWidth,
+            shapeHeight = shapeHeight,
+            onLongClick = onLongClick,
+            modifier = modifier
+        )
+
+        RichComplicationWidgetKind.NOTIFICATION_RADAR -> NotificationRadarComplicationCard(
+            tile = tile,
+            colSpan = colSpan,
+            rowSpan = rowSpan,
+            cornerDp = cornerDp,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            isInteractive = isInteractive,
+            largeTileStyle = largeTileStyle,
+            tileWidth = tileWidth,
+            tileHeight = tileHeight,
+            shapeWidth = shapeWidth,
+            shapeHeight = shapeHeight,
+            onLongClick = onLongClick,
+            modifier = modifier
+        )
+
+        RichComplicationWidgetKind.TILT_FLUID -> TiltFluidComplicationCard(
+            tile = tile,
+            colSpan = colSpan,
+            rowSpan = rowSpan,
+            cornerDp = cornerDp,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            isInteractive = isInteractive,
+            largeTileStyle = largeTileStyle,
+            tileWidth = tileWidth,
+            tileHeight = tileHeight,
+            shapeWidth = shapeWidth,
+            shapeHeight = shapeHeight,
             onLongClick = onLongClick,
             modifier = modifier
         )
