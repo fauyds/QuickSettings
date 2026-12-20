@@ -110,9 +110,9 @@ internal fun resolveTiltFluidFillState(
 }
 
 /**
- * Multi-instance **Tilt Fluid Pill** complication powered by a real 40-particle 2D
+ * Multi-instance **Tilt Fluid Pill** complication powered by a real 64-particle 2D
  * Position-Based Fluids (SPH/PBF) hydrodynamics simulation rendered via an Android 13+ GPU AGSL
- * metaball isosurface [android.graphics.RuntimeShader] (with a matching 2D particle Canvas
+ * metaball isosurface [android.graphics.RuntimeShader] (with a zero-allocation 2D particle Canvas
  * fallback on API < 33).
  *
  * - Reacts in full 360° 2D to phone tilt (left, right, sideways, even upside-down!) and shakes
@@ -215,6 +215,8 @@ fun TiltFluidComplicationCard(
     val outerCornerDp = cornerDp.coerceIn(12f, PanelPreferences.MAX_TILE_CORNER_DP).dp
     val cardShape = RoundedCornerShape(outerCornerDp)
     val outerCornerPx = with(density) { outerCornerDp.toPx() }
+    val fallbackWidthPx = with(density) { shapeWidth.toPx().coerceAtLeast(48f) }
+    val fallbackHeightPx = with(density) { shapeHeight.toPx().coerceAtLeast(48f) }
 
     LaunchedEffect(tile.id, isInteractive, slosh, fillFraction) {
         var lastNanos = 0L
@@ -223,12 +225,12 @@ fun TiltFluidComplicationCard(
                 val dt = if (lastNanos == 0L) {
                     0.016f
                 } else {
-                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.028f)
+                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.026f)
                 }
                 lastNanos = frameNanos
 
-                val wPx = measuredSizePx[0].takeIf { it > 1f } ?: with(density) { shapeWidth.toPx().coerceAtLeast(48f) }
-                val hPx = measuredSizePx[1].takeIf { it > 1f } ?: with(density) { shapeHeight.toPx().coerceAtLeast(48f) }
+                val wPx = if (measuredSizePx[0] > 1f) measuredSizePx[0] else fallbackWidthPx
+                val hPx = if (measuredSizePx[1] > 1f) measuredSizePx[1] else fallbackHeightPx
                 val aspect = (wPx / hPx).coerceIn(0.45f, 4.5f)
                 val cornerNorm = (outerCornerPx / hPx).coerceIn(0.04f, min(aspect, 1f) * 0.49f)
 

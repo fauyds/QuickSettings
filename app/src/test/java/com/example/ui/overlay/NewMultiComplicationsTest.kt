@@ -543,20 +543,25 @@ class NewMultiComplicationsTest {
         val fill = 0.45f
         sim.resetParticles(aspect = aspect, cornerNorm = corner, fill = fill)
 
-        // 1. AGSL metaball shader source defines all required uniforms and strictly avoids SkSL ES2 pitfalls
+        // 1. AGSL metaball shader source defines all optimized uniforms and strictly avoids SkSL ES2 pitfalls
+        assertEquals(64, sim.particleCount)
+        assertTrue("Expected smaller metaball radius for fine droplets, got ${sim.metaballRadius}", sim.metaballRadius < 0.20f)
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uResolution"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uCornerRadiusPx"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uRadius"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uInvRadius"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uFluidBounds"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uGravityDir"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorTop"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorBottom"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uParticles[20]"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uParticles[32]"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("float sdCapsule("))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("float causticField("))
         assertFalse("AGSL must not use int min/max overloads", TILT_FLUID_AGSL_SHADER.contains("int i0"))
         assertFalse("AGSL must not use smoothstep (use sstep helper)", TILT_FLUID_AGSL_SHADER.contains("smoothstep("))
         assertFalse("AGSL must not use pow()", TILT_FLUID_AGSL_SHADER.contains("pow("))
         assertFalse("AGSL must not use mod()", TILT_FLUID_AGSL_SHADER.contains("mod("))
+        assertFalse("Optimized AGSL should avoid exp()", TILT_FLUID_AGSL_SHADER.contains("exp("))
 
         // 2. Upright gravity (0, +1): water settles near the bottom of the pill
         repeat(45) {
@@ -598,6 +603,7 @@ class NewMultiComplicationsTest {
             )
         }
         assertTrue("Expected energetic slosh after splash + shake, got ${sim.sloshEnergy}", sim.sloshEnergy > 0.15f)
+        val invR = sim.invMetaballRadius
         for (i in 0 until sim.particleCount) {
             val x = sim.px[i]
             val y = sim.py[i]
@@ -605,8 +611,10 @@ class NewMultiComplicationsTest {
             assertFalse("Particle $i y is NaN", y.isNaN())
             assertTrue("Particle $i x=$x escaped [0, $aspect]", x in 0f..aspect)
             assertTrue("Particle $i y=$y escaped [0, 1]", y in 0f..1f)
-            assertEquals(x, sim.packedParticles[i * 2], 1e-5f)
-            assertEquals(y, sim.packedParticles[i * 2 + 1], 1e-5f)
+            assertTrue("Particle $i x=$x outside fluidBounds", x in sim.fluidBounds[0]..sim.fluidBounds[2])
+            assertTrue("Particle $i y=$y outside fluidBounds", y in sim.fluidBounds[1]..sim.fluidBounds[3])
+            assertEquals(x * invR, sim.packedParticles[i * 2], 1e-4f)
+            assertEquals(y * invR, sim.packedParticles[i * 2 + 1], 1e-4f)
         }
 
         // 7. TiltSensorBus 2D gravity + jolt synthetic injection
