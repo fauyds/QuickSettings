@@ -152,7 +152,7 @@ fun TiltFluidMicroContent(
                     colSpan = 2,
                     rowSpan = 1,
                     cornerDp = 24f,
-                    accentColor = scheme.primary,
+                    accentColor = com.example.ui.theme.getQsTilesElementColor(com.example.ui.theme.LocalIsDarkTheme.current),
                     inactiveTrackColor = ExpressiveTheme.colors.nestedElementSurface,
                     isInteractive = true,
                     tileWidth = 224.dp,
@@ -423,6 +423,33 @@ fun TiltFluidMicroContent(
                     },
                     valueRange = 0f..1f,
                     modifier = Modifier.testTag("tilt_fluid_sloshiness_slider")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Water Particle Size",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = config.particleSizeLabel,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.primary
+                    )
+                }
+                Slider(
+                    value = config.safeParticleSize,
+                    onValueChange = { v ->
+                        ComplicationDataHub.setTiltFluidParticleSize(context, instanceId, v)
+                    },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.testTag("tilt_fluid_particle_size_slider")
                 )
 
                 Row(

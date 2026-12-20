@@ -13,7 +13,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID
@@ -39,6 +41,7 @@ import com.example.system.ComplicationMicroWindowType
 import com.example.system.TiltSensorBus
 import com.example.ui.theme.QuickPanelTheme
 import com.example.ui.tile.PhotoComplicationMicroContent
+import com.example.ui.tile.TiltFluidMicroContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -358,6 +361,7 @@ class NewMultiComplicationsTest {
         ComplicationDataHub.setTiltFluidColorMode(context, instFluid, TiltFluidColorMode.GRADIENT)
         ComplicationDataHub.setTiltFluidGradientColors(context, instFluid, 0xFF00BCD4.toInt(), 0xFF1E3A8A.toInt())
         ComplicationDataHub.setTiltFluidSloshiness(context, instFluid, 0.85f)
+        ComplicationDataHub.setTiltFluidParticleSize(context, instFluid, 0.22f)
         ComplicationDataHub.setTiltFluidShowOverlayLabel(context, instFluid, false)
         ComplicationDataHub.setTiltFluidCustomLabel(context, instFluid, "Ocean")
 
@@ -372,6 +376,8 @@ class NewMultiComplicationsTest {
         assertEquals(0xFF00BCD4.toInt(), restored.gradientTopArgb)
         assertEquals(0xFF1E3A8A.toInt(), restored.gradientBottomArgb)
         assertEquals(0.85f, restored.safeSloshiness, 0.01f)
+        assertEquals(0.22f, restored.safeParticleSize, 0.01f)
+        assertEquals("Fine", restored.particleSizeLabel)
         assertFalse(restored.showLabel)
         assertEquals("Ocean", restored.customLabel)
     }
@@ -541,49 +547,58 @@ class NewMultiComplicationsTest {
         val aspect = 2.2f
         val corner = 0.34f
         val fill = 0.45f
-        sim.resetParticles(aspect = aspect, cornerNorm = corner, fill = fill)
+        sim.resetParticles(aspect = aspect, cornerNorm = corner, fill = fill, particleSize = 0f)
 
-        // 1. AGSL metaball shader source defines all optimized uniforms and strictly avoids SkSL ES2 pitfalls
+        // 1. Flat AGSL metaball shader source defines all optimized uniforms and avoids 3D caustics / SkSL pitfalls
         assertEquals(64, sim.particleCount)
-        assertTrue("Expected smaller metaball radius for fine droplets, got ${sim.metaballRadius}", sim.metaballRadius < 0.20f)
+        val fineRadius = sim.metaballRadius
+        assertTrue("Expected smaller metaball radius for fine droplets, got $fineRadius", fineRadius < 0.19f)
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uResolution"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uCornerRadiusPx"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uRadius"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uInvRadius"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uActivePairs"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uFluidBounds"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uGravityDir"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorTop"))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorBottom"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("layout(color) uniform half4 uColorTop"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("layout(color) uniform half4 uColorBottom"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uParticles[32]"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("float sdCapsule("))
-        assertTrue(TILT_FLUID_AGSL_SHADER.contains("float causticField("))
+        assertFalse("Flat water design should not render 3D caustic waves", TILT_FLUID_AGSL_SHADER.contains("causticField"))
         assertFalse("AGSL must not use int min/max overloads", TILT_FLUID_AGSL_SHADER.contains("int i0"))
         assertFalse("AGSL must not use smoothstep (use sstep helper)", TILT_FLUID_AGSL_SHADER.contains("smoothstep("))
         assertFalse("AGSL must not use pow()", TILT_FLUID_AGSL_SHADER.contains("pow("))
         assertFalse("AGSL must not use mod()", TILT_FLUID_AGSL_SHADER.contains("mod("))
         assertFalse("Optimized AGSL should avoid exp()", TILT_FLUID_AGSL_SHADER.contains("exp("))
 
+        // 1b. Dynamic particleSize slider smoothly scales active particle count & droplet radius
+        sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill, particleSize = 1f)
+        assertEquals(24, sim.particleCount)
+        assertTrue("Large particleSize should enlarge metaballRadius (${sim.metaballRadius} vs $fineRadius)", sim.metaballRadius > fineRadius * 1.6f)
+        sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill, particleSize = 0f)
+        assertEquals(64, sim.particleCount)
+
         // 2. Upright gravity (0, +1): water settles near the bottom of the pill
         repeat(45) {
-            sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, sloshiness = 0.55f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
+            sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, sloshiness = 0.55f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill, particleSize = 0.25f)
         }
         assertTrue("Upright water should settle at bottom, got y=${sim.centerOfMassY()}", sim.centerOfMassY() > 0.58f)
 
         // 3. Upside-down gravity (0, -1): water genuinely pours onto the top ceiling!
         repeat(80) {
-            sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = -1f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
+            sim.step(dtSec = 0.016f, gravityX = 0f, gravityY = -1f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill, particleSize = 0.25f)
         }
         assertTrue("Upside-down water should pool at the top ceiling, got y=${sim.centerOfMassY()}", sim.centerOfMassY() < 0.42f)
 
         // 4. Sideways right gravity (+1, 0): water pours into the right side of the pill
         repeat(90) {
-            sim.step(dtSec = 0.016f, gravityX = 1f, gravityY = 0f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
+            sim.step(dtSec = 0.016f, gravityX = 1f, gravityY = 0f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill, particleSize = 0.25f)
         }
         assertTrue("Right-tilted water should pool on the right wall, got x=${sim.centerOfMassX()}", sim.centerOfMassX() > aspect * 0.58f)
 
         // 5. Sideways left gravity (-1, 0): water pours across to the left side
         repeat(100) {
-            sim.step(dtSec = 0.016f, gravityX = -1f, gravityY = 0f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill)
+            sim.step(dtSec = 0.016f, gravityX = -1f, gravityY = 0f, sloshiness = 0.65f, aspectRatio = aspect, cornerRadiusNorm = corner, fillFraction = fill, particleSize = 0.25f)
         }
         assertTrue("Left-tilted water should pool on the left wall, got x=${sim.centerOfMassX()}", sim.centerOfMassX() < aspect * 0.42f)
 
@@ -599,7 +614,8 @@ class NewMultiComplicationsTest {
                 sloshiness = 0.9f,
                 aspectRatio = aspect,
                 cornerRadiusNorm = corner,
-                fillFraction = fill
+                fillFraction = fill,
+                particleSize = 0.25f
             )
         }
         assertTrue("Expected energetic slosh after splash + shake, got ${sim.sloshEnergy}", sim.sloshEnergy > 0.15f)
@@ -625,6 +641,100 @@ class NewMultiComplicationsTest {
         assertEquals(1.2f, TiltSensorBus.joltX.value, 0.001f)
         assertEquals(-0.8f, TiltSensorBus.joltY.value, 0.001f)
         TiltSensorBus.resetForTest()
+    }
+
+    @Test
+    fun tiltFluidWaterSim_verticalTilesNeverExplodeAcrossAllSizesAndFills() {
+        val verticalAspects = listOf(0.48f, 0.30f, 0.24f) // 1x2, 1x3, 1x4 vertical tiles
+        val particleSizes = listOf(0f, 0.5f, 1f)
+        val fills = listOf(0.20f, 0.55f, 0.90f)
+
+        for (aspect in verticalAspects) {
+            val corner = (aspect * 0.35f).coerceAtMost(0.16f)
+            for (pSize in particleSizes) {
+                for (fill in fills) {
+                    val sim = TiltFluidWaterSim()
+                    var peakSlosh = 0f
+                    repeat(50) {
+                        sim.step(
+                            dtSec = 0.016f,
+                            gravityX = 0f,
+                            gravityY = 1f,
+                            sloshiness = 0.75f,
+                            aspectRatio = aspect,
+                            cornerRadiusNorm = corner,
+                            fillFraction = fill,
+                            particleSize = pSize
+                        )
+                        if (sim.sloshEnergy > peakSlosh) peakSlosh = sim.sloshEnergy
+                    }
+
+                    var maxSpeed = 0f
+                    for (i in 0 until sim.particleCount) {
+                        val x = sim.px[i]
+                        val y = sim.py[i]
+                        val speed = kotlin.math.sqrt(sim.vx[i] * sim.vx[i] + sim.vy[i] * sim.vy[i])
+                        if (speed > maxSpeed) maxSpeed = speed
+                        assertFalse("NaN x for aspect=$aspect pSize=$pSize fill=$fill", x.isNaN())
+                        assertFalse("NaN y for aspect=$aspect pSize=$pSize fill=$fill", y.isNaN())
+                        assertTrue("x=$x out of [0,$aspect]", x in 0f..aspect)
+                        assertTrue("y=$y out of [0,1]", y in 0f..1f)
+                    }
+                    assertTrue(
+                        "Vertical tile exploded (peakSlosh=$peakSlosh) for aspect=$aspect pSize=$pSize fill=$fill",
+                        peakSlosh < 0.65f
+                    )
+                    assertTrue(
+                        "Vertical tile failed to settle calmly (maxSpeed=$maxSpeed) for aspect=$aspect pSize=$pSize fill=$fill",
+                        maxSpeed < 1.35f
+                    )
+                }
+            }
+        }
+
+        // Sudden resize from wide horizontal (2.2) to narrow vertical (0.30) must cleanly re-layout without exploding
+        val resizeSim = TiltFluidWaterSim()
+        repeat(15) {
+            resizeSim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, aspectRatio = 2.2f, cornerRadiusNorm = 0.30f, fillFraction = 0.70f, particleSize = 0.4f)
+        }
+        var postResizePeak = 0f
+        repeat(40) {
+            resizeSim.step(dtSec = 0.016f, gravityX = 0f, gravityY = 1f, aspectRatio = 0.30f, cornerRadiusNorm = 0.11f, fillFraction = 0.70f, particleSize = 0.4f)
+            if (resizeSim.sloshEnergy > postResizePeak) postResizePeak = resizeSim.sloshEnergy
+        }
+        assertTrue("Horizontal->vertical resize exploded (peakSlosh=$postResizePeak)", postResizePeak < 0.65f)
+    }
+
+    @Test
+    fun tiltFluidMicroContent_displaysWaterParticleSizeSlider() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ComplicationDataHub.init(context)
+        composeRule.mainClock.autoAdvance = false
+        val instId = "comp_tilt_fluid__inst_slider_ui"
+        ComplicationDataHub.setTiltFluidParticleSize(context, instId, 0.80f)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier.verticalScroll(
+                        androidx.compose.foundation.rememberScrollState(initial = 5000)
+                    )
+                ) {
+                    TiltFluidMicroContent(
+                        instanceId = instId,
+                        snapshot = ComplicationDataHub.snapshot.value,
+                        onDismiss = {},
+                        embeddedInCustomizer = true
+                    )
+                }
+            }
+        }
+
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(32L)
+        composeRule.onNodeWithTag("tilt_fluid_particle_size_slider").assertExists()
+        composeRule.onNodeWithText("Water Particle Size").assertExists()
+        composeRule.onNodeWithText("Large").assertExists()
     }
 
     @Test
@@ -697,5 +807,76 @@ class NewMultiComplicationsTest {
         assertEquals(ComplicationMicroWindowType.PHOTO, normalPanelRestore.reopenMicroWindowType)
         assertEquals("comp_photo__inst_1", normalPanelRestore.reopenMicroWindowTileId)
         assertNull(ComplicationMediaPickerBridge.consumePendingEditStudioRestore())
+    }
+
+    @Test
+    fun tiltFluidColors_followMonetAndPreserveHueWhenCharging() {
+        val monetRose = androidx.compose.ui.graphics.Color(0xFFE91E63)
+        val monetSecondary = androidx.compose.ui.graphics.Color(0xFF7C4DFF)
+        val monetTertiary = androidx.compose.ui.graphics.Color(0xFFFFB74D)
+        val scheme = androidx.compose.material3.darkColorScheme(
+            primary = monetRose,
+            secondary = monetSecondary,
+            tertiary = monetTertiary
+        )
+        val monetCfg = TiltFluidComplicationConfig(
+            fillMode = TiltFluidFillMode.BATTERY,
+            colorMode = TiltFluidColorMode.MONET
+        )
+
+        // 1. Default MONET follows active Monet accentColor without turning green when charging
+        val (dischargingTop, dischargingBottom) = resolveTiltFluidColors(
+            config = monetCfg,
+            accentColor = monetRose,
+            colorScheme = scheme,
+            largeTileStyle = null,
+            isDark = true,
+            isCharging = false
+        )
+        assertEquals(monetRose, dischargingBottom)
+        assertTrue(dischargingTop.red > dischargingTop.green * 2f)
+
+        val (chargingTop, chargingBottom) = resolveTiltFluidColors(
+            config = monetCfg,
+            accentColor = monetRose,
+            colorScheme = scheme,
+            largeTileStyle = null,
+            isDark = true,
+            isCharging = true
+        )
+        assertTrue(
+            "Charging Monet rose liquid must stay rose/red-dominant, got top=$chargingTop bottom=$chargingBottom",
+            chargingTop.red > chargingTop.green * 2f && chargingBottom.red > chargingBottom.green * 2f
+        )
+
+        // 2. Per-tile Secondary / Tertiary / Gradient presets resolve to corresponding Monet scheme tokens
+        val (_, secondaryBottom) = resolveTiltFluidColors(
+            config = monetCfg,
+            accentColor = monetRose,
+            colorScheme = scheme,
+            largeTileStyle = com.example.model.LargeTileCustomStyle(
+                preset = com.example.model.LargeTileStylePreset.SECONDARY
+            ),
+            isDark = true,
+            isCharging = false
+        )
+        assertEquals(monetSecondary, secondaryBottom)
+
+        val (gradTop, gradBottom) = resolveTiltFluidColors(
+            config = monetCfg,
+            accentColor = monetRose,
+            colorScheme = scheme,
+            largeTileStyle = com.example.model.LargeTileCustomStyle(
+                preset = com.example.model.LargeTileStylePreset.GRADIENT
+            ),
+            isDark = true,
+            isCharging = false
+        )
+        assertEquals(monetRose, gradTop)
+        assertEquals(monetTertiary, gradBottom)
+
+        // 3. AGSL shader declares color-managed layout(color) uniforms for Monet/sRGB parity
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("layout(color) uniform half4 uColorTop;"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("layout(color) uniform half4 uColorBottom;"))
     }
 }

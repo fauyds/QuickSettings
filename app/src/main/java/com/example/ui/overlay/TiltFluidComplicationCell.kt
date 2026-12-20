@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.PanelPreferences
 import com.example.model.LargeTileCustomStyle
+import com.example.model.LargeTileStylePreset
 import com.example.model.QsTileModel
 import com.example.model.TiltFluidColorMode
 import com.example.model.TiltFluidComplicationConfig
@@ -110,6 +112,63 @@ internal fun resolveTiltFluidFillState(
 }
 
 /**
+ * Resolves the top/bottom liquid fill colors for [TiltFluidComplicationCard].
+ *
+ * In [TiltFluidColorMode.MONET], the fluid follows the active Material You / Monet scheme
+ * (`accentColor`, [ColorScheme], and any per-tile/global [LargeTileCustomStyle] preset) without
+ * overriding the Monet hue with hardcoded charging green.
+ */
+internal fun resolveTiltFluidColors(
+    config: TiltFluidComplicationConfig,
+    accentColor: Color,
+    colorScheme: ColorScheme,
+    largeTileStyle: LargeTileCustomStyle?,
+    isDark: Boolean,
+    isCharging: Boolean,
+    useGradientPreset: Boolean = false
+): Pair<Color, Color> {
+    val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
+    val resolvedAccent = when {
+        largeTileStyle?.customAccentArgb != null -> Color(largeTileStyle.customAccentArgb)
+        preset == LargeTileStylePreset.SECONDARY -> colorScheme.secondary
+        preset == LargeTileStylePreset.TERTIARY -> colorScheme.tertiary
+        preset == LargeTileStylePreset.CONTRAST -> if (isDark) Color(0xFFF3F4F6) else Color(0xFF18181B)
+        accentColor != Color.Unspecified -> accentColor
+        else -> colorScheme.primary
+    }
+
+    val baseTop: Color
+    val baseBottom: Color
+    when (config.colorMode) {
+        TiltFluidColorMode.MONET -> {
+            if (preset == LargeTileStylePreset.GRADIENT || (useGradientPreset && preset == LargeTileStylePreset.DEFAULT)) {
+                baseTop = resolvedAccent
+                baseBottom = colorScheme.tertiary
+            } else {
+                baseTop = lerp(resolvedAccent, Color.White, 0.08f)
+                baseBottom = resolvedAccent
+            }
+        }
+        TiltFluidColorMode.SOLID -> {
+            val c = Color(config.solidColorArgb)
+            baseTop = c
+            baseBottom = c
+        }
+        TiltFluidColorMode.GRADIENT -> {
+            baseTop = Color(config.gradientTopArgb)
+            baseBottom = Color(config.gradientBottomArgb)
+        }
+    }
+
+    return if (config.fillMode == TiltFluidFillMode.BATTERY && isCharging) {
+        // Subtle brightness lift while charging + animated bubbles preserves 100% of the Monet/selected hue
+        lerp(baseTop, Color.White, 0.06f) to lerp(baseBottom, Color.White, 0.03f)
+    } else {
+        baseTop to baseBottom
+    }
+}
+
+/**
  * Multi-instance **Tilt Fluid Pill** complication powered by a real 64-particle 2D
  * Position-Based Fluids (SPH/PBF) hydrodynamics simulation rendered via an Android 13+ GPU AGSL
  * metaball isosurface [android.graphics.RuntimeShader] (with a zero-allocation 2D particle Canvas
@@ -146,6 +205,7 @@ fun TiltFluidComplicationCard(
     val view = LocalView.current
     val density = LocalDensity.current
     val isDark = LocalIsDarkTheme.current
+    val scheme = MaterialTheme.colorScheme
     val snapshot by ComplicationDataHub.snapshot.collectAsState()
     val config = configOverride ?: snapshot.tiltFluidFor(tile.id)
 
@@ -212,13 +272,14 @@ fun TiltFluidComplicationCard(
     val measuredSizePx = remember(tile.id) { FloatArray(2) }
 
     val slosh = config.safeSloshiness
+    val particleSize = config.safeParticleSize
     val outerCornerDp = cornerDp.coerceIn(12f, PanelPreferences.MAX_TILE_CORNER_DP).dp
     val cardShape = RoundedCornerShape(outerCornerDp)
     val outerCornerPx = with(density) { outerCornerDp.toPx() }
     val fallbackWidthPx = with(density) { shapeWidth.toPx().coerceAtLeast(48f) }
     val fallbackHeightPx = with(density) { shapeHeight.toPx().coerceAtLeast(48f) }
 
-    LaunchedEffect(tile.id, isInteractive, slosh, fillFraction) {
+    LaunchedEffect(tile.id, isInteractive, slosh, fillFraction, particleSize) {
         var lastNanos = 0L
         while (true) {
             withFrameNanos { frameNanos ->
@@ -231,8 +292,8 @@ fun TiltFluidComplicationCard(
 
                 val wPx = if (measuredSizePx[0] > 1f) measuredSizePx[0] else fallbackWidthPx
                 val hPx = if (measuredSizePx[1] > 1f) measuredSizePx[1] else fallbackHeightPx
-                val aspect = (wPx / hPx).coerceIn(0.45f, 4.5f)
-                val cornerNorm = (outerCornerPx / hPx).coerceIn(0.04f, min(aspect, 1f) * 0.49f)
+                val aspect = (wPx / hPx).coerceIn(TiltFluidWaterSim.MIN_ASPECT, TiltFluidWaterSim.MAX_ASPECT)
+                val cornerNorm = (outerCornerPx / hPx).coerceIn(0.03f, min(aspect, 1f) * 0.49f)
 
                 val gx: Float
                 val gy: Float
@@ -262,7 +323,8 @@ fun TiltFluidComplicationCard(
                     sloshiness = slosh,
                     aspectRatio = aspect,
                     cornerRadiusNorm = cornerNorm,
-                    fillFraction = fillFraction
+                    fillFraction = fillFraction,
+                    particleSize = particleSize
                 )
                 frameTick = frameNanos
             }
@@ -277,42 +339,47 @@ fun TiltFluidComplicationCard(
         isActive = false
     )
 
+    val scope = currentEffectiveTileStylingScope()
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsShowTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val showTileGradient = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> qsLandscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowTileGradient
+    }
+
     val (fluidTopColor, fluidBottomColor) = remember(
         config.colorMode,
         config.solidColorArgb,
         config.gradientTopArgb,
         config.gradientBottomArgb,
         accentColor,
+        scheme,
+        largeTileStyle,
+        isDark,
         isCharging,
-        config.fillMode
+        config.fillMode,
+        showTileGradient
     ) {
-        val baseTop: Color
-        val baseBottom: Color
-        when (config.colorMode) {
-            TiltFluidColorMode.MONET -> {
-                baseTop = lerp(accentColor, Color.White, 0.22f)
-                baseBottom = lerp(accentColor, Color.Black, 0.24f)
-            }
-            TiltFluidColorMode.SOLID -> {
-                val c = Color(config.solidColorArgb)
-                baseTop = lerp(c, Color.White, 0.16f)
-                baseBottom = lerp(c, Color.Black, 0.14f)
-            }
-            TiltFluidColorMode.GRADIENT -> {
-                baseTop = Color(config.gradientTopArgb)
-                baseBottom = Color(config.gradientBottomArgb)
-            }
-        }
-        if (config.fillMode == TiltFluidFillMode.BATTERY && isCharging) {
-            lerp(baseTop, Color(0xFF4ADE80), 0.24f) to lerp(baseBottom, Color(0xFF10B981), 0.18f)
-        } else {
-            baseTop to baseBottom
-        }
+        resolveTiltFluidColors(
+            config = config,
+            accentColor = accentColor,
+            colorScheme = scheme,
+            largeTileStyle = largeTileStyle,
+            isDark = isDark,
+            isCharging = isCharging,
+            useGradientPreset = showTileGradient
+        )
     }
 
     val overlayTextColor = remember(fluidBottomColor, palette.titleColor, fillFraction) {
         if (fillFraction >= 0.48f) {
-            if (fluidBottomColor.luminance() > 0.52f) Color(0xFF111318) else Color.White
+            com.example.ui.theme.resolveOnTileAccentColor(
+                accentColor = fluidBottomColor,
+                darkForeground = Color(0xFF111318),
+                lightForeground = Color.White
+            )
         } else {
             palette.titleColor
         }

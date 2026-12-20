@@ -1199,6 +1199,8 @@ object ComplicationDataHub {
                         gradientBottomArgb = obj.optInt("gradientBottomArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_BOTTOM_ARGB),
                         sloshiness = obj.optDouble("sloshiness", TiltFluidComplicationConfig.DEFAULT_SLOSHINESS.toDouble())
                             .toFloat().coerceIn(0f, 1f),
+                        particleSize = obj.optDouble("particleSize", TiltFluidComplicationConfig.DEFAULT_PARTICLE_SIZE.toDouble())
+                            .toFloat().coerceIn(0f, 1f),
                         showLabel = obj.optBoolean("showOverlayLabel", true),
                         customLabel = obj.optString("customLabel", "").take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH)
                     )
@@ -4030,6 +4032,7 @@ object ComplicationDataHub {
                 put("gradientTopArgb", cfg.gradientTopArgb)
                 put("gradientBottomArgb", cfg.gradientBottomArgb)
                 put("sloshiness", cfg.safeSloshiness.toDouble())
+                put("particleSize", cfg.safeParticleSize.toDouble())
                 put("showOverlayLabel", cfg.showLabel)
                 put("customLabel", cfg.customLabel.take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH))
             })
@@ -4063,6 +4066,7 @@ object ComplicationDataHub {
         val sanitized = raw.copy(
             customFillPercent = raw.safeCustomFillPercent,
             sloshiness = raw.safeSloshiness,
+            particleSize = raw.safeParticleSize,
             customLabel = raw.customLabel.take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH)
         )
         tiltFluidRecords[key] = sanitized
@@ -4094,6 +4098,10 @@ object ComplicationDataHub {
 
     fun setTiltFluidSloshiness(context: Context?, instanceId: String, sloshiness: Float) {
         updateTiltFluidConfig(context, instanceId) { it.copy(sloshiness = sloshiness) }
+    }
+
+    fun setTiltFluidParticleSize(context: Context?, instanceId: String, particleSize: Float) {
+        updateTiltFluidConfig(context, instanceId) { it.copy(particleSize = particleSize) }
     }
 
     fun setTiltFluidShowOverlayLabel(context: Context?, instanceId: String, show: Boolean) {
@@ -5267,6 +5275,11 @@ object ComplicationDataHub {
                     put(
                         "sloshiness",
                         item.optDouble("sloshiness", TiltFluidComplicationConfig.DEFAULT_SLOSHINESS.toDouble())
+                            .toFloat().coerceIn(0f, 1f).toDouble()
+                    )
+                    put(
+                        "particleSize",
+                        item.optDouble("particleSize", TiltFluidComplicationConfig.DEFAULT_PARTICLE_SIZE.toDouble())
                             .toFloat().coerceIn(0f, 1f).toDouble()
                     )
                     put("showOverlayLabel", item.optBoolean("showOverlayLabel", true))

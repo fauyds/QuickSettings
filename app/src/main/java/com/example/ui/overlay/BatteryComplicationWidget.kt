@@ -122,18 +122,19 @@ private fun rememberBatteryComplicationPalette(
     val effectiveTopRim = (largeTileStyle?.topRimOverride ?: enableTileTopRim) && !isEffectiveOutline
     val isSolidGradient = !isEffectiveOutline && useAnyGradient
 
-    val monetBaseFill = remember(batteryPct, isCharging, isBatterySaver, largeTileStyle, scheme) {
+    val monetBaseFill = remember(batteryPct, isCharging, isBatterySaver, largeTileStyle, scheme, accentColor) {
         when {
             largeTileStyle?.customAccentArgb != null -> Color(largeTileStyle.customAccentArgb)
             preset == LargeTileStylePreset.SECONDARY -> scheme.secondary
             preset == LargeTileStylePreset.TERTIARY -> scheme.tertiary
             batteryPct <= 15 && !isCharging -> scheme.error
             isBatterySaver -> scheme.tertiary
+            accentColor != Color.Unspecified -> accentColor
             else -> scheme.primary
         }
     }
 
-    val monetOnFill = remember(monetBaseFill, batteryPct, isCharging, isBatterySaver, largeTileStyle, scheme) {
+    val monetOnFill = remember(monetBaseFill, batteryPct, isCharging, isBatterySaver, largeTileStyle, scheme, accentColor) {
         when {
             largeTileStyle?.customAccentArgb != null ->
                 com.example.ui.theme.resolveOnTileAccentColor(
@@ -144,6 +145,11 @@ private fun rememberBatteryComplicationPalette(
             preset == LargeTileStylePreset.TERTIARY -> scheme.onTertiary
             batteryPct <= 15 && !isCharging -> scheme.onError
             isBatterySaver -> scheme.onTertiary
+            accentColor != Color.Unspecified ->
+                com.example.ui.theme.resolveOnTileAccentColor(
+                    accentColor = monetBaseFill,
+                    darkForeground = Color(0xFF101318)
+                )
             else -> scheme.onPrimary
         }
     }
@@ -209,8 +215,7 @@ private fun rememberBatteryComplicationPalette(
     val indicatorOnAccentColor = if (isSolidGradient) onGradientFillContent else monetOnFill
     val indicatorChargingColor = when {
         isSolidGradient -> onGradientFg
-        hasExplicitCustomAccent -> animatedFill
-        else -> Color(0xFF4CAF50)
+        else -> animatedFill
     }
     val indicatorLowColor = when {
         isSolidGradient -> onGradientFg

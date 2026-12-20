@@ -206,6 +206,8 @@ data class TiltFluidComplicationConfig(
     val gradientBottomArgb: Int = DEFAULT_GRADIENT_BOTTOM_ARGB,
     /** 0f = Calm (heavily damped), 1f = Bouncy (lively slosh). */
     val sloshiness: Float = DEFAULT_SLOSHINESS,
+    /** 0f = Fine (smaller, more numerous droplets), 1f = Large (bigger droplets). */
+    val particleSize: Float = DEFAULT_PARTICLE_SIZE,
     val showLabel: Boolean = true,
     val customLabel: String = ""
 ) {
@@ -215,11 +217,21 @@ data class TiltFluidComplicationConfig(
     val safeSloshiness: Float
         get() = sloshiness.coerceIn(0f, 1f)
 
+    val safeParticleSize: Float
+        get() = particleSize.coerceIn(0f, 1f)
+
     val sloshinessLabel: String
         get() = when {
             safeSloshiness < 0.34f -> "Calm"
             safeSloshiness < 0.68f -> "Balanced"
             else -> "Bouncy"
+        }
+
+    val particleSizeLabel: String
+        get() = when {
+            safeParticleSize < 0.34f -> "Fine"
+            safeParticleSize < 0.68f -> "Medium"
+            else -> "Large"
         }
 
     fun resolveFillFraction(batteryPercent: Int): Float {
@@ -244,6 +256,7 @@ data class TiltFluidComplicationConfig(
         const val MAX_CUSTOM_FILL_PERCENT = 90
         const val DEFAULT_CUSTOM_FILL_PERCENT = 58
         const val DEFAULT_SLOSHINESS = 0.52f
+        const val DEFAULT_PARTICLE_SIZE = 0.35f
         const val MAX_LABEL_LENGTH = 20
         const val DEFAULT_SOLID_COLOR_ARGB: Int = 0xFF00897B.toInt()
         const val DEFAULT_GRADIENT_TOP_ARGB: Int = 0xFF4FC3F7.toInt()
