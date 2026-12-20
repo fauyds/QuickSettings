@@ -33,9 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -157,6 +158,11 @@ fun TiltFluidComplicationCard(
 
     val waterSim = remember(tile.id) { TiltFluidWaterSim() }
     val runtimeShader = remember(tile.id) { createTiltFluidRuntimeShader() }
+    val fluidShaderPaint = remember(tile.id) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+        }
+    }
     var frameTick by remember(tile.id) { mutableLongStateOf(0L) }
     var tapCount by remember(tile.id) { mutableIntStateOf(0) }
 
@@ -302,7 +308,8 @@ fun TiltFluidComplicationCard(
                 .testTag("tilt_fluid_card_${tile.id}"),
             contentAlignment = Alignment.Center
         ) {
-            val shaderBgColor = if (palette.containerBrush != null) Color.Transparent else palette.containerBg
+            // Keep empty air region transparent in the AGSL shader so the tile's glass surface & top rim show through
+            val shaderBgColor = Color.Transparent
             val showBubbles = config.fillMode == TiltFluidFillMode.BATTERY && isCharging
 
             Canvas(
@@ -326,7 +333,12 @@ fun TiltFluidComplicationCard(
                         bgColor = shaderBgColor,
                         isCharging = showBubbles
                     )
-                    drawRect(brush = ShaderBrush(runtimeShader))
+                    drawIntoCanvas { canvas ->
+                        // Re-bind shader on native Paint so HWUI uploads fresh uniform buffers every frame
+                        fluidShaderPaint.shader = null
+                        fluidShaderPaint.shader = runtimeShader
+                        canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, fluidShaderPaint)
+                    }
                 } else {
                     drawTiltFluidFallbackCanvas(
                         sim = waterSim,

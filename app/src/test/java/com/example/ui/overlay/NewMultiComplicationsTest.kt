@@ -443,6 +443,11 @@ class NewMultiComplicationsTest {
             NotificationItem("n2", 2, "com.chat.app", "Chat", "Hi", "Msg 2")
         )
 
+        val randomizerId = "comp_randomizer__inst_wide_lbl"
+        ComplicationDataHub.setRandomizerTitle(context, randomizerId, "Dice Wide")
+        ComplicationDataHub.setRandomizerMode(context, randomizerId, RandomizerMode.COIN_FLIP)
+        val rolledCoin = ComplicationDataHub.rollRandomizer(context, randomizerId, Random(42))
+
         composeRule.setContent {
             QuickPanelTheme {
                 androidx.compose.foundation.layout.Column {
@@ -497,6 +502,25 @@ class NewMultiComplicationsTest {
                         shapeWidth = 220.dp,
                         shapeHeight = 64.dp
                     )
+                    RandomizerComplicationCard(
+                        tile = QsTileModel(
+                            id = randomizerId,
+                            label = "Dice Wide",
+                            subtitle = "",
+                            state = TileState.ACTIVE,
+                            category = TileCategory.COMPLICATION
+                        ),
+                        colSpan = 2,
+                        rowSpan = 1,
+                        cornerDp = 22f,
+                        accentColor = Color(0xFF8B5CF6),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = true,
+                        tileWidth = 220.dp,
+                        tileHeight = 104.dp,
+                        shapeWidth = 220.dp,
+                        shapeHeight = 64.dp
+                    )
                 }
             }
         }
@@ -507,25 +531,38 @@ class NewMultiComplicationsTest {
         composeRule.onNodeWithText("2 active").assertIsDisplayed()
         composeRule.onNodeWithText("Water Wide").assertIsDisplayed()
         composeRule.onAllNodesWithText("75%").assertCountEquals(2).onLast().assertIsDisplayed()
+        composeRule.onNodeWithText("Dice Wide").assertIsDisplayed()
+        composeRule.onAllNodesWithText(rolledCoin).assertCountEquals(2).onLast().assertIsDisplayed()
     }
 
     @Test
     fun tiltFluidWaterSim_conservesVolumePropagatesSplashAndHasAgslShader() {
         val sim = TiltFluidWaterSim()
 
-        // AGSL shader source defines all required uniforms
+        // AGSL shader source defines all required uniforms and strictly avoids SkSL ES2 pitfalls
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float2 uResolution"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uFill"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float uTiltSlope"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uHeight0"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uSplash"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorTop"))
         assertTrue(TILT_FLUID_AGSL_SHADER.contains("uniform float4 uColorBottom"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("float fetchColumn(float idx)"))
+        assertTrue(TILT_FLUID_AGSL_SHADER.contains("float causticField("))
+        assertFalse("AGSL must not use int min/max overloads", TILT_FLUID_AGSL_SHADER.contains("int i0"))
+        assertFalse("AGSL must not use smoothstep (use sstep helper)", TILT_FLUID_AGSL_SHADER.contains("smoothstep("))
+        assertFalse("AGSL must not use pow()", TILT_FLUID_AGSL_SHADER.contains("pow("))
+        assertFalse("AGSL must not use mod()", TILT_FLUID_AGSL_SHADER.contains("mod("))
 
-        // Splash impulse creates localized wave and conserves total volume
-        sim.splashAt(normalizedX = 0.5f, strength = 1.0f)
+        // Splash impulse updates GPU splash uniform state and creates localized volume-conserving waves
+        sim.splashAt(normalizedX = 0.34f, strength = 1.0f)
+        assertEquals(0.34f, sim.lastSplashX, 0.001f)
+        assertEquals(0f, sim.lastSplashAgeSec, 0.001f)
+        assertEquals(1.0f, sim.lastSplashStrength, 0.001f)
         repeat(12) {
             sim.step(dtSec = 0.016f, targetTiltX = 0f, joltX = 0f, sloshiness = 0.7f)
         }
+        assertTrue(sim.lastSplashAgeSec > 0.1f)
         val meanAfterSplash = sim.heights.average()
         assertTrue("Expected volume conservation, got mean=$meanAfterSplash", abs(meanAfterSplash) < 1e-4)
         assertTrue("Expected wave propagation to neighbors", sim.heights.any { abs(it) > 0.002f })

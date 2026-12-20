@@ -184,7 +184,6 @@ fun RandomizerComplicationCard(
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        forceHideOutsideLabel = colSpan >= 2 && config.showTitle,
         modifier = modifier
     ) { cardW, cardH, _ ->
         val interactionSource = remember { MutableInteractionSource() }
