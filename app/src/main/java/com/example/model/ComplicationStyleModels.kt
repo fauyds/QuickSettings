@@ -525,9 +525,9 @@ fun complicationInsideElementsFor(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Custom Text", "Show styled text or name inside the complication")
         )
         "comp_clipboard_snippet" -> listOf(
-            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Snippet Icon", "Show snippet or copied checkmark icon"),
-            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Label", "Show snippet display title inside the tile"),
-            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Snippet Preview", "Show text preview or masked dots on larger tiles")
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Clipboard Icon", "Show clipboard or copied checkmark icon"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.TITLE, "Label", "Show clipboard title inside the tile"),
+            ComplicationInsideElementSpec(ComplicationElementToggleKey.VALUE, "Clipboard Preview", "Show saved clipboard preview or masked dots on larger tiles")
         )
         "comp_expandable_row" -> listOf(
             ComplicationInsideElementSpec(ComplicationElementToggleKey.ICON, "Toggle Icon", "Show header folder/more icon"),

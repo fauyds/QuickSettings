@@ -6815,6 +6815,7 @@ fun MarshmallowEditTileCard(
     tile: QsTileModel,
     tileWidth: Dp = Dp.Unspecified,
     isActive: Boolean = true,
+    forceShowOutsideSubtitle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -6829,6 +6830,7 @@ fun MarshmallowEditTileCard(
         Color(MonetThemeHelper.getInactiveTilesColor(context, isDark))
     }
     val labelCol = Color(MonetThemeHelper.getTextPrimary(context, isDark))
+    val subCol = Color(MonetThemeHelper.getTextSecondary(context, isDark))
     val corner = panelOuterCorner.dp
     val cardShape = RoundedCornerShape(corner)
 
@@ -6909,13 +6911,28 @@ fun MarshmallowEditTileCard(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
+
+            if (forceShowOutsideSubtitle && tile.subtitle.isNotBlank()) {
+                Text(
+                    text = tile.subtitle,
+                    fontSize = 9.5.sp,
+                    color = subCol,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
 
+internal fun formatMultiComplicationAddedSubtitle(addedCount: Int): String =
+    "${addedCount.coerceAtLeast(0)} added"
+
 internal fun buildAvailableMultiComplicationTemplate(
     baseId: String,
-    source: QsTileModel
+    source: QsTileModel,
+    addedCount: Int = 0
 ): QsTileModel {
     val canonicalLabel = when (baseId) {
         com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
@@ -6930,7 +6947,7 @@ internal fun buildAvailableMultiComplicationTemplate(
         com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
         com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
         com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
-        com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard Snippet"
+        com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard"
         com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> "Expandable Row"
         com.example.model.COMP_RANDOMIZER_BASE_ID -> "Randomizer"
         com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> "Notification Radar"
@@ -6950,7 +6967,7 @@ internal fun buildAvailableMultiComplicationTemplate(
     return source.copy(
         id = baseId,
         label = canonicalLabel,
-        subtitle = "",
+        subtitle = formatMultiComplicationAddedSubtitle(addedCount),
         state = TileState.INACTIVE,
         isVisible = false,
         complicationSpec = neutralSpec
@@ -6975,7 +6992,8 @@ fun EditStudioTileView(
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
     morphProgress: Float = 1f,
-    ignorePerTileOverrides: Boolean = false
+    ignorePerTileOverrides: Boolean = false,
+    forceShowOutsideSubtitle: Boolean = false
 ) {
     if (isKitKat) {
         KitKatEditTileCard(
@@ -6987,7 +7005,8 @@ fun EditStudioTileView(
         MarshmallowEditTileCard(
             tile = tile,
             tileWidth = tileWidth,
-            isActive = isActive
+            isActive = isActive,
+            forceShowOutsideSubtitle = forceShowOutsideSubtitle
         )
     } else {
         CircularQsTile(
@@ -7006,6 +7025,7 @@ fun EditStudioTileView(
             perTileCustomInactiveShapeId = perTileCustomInactiveShapeId,
             largeTileStyle = largeTileStyle,
             ignorePerTileOverrides = ignorePerTileOverrides,
+            forceShowOutsideSubtitle = forceShowOutsideSubtitle,
             onClick = {},
             onLongClick = {}
         )
@@ -7431,11 +7451,18 @@ fun EditModeTileStudio(
     }
     val multiComplicationTemplates = remember(editorInactive, editorActive, allEditTileMap) {
         val inactiveById = editorInactive.associateBy { it.id }
+        val activeCountsByBaseId = editorActive.groupingBy { com.example.model.complicationBaseId(it.id) }.eachCount()
         com.example.model.MULTI_INSTANCE_COMPLICATION_BASE_IDS.mapNotNull { baseId ->
             val source = inactiveById[baseId]
                 ?: allEditTileMap[baseId]
                 ?: editorActive.firstOrNull { com.example.model.complicationBaseId(it.id) == baseId }
-            source?.let { buildAvailableMultiComplicationTemplate(baseId, it) }
+            source?.let {
+                buildAvailableMultiComplicationTemplate(
+                    baseId = baseId,
+                    source = it,
+                    addedCount = activeCountsByBaseId[baseId] ?: 0
+                )
+            }
         }
     }
 
@@ -12205,7 +12232,7 @@ fun EditModeTileStudio(
                             com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
                             com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
                             com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
-                            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard Snippet"
+                            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard"
                             com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> "Expandable Row"
                             com.example.model.COMP_RANDOMIZER_BASE_ID -> "Randomizer"
                             com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> "Notification Radar"
@@ -12268,7 +12295,7 @@ fun EditModeTileStudio(
                                 com.example.model.COMP_TEXT_NAME_BASE_ID ->
                                     com.example.model.ComplicationAction.Shortcut("micro:TEXT_NAME:$newInstanceId")
                                 com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("clipboard_copy:$newInstanceId")
+                                    com.example.model.ComplicationAction.Shortcut("micro:CLIPBOARD_SNIPPET:$newInstanceId")
                                 com.example.model.COMP_EXPANDABLE_ROW_BASE_ID ->
                                     com.example.model.ComplicationAction.Shortcut("expandable_row_toggle:$newInstanceId")
                                 com.example.model.COMP_RANDOMIZER_BASE_ID ->
@@ -20463,6 +20490,7 @@ fun CircularQsTile(
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
     ignorePerTileOverrides: Boolean = false,
+    forceShowOutsideSubtitle: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
 ) {
@@ -20798,7 +20826,8 @@ fun CircularQsTile(
     val showInsideLabels = allowInsideInCurrentMode && !effectiveDisableLabels && effectiveTileLabelsInside && tile.label.isNotBlank()
     val showInsideSubtitles = allowInsideInCurrentMode && !effectiveHideSubtitles && effectiveTileSubtitlesInside && tile.subtitle.isNotBlank()
     val showOutsideLabel = isExpanded && !forceHideOutsideLabels && !useQqsStyling && !effectiveDisableLabels && !effectiveTileLabelsInside
-    val showOutsideSubtitle = isExpanded && !forceHideOutsideLabels && !useQqsStyling && !effectiveHideSubtitles && !effectiveTileSubtitlesInside && tile.subtitle.isNotBlank()
+    val showOutsideSubtitle = (forceShowOutsideSubtitle && tile.subtitle.isNotBlank()) ||
+        (isExpanded && !forceHideOutsideLabels && !useQqsStyling && !effectiveHideSubtitles && !effectiveTileSubtitlesInside && tile.subtitle.isNotBlank())
     val hideLabels = isExpanded && !showOutsideLabel && !showOutsideSubtitle
     val isCompactColumns = columns == 3 || columns == 4
 
@@ -22065,7 +22094,7 @@ fun InactiveTileItem(
         )
         computeAvailablePoolSquareSideDp(
             targetTileWidth = targetTileWidth,
-            hideOutsideLabels = noOutsideLabels
+            hideOutsideLabels = noOutsideLabels && !isMultiTemplate
         )
     } else {
         null
@@ -22119,7 +22148,8 @@ fun InactiveTileItem(
                     customShapeWidth = squareSide,
                     customShapeHeight = squareSide,
                     allowCustomShape = true,
-                    ignorePerTileOverrides = isMultiTemplate
+                    ignorePerTileOverrides = isMultiTemplate,
+                    forceShowOutsideSubtitle = isMultiTemplate
                 )
 
                 // Plus add button

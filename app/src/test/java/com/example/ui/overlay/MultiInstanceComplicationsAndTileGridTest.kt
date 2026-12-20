@@ -1134,7 +1134,7 @@ class MultiInstanceComplicationsAndTileGridTest {
 
         assertEquals(com.example.model.COMP_GOAL_PROGRESS_BASE_ID, template.id)
         assertEquals("Goal Progress", template.label)
-        assertEquals("", template.subtitle)
+        assertEquals("0 added", template.subtitle)
         assertEquals(TileState.INACTIVE, template.state)
         assertEquals(false, template.isVisible)
 
@@ -1148,7 +1148,29 @@ class MultiInstanceComplicationsAndTileGridTest {
         assertEquals(false, spec.isActive)
         assertEquals("Goal Progress", spec.contentDescription)
 
-        // Verify canonical neutral templates for all multi-instance complication types
+        // Verify added-count subtitle formatting for multi-complication templates
+        assertEquals("0 added", formatMultiComplicationAddedSubtitle(0))
+        assertEquals("3 added", formatMultiComplicationAddedSubtitle(3))
+        val templateWithCount = buildAvailableMultiComplicationTemplate(
+            baseId = com.example.model.COMP_GOAL_PROGRESS_BASE_ID,
+            source = activeSource,
+            addedCount = 2
+        )
+        assertEquals("2 added", templateWithCount.subtitle)
+        assertEquals("", templateWithCount.complicationSpec?.subline)
+
+        // Verify moved complications are excluded from MULTI_INSTANCE_COMPLICATION_BASE_IDS
+        listOf(
+            com.example.model.COMP_TILT_FLUID_BASE_ID,
+            com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID,
+            com.example.model.COMP_RANDOMIZER_BASE_ID,
+            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID
+        ).forEach { basicId ->
+            assertFalse("$basicId should be a basic complication", basicId in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+            assertFalse(com.example.model.isMultiInstanceSupportedComplication(basicId))
+        }
+
+        // Verify canonical neutral templates for all remaining multi-instance complication types
         val expectedLabels = mapOf(
             com.example.model.COMP_COUNTDOWN_BASE_ID to "Countdown",
             com.example.model.COMP_TILE_GRID_BASE_ID to "4-Slot Grid",
@@ -1161,14 +1183,16 @@ class MultiInstanceComplicationsAndTileGridTest {
             com.example.model.COMP_HABIT_COUNTER_BASE_ID to "Habit Counter",
             com.example.model.COMP_GOAL_PROGRESS_BASE_ID to "Goal Progress",
             com.example.model.COMP_PHOTO_BASE_ID to "Photo",
-            com.example.model.COMP_TEXT_NAME_BASE_ID to "Text / Name"
+            com.example.model.COMP_TEXT_NAME_BASE_ID to "Text / Name",
+            com.example.model.COMP_EXPANDABLE_ROW_BASE_ID to "Expandable Row"
         )
+        assertEquals(expectedLabels.keys, MULTI_INSTANCE_COMPLICATION_BASE_IDS)
         expectedLabels.forEach { (baseId, expectedLabel) ->
-            val t = buildAvailableMultiComplicationTemplate(baseId, activeSource)
+            val t = buildAvailableMultiComplicationTemplate(baseId, activeSource, addedCount = 1)
             assertEquals(baseId, t.id)
             assertEquals(expectedLabel, t.label)
             assertEquals(TileState.INACTIVE, t.state)
-            assertEquals("", t.subtitle)
+            assertEquals("1 added", t.subtitle)
             assertEquals(false, t.isVisible)
             assertEquals(false, t.complicationSpec?.isActive)
             assertEquals(0f, t.complicationSpec?.progress)

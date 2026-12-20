@@ -62,6 +62,7 @@ import com.example.model.COMP_EXPANDABLE_ROW_BASE_ID
 import com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID
 import com.example.model.COMP_RANDOMIZER_BASE_ID
 import com.example.model.COMP_TILT_FLUID_BASE_ID
+import com.example.model.ClipboardHistoryEntry
 import com.example.model.ClipboardSnippetComplicationConfig
 import com.example.model.ClipboardSnippetIcon
 import com.example.model.ExpandableRowComplicationConfig
@@ -298,6 +299,7 @@ data class ComplicationSnapshot(
     val photoConfigs: Map<String, PhotoComplicationConfig> = emptyMap(),
     val textNameConfigs: Map<String, TextNameComplicationConfig> = emptyMap(),
     val clipboardSnippetConfigs: Map<String, ClipboardSnippetComplicationConfig> = emptyMap(),
+    val clipboardHistory: List<ClipboardHistoryEntry> = emptyList(),
     val expandableRowConfigs: Map<String, ExpandableRowComplicationConfig> = emptyMap(),
     val randomizerConfigs: Map<String, RandomizerComplicationConfig> = emptyMap(),
     val notificationRadarConfigs: Map<String, NotificationRadarComplicationConfig> = emptyMap(),
@@ -409,6 +411,7 @@ object ComplicationDataHub {
     private const val KEY_PHOTO_INSTANCES_JSON = "photo_instances_json"
     private const val KEY_TEXT_NAME_INSTANCES_JSON = "text_name_instances_json"
     private const val KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON = "clipboard_snippet_instances_json"
+    private const val KEY_CLIPBOARD_HISTORY_JSON = "clipboard_history_json"
     private const val KEY_EXPANDABLE_ROW_INSTANCES_JSON = "expandable_row_instances_json"
     private const val KEY_RANDOMIZER_INSTANCES_JSON = "randomizer_instances_json"
     private const val KEY_NOTIFICATION_RADAR_INSTANCES_JSON = "notification_radar_instances_json"
@@ -486,6 +489,11 @@ object ComplicationDataHub {
     private val _clipboardCopiedIds = MutableStateFlow<Set<String>>(emptySet())
     val clipboardCopiedIds: StateFlow<Set<String>> = _clipboardCopiedIds.asStateFlow()
     private val clipboardCopiedJobs = ConcurrentHashMap<String, Job>()
+    private val clipboardHistoryRecords = mutableListOf<ClipboardHistoryEntry>()
+    private val clipboardHistoryLock = Any()
+    @Volatile
+    private var clipboardListenerRegistered = false
+    private var primaryClipChangedListener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
     private val _expandedRowIds = MutableStateFlow<Set<String>>(emptySet())
     val expandedRowIds: StateFlow<Set<String>> = _expandedRowIds.asStateFlow()
@@ -594,6 +602,8 @@ object ComplicationDataHub {
             loadPreferences(ctx)
             initLuxSensor(ctx)
             syncLuxSensorRegistration()
+            registerClipboardListener(ctx)
+            captureSystemClipboard(ctx)
             startPolling()
         }
     }
@@ -604,6 +614,7 @@ object ComplicationDataHub {
         if (!initialized) return
         syncLuxSensorRegistration()
         if (active && changed) {
+            appContext?.let { captureSystemClipboard(it) }
             scope.launch { refreshTelemetryNow() }
         }
     }
@@ -614,6 +625,7 @@ object ComplicationDataHub {
         if (!initialized) return
         syncLuxSensorRegistration()
         if (active && changed) {
+            appContext?.let { captureSystemClipboard(it) }
             scope.launch { refreshTelemetryNow() }
         }
     }
@@ -1019,7 +1031,7 @@ object ComplicationDataHub {
             textNameRecords[COMP_TEXT_NAME_BASE_ID] = TextNameComplicationConfig()
         }
 
-        // Load multi-instance Clipboard Snippet / Quick Copy configs
+        // Load Clipboard configs & migrate legacy unedited Quick Copy title to Clipboard
         clipboardSnippetRecords.clear()
         val rawClipboardJson = prefs.getString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, null)
         if (!rawClipboardJson.isNullOrBlank()) {
@@ -1030,11 +1042,21 @@ object ComplicationDataHub {
                     val key = keys.next()
                     val obj = root.optJSONObject(key) ?: continue
                     val hasCustomAccent = obj.has("customAccentColorArgb") && !obj.isNull("customAccentColorArgb")
+                    val rawTitle = obj.optString("title", ClipboardSnippetComplicationConfig.DEFAULT_TITLE)
+                        .take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH)
+                    val rawSnippet = obj.optString("snippetText", "")
+                        .take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
+                    val migratedTitle = if (
+                        rawSnippet.isBlank() &&
+                        (rawTitle == "Quick Copy" || rawTitle.startsWith("Quick Copy ") || rawTitle == "Clipboard Snippet")
+                    ) {
+                        ClipboardSnippetComplicationConfig.DEFAULT_TITLE
+                    } else {
+                        rawTitle
+                    }
                     clipboardSnippetRecords[key] = ClipboardSnippetComplicationConfig(
-                        title = obj.optString("title", ClipboardSnippetComplicationConfig.DEFAULT_TITLE)
-                            .take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH),
-                        snippetText = obj.optString("snippetText", "")
-                            .take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH),
+                        title = migratedTitle,
+                        snippetText = rawSnippet,
                         maskPreview = obj.optBoolean("maskPreview", false),
                         iconId = ClipboardSnippetIcon.fromId(obj.optString("iconId", "")).id,
                         customAccentColorArgb = if (hasCustomAccent) obj.optInt("customAccentColorArgb") else null,
@@ -1045,6 +1067,47 @@ object ComplicationDataHub {
         }
         if (!clipboardSnippetRecords.containsKey(COMP_CLIPBOARD_SNIPPET_BASE_ID)) {
             clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID] = ClipboardSnippetComplicationConfig()
+        }
+
+        // Load saved Clipboard history entries
+        synchronized(clipboardHistoryLock) {
+            clipboardHistoryRecords.clear()
+            val rawHistoryJson = prefs.getString(KEY_CLIPBOARD_HISTORY_JSON, null)
+            if (!rawHistoryJson.isNullOrBlank()) {
+                try {
+                    val arr = org.json.JSONArray(rawHistoryJson)
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val text = obj.optString("text", "")
+                            .take(ClipboardHistoryEntry.MAX_ENTRY_LENGTH)
+                        if (text.isBlank()) continue
+                        val entryId = obj.optString("id", "").ifBlank { "clip_${obj.optLong("copiedAtMs", i.toLong())}_$i" }
+                        clipboardHistoryRecords.add(
+                            ClipboardHistoryEntry(
+                                id = entryId,
+                                text = text,
+                                copiedAtMs = obj.optLong("copiedAtMs", System.currentTimeMillis()),
+                                isPinned = obj.optBoolean("isPinned", false),
+                                isSensitive = obj.optBoolean("isSensitive", false)
+                            )
+                        )
+                    }
+                } catch (_: Throwable) {}
+            } else {
+                // Seed initial entry if user previously saved a Quick Copy snippet
+                val legacyText = clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID]?.snippetText.orEmpty()
+                if (legacyText.isNotBlank()) {
+                    clipboardHistoryRecords.add(
+                        ClipboardHistoryEntry(
+                            id = "clip_legacy_seed",
+                            text = legacyText.take(ClipboardHistoryEntry.MAX_ENTRY_LENGTH),
+                            copiedAtMs = System.currentTimeMillis(),
+                            isPinned = true,
+                            isSensitive = clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID]?.maskPreview == true
+                        )
+                    )
+                }
+            }
         }
 
         // Load multi-instance Expandable Row / Hidden Folder configs
@@ -1314,6 +1377,7 @@ object ComplicationDataHub {
             val photoMap = photoRecords.toMap()
             val textNameMap = textNameRecords.toMap()
             val clipboardSnippetMap = clipboardSnippetRecords.toMap()
+            val clipboardHistorySnapshot = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.toList() }
             val expandableRowMap = expandableRowRecords.toMap()
             val randomizerMap = randomizerRecords.toMap()
             val notificationRadarMap = notificationRadarRecords.toMap()
@@ -1346,6 +1410,7 @@ object ComplicationDataHub {
                 photoConfigs = photoMap,
                 textNameConfigs = textNameMap,
                 clipboardSnippetConfigs = clipboardSnippetMap,
+                clipboardHistory = clipboardHistorySnapshot,
                 expandableRowConfigs = expandableRowMap,
                 randomizerConfigs = randomizerMap,
                 notificationRadarConfigs = notificationRadarMap,
@@ -3432,9 +3497,9 @@ object ComplicationDataHub {
     fun ensureClipboardSnippetInstanceInitialized(instanceId: String) {
         val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
         if (!clipboardSnippetRecords.containsKey(key)) {
-            val instNum = complicationInstanceNumber(key)
-            val defaultTitle = if (instNum != null) "Quick Copy $instNum" else ClipboardSnippetComplicationConfig.DEFAULT_TITLE
-            clipboardSnippetRecords[key] = ClipboardSnippetComplicationConfig(title = defaultTitle)
+            clipboardSnippetRecords[key] = ClipboardSnippetComplicationConfig(
+                title = ClipboardSnippetComplicationConfig.DEFAULT_TITLE
+            )
             persistClipboardSnippetRecords()
             refreshTelemetryNow()
         }
@@ -3482,35 +3547,227 @@ object ComplicationDataHub {
         updateClipboardSnippetConfig(instanceId) { it.copy(showToastOnCopy = showToast) }
     }
 
+    private fun registerClipboardListener(context: Context) {
+        if (clipboardListenerRegistered) return
+        clipboardListenerRegistered = true
+        val appCtx = context.applicationContext
+        val registerAction = Runnable {
+            runCatching {
+                val cm = appCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@runCatching
+                val listener = ClipboardManager.OnPrimaryClipChangedListener {
+                    captureSystemClipboard(appCtx)
+                }
+                primaryClipChangedListener = listener
+                cm.addPrimaryClipChangedListener(listener)
+            }
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            registerAction.run()
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post(registerAction)
+        }
+    }
+
+    private fun persistClipboardHistoryRecords() {
+        val ctx = appContext ?: return
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val arr = org.json.JSONArray()
+        synchronized(clipboardHistoryLock) {
+            clipboardHistoryRecords.forEach { entry ->
+                arr.put(org.json.JSONObject().apply {
+                    put("id", entry.id)
+                    put("text", entry.text)
+                    put("copiedAtMs", entry.copiedAtMs)
+                    put("isPinned", entry.isPinned)
+                    put("isSensitive", entry.isSensitive)
+                })
+            }
+        }
+        prefs.edit().putString(KEY_CLIPBOARD_HISTORY_JSON, arr.toString()).apply()
+    }
+
     /**
-     * Copies the configured snippet text for [instanceId] directly to Android's system clipboard
-     * and triggers a ~1.5-second copied confirmation state on the tile.
+     * Reads the current system primary clip if Android permits access (e.g. while our panel or app
+     * holds focus) and saves any new non-blank text into persistent clipboard history.
      */
-    fun copyClipboardSnippet(context: Context, instanceId: String): Boolean {
+    fun captureSystemClipboard(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val clipboard = runCatching {
+            appCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        }.getOrNull() ?: return false
+        val clip = runCatching { clipboard.primaryClip }.getOrNull() ?: return false
+        if (clip.itemCount <= 0) return false
+        val rawText = runCatching {
+            clip.getItemAt(0)?.coerceToText(appCtx)?.toString()
+        }.getOrNull() ?: return false
+        if (rawText.isBlank()) return false
+        val isSensitive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true
+        } else {
+            false
+        }
+        return recordClipboardText(text = rawText, isSensitive = isSensitive)
+    }
+
+    /**
+     * Saves [text] into the persistent clipboard history list (deduplicating exact matches and
+     * promoting the latest copy to the top while keeping pinned entries safe).
+     */
+    fun recordClipboardText(
+        text: String,
+        isSensitive: Boolean = false,
+        copiedAtMs: Long = System.currentTimeMillis(),
+        pinned: Boolean = false
+    ): Boolean {
+        val capped = text.take(ClipboardHistoryEntry.MAX_ENTRY_LENGTH)
+        if (capped.isBlank()) return false
+        var changed = false
+        synchronized(clipboardHistoryLock) {
+            val existingIdx = clipboardHistoryRecords.indexOfFirst { it.text == capped }
+            if (existingIdx == 0 && clipboardHistoryRecords.firstOrNull()?.isSensitive == isSensitive &&
+                (!pinned || clipboardHistoryRecords[0].isPinned)
+            ) {
+                return false
+            }
+            val existingPinned = if (existingIdx >= 0) clipboardHistoryRecords[existingIdx].isPinned else false
+            val existingId = if (existingIdx >= 0) clipboardHistoryRecords[existingIdx].id else null
+            if (existingIdx >= 0) {
+                clipboardHistoryRecords.removeAt(existingIdx)
+            }
+            val entry = ClipboardHistoryEntry(
+                id = existingId ?: "clip_${copiedAtMs}_${java.util.UUID.randomUUID().toString().take(8)}",
+                text = capped,
+                copiedAtMs = copiedAtMs,
+                isPinned = pinned || existingPinned,
+                isSensitive = isSensitive
+            )
+            clipboardHistoryRecords.add(0, entry)
+            // Enforce max unpinned history cap while keeping pinned items safe
+            var unpinnedCount = clipboardHistoryRecords.count { !it.isPinned }
+            if (unpinnedCount > ClipboardHistoryEntry.MAX_HISTORY_ITEMS) {
+                val iter = clipboardHistoryRecords.listIterator(clipboardHistoryRecords.size)
+                while (iter.hasPrevious() && unpinnedCount > ClipboardHistoryEntry.MAX_HISTORY_ITEMS) {
+                    val prev = iter.previous()
+                    if (!prev.isPinned) {
+                        iter.remove()
+                        unpinnedCount--
+                    }
+                }
+            }
+            changed = true
+        }
+        if (changed) {
+            val currentCfg = getClipboardSnippetConfig(COMP_CLIPBOARD_SNIPPET_BASE_ID)
+            if (currentCfg.snippetText != capped) {
+                clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID] = currentCfg.copy(
+                    snippetText = capped.take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
+                )
+                persistClipboardSnippetRecords()
+            }
+            persistClipboardHistoryRecords()
+            _snapshot.value = _snapshot.value.copy(
+                clipboardSnippetConfigs = clipboardSnippetRecords.toMap(),
+                clipboardHistory = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.toList() }
+            )
+            scope.launch { refreshTelemetryNow() }
+        }
+        return changed
+    }
+
+    fun toggleClipboardHistoryPin(entryId: String) {
+        var changed = false
+        synchronized(clipboardHistoryLock) {
+            val idx = clipboardHistoryRecords.indexOfFirst { it.id == entryId }
+            if (idx >= 0) {
+                val item = clipboardHistoryRecords[idx]
+                clipboardHistoryRecords[idx] = item.copy(isPinned = !item.isPinned)
+                changed = true
+            }
+        }
+        if (changed) {
+            persistClipboardHistoryRecords()
+            _snapshot.value = _snapshot.value.copy(
+                clipboardHistory = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.toList() }
+            )
+        }
+    }
+
+    fun deleteClipboardHistoryEntry(entryId: String) {
+        var changed = false
+        synchronized(clipboardHistoryLock) {
+            changed = clipboardHistoryRecords.removeAll { it.id == entryId }
+        }
+        if (changed) {
+            val latest = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.firstOrNull()?.text.orEmpty() }
+            val currentCfg = getClipboardSnippetConfig(COMP_CLIPBOARD_SNIPPET_BASE_ID)
+            clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID] = currentCfg.copy(
+                snippetText = latest.take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
+            )
+            persistClipboardSnippetRecords()
+            persistClipboardHistoryRecords()
+            _snapshot.value = _snapshot.value.copy(
+                clipboardSnippetConfigs = clipboardSnippetRecords.toMap(),
+                clipboardHistory = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.toList() }
+            )
+            scope.launch { refreshTelemetryNow() }
+        }
+    }
+
+    fun clearClipboardHistory(keepPinned: Boolean = true) {
+        synchronized(clipboardHistoryLock) {
+            if (keepPinned) {
+                clipboardHistoryRecords.removeAll { !it.isPinned }
+            } else {
+                clipboardHistoryRecords.clear()
+            }
+        }
+        val latest = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.firstOrNull()?.text.orEmpty() }
+        val currentCfg = getClipboardSnippetConfig(COMP_CLIPBOARD_SNIPPET_BASE_ID)
+        clipboardSnippetRecords[COMP_CLIPBOARD_SNIPPET_BASE_ID] = currentCfg.copy(
+            snippetText = latest.take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
+        )
+        if (!keepPinned) {
+            _clipboardCopiedIds.value = emptySet()
+        }
+        persistClipboardSnippetRecords()
+        persistClipboardHistoryRecords()
+        _snapshot.value = _snapshot.value.copy(
+            clipboardSnippetConfigs = clipboardSnippetRecords.toMap(),
+            clipboardHistory = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.toList() }
+        )
+        scope.launch { refreshTelemetryNow() }
+    }
+
+    /**
+     * Copies [text] onto Android's system clipboard, updates/records it at the top of
+     * saved clipboard history, and triggers brief copied feedback on the tile.
+     */
+    fun copyClipboardHistoryText(
+        context: Context,
+        text: String,
+        instanceId: String = COMP_CLIPBOARD_SNIPPET_BASE_ID,
+        isSensitive: Boolean = false
+    ): Boolean {
         val appCtx = context.applicationContext
         init(appCtx)
         val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
         val cfg = getClipboardSnippetConfig(key)
-        if (cfg.snippetText.isEmpty()) {
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                Toast.makeText(
-                    appCtx,
-                    "No text saved for \"${cfg.resolvedTitle}\" — configure in Edit Mode",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            return false
-        }
+        val capped = text.take(ClipboardHistoryEntry.MAX_ENTRY_LENGTH)
+        if (capped.isBlank()) return false
+
         val clipboard = appCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             ?: return false
-        val clip = ClipData.newPlainText(cfg.resolvedTitle, cfg.snippetText).apply {
-            if (cfg.maskPreview && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val maskSensitive = isSensitive || cfg.maskPreview
+        val clip = ClipData.newPlainText(cfg.resolvedTitle, capped).apply {
+            if (maskSensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 description.extras = PersistableBundle().apply {
                     putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
                 }
             }
         }
         clipboard.setPrimaryClip(clip)
+        recordClipboardText(text = capped, isSensitive = maskSensitive)
 
         _clipboardCopiedIds.value = _clipboardCopiedIds.value + key
         clipboardCopiedJobs.remove(key)?.cancel()
@@ -3524,12 +3781,35 @@ object ComplicationDataHub {
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 Toast.makeText(
                     appCtx,
-                    "Copied \"${cfg.resolvedTitle}\"",
+                    "Copied to clipboard",
                     Toast.LENGTH_SHORT
                 ).show()
             }
         }
         return true
+    }
+
+    /**
+     * Copies the latest saved clipboard text (or configured snippet) to Android's system clipboard
+     * and triggers a ~1.5-second copied confirmation state on the tile.
+     */
+    fun copyClipboardSnippet(context: Context, instanceId: String = COMP_CLIPBOARD_SNIPPET_BASE_ID): Boolean {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val key = instanceId.takeIf { it.isNotBlank() } ?: COMP_CLIPBOARD_SNIPPET_BASE_ID
+        val cfg = getClipboardSnippetConfig(key)
+        val latestHistory = synchronized(clipboardHistoryLock) { clipboardHistoryRecords.firstOrNull() }
+        val textToCopy = cfg.snippetText.takeIf { it.isNotBlank() } ?: latestHistory?.text.orEmpty()
+        if (textToCopy.isBlank()) {
+            openMicroWindow(ComplicationMicroWindowType.CLIPBOARD_SNIPPET, key)
+            return false
+        }
+        return copyClipboardHistoryText(
+            context = appCtx,
+            text = textToCopy,
+            instanceId = key,
+            isSensitive = latestHistory?.isSensitive == true
+        )
     }
 
     // =========================================================================
@@ -4715,6 +4995,9 @@ object ComplicationDataHub {
         } ?: return false
         _activeMicroWindowTileId.value = tileId
         _activeMicroWindow.value = type
+        if (type == ComplicationMicroWindowType.CLIPBOARD_SNIPPET) {
+            appContext?.let { captureSystemClipboard(it) }
+        }
         refreshTelemetryNow()
         return true
     }
@@ -4722,6 +5005,9 @@ object ComplicationDataHub {
     fun openMicroWindow(type: ComplicationMicroWindowType, tileId: String? = null) {
         _activeMicroWindowTileId.value = tileId
         _activeMicroWindow.value = type
+        if (type == ComplicationMicroWindowType.CLIPBOARD_SNIPPET) {
+            appContext?.let { captureSystemClipboard(it) }
+        }
         refreshTelemetryNow()
     }
 
@@ -4753,6 +5039,7 @@ object ComplicationDataHub {
         prefs.getString(KEY_PHOTO_INSTANCES_JSON, null)?.let { json.put(KEY_PHOTO_INSTANCES_JSON, it) }
         prefs.getString(KEY_TEXT_NAME_INSTANCES_JSON, null)?.let { json.put(KEY_TEXT_NAME_INSTANCES_JSON, it) }
         prefs.getString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, null)?.let { json.put(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, it) }
+        prefs.getString(KEY_CLIPBOARD_HISTORY_JSON, null)?.let { json.put(KEY_CLIPBOARD_HISTORY_JSON, it) }
         prefs.getString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, null)?.let { json.put(KEY_EXPANDABLE_ROW_INSTANCES_JSON, it) }
         prefs.getString(KEY_RANDOMIZER_INSTANCES_JSON, null)?.let { json.put(KEY_RANDOMIZER_INSTANCES_JSON, it) }
         prefs.getString(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, null)?.let { json.put(KEY_NOTIFICATION_RADAR_INSTANCES_JSON, it) }
@@ -4817,6 +5104,9 @@ object ComplicationDataHub {
         }
         if (json.has(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON) && !json.isNull(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON)) {
             editor.putString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, json.optString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_CLIPBOARD_HISTORY_JSON) && !json.isNull(KEY_CLIPBOARD_HISTORY_JSON)) {
+            editor.putString(KEY_CLIPBOARD_HISTORY_JSON, json.optString(KEY_CLIPBOARD_HISTORY_JSON, ""))
         }
         if (json.has(KEY_EXPANDABLE_ROW_INSTANCES_JSON) && !json.isNull(KEY_EXPANDABLE_ROW_INSTANCES_JSON)) {
             editor.putString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, json.optString(KEY_EXPANDABLE_ROW_INSTANCES_JSON, ""))
@@ -4930,6 +5220,14 @@ object ComplicationDataHub {
             put("photos", photosObj)
             put("textNames", textNamesObj)
             put("clipboardSnippets", parseStoredObj(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON))
+            put("clipboardHistory", run {
+                val raw = prefs.getString(KEY_CLIPBOARD_HISTORY_JSON, null)
+                if (!raw.isNullOrBlank()) {
+                    runCatching { org.json.JSONArray(raw) }.getOrElse { org.json.JSONArray() }
+                } else {
+                    org.json.JSONArray()
+                }
+            })
             put("expandableRows", parseStoredObj(KEY_EXPANDABLE_ROW_INSTANCES_JSON))
             put("randomizers", parseStoredObj(KEY_RANDOMIZER_INSTANCES_JSON))
             put("notificationRadars", parseStoredObj(KEY_NOTIFICATION_RADAR_INSTANCES_JSON))
@@ -5156,6 +5454,24 @@ object ComplicationDataHub {
                 })
             }
             editor.putString(KEY_CLIPBOARD_SNIPPET_INSTANCES_JSON, sanitized.toString())
+        }
+        json.optJSONArray("clipboardHistory")?.let { rawHist ->
+            val sanitizedArr = org.json.JSONArray()
+            val seenTexts = HashSet<String>()
+            for (i in 0 until rawHist.length()) {
+                val item = rawHist.optJSONObject(i) ?: continue
+                val text = item.optString("text", "")
+                    .take(ClipboardHistoryEntry.MAX_ENTRY_LENGTH)
+                if (text.isBlank() || !seenTexts.add(text)) continue
+                sanitizedArr.put(org.json.JSONObject().apply {
+                    put("id", item.optString("id", "").ifBlank { "clip_$i" })
+                    put("text", text)
+                    put("copiedAtMs", item.optLong("copiedAtMs", System.currentTimeMillis()))
+                    put("isPinned", item.optBoolean("isPinned", false))
+                    put("isSensitive", item.optBoolean("isSensitive", false))
+                })
+            }
+            editor.putString(KEY_CLIPBOARD_HISTORY_JSON, sanitizedArr.toString())
         }
         json.optJSONObject("expandableRows")?.let { rawRows ->
             val sanitized = org.json.JSONObject()

@@ -168,7 +168,7 @@ class TileRegistry(
             TileEntity("comp_goal_progress", "Goal Progress", "0/10", TileCategory.COMPLICATION.name, 46, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_photo", "Photo", "Tap to pick", TileCategory.COMPLICATION.name, 48, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
-            TileEntity("comp_clipboard_snippet", "Clipboard Snippet", "Quick Copy", TileCategory.COMPLICATION.name, 50, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
+            TileEntity("comp_clipboard_snippet", "Clipboard", "Empty", TileCategory.COMPLICATION.name, 50, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_expandable_row", "Expandable Row", "More", TileCategory.COMPLICATION.name, 51, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_randomizer", "Randomizer", "Tap to roll", TileCategory.COMPLICATION.name, 52, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS),
             TileEntity("comp_notification_radar", "Notification Radar", "0 unread", TileCategory.COMPLICATION.name, 53, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
@@ -357,7 +357,7 @@ class TileRegistry(
                         repository.insert(TileEntity("comp_text_name", "Text / Name", "Your Name", TileCategory.COMPLICATION.name, 49, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
                     }
                     if (currentList.none { it.tileId == "comp_clipboard_snippet" }) {
-                        repository.insert(TileEntity("comp_clipboard_snippet", "Clipboard Snippet", "Quick Copy", TileCategory.COMPLICATION.name, 50, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
+                        repository.insert(TileEntity("comp_clipboard_snippet", "Clipboard", "Empty", TileCategory.COMPLICATION.name, 50, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
                     }
                     if (currentList.none { it.tileId == "comp_expandable_row" }) {
                         repository.insert(TileEntity("comp_expandable_row", "Expandable Row", "More", TileCategory.COMPLICATION.name, 51, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
@@ -744,10 +744,19 @@ class TileRegistry(
                     }
                     "comp_clipboard_snippet" -> {
                         val cfg = compSnap.clipboardSnippetFor(entity.tileId)
+                        val history = compSnap.clipboardHistory
+                        val latest = history.firstOrNull()?.previewLine
+                        val hasAny = history.isNotEmpty() || cfg.hasSnippet
+                        val subText = when {
+                            !hasAny -> "Empty"
+                            cfg.maskPreview -> "••••••••"
+                            !latest.isNullOrBlank() -> latest
+                            else -> cfg.previewLine
+                        }
                         Triple(
-                            if (cfg.hasSnippet) TileState.ACTIVE else TileState.INACTIVE,
+                            if (hasAny) TileState.ACTIVE else TileState.INACTIVE,
                             com.example.ui.tile.QsTileIconHelper.clipboardSnippetIconVector(cfg.resolvedIcon),
-                            cfg.previewLine
+                            subText
                         )
                     }
                     "comp_expandable_row" -> {
@@ -1225,17 +1234,26 @@ class TileRegistry(
                     }
                     "comp_clipboard_snippet" -> {
                         val cfg = compSnap.clipboardSnippetFor(entity.tileId)
+                        val history = compSnap.clipboardHistory
+                        val latest = history.firstOrNull()?.previewLine
+                        val hasAny = history.isNotEmpty() || cfg.hasSnippet
+                        val subText = when {
+                            !hasAny -> "Empty"
+                            cfg.maskPreview -> "Hidden"
+                            !latest.isNullOrBlank() -> latest.take(18)
+                            else -> cfg.compactSubline
+                        }
                         ComplicationTileModel(
                             id = entity.tileId,
                             title = cfg.resolvedTitle,
-                            subline = cfg.compactSubline,
-                            progress = if (cfg.hasSnippet) 1f else 0f,
+                            subline = subText,
+                            progress = if (hasAny) 1f else 0f,
                             icon = com.example.ui.tile.QsTileIconHelper.clipboardSnippetIconVector(cfg.resolvedIcon),
                             accentColor = cfg.customAccentColorArgb?.let { Color(it) },
-                            isActive = cfg.hasSnippet,
+                            isActive = hasAny,
                             sublinePlacement = sublinePlacement,
                             layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                            tapAction = ComplicationAction.Shortcut(shortcutId = "clipboard_copy:${entity.tileId}"),
+                            tapAction = ComplicationAction.Shortcut(shortcutId = "micro:CLIPBOARD_SNIPPET:${entity.tileId}"),
                             settingsAction = entity.settingsAction ?: Settings.ACTION_SETTINGS
                         )
                     }
@@ -2164,7 +2182,7 @@ class TileRegistry(
             "comp_goal_progress" -> "Goal Progress"
             "comp_photo" -> "Photo"
             "comp_text_name" -> "Text / Name"
-            "comp_clipboard_snippet" -> "Clipboard Snippet"
+            "comp_clipboard_snippet" -> "Clipboard"
             "comp_expandable_row" -> "Expandable Row"
             "comp_randomizer" -> "Randomizer"
             "comp_notification_radar" -> "Notification Radar"
@@ -2455,20 +2473,29 @@ class TileRegistry(
             }
             "comp_clipboard_snippet" -> {
                 val cfg = compSnap.clipboardSnippetFor(newId)
+                val history = compSnap.clipboardHistory
+                val latest = history.firstOrNull()?.previewLine
+                val hasAny = history.isNotEmpty() || cfg.hasSnippet
+                val preview = when {
+                    !hasAny -> "Empty"
+                    cfg.maskPreview -> "••••••••"
+                    !latest.isNullOrBlank() -> latest
+                    else -> cfg.previewLine
+                }
                 Triple(
                     cfg.resolvedTitle,
-                    cfg.previewLine,
+                    preview,
                     ComplicationTileModel(
                         id = newId,
                         title = cfg.resolvedTitle,
-                        subline = cfg.compactSubline,
-                        progress = if (cfg.hasSnippet) 1f else 0f,
+                        subline = if (cfg.maskPreview && hasAny) "Hidden" else preview.take(18),
+                        progress = if (hasAny) 1f else 0f,
                         icon = com.example.ui.tile.QsTileIconHelper.clipboardSnippetIconVector(cfg.resolvedIcon),
                         accentColor = cfg.customAccentColorArgb?.let { Color(it) },
-                        isActive = cfg.hasSnippet,
+                        isActive = hasAny,
                         sublinePlacement = PanelPreferences.complicationSublinePlacement.value,
                         layoutMode = ComplicationLayoutMode.ADAPTIVE,
-                        tapAction = ComplicationAction.Shortcut(shortcutId = "clipboard_copy:$newId"),
+                        tapAction = ComplicationAction.Shortcut(shortcutId = "micro:CLIPBOARD_SNIPPET:$newId"),
                         settingsAction = settingsAction
                     )
                 )

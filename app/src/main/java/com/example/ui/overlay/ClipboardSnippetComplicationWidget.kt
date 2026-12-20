@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,15 +22,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,11 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.ClipboardHistoryEntry
 import com.example.model.ClipboardSnippetComplicationConfig
 import com.example.model.LargeTileCustomStyle
 import com.example.ui.theme.LocalIsDarkTheme
@@ -52,6 +57,7 @@ import com.example.ui.tile.QsTileIconHelper
 fun ClipboardSnippetComplicationCard(
     tileId: String,
     config: ClipboardSnippetComplicationConfig,
+    history: List<ClipboardHistoryEntry> = emptyList(),
     isCopied: Boolean,
     cornerDp: Float,
     accentColor: Color,
@@ -60,6 +66,7 @@ fun ClipboardSnippetComplicationCard(
     showInsideLabel: Boolean = true,
     largeTileStyle: LargeTileCustomStyle? = null,
     isExtraLarge: Boolean = false,
+    onCopyText: (String, Boolean) -> Unit = { _, _ -> },
     onCardClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -77,12 +84,33 @@ fun ClipboardSnippetComplicationCard(
     }
     val effectiveAccent = customAccent ?: accentColor
 
+    val effectiveEntries = remember(history, config.snippetText, config.maskPreview) {
+        if (history.isNotEmpty()) {
+            history
+        } else if (config.snippetText.isNotBlank()) {
+            listOf(
+                ClipboardHistoryEntry(
+                    id = "fallback_snippet",
+                    text = config.snippetText,
+                    copiedAtMs = 0L,
+                    isPinned = false,
+                    isSensitive = config.maskPreview
+                )
+            )
+        } else {
+            emptyList()
+        }
+    }
+    val latestEntry = effectiveEntries.firstOrNull()
+    val hasAnyClips = effectiveEntries.isNotEmpty()
+    val savedCountLabel = "${effectiveEntries.size} saved"
+
     val palette = rememberComplicationWidgetPalette(
         accentColor = effectiveAccent,
         inactiveTrackColor = inactiveTrackColor,
         largeTileStyle = largeTileStyle,
         isDark = isDark,
-        isActive = isCopied,
+        isActive = isCopied || hasAnyClips,
         semanticAccentOverride = customAccent
     )
 
@@ -107,9 +135,9 @@ fun ClipboardSnippetComplicationCard(
     }
     val semanticText = when {
         isCopied -> "${config.resolvedTitle}, Copied!"
-        config.maskPreview && config.hasSnippet -> "${config.resolvedTitle}, hidden snippet, tap to copy"
-        config.hasSnippet -> "${config.resolvedTitle}, tap to copy snippet"
-        else -> "${config.resolvedTitle}, empty snippet"
+        config.maskPreview && hasAnyClips -> "${config.resolvedTitle}, $savedCountLabel, masked"
+        hasAnyClips -> "${config.resolvedTitle}, $savedCountLabel, tap to open clipboard"
+        else -> "${config.resolvedTitle}, empty clipboard"
     }
 
     ComplicationWidgetCardSurface(
@@ -167,7 +195,7 @@ fun ClipboardSnippetComplicationCard(
 
             isHorizontal -> {
                 val compact = maxHeight < 70.dp
-                val showTrailingIndicator = maxWidth >= 164.dp && compElements.showSecondaryMeta
+                val showTrailingIndicator = maxWidth >= 164.dp && compElements.showSecondaryMeta && latestEntry != null
                 val badgeSize = (if (compact) 30f else 36f * s).coerceIn(26f, 44f).dp
                 val iconSize = (if (compact) 16f else 19f * s).coerceIn(14f, 24f).dp
 
@@ -207,7 +235,9 @@ fun ClipboardSnippetComplicationCard(
                         if (showValueEff) {
                             Spacer(modifier = Modifier.height(1.dp))
                             ClipboardPreviewRow(
-                                config = config,
+                                latestEntry = latestEntry,
+                                savedCount = effectiveEntries.size,
+                                maskPreview = config.maskPreview,
                                 isCopied = isCopied,
                                 subtitleColor = palette.subtitleColor,
                                 accentColor = palette.primaryFill,
@@ -217,15 +247,27 @@ fun ClipboardSnippetComplicationCard(
                         }
                     }
 
-                    if (showTrailingIndicator) {
+                    if (showTrailingIndicator && latestEntry != null) {
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (isCopied) palette.primaryFill.copy(alpha = 0.2f)
                                     else palette.trackFill.copy(alpha = 0.72f)
-                                ),
+                                )
+                                .then(
+                                    if (isInteractive) {
+                                        Modifier.clickable {
+                                            onCopyText(latestEntry.text, latestEntry.isSensitive)
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .semantics { contentDescription = "Copy latest clip" }
+                                .testTag("clipboard_quick_copy_latest_$tileId"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -280,8 +322,8 @@ fun ClipboardSnippetComplicationCard(
                             Text(
                                 text = when {
                                     isCopied -> "Copied"
-                                    config.maskPreview && config.hasSnippet -> "••••••••"
-                                    config.hasSnippet -> config.previewLine
+                                    config.maskPreview && hasAnyClips -> "••••••••"
+                                    latestEntry != null -> latestEntry.previewLine
                                     else -> "Empty"
                                 },
                                 color = if (isCopied) palette.primaryFill else palette.subtitleColor,
@@ -305,7 +347,7 @@ fun ClipboardSnippetComplicationCard(
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = if (isCopied) "Copied!" else "Copy",
+                                text = if (isCopied) "Copied!" else savedCountLabel,
                                 color = if (isCopied) palette.onFillColor else palette.subtitleColor,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -317,10 +359,16 @@ fun ClipboardSnippetComplicationCard(
             }
 
             else -> {
-                // Expanded 2x2 or larger
+                // Expanded 2x2 or larger: shows saved copied texts ready to tap & copy
                 val badgeSize = (if (extraLargeEff) 40f else 34f * s).coerceIn(28f, 46f).dp
                 val iconSize = (if (extraLargeEff) 20f else 18f * s).coerceIn(15f, 24f).dp
-                val previewMaxLines = if (extraLargeEff) 5 else 3
+                val maxVisibleEntries = if (extraLargeEff) 4 else 2
+                val orderedEntries = remember(effectiveEntries) {
+                    effectiveEntries.sortedWith(
+                        compareByDescending<ClipboardHistoryEntry> { it.isPinned }
+                            .thenByDescending { it.copiedAtMs }
+                    )
+                }
 
                 Column(
                     modifier = Modifier
@@ -378,7 +426,7 @@ fun ClipboardSnippetComplicationCard(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = if (isCopied) "Copied!" else "Copy",
+                                    text = if (isCopied) "Copied!" else savedCountLabel,
                                     color = if (isCopied) palette.onFillColor else palette.subtitleColor,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -389,55 +437,95 @@ fun ClipboardSnippetComplicationCard(
                     }
 
                     if (showValueEff) {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(palette.trackFill.copy(alpha = 0.56f))
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            contentAlignment = if (config.maskPreview && config.hasSnippet) Alignment.Center else Alignment.TopStart
+                                .background(palette.trackFill.copy(alpha = 0.45f))
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalArrangement = if (!hasAnyClips) Arrangement.Center else Arrangement.spacedBy(4.dp)
                         ) {
                             when {
-                                !config.hasSnippet -> {
+                                !hasAnyClips -> {
                                     Text(
-                                        text = "Open Edit Mode to add snippet text",
-                                        color = palette.subtitleColor.copy(alpha = 0.78f),
+                                        text = "Copied texts appear here — tap to open Clipboard",
+                                        color = palette.subtitleColor.copy(alpha = 0.8f),
                                         fontSize = (11.5f * s).coerceIn(10f, 14f).sp,
                                         maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 4.dp)
                                     )
                                 }
                                 config.maskPreview -> {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.VisibilityOff,
-                                            contentDescription = "Hidden snippet",
-                                            tint = palette.subtitleColor,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = "••••••••",
-                                            color = palette.subtitleColor,
-                                            fontSize = (13f * s).coerceIn(11f, 16f).sp,
-                                            fontWeight = FontWeight.Medium,
-                                            letterSpacing = 1.5.sp,
-                                            maxLines = 1
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.VisibilityOff,
+                                                contentDescription = "Hidden clipboard",
+                                                tint = palette.subtitleColor,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = "•••••••• ($savedCountLabel)",
+                                                color = palette.subtitleColor,
+                                                fontSize = (12f * s).coerceIn(10.5f, 15f).sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                                 else -> {
-                                    Text(
-                                        text = config.snippetText.trim(),
-                                        color = palette.subtitleColor,
-                                        fontSize = (if (extraLargeEff) 13f else 11.5f * s).coerceIn(10f, 15.5f).sp,
-                                        lineHeight = (if (extraLargeEff) 17f else 15f * s).coerceIn(13f, 20f).sp,
-                                        maxLines = previewMaxLines,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    orderedEntries.take(maxVisibleEntries).forEach { entry ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(palette.trackFill.copy(alpha = 0.55f))
+                                                .then(
+                                                    if (isInteractive) {
+                                                        Modifier.clickable {
+                                                            onCopyText(entry.text, entry.isSensitive)
+                                                        }
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (entry.isPinned) {
+                                                Icon(
+                                                    imageVector = Icons.Default.PushPin,
+                                                    contentDescription = "Pinned",
+                                                    tint = palette.primaryFill,
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = entry.previewLine,
+                                                color = palette.titleColor,
+                                                fontSize = (if (extraLargeEff) 12f else 11f * s).coerceIn(9.5f, 14f).sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = "Copy item",
+                                                tint = palette.subtitleColor,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -518,7 +606,9 @@ private fun ClipboardAnimatedTitle(
 
 @Composable
 private fun ClipboardPreviewRow(
-    config: ClipboardSnippetComplicationConfig,
+    latestEntry: ClipboardHistoryEntry?,
+    savedCount: Int,
+    maskPreview: Boolean,
     isCopied: Boolean,
     subtitleColor: Color,
     accentColor: Color,
@@ -529,7 +619,7 @@ private fun ClipboardPreviewRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        if (!isCopied && config.maskPreview && config.hasSnippet) {
+        if (!isCopied && maskPreview && latestEntry != null) {
             Icon(
                 imageVector = Icons.Default.VisibilityOff,
                 contentDescription = null,
@@ -540,9 +630,9 @@ private fun ClipboardPreviewRow(
         Text(
             text = when {
                 isCopied -> "Copied to clipboard"
-                config.maskPreview && config.hasSnippet -> "••••••••"
-                config.hasSnippet -> config.previewLine
-                else -> "Tap Edit to set text"
+                latestEntry == null -> "Tap to open clipboard"
+                maskPreview -> "•••••••• ($savedCount)"
+                else -> latestEntry.previewLine
             },
             color = if (isCopied) accentColor else subtitleColor,
             fontSize = fontSizeSp.sp,

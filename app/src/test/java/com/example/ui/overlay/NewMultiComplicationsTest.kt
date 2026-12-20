@@ -72,8 +72,8 @@ class NewMultiComplicationsTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ComplicationDataHub.init(context)
 
-        assertTrue(COMP_RANDOMIZER_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
-        assertTrue(isMultiInstanceSupportedComplication(COMP_RANDOMIZER_BASE_ID))
+        assertFalse(COMP_RANDOMIZER_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertFalse(isMultiInstanceSupportedComplication(COMP_RANDOMIZER_BASE_ID))
 
         val coinInst = "comp_randomizer__inst_coin"
         val diceInst = "comp_randomizer__inst_dice"
@@ -181,8 +181,8 @@ class NewMultiComplicationsTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ComplicationDataHub.init(context)
 
-        assertTrue(COMP_NOTIFICATION_RADAR_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
-        assertTrue(isMultiInstanceSupportedComplication(COMP_NOTIFICATION_RADAR_BASE_ID))
+        assertFalse(COMP_NOTIFICATION_RADAR_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertFalse(isMultiInstanceSupportedComplication(COMP_NOTIFICATION_RADAR_BASE_ID))
 
         val day1Ms = Calendar.getInstance().apply {
             set(2026, Calendar.JUNE, 10, 14, 30, 0)
@@ -323,8 +323,8 @@ class NewMultiComplicationsTest {
         ComplicationDataHub.init(context)
         TiltSensorBus.resetForTest()
 
-        assertTrue(COMP_TILT_FLUID_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
-        assertTrue(isMultiInstanceSupportedComplication(COMP_TILT_FLUID_BASE_ID))
+        assertFalse(COMP_TILT_FLUID_BASE_ID in MULTI_INSTANCE_COMPLICATION_BASE_IDS)
+        assertFalse(isMultiInstanceSupportedComplication(COMP_TILT_FLUID_BASE_ID))
 
         // Fill level & overlay label helper tests
         val batteryCfg = TiltFluidComplicationConfig(fillMode = TiltFluidFillMode.BATTERY)

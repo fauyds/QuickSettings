@@ -311,10 +311,10 @@ object ComplicationCommandRepository {
         ),
         KnownComplicationDefinition(
             id = "comp_clipboard_snippet",
-            title = "Clipboard Snippet",
+            title = "Clipboard",
             icon = Icons.Default.ContentCopy,
-            defaultTapDescription = "Copies saved text snippet directly to clipboard",
-            defaultLongPressDescription = "Opens Clipboard Snippet editor",
+            defaultTapDescription = "Opens saved clipboard history & quick copy",
+            defaultLongPressDescription = "Opens Clipboard history & settings",
             defaultShellOn = "",
             defaultShellOff = "",
             defaultIntentAction = Settings.ACTION_SETTINGS

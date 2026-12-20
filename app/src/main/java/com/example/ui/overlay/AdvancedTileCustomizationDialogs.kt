@@ -3057,7 +3057,7 @@ fun UnifiedTileCustomizePopup(
                                     RichComplicationWidgetKind.GOAL_PROGRESS -> "Configure Goal"
                                     RichComplicationWidgetKind.PHOTO -> "Configure Photo"
                                     RichComplicationWidgetKind.TEXT_NAME -> "Edit Text & Font"
-                                    RichComplicationWidgetKind.CLIPBOARD_SNIPPET -> "Edit Clipboard Snippet"
+                                    RichComplicationWidgetKind.CLIPBOARD_SNIPPET -> "Open Clipboard"
                                     RichComplicationWidgetKind.RANDOMIZER -> "Configure Randomizer"
                                     RichComplicationWidgetKind.NOTIFICATION_RADAR -> "Configure Notification Radar"
                                     RichComplicationWidgetKind.TILT_FLUID -> "Configure Tilt Fluid"

@@ -257,7 +257,11 @@ fun ComplicationMicroWindowSheet(
         )
         ComplicationMicroWindowType.CLIPBOARD_SNIPPET -> Triple(
             instanceClipboardSnippet.resolvedTitle,
-            if (instanceClipboardSnippet.maskPreview && instanceClipboardSnippet.hasSnippet) "Quick Copy • Hidden" else "Quick Copy Snippet",
+            if (instanceClipboardSnippet.maskPreview && (snapshot.clipboardHistory.isNotEmpty() || instanceClipboardSnippet.hasSnippet)) {
+                "Clipboard • Masked"
+            } else {
+                "${snapshot.clipboardHistory.size} saved clips"
+            },
             QsTileIconHelper.clipboardSnippetIconVector(instanceClipboardSnippet.resolvedIcon)
         )
         ComplicationMicroWindowType.EXPANDABLE_ROW -> Triple(

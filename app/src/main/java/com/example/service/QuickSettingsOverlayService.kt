@@ -988,6 +988,8 @@ class QuickSettingsOverlayService : Service() {
             windowManager?.addView(composeView, panelParams)
             overlayComposeView = composeView
             isPanelShowing = true
+            com.example.system.ComplicationDataHub.captureSystemClipboard(this)
+            composeView.post { com.example.system.ComplicationDataHub.captureSystemClipboard(this) }
             MediaSessionManagerHelper.updateMediaState(force = true)
             if (VolumePanelOverlay.isShowing) {
                 VolumePanelOverlay.bringToFront(this)

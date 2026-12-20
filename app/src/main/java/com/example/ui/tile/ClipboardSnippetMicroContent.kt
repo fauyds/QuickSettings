@@ -1,5 +1,7 @@
 package com.example.ui.tile
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,10 +21,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,8 +58,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.ClipboardHistoryEntry
 import com.example.model.ClipboardSnippetComplicationConfig
 import com.example.model.ClipboardSnippetIcon
 import com.example.system.ComplicationDataHub
@@ -85,11 +95,26 @@ fun ClipboardSnippetMicroContent(
 ) {
     val context = LocalContext.current
     val config = snapshot.clipboardSnippetFor(instanceId)
+    val history = snapshot.clipboardHistory
     val copiedIds by ComplicationDataHub.clipboardCopiedIds.collectAsState()
     val isCopied = instanceId in copiedIds
 
+    LaunchedEffect(instanceId) {
+        ComplicationDataHub.captureSystemClipboard(context)
+    }
+
     var titleText by remember(instanceId) { mutableStateOf(config.title) }
-    var snippetText by remember(instanceId) { mutableStateOf(config.snippetText) }
+    var draftClipText by remember(instanceId) { mutableStateOf("") }
+    var captureFeedback by remember(instanceId) { mutableStateOf<String?>(null) }
+
+    val orderedHistory = remember(history) {
+        history.sortedWith(
+            compareByDescending<ClipboardHistoryEntry> { it.isPinned }
+                .thenByDescending { it.copiedAtMs }
+        )
+    }
+    val latestEntry = orderedHistory.firstOrNull()
+    val hasUnpinned = remember(history) { history.any { !it.isPinned } }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = ExpressiveTheme.colors.nestedElementSurface,
@@ -104,7 +129,7 @@ fun ClipboardSnippetMicroContent(
             .testTag("clipboard_snippet_micro_content_$instanceId"),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // 1. Live Preview Card
+        // 1. Live Preview + Capture / Add Card
         Surface(
             shape = SnippetCardTopShape,
             color = ExpressiveTheme.colors.cardSurface,
@@ -120,13 +145,13 @@ fun ClipboardSnippetMicroContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Live Tile Preview",
+                        text = "Clipboard",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Tap preview to test copy",
+                        text = "${orderedHistory.size} saved",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -143,24 +168,310 @@ fun ClipboardSnippetMicroContent(
                     ClipboardSnippetComplicationCard(
                         tileId = instanceId,
                         config = config,
+                        history = orderedHistory,
                         isCopied = isCopied,
                         cornerDp = 22f,
                         accentColor = ExpressiveTheme.colors.buttonPrimary,
                         inactiveTrackColor = ExpressiveTheme.colors.cardSurface,
                         isInteractive = true,
                         showInsideLabel = true,
+                        onCopyText = { text, isSensitive ->
+                            ComplicationDataHub.copyClipboardHistoryText(
+                                context = context,
+                                text = text,
+                                instanceId = instanceId,
+                                isSensitive = isSensitive
+                            )
+                        },
                         onCardClick = {
-                            ComplicationDataHub.copyClipboardSnippet(context, instanceId)
+                            if (latestEntry != null) {
+                                ComplicationDataHub.copyClipboardHistoryText(
+                                    context = context,
+                                    text = latestEntry.text,
+                                    instanceId = instanceId,
+                                    isSensitive = latestEntry.isSensitive
+                                )
+                            } else {
+                                ComplicationDataHub.copyClipboardSnippet(context, instanceId)
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(74.dp)
                     )
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            val captured = ComplicationDataHub.captureSystemClipboard(context)
+                            captureFeedback = if (captured) {
+                                "Saved from clipboard"
+                            } else {
+                                val cm = runCatching {
+                                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                }.getOrNull()
+                                val hasText = cm?.primaryClip?.itemCount ?: 0 > 0
+                                if (hasText) "Already in history" else "System clipboard empty"
+                            }
+                        },
+                        shape = SnippetPillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ExpressiveTheme.colors.buttonTertiarySubtle,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("clipboard_capture_system_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentPaste,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Save Clipboard",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (hasUnpinned) {
+                        Button(
+                            onClick = {
+                                ComplicationDataHub.clearClipboardHistory(keepPinned = true)
+                                captureFeedback = "Cleared unpinned items"
+                            },
+                            shape = SnippetPillShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ExpressiveTheme.colors.nestedElementSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("clipboard_clear_unpinned_btn")
+                        ) {
+                            Text(
+                                text = "Clear Unpinned",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                if (captureFeedback != null) {
+                    Text(
+                        text = captureFeedback.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ExpressiveTheme.colors.buttonPrimary
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = draftClipText,
+                        onValueChange = { next ->
+                            draftClipText = next.take(ClipboardHistoryEntry.MAX_ENTRY_LENGTH)
+                        },
+                        label = { Text("Add Text to Clipboard") },
+                        placeholder = { Text("Paste or type text to save...") },
+                        minLines = 1,
+                        maxLines = 3,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
+                        trailingIcon = if (draftClipText.isNotEmpty()) {
+                            {
+                                IconButton(
+                                    onClick = { draftClipText = "" },
+                                    modifier = Modifier.testTag("clipboard_draft_clear_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear draft text",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        } else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("clipboard_add_entry_input")
+                    )
+
+                    Button(
+                        onClick = {
+                            val trimmed = draftClipText
+                            if (trimmed.isNotBlank()) {
+                                ComplicationDataHub.recordClipboardText(text = trimmed)
+                                draftClipText = ""
+                                captureFeedback = "Saved to history"
+                            }
+                        },
+                        enabled = draftClipText.isNotBlank(),
+                        shape = SnippetPillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ExpressiveTheme.colors.buttonPrimary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("clipboard_add_entry_save_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Save text",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Save",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
 
-        // 2. Title & Multi-line Snippet Text
+        // 2. Saved Copied Texts History List
+        Surface(
+            shape = SnippetCardMidShape,
+            color = ExpressiveTheme.colors.cardSurface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Saved Copied Texts",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Tap item to copy",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (orderedHistory.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ExpressiveTheme.colors.nestedElementSurface)
+                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No copied texts saved yet. Copy anything on your device or save a snippet above.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    orderedHistory.forEach { entry ->
+                        val maskText = config.maskPreview || entry.isSensitive
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(ExpressiveTheme.colors.nestedElementSurface)
+                                .clickable {
+                                    ComplicationDataHub.copyClipboardHistoryText(
+                                        context = context,
+                                        text = entry.text,
+                                        instanceId = instanceId,
+                                        isSensitive = entry.isSensitive
+                                    )
+                                }
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+                                .testTag("clipboard_history_item_${entry.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = if (maskText) "••••••••" else entry.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (entry.isPinned || entry.isSensitive) {
+                                    Text(
+                                        text = buildList {
+                                            if (entry.isPinned) add("Pinned")
+                                            if (entry.isSensitive) add("Sensitive")
+                                        }.joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ExpressiveTheme.colors.buttonPrimary
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    ComplicationDataHub.toggleClipboardHistoryPin(entry.id)
+                                },
+                                modifier = Modifier.testTag("clipboard_pin_${entry.id}")
+                            ) {
+                                Icon(
+                                    imageVector = if (entry.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                    contentDescription = if (entry.isPinned) "Unpin clip" else "Pin clip",
+                                    tint = if (entry.isPinned) ExpressiveTheme.colors.buttonPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    ComplicationDataHub.deleteClipboardHistoryEntry(entry.id)
+                                },
+                                modifier = Modifier.testTag("clipboard_delete_${entry.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Delete clip",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Tile Label & Privacy Settings
         Surface(
             shape = SnippetCardMidShape,
             color = ExpressiveTheme.colors.cardSurface,
@@ -171,7 +482,7 @@ fun ClipboardSnippetMicroContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Label & Snippet",
+                    text = "Tile Label & Privacy",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -185,78 +496,13 @@ fun ClipboardSnippetMicroContent(
                         ComplicationDataHub.setClipboardSnippetTitle(instanceId, capped)
                     },
                     label = { Text("Display Title") },
-                    placeholder = { Text("e.g. Work Email, Home Address") },
+                    placeholder = { Text("Clipboard") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("clipboard_snippet_title_input")
-                )
-
-                OutlinedTextField(
-                    value = snippetText,
-                    onValueChange = { next ->
-                        val capped = next.take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
-                        snippetText = capped
-                        ComplicationDataHub.setClipboardSnippetText(instanceId, capped)
-                    },
-                    label = { Text("Snippet Text to Copy") },
-                    placeholder = { Text("Email, address, promo code, or quick reply...") },
-                    minLines = 3,
-                    maxLines = 6,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = fieldColors,
-                    trailingIcon = if (snippetText.isNotEmpty()) {
-                        {
-                            IconButton(
-                                onClick = {
-                                    snippetText = ""
-                                    ComplicationDataHub.setClipboardSnippetText(instanceId, "")
-                                },
-                                modifier = Modifier.testTag("clipboard_snippet_clear_text_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear snippet text",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("clipboard_snippet_text_input")
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        text = "${snippetText.length} / ${ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // 3. Privacy Masking & Copy Feedback Toggles
-        Surface(
-            shape = SnippetCardMidShape,
-            color = ExpressiveTheme.colors.cardSurface,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Privacy & Feedback",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Row(
@@ -290,7 +536,7 @@ fun ClipboardSnippetMicroContent(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Hides snippet text in Quick Settings",
+                                text = "Hides saved clipboard text in Quick Settings",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -499,8 +745,19 @@ fun ClipboardSnippetMicroContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
-                onClick = { ComplicationDataHub.copyClipboardSnippet(context, instanceId) },
-                enabled = config.hasSnippet,
+                onClick = {
+                    if (latestEntry != null) {
+                        ComplicationDataHub.copyClipboardHistoryText(
+                            context = context,
+                            text = latestEntry.text,
+                            instanceId = instanceId,
+                            isSensitive = latestEntry.isSensitive
+                        )
+                    } else {
+                        ComplicationDataHub.copyClipboardSnippet(context, instanceId)
+                    }
+                },
+                enabled = latestEntry != null || config.hasSnippet,
                 shape = SnippetPillShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ExpressiveTheme.colors.buttonTertiarySubtle,
@@ -518,7 +775,7 @@ fun ClipboardSnippetMicroContent(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isCopied) "Copied!" else "Copy Now",
+                    text = if (isCopied) "Copied!" else "Copy Latest",
                     fontWeight = FontWeight.SemiBold
                 )
             }

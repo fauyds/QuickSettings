@@ -37,11 +37,7 @@ val MULTI_INSTANCE_COMPLICATION_BASE_IDS: Set<String> = linkedSetOf(
     COMP_GOAL_PROGRESS_BASE_ID,
     COMP_PHOTO_BASE_ID,
     COMP_TEXT_NAME_BASE_ID,
-    COMP_CLIPBOARD_SNIPPET_BASE_ID,
-    COMP_EXPANDABLE_ROW_BASE_ID,
-    COMP_RANDOMIZER_BASE_ID,
-    COMP_NOTIFICATION_RADAR_BASE_ID,
-    COMP_TILT_FLUID_BASE_ID
+    COMP_EXPANDABLE_ROW_BASE_ID
 )
 
 /**
@@ -749,7 +745,27 @@ enum class ClipboardSnippetIcon(
 }
 
 /**
- * Per-instance configuration for a Clipboard Snippet / Quick Copy multi-complication.
+ * Saved clipboard text entry recorded by the Clipboard basic complication.
+ */
+@Immutable
+data class ClipboardHistoryEntry(
+    val id: String,
+    val text: String,
+    val copiedAtMs: Long,
+    val isPinned: Boolean = false,
+    val isSensitive: Boolean = false
+) {
+    val previewLine: String
+        get() = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: text.trim()
+
+    companion object {
+        const val MAX_HISTORY_ITEMS = 30
+        const val MAX_ENTRY_LENGTH = 2000
+    }
+}
+
+/**
+ * Configuration for the Clipboard complication.
  */
 @Immutable
 data class ClipboardSnippetComplicationConfig(
@@ -771,7 +787,7 @@ data class ClipboardSnippetComplicationConfig(
 
     val previewLine: String
         get() = when {
-            snippetText.isBlank() -> "No snippet set"
+            snippetText.isBlank() -> "Empty"
             maskPreview -> "••••••••"
             else -> snippetText.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: snippetText.trim()
         }
@@ -784,7 +800,7 @@ data class ClipboardSnippetComplicationConfig(
         }
 
     companion object {
-        const val DEFAULT_TITLE = "Quick Copy"
+        const val DEFAULT_TITLE = "Clipboard"
         const val MAX_TITLE_LENGTH = 36
         const val MAX_SNIPPET_LENGTH = 2000
     }
