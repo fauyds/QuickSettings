@@ -54,6 +54,8 @@ import com.example.model.LargeTileCustomStyle
 import com.example.model.QsTileModel
 import com.example.model.ResolvedComplicationElementsConfig
 import com.example.model.TileState
+import com.example.model.isActionRailStyle
+import com.example.model.isSplitContainersStyle
 import com.example.ui.theme.LocalIsDarkTheme
 import kotlin.math.roundToInt
 
@@ -81,6 +83,8 @@ fun SizedComplicationStyleGridCell(
     sublineOverride: String? = null,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
+    onAdjustBrightness: ((Float) -> Unit)? = null,
+    onAdjustVolume: ((Float) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -131,6 +135,7 @@ fun SizedComplicationStyleGridCell(
             tag = "sized_complication_${style.id}_${tile.id}",
             onClick = onClick,
             onLongClick = onLongClick,
+            useTransparentOuterSurface = style.isSplitContainersStyle,
             modifier = Modifier
                 .size(width = cardW, height = cardH)
                 .semantics { stateDescription = "complication_style_${style.id}" }
@@ -145,6 +150,8 @@ fun SizedComplicationStyleGridCell(
                     LiquidFillContent(tile.id, iconVector, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SPLIT_METER ->
                     SplitMeterContent(tile.id, iconVector, valueText, animatedProgress, palette, cfg)
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_1X1 ->
+                    SplitContainers1x1Content(tile.id, iconVector, valueText, animatedProgress, cornerDp, palette, cfg)
 
                 // ── 2×1 Pill ───────────────────────────────────────────────
                 ComplicationLayoutStyle.METRO_SPLIT ->
@@ -153,6 +160,8 @@ fun SizedComplicationStyleGridCell(
                     CapsuleGauge2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.DUAL_PILL_HEADER ->
                     DualPillHeader2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_2X1 ->
+                    SplitContainers2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, cornerDp, palette, cfg)
 
                 // ── 1×2 Column ─────────────────────────────────────────────
                 ComplicationLayoutStyle.VERTICAL_TOWER ->
@@ -163,6 +172,8 @@ fun SizedComplicationStyleGridCell(
                     FloatingOrbit1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.THERMOMETER_FILL ->
                     ThermometerFill1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_1X2 ->
+                    SplitContainers1x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, cornerDp, palette, cfg)
 
                 // ── 2×2 Hero ───────────────────────────────────────────────
                 ComplicationLayoutStyle.EDITORIAL_HERO ->
@@ -173,6 +184,8 @@ fun SizedComplicationStyleGridCell(
                     BentoQuad2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.RADIAL_CORNER_ACCENT ->
                     RadialCornerAccent2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_2X2 ->
+                    SplitContainers2x2Content(tile.id, iconVector, titleText, valueText, animatedProgress, cornerDp, palette, cfg)
 
                 // ── Wide Strip (3×1 / 4×1) ─────────────────────────────────
                 ComplicationLayoutStyle.HORIZON_DASH ->
@@ -181,6 +194,8 @@ fun SizedComplicationStyleGridCell(
                     TickerPillsWideContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SPLIT_TELEMETRY ->
                     SplitTelemetryWideContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_WIDE ->
+                    SplitContainersWideContent(tile.id, iconVector, titleText, valueText, animatedProgress, cornerDp, palette, cfg)
 
                 // ── Large Custom (3×2, 4×2, 2×3, etc.) ─────────────────────
                 ComplicationLayoutStyle.COMMAND_DECK ->
@@ -191,9 +206,26 @@ fun SizedComplicationStyleGridCell(
                     SideRailMetricCustomContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
                 ComplicationLayoutStyle.SPLIT_CANVAS ->
                     SplitCanvasCustomContent(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_LARGE ->
+                    SplitContainersLargeContent(tile.id, iconVector, titleText, valueText, animatedProgress, cornerDp, palette, cfg)
 
-                else ->
+                else -> if (style.isActionRailStyle) {
+                    ActionRailComplicationContent(
+                        tile = tile,
+                        fallbackIcon = iconVector,
+                        fallbackTitle = titleText,
+                        fallbackValue = valueText,
+                        fallbackProgress = animatedProgress,
+                        palette = palette,
+                        cfg = cfg,
+                        isInteractive = isInteractive,
+                        onCardClick = onClick,
+                        onAdjustBrightness = onAdjustBrightness,
+                        onAdjustVolume = onAdjustVolume
+                    )
+                } else {
                     MetroSplit2x1Content(tile.id, iconVector, titleText, valueText, animatedProgress, palette, cfg)
+                }
             }
         }
     }

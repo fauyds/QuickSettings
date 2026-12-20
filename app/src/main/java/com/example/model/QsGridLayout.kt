@@ -91,7 +91,8 @@ data class LargeTileCustomStyle(
     val compAccentFillStyle: Int? = null,
     val compInnerScale: Float? = null,
     val batteryGaugeStyleId: String? = null,
-    val batteryInsideHeightScale: Float? = null
+    val batteryInsideHeightScale: Float? = null,
+    val mediaLongStyleId: String? = null
 ) {
     val hasComplicationInsideOverride: Boolean
         get() = compShowIcon != null ||
@@ -122,6 +123,7 @@ data class LargeTileCustomStyle(
             visualizerShowTrackInfo == null &&
             batteryGaugeStyleId == null &&
             batteryInsideHeightScale == null &&
+            mediaLongStyleId == null &&
             !hasComplicationInsideOverride
 
     companion object {

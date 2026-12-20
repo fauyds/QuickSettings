@@ -405,7 +405,7 @@ fun UnifiedTileCustomizePopup(
     val isMedia4x1 = isMedia4x1Tile(tile.id, colSpan, rowSpan)
     val isMedia2x2 = isMedia2x2Tile(tile.id, colSpan, rowSpan)
     val isMedia4x2 = isMedia4x2Tile(tile.id, colSpan, rowSpan)
-    val isMediaWidget = isMedia4x1 || isMedia2x2 || isMedia4x2
+    val isMediaLong = isMediaLongComplicationTile(tile.id, colSpan, rowSpan)
     val context = LocalContext.current
     val isBatteryWidget = isBatteryWidgetTile(tile.id, colSpan, rowSpan)
     val isBatteryVertical = isBattery1x2Tile(tile.id, colSpan, rowSpan)
@@ -462,6 +462,15 @@ fun UnifiedTileCustomizePopup(
         else -> qsGlobalTileStyle
     }
     val resolvedLargeStyle = currentLargeStyle ?: LargeTileCustomStyle()
+    val effectiveMediaLongStyle = if (isMediaLong) {
+        resolveMediaLongComplicationStyle(currentLargeStyle, globalTileStyle)
+    } else {
+        com.example.model.MediaLongComplicationStyle.DEFAULT
+    }
+    val isMediaWidget = isMedia4x1 ||
+        isMedia2x2 ||
+        isMedia4x2 ||
+        (isMediaLong && (colSpan >= 3 || effectiveMediaLongStyle != com.example.model.MediaLongComplicationStyle.DEFAULT))
     val isVisualizerComplication = isVisualizerComplicationId(tile.id)
     val isAnyComplication = isVisualizerComplication ||
         isComplicationTileAny ||
@@ -513,9 +522,6 @@ fun UnifiedTileCustomizePopup(
     val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
     val defaultFolderSpan = remember(colSpan, rowSpan) {
         com.example.model.FolderSpanCategory.fromSpan(colSpan, rowSpan)
-    }
-    var folderPreviewSpan by remember(tile.id, defaultFolderSpan) {
-        mutableStateOf(defaultFolderSpan)
     }
 
     val availableTabs = remember(
@@ -672,7 +678,9 @@ fun UnifiedTileCustomizePopup(
         else -> "Quick Tile"
     }
 
-    val compStyleHasOverride = if (isVisualizerComplication) {
+    val compStyleHasOverride = if (isMediaLong) {
+        resolvedLargeStyle.mediaLongStyleId != null
+    } else if (isVisualizerComplication) {
         resolvedLargeStyle.visualizerStyleId != null ||
             resolvedLargeStyle.visualizerDensity != null ||
             resolvedLargeStyle.visualizerRoundedCaps != null
@@ -777,6 +785,8 @@ fun UnifiedTileCustomizePopup(
             val launcherStyleLabel = tileGridLiveSnap.appLauncherFor(tile.id).style.label
             "$launcherStyleLabel • ${colSpan}×${rowSpan}"
         }
+        isMediaLong && effectiveMediaLongStyle != com.example.model.MediaLongComplicationStyle.DEFAULT ->
+            "${effectiveMediaLongStyle.label} • ${colSpan}×${rowSpan}"
         qqsRow2x1Config.enabled -> buildString {
             append("QQS Row 2×1")
             if (qqsRow2x1Config.useHorizontalLine) append(" • Line")
@@ -1080,13 +1090,13 @@ fun UnifiedTileCustomizePopup(
             }
             if (isExpandableFolder) {
                 val folderCfg = tileGridLiveSnap.expandableRowFor(tile.id)
-                val activeFolderStyle = folderCfg.styleForSpan(folderPreviewSpan)
+                val activeFolderStyle = folderCfg.styleForSpan(defaultFolderSpan)
                 add(
                     ExpressiveCategoryItem(
                         id = "folder_comp_style",
                         label = "Comp Style",
                         icon = Icons.Default.ViewQuilt,
-                        summary = "${folderPreviewSpan.badgeLabel} • ${activeFolderStyle.label}",
+                        summary = "${defaultFolderSpan.badgeLabel} • ${activeFolderStyle.label}",
                         hasOverride = folderCfg.stylesBySpan.isNotEmpty() ||
                             !folderCfg.showExpandChevron ||
                             !folderCfg.showItemCountSubtitle,
@@ -1094,8 +1104,7 @@ fun UnifiedTileCustomizePopup(
                     ) {
                         FolderCompStyleControlsContent(
                             config = folderCfg,
-                            selectedSpan = folderPreviewSpan,
-                            onSelectSpan = { span -> folderPreviewSpan = span },
+                            selectedSpan = defaultFolderSpan,
                             onSelectStyle = { span, style ->
                                 ComplicationDataHub.setExpandableRowStyleForSpan(tile.id, span, style)
                             },
@@ -1114,6 +1123,8 @@ fun UnifiedTileCustomizePopup(
                 addAll(
                     buildPerTileComplicationStyleCategories(
                         isVisualizerComplication = isVisualizerComplication,
+                        isMediaLongComplication = isMediaLong,
+                        effectiveMediaLongStyle = effectiveMediaLongStyle,
                         bucket = compSizeBucket,
                         resolved = resolvedLargeStyle,
                         effectiveStyle = effectiveCompLayoutStyle,
@@ -1124,7 +1135,7 @@ fun UnifiedTileCustomizePopup(
                     )
                 )
             }
-            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isTileGrid4Slot || isComplicationGrid || isBatteryWidget || richCompKind != null || isAppWidget) {
+            if (!isSquareAspect || isVisualizerComplication || isBrightness2x2 || isVolume2x2 || isMedia2x2 || isMedia4x2 || isMediaWidget || isTileGrid4Slot || isComplicationGrid || isBatteryWidget || richCompKind != null || isAppWidget) {
                 add(
                     ExpressiveCategoryItem(
                         id = "style_corners",
@@ -2207,12 +2218,62 @@ fun UnifiedTileCustomizePopup(
                                     }
                                 }
                             } else if (isMediaWidget) {
+                                val effectiveLargeForMediaPreview = resolveEffectiveLargeTileStyle(
+                                    advancedModeEnabled = true,
+                                    colSpan = colSpan,
+                                    rowSpan = rowSpan,
+                                    storedStyle = currentLargeStyle,
+                                    globalStyle = globalTileStyle,
+                                    allow1x1TileStyle = true
+                                )
                                 ScaledRealTilePreviewBox(
                                     realWidthDp = realisticTileW,
                                     realHeightDp = realisticTileH,
                                     maxViewportHeightDp = adaptivePreviewMaxHeightDp
                                 ) { renderW, renderH ->
                                     when {
+                                        isMediaLong && (effectiveMediaLongStyle != com.example.model.MediaLongComplicationStyle.DEFAULT || (!isMedia4x1 && !isMedia4x2)) -> MediaLongStyledComplicationCell(
+                                            tile = tile,
+                                            style = effectiveMediaLongStyle,
+                                            mediaState = previewMediaState,
+                                            sessions = listOf(previewMediaState),
+                                            selectedSessionIndex = 0,
+                                            cornerDp = effectiveActiveCornerDp,
+                                            accentColor = previewElementAccent,
+                                            inactiveTrackColor = previewInactiveElementColor,
+                                            isInteractive = true,
+                                            largeTileStyle = effectiveLargeForMediaPreview,
+                                            tileWidth = renderW,
+                                            tileHeight = renderH,
+                                            shapeWidth = realisticShapeW,
+                                            shapeHeight = realisticShapeH,
+                                            onPlayPauseClick = {
+                                                previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                            },
+                                            onPreviousClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                            },
+                                            onNextClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                            },
+                                            onFavoriteClick = {
+                                                previewMediaState = previewMediaState.copy(isFavorite = !previewMediaState.isFavorite)
+                                            },
+                                            onShuffleClick = {
+                                                previewMediaState = previewMediaState.copy(
+                                                    shuffleMode = if (previewMediaState.shuffleMode == 1) 0 else 1
+                                                )
+                                            },
+                                            onSeek = { frac ->
+                                                previewMediaState = previewMediaState.copy(
+                                                    progress = frac,
+                                                    currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
+                                                )
+                                            },
+                                            onOutputDeviceClick = {
+                                                com.example.service.MediaSessionManagerHelper.openAudioOutputPicker(context)
+                                            }
+                                        )
                                         isMedia4x1 -> Media4x1ComplicationCell(
                                             tile = tile,
                                             mediaState = previewMediaState,
@@ -2221,7 +2282,7 @@ fun UnifiedTileCustomizePopup(
                                             accentColor = previewElementAccent,
                                             inactiveTrackColor = previewInactiveElementColor,
                                             isInteractive = true,
-                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            largeTileStyle = effectiveLargeForMediaPreview,
                                             tileWidth = renderW,
                                             tileHeight = renderH,
                                             shapeWidth = realisticShapeW,
@@ -2249,7 +2310,7 @@ fun UnifiedTileCustomizePopup(
                                             accentColor = previewElementAccent,
                                             inactiveTrackColor = previewInactiveElementColor,
                                             isInteractive = true,
-                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            largeTileStyle = effectiveLargeForMediaPreview,
                                             tileWidth = renderW,
                                             tileHeight = renderH,
                                             shapeWidth = realisticShapeW,
@@ -2273,11 +2334,26 @@ fun UnifiedTileCustomizePopup(
                                             accentColor = previewElementAccent,
                                             inactiveTrackColor = previewInactiveElementColor,
                                             isInteractive = true,
-                                            largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                            largeTileStyle = effectiveLargeForMediaPreview,
                                             tileWidth = renderW,
                                             tileHeight = renderH,
                                             shapeWidth = realisticShapeW,
-                                            shapeHeight = realisticShapeH
+                                            shapeHeight = realisticShapeH,
+                                            onPlayPauseClick = {
+                                                previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                            },
+                                            onPreviousClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                            },
+                                            onNextClick = {
+                                                previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                            },
+                                            onSeek = { frac ->
+                                                previewMediaState = previewMediaState.copy(
+                                                    progress = frac,
+                                                    currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
+                                                )
+                                            }
                                         )
                                     }
                                 }
@@ -2346,24 +2422,9 @@ fun UnifiedTileCustomizePopup(
                                     )
                                 }
                             } else if (isExpandableFolder) {
-                                val fCols = folderPreviewSpan.previewColSpan
-                                val fRows = folderPreviewSpan.previewRowSpan
-                                val isCurrentSpan = folderPreviewSpan == defaultFolderSpan
-                                val fPreviewW = if (isCurrentSpan) {
-                                    realisticTileW
-                                } else {
-                                    fallbackCellW * fCols + fallbackGap * (fCols - 1).coerceAtLeast(0)
-                                }
-                                val fPreviewH = if (isCurrentSpan) {
-                                    realisticTileH
-                                } else {
-                                    fallbackRowH * fRows + fallbackGap * (fRows - 1).coerceAtLeast(0)
-                                }
-                                val fShapeW = if (isCurrentSpan) realisticShapeW else fPreviewW
-                                val fShapeH = if (isCurrentSpan) realisticShapeH else fPreviewH
                                 ScaledRealTilePreviewBox(
-                                    realWidthDp = fPreviewW,
-                                    realHeightDp = fPreviewH,
+                                    realWidthDp = realisticTileW,
+                                    realHeightDp = realisticTileH,
                                     maxViewportHeightDp = adaptivePreviewMaxHeightDp
                                 ) { renderW, renderH ->
                                     ExpandableRowHeaderCell(
@@ -2376,11 +2437,10 @@ fun UnifiedTileCustomizePopup(
                                         largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                                         tileWidth = renderW,
                                         tileHeight = renderH,
-                                        shapeWidth = fShapeW,
-                                        shapeHeight = fShapeH,
-                                        colSpan = fCols,
-                                        rowSpan = fRows,
-                                        spanOverride = folderPreviewSpan
+                                        shapeWidth = realisticShapeW,
+                                        shapeHeight = realisticShapeH,
+                                        colSpan = colSpan,
+                                        rowSpan = rowSpan
                                     )
                                 }
                             } else if (richCompKind != null) {
@@ -2733,12 +2793,64 @@ fun UnifiedTileCustomizePopup(
                         }
                     }
                 } else if (isMediaWidget) {
+                    val effectiveLargeForMediaPreview = resolveEffectiveLargeTileStyle(
+                        advancedModeEnabled = true,
+                        colSpan = colSpan,
+                        rowSpan = rowSpan,
+                        storedStyle = currentLargeStyle,
+                        globalStyle = globalTileStyle,
+                        allow1x1TileStyle = true
+                    )
                     ScaledRealTilePreviewBox(
                         realWidthDp = realisticTileW,
                         realHeightDp = realisticTileH,
                         maxViewportHeightDp = adaptivePreviewMaxHeightDp
                     ) { renderW, renderH ->
                         when {
+                            isMediaLong && (effectiveMediaLongStyle != com.example.model.MediaLongComplicationStyle.DEFAULT || (!isMedia4x1 && !isMedia4x2)) -> {
+                                MediaLongStyledComplicationCell(
+                                    tile = tile,
+                                    style = effectiveMediaLongStyle,
+                                    mediaState = previewMediaState,
+                                    sessions = listOf(previewMediaState),
+                                    selectedSessionIndex = 0,
+                                    cornerDp = effectiveActiveCornerDp,
+                                    accentColor = previewElementAccent,
+                                    inactiveTrackColor = previewInactiveElementColor,
+                                    isInteractive = true,
+                                    largeTileStyle = effectiveLargeForMediaPreview,
+                                    tileWidth = renderW,
+                                    tileHeight = renderH,
+                                    shapeWidth = realisticShapeW,
+                                    shapeHeight = realisticShapeH,
+                                    onPlayPauseClick = {
+                                        previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                    },
+                                    onPreviousClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                    },
+                                    onNextClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                    },
+                                    onFavoriteClick = {
+                                        previewMediaState = previewMediaState.copy(isFavorite = !previewMediaState.isFavorite)
+                                    },
+                                    onShuffleClick = {
+                                        previewMediaState = previewMediaState.copy(
+                                            shuffleMode = if (previewMediaState.shuffleMode == 1) 0 else 1
+                                        )
+                                    },
+                                    onSeek = { frac ->
+                                        previewMediaState = previewMediaState.copy(
+                                            progress = frac,
+                                            currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
+                                        )
+                                    },
+                                    onOutputDeviceClick = {
+                                        com.example.service.MediaSessionManagerHelper.openAudioOutputPicker(context)
+                                    }
+                                )
+                            }
                             isMedia4x1 -> {
                                 Media4x1ComplicationCell(
                                     tile = tile,
@@ -2748,7 +2860,7 @@ fun UnifiedTileCustomizePopup(
                                     accentColor = previewElementAccent,
                                     inactiveTrackColor = previewInactiveElementColor,
                                     isInteractive = true,
-                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    largeTileStyle = effectiveLargeForMediaPreview,
                                     tileWidth = renderW,
                                     tileHeight = renderH,
                                     shapeWidth = realisticShapeW,
@@ -2778,7 +2890,7 @@ fun UnifiedTileCustomizePopup(
                                     accentColor = previewElementAccent,
                                     inactiveTrackColor = previewInactiveElementColor,
                                     isInteractive = true,
-                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    largeTileStyle = effectiveLargeForMediaPreview,
                                     tileWidth = renderW,
                                     tileHeight = renderH,
                                     shapeWidth = realisticShapeW,
@@ -2804,11 +2916,26 @@ fun UnifiedTileCustomizePopup(
                                     accentColor = previewElementAccent,
                                     inactiveTrackColor = previewInactiveElementColor,
                                     isInteractive = true,
-                                    largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
+                                    largeTileStyle = effectiveLargeForMediaPreview,
                                     tileWidth = renderW,
                                     tileHeight = renderH,
                                     shapeWidth = realisticShapeW,
-                                    shapeHeight = realisticShapeH
+                                    shapeHeight = realisticShapeH,
+                                    onPlayPauseClick = {
+                                        previewMediaState = previewMediaState.copy(isPlaying = !previewMediaState.isPlaying)
+                                    },
+                                    onPreviousClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0f, currentPositionMs = 0L)
+                                    },
+                                    onNextClick = {
+                                        previewMediaState = previewMediaState.copy(progress = 0.15f)
+                                    },
+                                    onSeek = { frac ->
+                                        previewMediaState = previewMediaState.copy(
+                                            progress = frac,
+                                            currentPositionMs = (frac * previewMediaState.totalDurationMs).toLong()
+                                        )
+                                    }
                                 )
                             }
                         }
@@ -2926,24 +3053,9 @@ fun UnifiedTileCustomizePopup(
                         )
                     }
                 } else if (isExpandableFolder) {
-                    val fCols = folderPreviewSpan.previewColSpan
-                    val fRows = folderPreviewSpan.previewRowSpan
-                    val isCurrentSpan = folderPreviewSpan == defaultFolderSpan
-                    val fPreviewW = if (isCurrentSpan) {
-                        realisticTileW
-                    } else {
-                        fallbackCellW * fCols + fallbackGap * (fCols - 1).coerceAtLeast(0)
-                    }
-                    val fPreviewH = if (isCurrentSpan) {
-                        realisticTileH
-                    } else {
-                        fallbackRowH * fRows + fallbackGap * (fRows - 1).coerceAtLeast(0)
-                    }
-                    val fShapeW = if (isCurrentSpan) realisticShapeW else fPreviewW
-                    val fShapeH = if (isCurrentSpan) realisticShapeH else fPreviewH
                     ScaledRealTilePreviewBox(
-                        realWidthDp = fPreviewW,
-                        realHeightDp = fPreviewH,
+                        realWidthDp = realisticTileW,
+                        realHeightDp = realisticTileH,
                         maxViewportHeightDp = adaptivePreviewMaxHeightDp
                     ) { renderW, renderH ->
                         ExpandableRowHeaderCell(
@@ -2956,11 +3068,10 @@ fun UnifiedTileCustomizePopup(
                             largeTileStyle = resolvedLargeStyle.takeIf { !it.isDefault },
                             tileWidth = renderW,
                             tileHeight = renderH,
-                            shapeWidth = fShapeW,
-                            shapeHeight = fShapeH,
-                            colSpan = fCols,
-                            rowSpan = fRows,
-                            spanOverride = folderPreviewSpan
+                            shapeWidth = realisticShapeW,
+                            shapeHeight = realisticShapeH,
+                            colSpan = colSpan,
+                            rowSpan = rowSpan
                         )
                     }
                     OutlinedButton(

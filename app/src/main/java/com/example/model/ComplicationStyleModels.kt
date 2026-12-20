@@ -81,6 +81,12 @@ enum class ComplicationLayoutStyle(
         description = "Two-zone card with icon header above a divider bar and readout",
         bucket = ComplicationSizeBucket.SQUARE_1X1
     ),
+    SPLIT_CONTAINERS_1X1(
+        id = "split_containers_1x1",
+        label = "Split Containers",
+        description = "Two separated Expressive cards for icon badge and progress readout",
+        bucket = ComplicationSizeBucket.SQUARE_1X1
+    ),
 
     // ── 2×1 Pill styles ─────────────────────────────────────────────────────
     QQS_ROW_2X1(
@@ -105,6 +111,18 @@ enum class ComplicationLayoutStyle(
         id = "dual_pill_header",
         label = "Dual Pill",
         description = "Top icon & title row over stepped progress blocks and value chip",
+        bucket = ComplicationSizeBucket.WIDE_2X1
+    ),
+    SPLIT_CONTAINERS_2X1(
+        id = "split_containers_2x1",
+        label = "Split Containers",
+        description = "Separated icon container beside title, progress bar, and value card",
+        bucket = ComplicationSizeBucket.WIDE_2X1
+    ),
+    ACTION_RAIL_2X1(
+        id = "action_rail_2x1",
+        label = "Action Rail",
+        description = "Left content summary paired with a pinned trailing action rail",
         bucket = ComplicationSizeBucket.WIDE_2X1
     ),
 
@@ -133,6 +151,18 @@ enum class ComplicationLayoutStyle(
         description = "Bottom-up tonal fill with top icon badge and anchored readout",
         bucket = ComplicationSizeBucket.TALL_1X2
     ),
+    SPLIT_CONTAINERS_1X2(
+        id = "split_containers_1x2",
+        label = "Split Containers",
+        description = "Stacked split cards pairing top header with vertical progress readout",
+        bucket = ComplicationSizeBucket.TALL_1X2
+    ),
+    ACTION_RAIL_1X2(
+        id = "action_rail_1x2",
+        label = "Action Rail",
+        description = "Stacked info column with a compact trailing action rail",
+        bucket = ComplicationSizeBucket.TALL_1X2
+    ),
 
     // ── 2×2 Hero styles ─────────────────────────────────────────────────────
     EDITORIAL_HERO(
@@ -159,6 +189,18 @@ enum class ComplicationLayoutStyle(
         description = "Subtle watermark icon, top-left hero value, and edge accent track",
         bucket = ComplicationSizeBucket.SQUARE_2X2
     ),
+    SPLIT_CONTAINERS_2X2(
+        id = "split_containers_2x2",
+        label = "Split Containers",
+        description = "Bento grid of separated Expressive cards for icon, label, and meter",
+        bucket = ComplicationSizeBucket.SQUARE_2X2
+    ),
+    ACTION_RAIL_2X2(
+        id = "action_rail_2x2",
+        label = "Action Rail",
+        description = "Content column paired with uniform trailing quick-action controls",
+        bucket = ComplicationSizeBucket.SQUARE_2X2
+    ),
 
     // ── Wide Strip (3×1 / 4×1) styles ───────────────────────────────────────
     HORIZON_DASH(
@@ -177,6 +219,18 @@ enum class ComplicationLayoutStyle(
         id = "split_telemetry",
         label = "Telemetry Strip",
         description = "Left progress ring, middle label & status, right stacked readout",
+        bucket = ComplicationSizeBucket.BANNER_WIDE
+    ),
+    SPLIT_CONTAINERS_WIDE(
+        id = "split_containers_wide",
+        label = "Split Containers",
+        description = "Three separated cards for icon badge, progress bar, and hero value",
+        bucket = ComplicationSizeBucket.BANNER_WIDE
+    ),
+    ACTION_RAIL_WIDE(
+        id = "action_rail_wide",
+        label = "Action Rail",
+        description = "Expanded content column paired with a pinned trailing action rail",
         bucket = ComplicationSizeBucket.BANNER_WIDE
     ),
 
@@ -204,9 +258,38 @@ enum class ComplicationLayoutStyle(
         label = "Split Canvas",
         description = "Two-tone proportional progress split with diagonal hierarchy",
         bucket = ComplicationSizeBucket.CUSTOM_LARGE
+    ),
+    SPLIT_CONTAINERS_LARGE(
+        id = "split_containers_large",
+        label = "Split Containers",
+        description = "Multi-card Expressive layout splitting dial gauge, info, and footer bar",
+        bucket = ComplicationSizeBucket.CUSTOM_LARGE
+    ),
+    ACTION_RAIL_LARGE(
+        id = "action_rail_custom",
+        label = "Action Rail",
+        description = "Rich info column with multi-action trailing control rail",
+        bucket = ComplicationSizeBucket.CUSTOM_LARGE
     );
 
     companion object {
+        val ACTION_RAIL_BUCKETS: List<ComplicationSizeBucket> = listOf(
+            ComplicationSizeBucket.WIDE_2X1,
+            ComplicationSizeBucket.TALL_1X2,
+            ComplicationSizeBucket.SQUARE_2X2,
+            ComplicationSizeBucket.BANNER_WIDE,
+            ComplicationSizeBucket.CUSTOM_LARGE
+        )
+
+        fun actionRailStyleForBucket(bucket: ComplicationSizeBucket): ComplicationLayoutStyle? = when (bucket) {
+            ComplicationSizeBucket.SQUARE_1X1 -> null
+            ComplicationSizeBucket.WIDE_2X1 -> ACTION_RAIL_2X1
+            ComplicationSizeBucket.TALL_1X2 -> ACTION_RAIL_1X2
+            ComplicationSizeBucket.SQUARE_2X2 -> ACTION_RAIL_2X2
+            ComplicationSizeBucket.BANNER_WIDE -> ACTION_RAIL_WIDE
+            ComplicationSizeBucket.CUSTOM_LARGE -> ACTION_RAIL_LARGE
+        }
+
         fun fromId(id: String?): ComplicationLayoutStyle? =
             entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) }
 
@@ -283,6 +366,47 @@ enum class VisualizerEnergyLevel(val value: Int, val label: String, val speedMul
     }
 }
 
+/**
+ * Distinct visual styles for long/wide Media Player complications (2x1, 3x1, 4x1, 3x2, 4x2, etc.)
+ * selectable under `Comp Style` in the media complication style settings.
+ */
+enum class MediaLongComplicationStyle(
+    val id: String,
+    val label: String,
+    val shortButtonLabel: String,
+    val description: String
+) {
+    DEFAULT(
+        id = "default",
+        label = "Default",
+        shortButtonLabel = "Default",
+        description = "Standard adaptive media player strip or expanded deck layout"
+    ),
+    SPLIT_WAVEFORM(
+        id = "split_waveform",
+        label = "Split Waveform",
+        shortButtonLabel = "Split Wave",
+        description = "Left album art, source & output icons, crisp digital timer, and symmetric waveform scrubber"
+    ),
+    DOT_MATRIX_DECK(
+        id = "dot_matrix_deck",
+        label = "Dot Matrix Deck",
+        shortButtonLabel = "Dot Matrix",
+        description = "Artwork with app badge, dot-matrix equalizer scrubber with red playhead, and transport row"
+    ),
+    SPLIT_CONTAINERS(
+        id = "split_containers",
+        label = "Split Containers",
+        shortButtonLabel = "Split Cards",
+        description = "Separated Expressive cards for artwork, track scrubber, and transport controls"
+    );
+
+    companion object {
+        fun fromId(id: String?): MediaLongComplicationStyle =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: DEFAULT
+    }
+}
+
 enum class ComplicationIndicatorThickness(
     val value: Int,
     val label: String,
@@ -324,7 +448,8 @@ enum class ComplicationStyleControlKind {
     RING_ARC,
     DIAL_BAR,
     LEVEL_FILL,
-    SPLIT_METER
+    SPLIT_METER,
+    ACTION_RAIL
 }
 
 val ComplicationLayoutStyle.controlKind: ComplicationStyleControlKind
@@ -349,10 +474,42 @@ val ComplicationLayoutStyle.controlKind: ComplicationStyleControlKind
         ComplicationLayoutStyle.RADIAL_CORNER_ACCENT,
         ComplicationLayoutStyle.SPLIT_CANVAS -> ComplicationStyleControlKind.LEVEL_FILL
         ComplicationLayoutStyle.SPLIT_METER,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_1X1,
         ComplicationLayoutStyle.DUAL_PILL_HEADER,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_2X1,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_1X2,
         ComplicationLayoutStyle.BENTO_QUAD,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_2X2,
         ComplicationLayoutStyle.TICKER_PILLS,
-        ComplicationLayoutStyle.GLASS_KPI -> ComplicationStyleControlKind.SPLIT_METER
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_WIDE,
+        ComplicationLayoutStyle.GLASS_KPI,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_LARGE -> ComplicationStyleControlKind.SPLIT_METER
+        ComplicationLayoutStyle.ACTION_RAIL_2X1,
+        ComplicationLayoutStyle.ACTION_RAIL_1X2,
+        ComplicationLayoutStyle.ACTION_RAIL_2X2,
+        ComplicationLayoutStyle.ACTION_RAIL_WIDE,
+        ComplicationLayoutStyle.ACTION_RAIL_LARGE -> ComplicationStyleControlKind.ACTION_RAIL
+    }
+
+val ComplicationLayoutStyle.isSplitContainersStyle: Boolean
+    get() = when (this) {
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_1X1,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_2X1,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_1X2,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_2X2,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_WIDE,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_LARGE -> true
+        else -> false
+    }
+
+val ComplicationLayoutStyle.isActionRailStyle: Boolean
+    get() = when (this) {
+        ComplicationLayoutStyle.ACTION_RAIL_2X1,
+        ComplicationLayoutStyle.ACTION_RAIL_1X2,
+        ComplicationLayoutStyle.ACTION_RAIL_2X2,
+        ComplicationLayoutStyle.ACTION_RAIL_WIDE,
+        ComplicationLayoutStyle.ACTION_RAIL_LARGE -> true
+        else -> false
     }
 
 val ComplicationLayoutStyle.styleButtonLabel: String
@@ -363,6 +520,17 @@ val ComplicationLayoutStyle.styleButtonLabel: String
         ComplicationLayoutStyle.CORNER_DIAL -> "Corner Edge"
         ComplicationLayoutStyle.LIQUID_FILL -> "Level Fill"
         ComplicationLayoutStyle.SPLIT_METER -> "Split Zone"
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_1X1,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_2X1,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_1X2,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_2X2,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_WIDE,
+        ComplicationLayoutStyle.SPLIT_CONTAINERS_LARGE -> "Split Cards"
+        ComplicationLayoutStyle.ACTION_RAIL_2X1,
+        ComplicationLayoutStyle.ACTION_RAIL_1X2,
+        ComplicationLayoutStyle.ACTION_RAIL_2X2,
+        ComplicationLayoutStyle.ACTION_RAIL_WIDE,
+        ComplicationLayoutStyle.ACTION_RAIL_LARGE -> "Action Rail"
         ComplicationLayoutStyle.METRO_SPLIT -> "Metro Bar"
         ComplicationLayoutStyle.CAPSULE_GAUGE -> "Gauge Fill"
         ComplicationLayoutStyle.DUAL_PILL_HEADER -> "Step Blocks"

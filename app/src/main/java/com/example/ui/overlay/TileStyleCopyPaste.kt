@@ -185,6 +185,9 @@ data class CopiedTileStyleSnapshot(
                     ls.visualizerStyleId?.let { vid ->
                         add("Visualizer: ${com.example.model.VisualizerComplicationStyle.fromId(vid).label}")
                     }
+                    ls.mediaLongStyleId?.let { mid ->
+                        add("Media: ${com.example.model.MediaLongComplicationStyle.fromId(mid).label}")
+                    }
                     val hiddenElements = buildList {
                         if (ls.compShowIcon == false) add("Icon")
                         if (ls.compShowTitle == false) add("Title")

@@ -949,43 +949,72 @@ enum class FolderCollapsedStyle(
         hidesExternalLabel = true
     ),
 
-    // 2x2+ (Large)
-    LARGE_GRID_2X2_FOOTER(
-        id = "large_grid_2x2_footer",
-        span = FolderSpanCategory.LARGE,
-        label = "2x2 Grid + Footer",
-        description = "Large 2×2 icon grid with title, count & chevron footer",
-        hidesExternalLabel = true
-    ),
-    LARGE_GRID_3X3_FOOTER(
-        id = "large_grid_3x3_footer",
-        span = FolderSpanCategory.LARGE,
-        label = "3x3 Grid + Footer",
-        description = "Dense 3×3 icon preview grid with title & chevron footer",
-        hidesExternalLabel = true
-    ),
+    // 2x2+ (Large) - all based on Preview Only (clean icon preview grids with external label & subtitle)
     LARGE_PREVIEW_ONLY(
         id = "large_preview_only",
         span = FolderSpanCategory.LARGE,
         label = "Preview Only",
-        description = "Clean icon preview grid with no footer or chevron",
+        description = "Auto 2×2 or 3×3 clean circular preview grid",
+        hidesExternalLabel = false
+    ),
+    LARGE_PREVIEW_2X2(
+        id = "large_preview_2x2",
+        span = FolderSpanCategory.LARGE,
+        label = "2×2 Preview",
+        description = "Clean 2×2 large circular preview tiles",
+        hidesExternalLabel = false
+    ),
+    LARGE_PREVIEW_3X3(
+        id = "large_preview_3x3",
+        span = FolderSpanCategory.LARGE,
+        label = "3×3 Preview",
+        description = "Dense 3×3 mini circular preview grid",
+        hidesExternalLabel = false
+    ),
+    LARGE_PREVIEW_SQUIRCLE(
+        id = "large_preview_squircle",
+        span = FolderSpanCategory.LARGE,
+        label = "Rounded Tiles",
+        description = "Soft rounded-square mini preview badges",
+        hidesExternalLabel = false
+    ),
+    LARGE_PREVIEW_SPOTLIGHT(
+        id = "large_preview_spotlight",
+        span = FolderSpanCategory.LARGE,
+        label = "Spotlight + 4",
+        description = "Hero first tile paired with a 2×2 cluster",
+        hidesExternalLabel = false
+    ),
+    LARGE_PREVIEW_PILL_STACK(
+        id = "large_preview_pill_stack",
+        span = FolderSpanCategory.LARGE,
+        label = "Pill Stack",
+        description = "Two wide capsule tiles over 3 circular icons",
         hidesExternalLabel = false
     );
 
     companion object {
         fun defaultForSpan(span: FolderSpanCategory): FolderCollapsedStyle = when (span) {
             FolderSpanCategory.COMPACT -> COMPACT_MINI_GRID_2X2
-            FolderSpanCategory.WIDE -> WIDE_PREVIEW_TITLE_ARROW
+            FolderSpanCategory.WIDE -> WIDE_ICON_STRIP_ARROW
             FolderSpanCategory.VERTICAL -> VERTICAL_STACKED_ICONS_ARROW
-            FolderSpanCategory.LARGE -> LARGE_GRID_2X2_FOOTER
+            FolderSpanCategory.LARGE -> LARGE_PREVIEW_ONLY
         }
 
         fun stylesForSpan(span: FolderSpanCategory): List<FolderCollapsedStyle> =
             entries.filter { it.span == span }
 
-        fun fromIdForSpan(id: String?, span: FolderSpanCategory): FolderCollapsedStyle =
-            entries.firstOrNull { it.span == span && it.id.equals(id?.trim(), ignoreCase = true) }
+        fun fromIdForSpan(id: String?, span: FolderSpanCategory): FolderCollapsedStyle {
+            val trimmed = id?.trim()
+            if (span == FolderSpanCategory.LARGE) {
+                when {
+                    trimmed.equals("large_grid_2x2_footer", ignoreCase = true) -> return LARGE_PREVIEW_ONLY
+                    trimmed.equals("large_grid_3x3_footer", ignoreCase = true) -> return LARGE_PREVIEW_3X3
+                }
+            }
+            return entries.firstOrNull { it.span == span && it.id.equals(trimmed, ignoreCase = true) }
                 ?: defaultForSpan(span)
+        }
     }
 }
 

@@ -976,11 +976,7 @@ fun isTileOutsideSubtitleShown(
     ) return false
     if (tile.subtitle.isNotBlank()) return true
     val isCustomSized = colSpan.coerceAtLeast(1) > 1 || rowSpan.coerceAtLeast(1) > 1
-    return isCustomSized &&
-        (tile.isComplicationTile || tile.complicationSpec != null) &&
-        !isMedia4x1Tile(tile.id, colSpan, rowSpan) &&
-        !isMedia2x2Tile(tile.id, colSpan, rowSpan) &&
-        !isMedia4x2Tile(tile.id, colSpan, rowSpan)
+    return isCustomSized && (tile.isComplicationTile || tile.complicationSpec != null)
 }
 
 /**
@@ -1155,7 +1151,8 @@ fun resolveEffectiveLargeTileStyle(
         compAccentFillStyle = perTile.compAccentFillStyle ?: effectiveGlobal.compAccentFillStyle,
         compInnerScale = perTile.compInnerScale ?: effectiveGlobal.compInnerScale,
         batteryGaugeStyleId = perTile.batteryGaugeStyleId ?: effectiveGlobal.batteryGaugeStyleId,
-        batteryInsideHeightScale = perTile.batteryInsideHeightScale ?: effectiveGlobal.batteryInsideHeightScale
+        batteryInsideHeightScale = perTile.batteryInsideHeightScale ?: effectiveGlobal.batteryInsideHeightScale,
+        mediaLongStyleId = perTile.mediaLongStyleId ?: effectiveGlobal.mediaLongStyleId
     )
 }
 
@@ -1341,6 +1338,34 @@ fun isMediaComplicationId(tileId: String?): Boolean {
     return tileId == MEDIA_COMPLICATION_TILE_ID ||
         tileId == MEDIA_COMPLICATION_ALT_TILE_ID ||
         tileId == MEDIA_COMPLICATION_SHORT_TILE_ID
+}
+
+/**
+ * Returns true when a tile span represents a horizontal/long layout (at least 2 columns wide and
+ * wider than tall, e.g. 2x1, 3x1, 4x1, 3x2, 4x2, 4x3).
+ */
+fun isMediaLongComplicationSpan(
+    colSpan: Int,
+    rowSpan: Int
+): Boolean = colSpan.coerceAtLeast(1) >= 2 && colSpan.coerceAtLeast(1) > rowSpan.coerceAtLeast(1)
+
+/**
+ * Returns true when a Media complication occupies a long/wide footprint (2x1, 3x1, 4x1, 3x2, 4x2, etc.)
+ * that supports Media Player long complication styles.
+ */
+fun isMediaLongComplicationTile(
+    tileId: String?,
+    colSpan: Int,
+    rowSpan: Int
+): Boolean = isMediaComplicationId(tileId) && isMediaLongComplicationSpan(colSpan, rowSpan)
+
+fun resolveMediaLongComplicationStyle(
+    perTileLargeStyle: com.example.model.LargeTileCustomStyle?,
+    globalLargeStyle: com.example.model.LargeTileCustomStyle? = null
+): com.example.model.MediaLongComplicationStyle {
+    val rawId = perTileLargeStyle?.mediaLongStyleId?.takeIf { it.isNotBlank() }
+        ?: globalLargeStyle?.mediaLongStyleId?.takeIf { it.isNotBlank() }
+    return com.example.model.MediaLongComplicationStyle.fromId(rawId)
 }
 
 /**
@@ -1542,6 +1567,65 @@ data class ResolvedQqsRow2x1ComplicationConfig(
  * Guarantees that only styles belonging to the tile's current [com.example.model.ComplicationSizeBucket]
  * are returned.
  */
+fun isActionRailComplicationSupported(
+    tile: QsTileModel,
+    colSpan: Int,
+    rowSpan: Int
+): Boolean {
+    if (colSpan.coerceAtLeast(1) <= 1 && rowSpan.coerceAtLeast(1) <= 1) return false
+    if (isAppWidgetTileId(tile.id) ||
+        isVisualizerComplicationId(tile.id) ||
+        isMediaComplicationId(tile.id) ||
+        com.example.model.isTileGrid4SlotComplicationId(tile.id) ||
+        com.example.model.isComplicationGridComplicationId(tile.id) ||
+        com.example.model.isPhotoComplicationId(tile.id) ||
+        com.example.model.isTextNameComplicationId(tile.id) ||
+        com.example.model.isClipboardSnippetComplicationId(tile.id) ||
+        com.example.model.isExpandableRowComplicationId(tile.id) ||
+        com.example.model.isAppLauncherComplicationId(tile.id) ||
+        com.example.model.isTiltFluidComplicationId(tile.id) ||
+        !isComplicationAnyTile(tile)
+    ) {
+        return false
+    }
+    return true
+}
+
+fun isGlobalActionRailEnabled(style: com.example.model.LargeTileCustomStyle?): Boolean {
+    if (style == null) return false
+    return com.example.model.ComplicationLayoutStyle.ACTION_RAIL_BUCKETS.all { bucket ->
+        val resolved = resolveComplicationStyleForBucket(bucket, style, null)
+        com.example.model.ComplicationLayoutStyle.actionRailStyleForBucket(bucket) == resolved
+    }
+}
+
+fun withGlobalActionRailEnabled(
+    current: com.example.model.LargeTileCustomStyle,
+    enabled: Boolean
+): com.example.model.LargeTileCustomStyle {
+    val nextMap = current.complicationSizeStyles.toMutableMap()
+    if (enabled) {
+        for (bucket in com.example.model.ComplicationLayoutStyle.ACTION_RAIL_BUCKETS) {
+            val railStyle = com.example.model.ComplicationLayoutStyle.actionRailStyleForBucket(bucket)
+            if (railStyle != null) {
+                nextMap[bucket.id] = railStyle.id
+            }
+        }
+        return current.copy(
+            complicationSizeStyles = nextMap,
+            useQqsRow2x1Style = null
+        )
+    } else {
+        for (bucket in com.example.model.ComplicationLayoutStyle.ACTION_RAIL_BUCKETS) {
+            val existing = com.example.model.ComplicationLayoutStyle.fromId(nextMap[bucket.id])
+            if (existing?.name?.startsWith("ACTION_RAIL_") == true) {
+                nextMap.remove(bucket.id)
+            }
+        }
+        return current.copy(complicationSizeStyles = nextMap)
+    }
+}
+
 fun resolveEffectiveComplicationLayoutStyle(
     tile: QsTileModel,
     colSpan: Int,
@@ -1551,22 +1635,30 @@ fun resolveEffectiveComplicationLayoutStyle(
 ): com.example.model.ComplicationLayoutStyle {
     if (isAppWidgetTileId(tile.id) ||
         isVisualizerComplicationId(tile.id) ||
+        isMediaLongComplicationTile(tile.id, colSpan, rowSpan) ||
         com.example.model.isTileGrid4SlotComplicationId(tile.id) ||
         com.example.model.isComplicationGridComplicationId(tile.id) ||
         com.example.model.isPhotoComplicationId(tile.id) ||
         com.example.model.isTextNameComplicationId(tile.id) ||
         com.example.model.isClipboardSnippetComplicationId(tile.id) ||
         com.example.model.isExpandableRowComplicationId(tile.id) ||
+        com.example.model.isTiltFluidComplicationId(tile.id) ||
         !isComplicationAnyTile(tile)
     ) {
         return com.example.model.ComplicationLayoutStyle.DEFAULT
     }
     val bucket = com.example.model.ComplicationSizeBucket.fromSpan(colSpan, rowSpan)
-    return resolveComplicationStyleForBucket(
+    val resolved = resolveComplicationStyleForBucket(
         bucket = bucket,
         perTileLargeStyle = perTileLargeStyle,
         globalLargeStyle = globalLargeStyle
     )
+    if (resolved.name.startsWith("ACTION_RAIL_") &&
+        !isActionRailComplicationSupported(tile, colSpan, rowSpan)
+    ) {
+        return com.example.model.ComplicationLayoutStyle.DEFAULT
+    }
+    return resolved
 }
 
 fun resolveComplicationStyleForBucket(

@@ -246,17 +246,18 @@ class ClipboardSnippetComplicationTest {
         assertEquals("Alpha Item", historyAfterOps.first().text)
         assertTrue(historyAfterOps.first().isPinned)
 
-        // Update tile title, mask toggle, icon, and accent swatch
+        // Update tile title, mask toggle, and icon (accent picker removed from Configure Clipboard)
         composeRule.onNodeWithTag("clipboard_snippet_title_input").performScrollTo().performTextReplacement("My Clipboard")
         composeRule.onNodeWithTag("clipboard_snippet_mask_toggle").performScrollTo().performClick()
         composeRule.onNodeWithTag("clipboard_snippet_icon_${ClipboardSnippetIcon.LOCATION.id}").performScrollTo().performClick()
-        composeRule.onNodeWithTag("clipboard_snippet_accent_2").performScrollTo().performClick()
         composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("clipboard_snippet_accent_default").assertDoesNotExist()
+        composeRule.onNodeWithTag("clipboard_snippet_accent_0").assertDoesNotExist()
 
         val updatedCfg = ComplicationDataHub.snapshot.value.clipboardSnippetFor(COMP_CLIPBOARD_SNIPPET_BASE_ID)
         assertEquals("My Clipboard", updatedCfg.title)
         assertTrue(updatedCfg.maskPreview)
         assertEquals(ClipboardSnippetIcon.LOCATION, updatedCfg.resolvedIcon)
-        assertEquals(0xFF006A60.toInt(), updatedCfg.customAccentColorArgb)
     }
 }

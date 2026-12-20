@@ -3205,6 +3205,9 @@ object PanelPreferences {
                 LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
             )
         } else null
+        val mediaLongStyleId = if (entry.has("mls") && !entry.isNull("mls")) {
+            entry.optString("mls", "").trim().takeIf { it.isNotEmpty() }
+        } else null
         return LargeTileCustomStyle(
             preset = preset,
             customAccentArgb = accent,
@@ -3231,7 +3234,8 @@ object PanelPreferences {
             compAccentFillStyle = compAccentFill,
             compInnerScale = compScale,
             batteryGaugeStyleId = batteryGaugeStyleId,
-            batteryInsideHeightScale = batteryInsideHeightScale
+            batteryInsideHeightScale = batteryInsideHeightScale,
+            mediaLongStyleId = mediaLongStyleId
         )
     }
 
@@ -3301,6 +3305,7 @@ object PanelPreferences {
                     ).toDouble()
                 )
             }
+            if (!style.mediaLongStyleId.isNullOrBlank()) put("mls", style.mediaLongStyleId)
         }
 
     private fun parseSingleLargeTileStyleJson(raw: String?): LargeTileCustomStyle {

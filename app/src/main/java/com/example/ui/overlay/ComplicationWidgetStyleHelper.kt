@@ -714,6 +714,7 @@ fun ComplicationWidgetCardSurface(
     tag: String,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
+    useTransparentOuterSurface: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable BoxWithConstraintsScope.() -> Unit
 ) {
@@ -736,9 +737,10 @@ fun ComplicationWidgetCardSurface(
         )
     } else Modifier
 
-    BoxWithConstraints(
-        modifier = modifier
-            .semantics { contentDescription = semanticDescription }
+    val surfaceModifier = if (useTransparentOuterSurface) {
+        Modifier.clip(outerShape)
+    } else {
+        Modifier
             .panelTopRim(enabled = palette.topRimEnabled, shape = outerShape, baseColor = palette.rimBaseColor)
             .let { m ->
                 when {
@@ -755,6 +757,12 @@ fun ComplicationWidgetCardSurface(
                 else m.background(palette.containerBg)
             }
             .panelTopRimBackground(enabled = palette.topRimEnabled, baseColor = palette.rimBaseColor)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .semantics { contentDescription = semanticDescription }
+            .then(surfaceModifier)
             .then(clickModifier)
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -985,6 +993,7 @@ fun ComplicationWidgetGridCellWrapper(
                 Text(
                     text = effectiveLabel,
                     fontSize = qsTileLabelFontSize.sp,
+                    lineHeight = (qsTileLabelFontSize * 1.16f).sp,
                     fontWeight = FontWeight.Bold,
                     color = tileLabelColor,
                     textAlign = TextAlign.Center,

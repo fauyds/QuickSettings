@@ -3,7 +3,6 @@ package com.example.ui.tile
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -73,17 +71,6 @@ private val SnippetCardTopShape = RoundedCornerShape(topStart = 16.dp, topEnd = 
 private val SnippetCardMidShape = RoundedCornerShape(4.dp)
 private val SnippetCardBottomShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
 private val SnippetPillShape = RoundedCornerShape(percent = 50)
-
-private val CLIPBOARD_ACCENT_SWATCHES: List<Pair<String, Int>> = listOf(
-    "Iris" to 0xFF6750A4.toInt(),
-    "Ocean" to 0xFF00639B.toInt(),
-    "Teal" to 0xFF006A60.toInt(),
-    "Emerald" to 0xFF2E7D32.toInt(),
-    "Amber" to 0xFFEF6C00.toInt(),
-    "Coral" to 0xFFD84315.toInt(),
-    "Rose" to 0xFFC2185B.toInt(),
-    "Sky" to 0xFF0288D1.toInt()
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -590,7 +577,7 @@ fun ClipboardSnippetMicroContent(
 
         // 4. Icon Selector
         Surface(
-            shape = SnippetCardMidShape,
+            shape = SnippetCardBottomShape,
             color = ExpressiveTheme.colors.cardSurface,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -641,105 +628,9 @@ fun ClipboardSnippetMicroContent(
             }
         }
 
-        // 5. Accent Color Selector
-        Surface(
-            shape = SnippetCardBottomShape,
-            color = ExpressiveTheme.colors.cardSurface,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Accent Color",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    val isDefaultMonet = config.customAccentColorArgb == null
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .heightIn(min = 36.dp)
-                            .clip(SnippetPillShape)
-                            .background(
-                                if (isDefaultMonet) ExpressiveTheme.colors.buttonPrimary
-                                else ExpressiveTheme.colors.nestedElementSurface
-                            )
-                            .clickable {
-                                ComplicationDataHub.setClipboardSnippetAccentColor(instanceId, null)
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .testTag("clipboard_snippet_accent_default"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Monet Auto",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDefaultMonet) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CLIPBOARD_ACCENT_SWATCHES.forEachIndexed { idx, (name, argb) ->
-                        val selected = config.customAccentColorArgb == argb
-                        val swatchColor = Color(argb)
-                        val checkTint = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(ExpressiveTheme.colors.nestedElementSurface)
-                                .clickable {
-                                    ComplicationDataHub.setClipboardSnippetAccentColor(instanceId, argb)
-                                }
-                                .semantics { contentDescription = "Accent $name" }
-                                .testTag("clipboard_snippet_accent_$idx"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(swatchColor)
-                                    .then(
-                                        if (selected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                        else Modifier
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Selected $name",
-                                        tint = checkTint,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         Spacer(modifier = Modifier.height(6.dp))
 
-        // 6. Action Buttons Row (Standalone Pill Shapes)
+        // 5. Action Buttons Row (Standalone Pill Shapes)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)

@@ -53,15 +53,14 @@ import com.example.ui.theme.ExpressiveTheme
  * Folder collapsed-style picker integrated directly into the existing "Comp Style" tab
  * of the unified tile customization bottom sheet.
  *
- * Includes a quick span-switcher row (`1×1`, `Wide`, `1×2`, `2×2`), size badge,
- * 2-column Expressive style card grid with miniature wireframe schematics, and toggles for
- * the expand chevron and item-count subtitle.
+ * Shows the styles for the tile's active size, a 2-column Expressive style card grid
+ * with miniature wireframe schematics, and toggles for the expand chevron and
+ * item-count subtitle.
  */
 @Composable
 internal fun FolderCompStyleControlsContent(
     config: ExpandableRowComplicationConfig,
     selectedSpan: FolderSpanCategory,
-    onSelectSpan: (FolderSpanCategory) -> Unit,
     onSelectStyle: (FolderSpanCategory, FolderCollapsedStyle) -> Unit,
     onToggleShowChevron: (Boolean) -> Unit,
     onToggleShowItemCount: (Boolean) -> Unit
@@ -75,55 +74,6 @@ internal fun FolderCompStyleControlsContent(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Quick span-switcher chips so users can configure styles per size without resizing first
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("folder_comp_style_span_switcher"),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            val spans = FolderSpanCategory.entries
-            spans.forEachIndexed { index, span ->
-                val isSelected = span == selectedSpan
-                val chipShape = when {
-                    isSelected -> RoundedCornerShape(percent = 50)
-                    index == 0 -> RoundedCornerShape(
-                        topStart = 24.dp, bottomStart = 24.dp,
-                        topEnd = 4.dp, bottomEnd = 4.dp
-                    )
-                    index == spans.lastIndex -> RoundedCornerShape(
-                        topStart = 4.dp, bottomStart = 4.dp,
-                        topEnd = 24.dp, bottomEnd = 24.dp
-                    )
-                    else -> RoundedCornerShape(4.dp)
-                }
-                Surface(
-                    onClick = { onSelectSpan(span) },
-                    shape = chipShape,
-                    color = if (isSelected) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("folder_comp_style_span_${span.id}")
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
-                        Text(
-                            text = span.chipLabel,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (isSelected) scheme.onPrimary else scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
         // Header row with size badge matching existing Comp Style UI
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -138,7 +88,11 @@ internal fun FolderCompStyleControlsContent(
                     color = scheme.onSurface
                 )
                 Text(
-                    text = "Saved independently per tile size when resized",
+                    text = if (selectedSpan == FolderSpanCategory.LARGE) {
+                        "Preview-only icon layouts for ${selectedSpan.badgeLabel.lowercase()} folders"
+                    } else {
+                        "Layouts tailored for ${selectedSpan.badgeLabel.lowercase()} folders"
+                    },
                     fontSize = 11.sp,
                     color = scheme.onSurfaceVariant
                 )
@@ -342,9 +296,12 @@ private fun iconForFolderStyle(style: FolderCollapsedStyle): ImageVector = when 
     FolderCollapsedStyle.VERTICAL_STACKED_ICONS_ARROW,
     FolderCollapsedStyle.VERTICAL_GRID_2X2_ARROW,
     FolderCollapsedStyle.VERTICAL_GRID_2X2_TITLE -> Icons.Default.ViewColumn
-    FolderCollapsedStyle.LARGE_GRID_2X2_FOOTER,
-    FolderCollapsedStyle.LARGE_GRID_3X3_FOOTER,
-    FolderCollapsedStyle.LARGE_PREVIEW_ONLY -> Icons.Default.Apps
+    FolderCollapsedStyle.LARGE_PREVIEW_ONLY,
+    FolderCollapsedStyle.LARGE_PREVIEW_2X2,
+    FolderCollapsedStyle.LARGE_PREVIEW_3X3,
+    FolderCollapsedStyle.LARGE_PREVIEW_SQUIRCLE,
+    FolderCollapsedStyle.LARGE_PREVIEW_SPOTLIGHT,
+    FolderCollapsedStyle.LARGE_PREVIEW_PILL_STACK -> Icons.Default.Apps
 }
 
 @Composable
@@ -424,18 +381,71 @@ private fun FolderStyleWireframePreview(
                 drawMiniDotsGrid(2, 2, accent, insetX = 4f, insetY = 5f, areaW = size.width - 8f, areaH = size.width - 8f)
                 drawLine(accent, Offset(5f, size.height - 6.5f), Offset(size.width - 5f, size.height - 6.5f), strokeWidth = 2.8f, cap = StrokeCap.Round)
             }
-            FolderCollapsedStyle.LARGE_GRID_2X2_FOOTER -> {
-                drawMiniDotsGrid(2, 2, accent, insetX = 7f, insetY = 4f, areaW = size.width - 14f, areaH = size.height - 14f)
-                drawLine(accent, Offset(7f, size.height - 5.5f), Offset(size.width - 14f, size.height - 5.5f), strokeWidth = 2.8f, cap = StrokeCap.Round)
-                drawCircle(muted, radius = 2.8f, center = Offset(size.width - 7f, size.height - 5.5f))
-            }
-            FolderCollapsedStyle.LARGE_GRID_3X3_FOOTER -> {
-                drawMiniDotsGrid(3, 3, accent, insetX = 6f, insetY = 4f, areaW = size.width - 12f, areaH = size.height - 14f)
-                drawLine(accent, Offset(7f, size.height - 5.5f), Offset(size.width - 14f, size.height - 5.5f), strokeWidth = 2.8f, cap = StrokeCap.Round)
-                drawCircle(muted, radius = 2.8f, center = Offset(size.width - 7f, size.height - 5.5f))
-            }
             FolderCollapsedStyle.LARGE_PREVIEW_ONLY -> {
                 drawMiniDotsGrid(2, 2, accent, insetX = 6f, insetY = 5f, areaW = size.width - 12f, areaH = size.height - 10f)
+                drawCircle(muted, radius = 2.6f, center = Offset(size.width - 6f, size.height - 6f))
+            }
+            FolderCollapsedStyle.LARGE_PREVIEW_2X2 -> {
+                drawMiniDotsGrid(2, 2, accent, insetX = 5f, insetY = 4f, areaW = size.width - 10f, areaH = size.height - 8f)
+            }
+            FolderCollapsedStyle.LARGE_PREVIEW_3X3 -> {
+                drawMiniDotsGrid(3, 3, accent, insetX = 5f, insetY = 4f, areaW = size.width - 10f, areaH = size.height - 8f)
+            }
+            FolderCollapsedStyle.LARGE_PREVIEW_SQUIRCLE -> {
+                val insetX = 7f
+                val insetY = 5f
+                val gap = 4f
+                val cellW = (size.width - insetX * 2f - gap) / 2f
+                val cellH = (size.height - insetY * 2f - gap) / 2f
+                for (r in 0..1) {
+                    for (c in 0..1) {
+                        drawRoundRect(
+                            color = if (r == 0 && c == 0) accent else muted.copy(alpha = 0.72f),
+                            topLeft = Offset(insetX + c * (cellW + gap), insetY + r * (cellH + gap)),
+                            size = Size(cellW, cellH),
+                            cornerRadius = CornerRadius(5f, 5f)
+                        )
+                    }
+                }
+            }
+            FolderCollapsedStyle.LARGE_PREVIEW_SPOTLIGHT -> {
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(5f, 5f),
+                    size = Size((size.width - 14f) * 0.46f, size.height - 10f),
+                    cornerRadius = CornerRadius(6f, 6f)
+                )
+                drawMiniDotsGrid(
+                    2,
+                    2,
+                    muted.copy(alpha = 0.85f),
+                    insetX = size.width * 0.52f,
+                    insetY = 5f,
+                    areaW = size.width * 0.42f,
+                    areaH = size.height - 10f
+                )
+            }
+            FolderCollapsedStyle.LARGE_PREVIEW_PILL_STACK -> {
+                val pillW = (size.width - 14f) / 2f
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(5f, 6f),
+                    size = Size(pillW, 9f),
+                    cornerRadius = CornerRadius(9f, 9f)
+                )
+                drawRoundRect(
+                    color = muted.copy(alpha = 0.8f),
+                    topLeft = Offset(9f + pillW, 6f),
+                    size = Size(pillW, 9f),
+                    cornerRadius = CornerRadius(9f, 9f)
+                )
+                for (i in 0..2) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.85f),
+                        radius = 3.5f,
+                        center = Offset(10f + i * ((size.width - 20f) / 2f), size.height - 9.5f)
+                    )
+                }
             }
         }
     }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -102,7 +103,7 @@ import kotlinx.coroutines.launch
  * Shared artwork thumbnail for Media Complication widgets (4x1 and 2x2).
  */
 @Composable
-private fun MediaComplicationArtwork(
+internal fun MediaComplicationArtwork(
     mediaState: MediaState,
     accentColor: Color,
     isDark: Boolean,
@@ -146,7 +147,7 @@ private fun MediaComplicationArtwork(
 /**
  * Resolves container palette for 4x1 and 2x2 Media Complication tiles in harmony with LargeTileCustomStyle.
  */
-private data class MediaWidgetPalette(
+internal data class MediaWidgetPalette(
     val accent: Color,
     val onAccent: Color,
     val containerBg: Color,
@@ -164,7 +165,7 @@ private data class MediaWidgetPalette(
 )
 
 @Composable
-private fun rememberMediaWidgetPalette(
+internal fun rememberMediaWidgetPalette(
     largeTileStyle: LargeTileCustomStyle?,
     accentColor: Color,
     inactiveTrackColor: Color,
@@ -818,7 +819,7 @@ fun Media2x2ComplicationTile(
 }
 
 @Composable
-private fun rememberShowMediaOutsideLabel(tileId: String): Boolean {
+internal fun rememberShowMediaOutsideLabel(tileId: String): Boolean {
     val scope = currentEffectiveTileStylingScope()
     val useQqsStyling = scope == TileStylingScope.QQS
     if (LocalForceHideTileOutsideLabels.current || useQqsStyling) return false
@@ -847,30 +848,106 @@ private fun rememberShowMediaOutsideLabel(tileId: String): Boolean {
 }
 
 @Composable
-private fun MediaComplicationOutsideLabel(
+internal fun rememberShowMediaOutsideSubtitle(tileId: String, subtitle: String): Boolean {
+    if (subtitle.isBlank()) return false
+    val scope = currentEffectiveTileStylingScope()
+    val useQqsStyling = scope == TileStylingScope.QQS
+    if (LocalForceHideTileOutsideLabels.current || useQqsStyling) return false
+    val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS
+    val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val portraitInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val tileInsideStyles = if (isLandscapeQs) qsLandscapeLayout.tileInsideStyles else portraitInsideStyles
+    val allowInsideStyle = experimentalAdvancedEditMode || isLandscapeQs
+    val perTileInside = if (allowInsideStyle) {
+        tileInsideStyles[tileId]?.takeIf { !it.isDefault }
+    } else {
+        null
+    }
+    val qsDisableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val qsHideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
+    val qsTileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
+    val disableLabelsInExpanded = if (isLandscapeQs) qsLandscapeLayout.globalSettings.hideLabels else qsDisableLabelsInExpanded
+    val hideTileSubtitles = if (isLandscapeQs) qsLandscapeLayout.globalSettings.hideSubtitles else qsHideTileSubtitles
+    val tileSubtitlesInside = if (isLandscapeQs) qsLandscapeLayout.globalSettings.subtitlesInside else qsTileSubtitlesInside
+
+    val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
+    val effectiveHideSubtitles = effectiveHideLabels || (
+        if (allowInsideStyle) {
+            perTileInside?.hideSubtitle ?: hideTileSubtitles
+        } else {
+            false
+        }
+    )
+    val effectiveSubtitlesInside = if (allowInsideStyle) {
+        perTileInside?.subtitlesInside ?: tileSubtitlesInside
+    } else {
+        false
+    }
+    return !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside
+}
+
+internal fun resolveMediaOutsideSubtitleText(tile: QsTileModel, mediaState: MediaState): String {
+    return tile.subtitle.takeIf { it.isNotBlank() }
+        ?: mediaState.artist.takeIf { it.isNotBlank() }
+        ?: if (mediaState.isPlaying) "Playing" else "Paused"
+}
+
+@Composable
+internal fun MediaComplicationOutsideLabel(
     label: String,
-    accentColor: Color
+    accentColor: Color,
+    subtitle: String = "",
+    showLabel: Boolean = true,
+    showSubtitle: Boolean = false
 ) {
+    if (!showLabel && !showSubtitle) return
     val isDark = LocalIsDarkTheme.current
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
+    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
     val tileLabelColor = when {
         isAndroidOreoStyle -> accentColor
         else -> if (isDark) Color(0xFFCCCCCC) else Color(0xFF333333)
     }
+    val tileSubtitleColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
     Spacer(modifier = Modifier.height(4.dp))
-    Text(
-        text = label.ifBlank { "Media" },
-        fontSize = qsTileLabelFontSize.sp,
-        fontWeight = FontWeight.Bold,
-        color = tileLabelColor,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        style = TextStyle(
-            platformStyle = PlatformTextStyle(includeFontPadding = false)
+    if (showLabel) {
+        Text(
+            text = label.ifBlank { "Media" },
+            fontSize = qsTileLabelFontSize.sp,
+            lineHeight = (qsTileLabelFontSize * 1.16f).sp,
+            fontWeight = FontWeight.Bold,
+            color = tileLabelColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("media_outside_label"),
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            )
         )
-    )
+    }
+    if (showSubtitle && subtitle.isNotBlank()) {
+        val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else 0.dp
+        Text(
+            text = subtitle,
+            fontSize = qsTileSubtitleFontSize.sp,
+            lineHeight = (qsTileSubtitleFontSize * 1.16f).sp,
+            color = tileSubtitleColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(horizontal = 2.dp)
+                .offset(y = subtitleOffset)
+                .testTag("media_outside_subtitle"),
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            )
+        )
+    }
 }
 
 /**
@@ -895,24 +972,68 @@ fun Media4x1ComplicationCell(
     onNextClick: () -> Unit = {},
     onSeek: (Float) -> Unit,
     onOpenAppClick: () -> Unit = {},
+    sessions: List<MediaState> = emptyList(),
+    selectedSessionIndex: Int = 0,
+    onSelectSession: (Int) -> Unit = {},
+    onFavoriteClick: () -> Unit = {},
+    onRepeatClick: () -> Unit = {},
+    onShuffleClick: () -> Unit = {},
+    onOutputDeviceClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val longStyle = resolveMediaLongComplicationStyle(largeTileStyle)
+    if (longStyle != com.example.model.MediaLongComplicationStyle.DEFAULT) {
+        MediaLongStyledComplicationCell(
+            tile = tile,
+            style = longStyle,
+            mediaState = mediaState,
+            sessions = sessions,
+            selectedSessionIndex = selectedSessionIndex,
+            cornerDp = cornerDp,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            isInteractive = isInteractive,
+            largeTileStyle = largeTileStyle,
+            tileWidth = tileWidth,
+            tileHeight = tileHeight,
+            shapeWidth = shapeWidth,
+            shapeHeight = shapeHeight,
+            onSelectSession = onSelectSession,
+            onPlayPauseClick = onPlayPauseClick,
+            onPreviousClick = onPreviousClick,
+            onNextClick = onNextClick,
+            onFavoriteClick = onFavoriteClick,
+            onRepeatClick = onRepeatClick,
+            onShuffleClick = onShuffleClick,
+            onSeek = onSeek,
+            onOutputDeviceClick = onOutputDeviceClick,
+            onCardClick = onOpenAppClick,
+            modifier = modifier
+        )
+        return
+    }
     val showOutsideLabel = rememberShowMediaOutsideLabel(tile.id)
+    val outsideSubtitle = resolveMediaOutsideSubtitleText(tile, mediaState)
+    val showOutsideSubtitle = rememberShowMediaOutsideSubtitle(tile.id, outsideSubtitle)
+    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
     val fontScale = LocalDensity.current.fontScale
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
+    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
     val labelReserveDp = computeComplicationOutsideLabelReserveDp(
         labelFontSizeSp = qsTileLabelFontSize,
-        subtitleFontSizeSp = 0f,
+        subtitleFontSizeSp = qsTileSubtitleFontSize,
         showOutsideLabel = showOutsideLabel,
-        showOutsideSubtitle = false,
-        fontScale = fontScale
+        showOutsideSubtitle = showOutsideSubtitle,
+        fontScale = fontScale,
+        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
     )
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showOutsideLabel,
+        showOutsideLabel = showAnyOutsideText,
         labelReserveDp = labelReserveDp
     )
 
@@ -942,10 +1063,13 @@ fun Media4x1ComplicationCell(
                 height = resolvedShapeHeight
             )
         )
-        if (showOutsideLabel) {
+        if (showAnyOutsideText) {
             MediaComplicationOutsideLabel(
                 label = tile.label,
-                accentColor = accentColor
+                accentColor = accentColor,
+                subtitle = outsideSubtitle,
+                showLabel = showOutsideLabel,
+                showSubtitle = showOutsideSubtitle
             )
         }
     }
@@ -974,21 +1098,27 @@ fun Media2x2ComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val showOutsideLabel = rememberShowMediaOutsideLabel(tile.id)
+    val outsideSubtitle = resolveMediaOutsideSubtitleText(tile, mediaState)
+    val showOutsideSubtitle = rememberShowMediaOutsideSubtitle(tile.id, outsideSubtitle)
+    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
     val fontScale = LocalDensity.current.fontScale
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
+    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
     val labelReserveDp = computeComplicationOutsideLabelReserveDp(
         labelFontSizeSp = qsTileLabelFontSize,
-        subtitleFontSizeSp = 0f,
+        subtitleFontSizeSp = qsTileSubtitleFontSize,
         showOutsideLabel = showOutsideLabel,
-        showOutsideSubtitle = false,
-        fontScale = fontScale
+        showOutsideSubtitle = showOutsideSubtitle,
+        fontScale = fontScale,
+        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
     )
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showOutsideLabel,
+        showOutsideLabel = showAnyOutsideText,
         labelReserveDp = labelReserveDp
     )
     val unusedVerticalSpace = (tileHeight - resolvedShapeHeight - labelReserveDp).coerceAtLeast(0.dp)
@@ -1019,10 +1149,13 @@ fun Media2x2ComplicationCell(
                 height = resolvedShapeHeight
             )
         )
-        if (showOutsideLabel) {
+        if (showAnyOutsideText) {
             MediaComplicationOutsideLabel(
                 label = tile.label,
-                accentColor = accentColor
+                accentColor = accentColor,
+                subtitle = outsideSubtitle,
+                showLabel = showOutsideLabel,
+                showSubtitle = showOutsideSubtitle
             )
         }
     }
@@ -1611,22 +1744,59 @@ fun Media4x2ComplicationCell(
     onCardClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val longStyle = resolveMediaLongComplicationStyle(largeTileStyle)
+    if (longStyle != com.example.model.MediaLongComplicationStyle.DEFAULT) {
+        MediaLongStyledComplicationCell(
+            tile = tile,
+            style = longStyle,
+            mediaState = mediaState,
+            sessions = sessions,
+            selectedSessionIndex = selectedSessionIndex,
+            cornerDp = cornerDp,
+            accentColor = accentColor,
+            inactiveTrackColor = inactiveTrackColor,
+            isInteractive = isInteractive,
+            largeTileStyle = largeTileStyle,
+            tileWidth = tileWidth,
+            tileHeight = tileHeight,
+            shapeWidth = shapeWidth,
+            shapeHeight = shapeHeight,
+            onSelectSession = onSelectSession,
+            onPlayPauseClick = onPlayPauseClick,
+            onPreviousClick = onPreviousClick,
+            onNextClick = onNextClick,
+            onFavoriteClick = onFavoriteClick,
+            onRepeatClick = onRepeatClick,
+            onShuffleClick = onShuffleClick,
+            onSeek = onSeek,
+            onOutputDeviceClick = onOutputDeviceClick,
+            onCardClick = onCardClick,
+            modifier = modifier
+        )
+        return
+    }
     val showOutsideLabel = rememberShowMediaOutsideLabel(tile.id)
+    val outsideSubtitle = resolveMediaOutsideSubtitleText(tile, mediaState)
+    val showOutsideSubtitle = rememberShowMediaOutsideSubtitle(tile.id, outsideSubtitle)
+    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
     val fontScale = LocalDensity.current.fontScale
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+    val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
+    val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
     val labelReserveDp = computeComplicationOutsideLabelReserveDp(
         labelFontSizeSp = qsTileLabelFontSize,
-        subtitleFontSizeSp = 0f,
+        subtitleFontSizeSp = qsTileSubtitleFontSize,
         showOutsideLabel = showOutsideLabel,
-        showOutsideSubtitle = false,
-        fontScale = fontScale
+        showOutsideSubtitle = showOutsideSubtitle,
+        fontScale = fontScale,
+        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
     )
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showOutsideLabel,
+        showOutsideLabel = showAnyOutsideText,
         labelReserveDp = labelReserveDp
     )
 
@@ -1662,10 +1832,13 @@ fun Media4x2ComplicationCell(
                 height = resolvedShapeHeight
             )
         )
-        if (showOutsideLabel) {
+        if (showAnyOutsideText) {
             MediaComplicationOutsideLabel(
                 label = tile.label,
-                accentColor = accentColor
+                accentColor = accentColor,
+                subtitle = outsideSubtitle,
+                showLabel = showOutsideLabel,
+                showSubtitle = showOutsideSubtitle
             )
         }
     }

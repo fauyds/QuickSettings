@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LinearScale
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewModule
@@ -73,6 +74,7 @@ import com.example.model.ComplicationLayoutStyle
 import com.example.model.ComplicationSizeBucket
 import com.example.model.ComplicationStyleControlKind
 import com.example.model.LargeTileCustomStyle
+import com.example.model.MediaLongComplicationStyle
 import com.example.model.ResolvedComplicationElementsConfig
 import com.example.model.ResolvedVisualizerConfig
 import com.example.model.TileIconBgStyle
@@ -104,6 +106,7 @@ private fun iconForComplicationLayoutStyle(style: ComplicationLayoutStyle): Imag
     ComplicationStyleControlKind.DIAL_BAR -> Icons.Default.ViewWeek
     ComplicationStyleControlKind.LEVEL_FILL -> Icons.Default.WaterDrop
     ComplicationStyleControlKind.SPLIT_METER -> Icons.Default.GridView
+    ComplicationStyleControlKind.ACTION_RAIL -> Icons.Default.ViewWeek
     ComplicationStyleControlKind.DEFAULT -> Icons.Default.Tune
 }
 
@@ -125,6 +128,8 @@ private fun iconForVisualizerStyle(style: VisualizerComplicationStyle): ImageVec
  */
 internal fun buildPerTileComplicationStyleCategories(
     isVisualizerComplication: Boolean,
+    isMediaLongComplication: Boolean = false,
+    effectiveMediaLongStyle: MediaLongComplicationStyle = MediaLongComplicationStyle.DEFAULT,
     bucket: ComplicationSizeBucket,
     resolved: LargeTileCustomStyle,
     effectiveStyle: ComplicationLayoutStyle,
@@ -135,7 +140,25 @@ internal fun buildPerTileComplicationStyleCategories(
 ): List<ExpressiveCategoryItem> = buildList {
     val effectiveElements = resolveComplicationElementsConfig(resolved, globalStyle)
 
-    if (isVisualizerComplication) {
+    if (isMediaLongComplication) {
+        add(
+            ExpressiveCategoryItem(
+                id = "media_long_style",
+                label = "Comp Style",
+                icon = Icons.Default.MusicNote,
+                summary = effectiveMediaLongStyle.shortButtonLabel,
+                hasOverride = resolved.mediaLongStyleId != null,
+                testTag = "unified_tile_cat_complication_style"
+            ) {
+                MediaLongStylePickerControlsContent(
+                    resolved = resolved,
+                    effectiveStyle = effectiveMediaLongStyle,
+                    globalStyle = globalStyle,
+                    onStyleChange = onStyleChange
+                )
+            }
+        )
+    } else if (isVisualizerComplication) {
         val activeVisStyle = effectiveVisualizerConfig.style
         add(
             ExpressiveCategoryItem(
@@ -225,6 +248,12 @@ internal fun buildPerTileComplicationStyleCategories(
                         if (effectiveElements.flipArrangement) add("Flipped")
                     }.joinToString(" • ")
 
+                ComplicationStyleControlKind.ACTION_RAIL ->
+                    buildList {
+                        add(if (effectiveElements.flipArrangement) "Left Rail" else "Right Rail")
+                        add(effectiveElements.indicatorThickness.label)
+                    }.joinToString(" • ")
+
                 ComplicationStyleControlKind.DEFAULT ->
                     "${effectiveElements.indicatorThickness.label} • ${(effectiveElements.innerScale * 100f).roundToInt()}%"
             }
@@ -238,6 +267,10 @@ internal fun buildPerTileComplicationStyleCategories(
                     resolved.compAccentFillStyle != null ||
                         resolved.compIndicatorThickness != null ||
                         resolved.compFlipArrangement != null
+                ComplicationStyleControlKind.ACTION_RAIL ->
+                    resolved.compFlipArrangement != null ||
+                        resolved.compIndicatorThickness != null ||
+                        resolved.compInnerScale != null
                 else ->
                     resolved.compIndicatorThickness != null ||
                         resolved.compFlipArrangement != null ||
@@ -962,6 +995,42 @@ internal fun ComplicationStyleSpecificControlsContent(
                 )
             }
 
+            ComplicationStyleControlKind.ACTION_RAIL -> {
+                ExpressiveGroupedSwitchCard(
+                    title = "Pin Action Rail to Leading Edge",
+                    subtitle = "Swap the content column and action rail sides horizontally",
+                    checked = effectiveElements.flipArrangement,
+                    shape = RoundedCornerShape(16.dp),
+                    switchTestTag = "comp_style_flip_switch",
+                    onCheckedChange = { checked ->
+                        val nextVal = if (globalStyle != null && checked == globalElements.flipArrangement) null
+                        else if (globalStyle == null && !checked) null
+                        else checked
+                        onStyleChange(resolved.copy(compFlipArrangement = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                IndicatorWeightSelector(
+                    label = "Progress Indicator Weight",
+                    selected = effectiveElements.indicatorThickness,
+                    tagPrefix = "comp_style_thickness",
+                    onSelect = { next ->
+                        val nextVal = if (globalStyle != null && next == globalElements.indicatorThickness) null
+                        else if (globalStyle == null && next == ComplicationIndicatorThickness.REGULAR) null
+                        else next.value
+                        onStyleChange(resolved.copy(compIndicatorThickness = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+                InnerScaleSliderCard(
+                    innerScale = effectiveElements.innerScale,
+                    globalInnerScale = globalElements.innerScale,
+                    hasGlobal = globalStyle != null,
+                    sliderTestTag = "comp_style_inner_scale_slider",
+                    onScaleChange = { nextVal ->
+                        onStyleChange(resolved.copy(compInnerScale = nextVal).takeIf { !it.isDefault })
+                    }
+                )
+            }
+
             ComplicationStyleControlKind.DEFAULT -> {
                 IndicatorWeightSelector(
                     label = "Progress Arc Weight",
@@ -1153,6 +1222,139 @@ internal fun VisualizerStylePickerControlsContent(
                                     )
                                     Text(
                                         text = visStyle.description,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.5.sp,
+                                        color = if (isSelected) {
+                                            scheme.onPrimaryContainer.copy(alpha = 0.80f)
+                                        } else {
+                                            scheme.onSurfaceVariant
+                                        },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MediaLongStylePickerControlsContent(
+    resolved: LargeTileCustomStyle,
+    effectiveStyle: MediaLongComplicationStyle,
+    globalStyle: LargeTileCustomStyle?,
+    onStyleChange: (LargeTileCustomStyle?) -> Unit,
+    tagPrefix: String = "media_long_style"
+) {
+    val scheme = MaterialTheme.colorScheme
+    val globalLongStyle = MediaLongComplicationStyle.fromId(globalStyle?.mediaLongStyleId)
+    val styles = MediaLongComplicationStyle.entries
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.testTag("${tagPrefix}_panel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Media Player Long Style",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface
+            )
+            Text(
+                text = "Choose how long media player complications (2×1, 3×1, 4×1, 3×2, 4×2) render artwork, scrubbers, and controls",
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant
+            )
+        }
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("${tagPrefix}_list")
+        ) {
+            styles.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowItems.forEach { styleOption ->
+                        val isSelected = effectiveStyle == styleOption
+                        Surface(
+                            onClick = {
+                                val nextId = if (globalStyle != null && styleOption == globalLongStyle) {
+                                    null
+                                } else if (globalStyle == null && styleOption == MediaLongComplicationStyle.DEFAULT) {
+                                    null
+                                } else {
+                                    styleOption.id
+                                }
+                                val updated = resolved.copy(mediaLongStyleId = nextId)
+                                onStyleChange(updated.takeIf { !it.isDefault })
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) {
+                                scheme.primaryContainer.copy(alpha = 0.72f)
+                            } else {
+                                ExpressiveTheme.colors.nestedElementSurface
+                            },
+                            border = if (isSelected) BorderStroke(1.5.dp, scheme.primary) else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 96.dp)
+                                .testTag("${tagPrefix}_option_${styleOption.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MediaLongStyleSchematicIcon(
+                                        style = styleOption,
+                                        isSelected = isSelected
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) scheme.primary else ExpressiveTheme.colors.cardSurface
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Default.Check else Icons.Default.MusicNote,
+                                            contentDescription = if (isSelected) "Selected" else styleOption.label,
+                                            tint = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = styleOption.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = styleOption.description,
                                         fontSize = 10.sp,
                                         lineHeight = 12.5.sp,
                                         color = if (isSelected) {
@@ -1735,8 +1937,73 @@ internal fun GlobalComplicationStyleControlsContent(
     )
     val effectiveVisConfig = resolveVisualizerConfig(globalTileStyle, null)
     val effectiveElements = resolveComplicationElementsConfig(globalTileStyle, null)
+    val globalActionRailActive = isGlobalActionRailEnabled(globalTileStyle)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Global one-tap "Action Rail" layout preset across all supported complication sizes
+        Surface(
+            onClick = {
+                val updated = withGlobalActionRailEnabled(globalTileStyle, !globalActionRailActive)
+                onGlobalTileStyleChange(updated.takeIf { !it.isDefault })
+            },
+            shape = RoundedCornerShape(16.dp),
+            color = if (globalActionRailActive) {
+                scheme.primaryContainer.copy(alpha = 0.72f)
+            } else {
+                ExpressiveTheme.colors.nestedElementSurface
+            },
+            border = if (globalActionRailActive) BorderStroke(1.5.dp, scheme.primary) else null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("global_comp_style_action_rail_card")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ComplicationStyleSchematicPreview(
+                    style = ComplicationLayoutStyle.ACTION_RAIL_2X2,
+                    bucket = ComplicationSizeBucket.SQUARE_2X2,
+                    isSelected = globalActionRailActive
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Action Rail (Global)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (globalActionRailActive) scheme.onPrimaryContainer else scheme.onSurface
+                    )
+                    Text(
+                        text = "Main content column with pinned trailing actions, clean zero-action expansion, and safe fallback",
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = if (globalActionRailActive) {
+                            scheme.onPrimaryContainer.copy(alpha = 0.84f)
+                        } else {
+                            scheme.onSurfaceVariant
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                ExpressiveAnimatedSwitch(
+                    checked = globalActionRailActive,
+                    onCheckedChange = { checked ->
+                        val updated = withGlobalActionRailEnabled(globalTileStyle, checked)
+                        onGlobalTileStyleChange(updated.takeIf { !it.isDefault })
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = scheme.onPrimary,
+                        checkedTrackColor = scheme.primary
+                    ),
+                    modifier = Modifier.testTag("global_comp_style_action_rail_switch")
+                )
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = "Complication Size",
@@ -1828,6 +2095,16 @@ internal fun GlobalComplicationStyleControlsContent(
             globalStyle = null,
             onStyleChange = onGlobalTileStyleChange,
             tagPrefix = "global_visualizer_style"
+        )
+
+        HorizontalDivider(color = scheme.onSurface.copy(alpha = 0.08f))
+
+        MediaLongStylePickerControlsContent(
+            resolved = globalTileStyle,
+            effectiveStyle = MediaLongComplicationStyle.fromId(globalTileStyle.mediaLongStyleId),
+            globalStyle = null,
+            onStyleChange = onGlobalTileStyleChange,
+            tagPrefix = "global_media_long_style"
         )
     }
 }
@@ -2176,6 +2453,13 @@ private fun ComplicationStyleSchematicPreview(
         ComplicationSizeBucket.CUSTOM_LARGE -> 44.dp to 34.dp
     }
 
+    val isSplitPreview = style == ComplicationLayoutStyle.SPLIT_CONTAINERS_1X1 ||
+        style == ComplicationLayoutStyle.SPLIT_CONTAINERS_2X1 ||
+        style == ComplicationLayoutStyle.SPLIT_CONTAINERS_1X2 ||
+        style == ComplicationLayoutStyle.SPLIT_CONTAINERS_2X2 ||
+        style == ComplicationLayoutStyle.SPLIT_CONTAINERS_WIDE ||
+        style == ComplicationLayoutStyle.SPLIT_CONTAINERS_LARGE
+
     Box(
         modifier = Modifier.size(width = 48.dp, height = 42.dp),
         contentAlignment = Alignment.Center
@@ -2184,7 +2468,7 @@ private fun ComplicationStyleSchematicPreview(
             modifier = Modifier
                 .size(width = w, height = h)
                 .clip(RoundedCornerShape(8.dp))
-                .background(cardBg)
+                .then(if (isSplitPreview) Modifier else Modifier.background(cardBg))
         ) {
             val pad = 4.dp.toPx()
             val innerW = (size.width - pad * 2f).coerceAtLeast(4f)
@@ -2299,6 +2583,63 @@ private fun ComplicationStyleSchematicPreview(
                     drawRoundRect(color = accent, topLeft = Offset(pad, pad + 4.dp.toPx()), size = Size(innerW * 0.55f, 5.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
                     drawCircle(color = muted, radius = 7.dp.toPx(), center = Offset(size.width - pad - 4.dp.toPx(), size.height - pad - 4.dp.toPx()))
                 }
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_1X1,
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_1X2 -> {
+                    val gap = 2.dp.toPx()
+                    val halfH = (size.height - gap) * 0.5f
+                    drawRoundRect(color = muted, topLeft = Offset.Zero, size = Size(size.width, halfH), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawRoundRect(color = muted, topLeft = Offset(0f, halfH + gap), size = Size(size.width, halfH), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawCircle(color = accent, radius = 3.dp.toPx(), center = Offset(center.x, halfH * 0.5f))
+                    drawRoundRect(color = accent, topLeft = Offset(pad, halfH + gap + halfH * 0.35f), size = Size(innerW, 3.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
+                }
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_2X1,
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_WIDE -> {
+                    val gap = 2.dp.toPx()
+                    val leftW = size.width * 0.34f
+                    val rightW = (size.width - leftW - gap).coerceAtLeast(4f)
+                    drawRoundRect(color = muted, topLeft = Offset.Zero, size = Size(leftW, size.height), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawRoundRect(color = muted, topLeft = Offset(leftW + gap, 0f), size = Size(rightW, size.height), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawCircle(color = accent, radius = 3.dp.toPx(), center = Offset(leftW * 0.5f, center.y))
+                    drawRoundRect(color = accent, topLeft = Offset(leftW + gap + 3.dp.toPx(), center.y - 1.5.dp.toPx()), size = Size((rightW - 6.dp.toPx()).coerceAtLeast(4f), 3.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
+                }
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_2X2,
+                ComplicationLayoutStyle.SPLIT_CONTAINERS_LARGE -> {
+                    val gap = 2.dp.toPx()
+                    val topH = size.height * 0.52f
+                    val botH = (size.height - topH - gap).coerceAtLeast(4f)
+                    val topLeftW = size.width * 0.42f
+                    val topRightW = (size.width - topLeftW - gap).coerceAtLeast(4f)
+                    drawRoundRect(color = muted, topLeft = Offset.Zero, size = Size(topLeftW, topH), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawRoundRect(color = muted, topLeft = Offset(topLeftW + gap, 0f), size = Size(topRightW, topH), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawRoundRect(color = muted, topLeft = Offset(0f, topH + gap), size = Size(size.width, botH), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    drawCircle(color = accent, radius = 3.dp.toPx(), center = Offset(topLeftW * 0.5f, topH * 0.5f))
+                    drawRoundRect(color = accent, topLeft = Offset(pad, topH + gap + botH * 0.36f), size = Size(innerW * 0.72f, 3.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
+                }
+                ComplicationLayoutStyle.ACTION_RAIL_2X1,
+                ComplicationLayoutStyle.ACTION_RAIL_1X2,
+                ComplicationLayoutStyle.ACTION_RAIL_2X2,
+                ComplicationLayoutStyle.ACTION_RAIL_WIDE,
+                ComplicationLayoutStyle.ACTION_RAIL_LARGE -> {
+                    val railW = (innerW * 0.30f).coerceAtLeast(6.dp.toPx())
+                    val colW = (innerW - railW - 3.dp.toPx()).coerceAtLeast(6.dp.toPx())
+                    val railX = size.width - pad - railW
+                    // Left content column: icon badge + title + status + optional bar
+                    drawCircle(color = accent, radius = 3.dp.toPx(), center = Offset(pad + 3.dp.toPx(), pad + 3.dp.toPx()))
+                    drawRoundRect(color = accent, topLeft = Offset(pad + 8.dp.toPx(), pad + 1.5.dp.toPx()), size = Size((colW - 8.dp.toPx()).coerceAtLeast(4f), 3.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
+                    drawRoundRect(color = muted, topLeft = Offset(pad, pad + 9.dp.toPx()), size = Size(colW * 0.85f, 3.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
+                    drawRoundRect(color = accent, topLeft = Offset(pad, size.height - pad - 3.dp.toPx()), size = Size(colW * 0.75f, 2.5.dp.toPx()), cornerRadius = CornerRadius(2f, 2f))
+                    // Right trailing action rail: 3 stacked action pills
+                    val slotGap = 1.5.dp.toPx()
+                    val slotH = ((innerH - slotGap * 2f) / 3f).coerceAtLeast(3.dp.toPx())
+                    for (i in 0 until 3) {
+                        drawRoundRect(
+                            color = if (i == 1) accent else muted,
+                            topLeft = Offset(railX, pad + i * (slotH + slotGap)),
+                            size = Size(railW, slotH),
+                            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                        )
+                    }
+                }
             }
         }
     }
@@ -2398,6 +2739,173 @@ private fun VisualizerStyleSchematicIcon(
                             topLeft = Offset(idx * (bw + gap), midY - half),
                             size = Size(bw, half * 2f),
                             cornerRadius = CornerRadius(bw / 2f, bw / 2f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaLongStyleSchematicIcon(
+    style: MediaLongComplicationStyle,
+    isSelected: Boolean
+) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = if (isSelected) scheme.primary else scheme.onSurfaceVariant
+    val muted = accent.copy(alpha = 0.28f)
+    val playheadRed = Color(0xFFFF2929)
+    val cardBg = ExpressiveTheme.colors.cardSurface
+
+    Box(
+        modifier = Modifier
+            .size(width = 48.dp, height = 34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(cardBg),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier.size(width = 40.dp, height = 24.dp)
+        ) {
+            when (style) {
+                MediaLongComplicationStyle.DEFAULT -> {
+                    drawRoundRect(
+                        color = muted,
+                        topLeft = Offset.Zero,
+                        size = Size(10.dp.toPx(), 10.dp.toPx()),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(13.dp.toPx(), 1.5.dp.toPx()),
+                        size = Size(size.width - 13.dp.toPx(), 3.dp.toPx()),
+                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = muted,
+                        topLeft = Offset(0f, 14.dp.toPx()),
+                        size = Size(size.width, 2.5.dp.toPx()),
+                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(0f, 14.dp.toPx()),
+                        size = Size(size.width * 0.55f, 2.5.dp.toPx()),
+                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+                    drawCircle(color = muted, radius = 2.dp.toPx(), center = Offset(size.width * 0.25f, 21.dp.toPx()))
+                    drawCircle(color = accent, radius = 2.5.dp.toPx(), center = Offset(size.width * 0.50f, 21.dp.toPx()))
+                    drawCircle(color = muted, radius = 2.dp.toPx(), center = Offset(size.width * 0.75f, 21.dp.toPx()))
+                }
+                MediaLongComplicationStyle.SPLIT_WAVEFORM -> {
+                    val artSide = size.height
+                    drawRoundRect(
+                        color = muted,
+                        topLeft = Offset.Zero,
+                        size = Size(artSide * 0.88f, artSide),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    )
+                    val rightX = artSide * 0.88f + 3.dp.toPx()
+                    val rightW = (size.width - rightX).coerceAtLeast(6f)
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(rightX, 2.dp.toPx()),
+                        size = Size(rightW * 0.82f, 3.dp.toPx()),
+                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+                    val bars = floatArrayOf(0.45f, 0.85f, 0.6f, 0.95f, 0.4f, 0.7f, 0.5f)
+                    val gap = 1.2.dp.toPx()
+                    val bw = ((rightW - gap * (bars.size - 1)) / bars.size).coerceAtLeast(1f)
+                    val baseCenterY = size.height - 5.dp.toPx()
+                    bars.forEachIndexed { idx, amp ->
+                        val bx = rightX + idx * (bw + gap)
+                        val halfH = 3.5.dp.toPx() * amp
+                        drawRoundRect(
+                            color = when {
+                                idx == 3 -> playheadRed
+                                idx < 3 -> accent
+                                else -> muted
+                            },
+                            topLeft = Offset(bx, baseCenterY - halfH),
+                            size = Size(bw, halfH * 2f),
+                            cornerRadius = CornerRadius(bw / 2f, bw / 2f)
+                        )
+                    }
+                }
+                MediaLongComplicationStyle.DOT_MATRIX_DECK -> {
+                    drawRoundRect(
+                        color = muted,
+                        topLeft = Offset.Zero,
+                        size = Size(8.dp.toPx(), 8.dp.toPx()),
+                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(11.dp.toPx(), 2.dp.toPx()),
+                        size = Size(size.width * 0.45f, 2.5.dp.toPx()),
+                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+                    val cols = 10
+                    val rows = 3
+                    val levels = intArrayOf(2, 3, 2, 3, 2, 1, 2, 3, 2, 1)
+                    val stepX = size.width / cols
+                    val topY = 11.dp.toPx()
+                    val stepY = 2.8.dp.toPx()
+                    val r = 1.0.dp.toPx()
+                    for (c in 0 until cols) {
+                        for (row in 0 until rows) {
+                            val cy = topY + (rows - 1 - row) * stepY
+                            val dotColor = when {
+                                c == 4 && row < levels[c] -> playheadRed
+                                c < 4 && row < levels[c] -> accent
+                                else -> muted
+                            }
+                            drawCircle(color = dotColor, radius = r, center = Offset(c * stepX + stepX * 0.5f, cy))
+                        }
+                    }
+                    val lineY = topY + rows * stepY + 1.5.dp.toPx()
+                    drawLine(color = playheadRed, start = Offset(0f, lineY), end = Offset(size.width * 0.44f, lineY), strokeWidth = 1.4.dp.toPx())
+                    drawLine(color = muted, start = Offset(size.width * 0.44f, lineY), end = Offset(size.width, lineY), strokeWidth = 1.4.dp.toPx())
+                }
+                MediaLongComplicationStyle.SPLIT_CONTAINERS -> {
+                    val gap = 2.dp.toPx()
+                    val topH = size.height * 0.62f
+                    val botH = (size.height - topH - gap).coerceAtLeast(4f)
+                    val artW = topH
+                    val infoW = (size.width - artW - gap).coerceAtLeast(6f)
+                    drawRoundRect(
+                        color = muted,
+                        topLeft = Offset.Zero,
+                        size = Size(artW, topH),
+                        cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = muted,
+                        topLeft = Offset(artW + gap, 0f),
+                        size = Size(infoW, topH),
+                        cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(artW + gap + 2.dp.toPx(), 3.dp.toPx()),
+                        size = Size((infoW - 4.dp.toPx()).coerceAtLeast(4f), 2.5.dp.toPx()),
+                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(artW + gap + 2.dp.toPx(), topH - 4.5.dp.toPx()),
+                        size = Size((infoW - 4.dp.toPx()).coerceAtLeast(4f) * 0.65f, 2.dp.toPx()),
+                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+                    )
+                    val btns = 3
+                    val bw = (size.width - gap * (btns - 1)) / btns
+                    for (i in 0 until btns) {
+                        drawRoundRect(
+                            color = if (i == 1) accent else muted,
+                            topLeft = Offset(i * (bw + gap), topH + gap),
+                            size = Size(bw, botH),
+                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                         )
                     }
                 }

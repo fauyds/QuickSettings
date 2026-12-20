@@ -845,11 +845,14 @@ internal fun buildGlobalStyleCategoryItems(
         globalTileStyle.visualizerDensity != null ||
         globalTileStyle.visualizerEnergy != null ||
         globalTileStyle.visualizerRoundedCaps != null ||
-        globalTileStyle.visualizerShowTrackInfo != null
+        globalTileStyle.visualizerShowTrackInfo != null ||
+        globalTileStyle.mediaLongStyleId != null
     val complicationsCustomized = abs(complicationWidthScale - PanelPreferences.DEFAULT_TILE_WIDTH_SCALE) > 0.005f
+    val globalActionRailActive = isGlobalActionRailEnabled(globalTileStyle)
     val customCompStyleCount = globalTileStyle.complicationSizeStyles.size +
         (if (globalTileStyle.useQqsRow2x1Style == true && !globalTileStyle.complicationSizeStyles.containsKey("2x1")) 1 else 0) +
-        (if (globalTileStyle.visualizerStyleId != null) 1 else 0)
+        (if (globalTileStyle.visualizerStyleId != null) 1 else 0) +
+        (if (globalTileStyle.mediaLongStyleId != null) 1 else 0)
 
     return listOf(
         // 1. Style Preset
@@ -1121,7 +1124,11 @@ internal fun buildGlobalStyleCategoryItems(
             id = "global_complication_style",
             label = "Comp Style",
             icon = Icons.Default.ViewQuilt,
-            summary = if (customCompStyleCount > 0) "$customCompStyleCount styled" else "Default",
+            summary = when {
+                globalActionRailActive -> "Action Rail"
+                customCompStyleCount > 0 -> "$customCompStyleCount styled"
+                else -> "Default"
+            },
             hasOverride = globalCompStyleCustomized,
             testTag = "global_style_cat_complication_style"
         ) {

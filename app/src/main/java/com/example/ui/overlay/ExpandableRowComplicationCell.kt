@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
@@ -177,6 +179,7 @@ fun ExpandableRowHeaderCell(
     val semanticText = "${config.resolvedLabel}, ${if (isExpanded) "open folder" else "folder"}, ${config.compactSubline}"
     val showSubtitleText = config.showItemCountSubtitle && compElements.showValue && config.itemCount > 0
 
+    val isGreaterThan1x1 = colSpan > 1 || rowSpan > 1 || effectiveSpan != FolderSpanCategory.COMPACT
     ComplicationWidgetGridCellWrapper(
         tile = tile,
         fallbackLabel = config.resolvedLabel,
@@ -186,7 +189,7 @@ fun ExpandableRowHeaderCell(
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        forceHideOutsideLabel = resolvedStyle.hidesExternalLabel,
+        forceHideOutsideLabel = if (isGreaterThan1x1) false else resolvedStyle.hidesExternalLabel,
         modifier = modifier
     ) { cardW, cardH, _ ->
         val interactionSource = remember { MutableInteractionSource() }
@@ -580,85 +583,7 @@ fun ExpandableRowHeaderCell(
                     }
                 }
 
-                // ── Large (2×2+) Styles ──
-                FolderCollapsedStyle.LARGE_GRID_2X2_FOOTER -> {
-                    val gridArea = minOf(maxWidth - 24.dp, maxHeight - 44.dp)
-                    val cellSize = ((gridArea - 8.dp) / 2f).coerceIn(22.dp, 46.dp)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag("folder_style_render_${resolvedStyle.id}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            FolderMiniIconMatrix(
-                                tiles = assignedTiles,
-                                columns = 2,
-                                rows = 2,
-                                cellSize = cellSize,
-                                gap = 7.dp,
-                                palette = palette
-                            )
-                        }
-                        FolderLargeFooterRow(
-                            title = config.resolvedLabel,
-                            subtitle = if (showSubtitleText) config.compactSubline else null,
-                            showTitle = compElements.showTitle,
-                            showChevron = config.showExpandChevron,
-                            isExpanded = isExpanded,
-                            chevronRotation = chevronRotation,
-                            scale = s,
-                            palette = palette
-                        )
-                    }
-                }
-
-                FolderCollapsedStyle.LARGE_GRID_3X3_FOOTER -> {
-                    val gridArea = minOf(maxWidth - 24.dp, maxHeight - 44.dp)
-                    val cellSize = ((gridArea - 12.dp) / 3f).coerceIn(16.dp, 32.dp)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag("folder_style_render_${resolvedStyle.id}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            FolderMiniIconMatrix(
-                                tiles = assignedTiles,
-                                columns = 3,
-                                rows = 3,
-                                cellSize = cellSize,
-                                gap = 5.dp,
-                                palette = palette
-                            )
-                        }
-                        FolderLargeFooterRow(
-                            title = config.resolvedLabel,
-                            subtitle = if (showSubtitleText) config.compactSubline else null,
-                            showTitle = compElements.showTitle,
-                            showChevron = config.showExpandChevron,
-                            isExpanded = isExpanded,
-                            chevronRotation = chevronRotation,
-                            scale = s,
-                            palette = palette
-                        )
-                    }
-                }
-
+                // ── Large (2×2+) Preview-Only Styles ──
                 FolderCollapsedStyle.LARGE_PREVIEW_ONLY -> {
                     val gridCols = if (assignedTiles.size > 4) 3 else 2
                     val gridArea = minOf(maxWidth - 22.dp, maxHeight - 22.dp)
@@ -691,6 +616,258 @@ fun ExpandableRowHeaderCell(
                         }
                     }
                 }
+
+                FolderCollapsedStyle.LARGE_PREVIEW_2X2 -> {
+                    val gridArea = minOf(maxWidth - 20.dp, maxHeight - 20.dp)
+                    val gap = 9.dp
+                    val cellSize = ((gridArea - gap) / 2f).coerceIn(22.dp, 52.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .testTag("folder_style_render_${resolvedStyle.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FolderMiniIconMatrix(
+                            tiles = assignedTiles,
+                            columns = 2,
+                            rows = 2,
+                            cellSize = cellSize,
+                            gap = gap,
+                            palette = palette
+                        )
+                        if (config.showExpandChevron) {
+                            FolderMiniChevronPill(
+                                isExpanded = isExpanded,
+                                rotation = chevronRotation,
+                                palette = palette,
+                                size = 22.dp,
+                                iconSize = 14.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
+                    }
+                }
+
+                FolderCollapsedStyle.LARGE_PREVIEW_3X3 -> {
+                    val gridArea = minOf(maxWidth - 20.dp, maxHeight - 20.dp)
+                    val gap = 5.5.dp
+                    val cellSize = ((gridArea - gap * 2f) / 3f).coerceIn(16.dp, 34.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .testTag("folder_style_render_${resolvedStyle.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FolderMiniIconMatrix(
+                            tiles = assignedTiles,
+                            columns = 3,
+                            rows = 3,
+                            cellSize = cellSize,
+                            gap = gap,
+                            palette = palette
+                        )
+                        if (config.showExpandChevron) {
+                            FolderMiniChevronPill(
+                                isExpanded = isExpanded,
+                                rotation = chevronRotation,
+                                palette = palette,
+                                size = 20.dp,
+                                iconSize = 13.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
+                    }
+                }
+
+                FolderCollapsedStyle.LARGE_PREVIEW_SQUIRCLE -> {
+                    val gridCols = if (assignedTiles.size > 4) 3 else 2
+                    val gridArea = minOf(maxWidth - 20.dp, maxHeight - 20.dp)
+                    val gap = if (gridCols == 3) 6.dp else 8.dp
+                    val cellSize = ((gridArea - gap * (gridCols - 1)) / gridCols).coerceIn(18.dp, 50.dp)
+                    val tileBadgeShape = RoundedCornerShape((cellSize.value * 0.28f).coerceIn(6f, 14f).dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .testTag("folder_style_render_${resolvedStyle.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FolderMiniIconMatrix(
+                            tiles = assignedTiles,
+                            columns = gridCols,
+                            rows = gridCols,
+                            cellSize = cellSize,
+                            gap = gap,
+                            palette = palette,
+                            badgeShape = tileBadgeShape
+                        )
+                        if (config.showExpandChevron) {
+                            FolderMiniChevronPill(
+                                isExpanded = isExpanded,
+                                rotation = chevronRotation,
+                                palette = palette,
+                                size = 22.dp,
+                                iconSize = 14.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
+                    }
+                }
+
+                FolderCollapsedStyle.LARGE_PREVIEW_SPOTLIGHT -> {
+                    val contentW = (maxWidth - 28.dp).coerceAtLeast(64.dp)
+                    val contentH = (maxHeight - 20.dp).coerceAtLeast(56.dp)
+                    val heroTile = assignedTiles.getOrNull(0)
+                    val heroActive = heroTile?.state == TileState.ACTIVE
+                    val heroBg = when {
+                        heroTile == null -> palette.iconContainerBg.copy(alpha = 0.65f)
+                        heroActive -> palette.primaryFill
+                        else -> palette.iconContainerBg
+                    }
+                    val heroTint = when {
+                        heroTile == null -> palette.subtitleColor.copy(alpha = 0.78f)
+                        heroActive -> palette.onFillColor
+                        else -> palette.titleColor.copy(alpha = 0.90f)
+                    }
+                    val heroIcon = if (heroTile != null) {
+                        QsTileIconHelper.getTileImageVector(heroTile)
+                    } else {
+                        FOLDER_FALLBACK_MINI_ICONS[0]
+                    }
+                    val clusterTiles = if (assignedTiles.size > 1) assignedTiles.drop(1) else emptyList()
+                    val miniGap = 5.dp
+                    val miniCell = ((minOf(contentW * 0.48f, contentH) - miniGap) / 2f).coerceIn(14.dp, 28.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .testTag("folder_style_render_${resolvedStyle.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(heroBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = heroIcon,
+                                    contentDescription = null,
+                                    tint = heroTint,
+                                    modifier = Modifier.size((minOf(contentW * 0.46f, contentH) * 0.42f).coerceIn(18.dp, 30.dp))
+                                )
+                            }
+                            FolderMiniIconMatrix(
+                                tiles = clusterTiles,
+                                columns = 2,
+                                rows = 2,
+                                cellSize = miniCell,
+                                gap = miniGap,
+                                palette = palette
+                            )
+                        }
+                        if (config.showExpandChevron) {
+                            FolderMiniChevronPill(
+                                isExpanded = isExpanded,
+                                rotation = chevronRotation,
+                                palette = palette,
+                                size = 20.dp,
+                                iconSize = 13.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
+                    }
+                }
+
+                FolderCollapsedStyle.LARGE_PREVIEW_PILL_STACK -> {
+                    val topRowH = ((maxHeight - 28.dp) * 0.44f).coerceIn(24.dp, 42.dp)
+                    val bottomCircle = ((maxWidth - 36.dp) / 3f).coerceIn(18.dp, 34.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .testTag("folder_style_render_${resolvedStyle.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                for (idx in 0..1) {
+                                    val child = assignedTiles.getOrNull(idx)
+                                    val isActive = child?.state == TileState.ACTIVE
+                                    val pillBg = when {
+                                        child == null -> palette.iconContainerBg.copy(alpha = 0.55f)
+                                        isActive -> palette.primaryFill
+                                        else -> palette.iconContainerBg
+                                    }
+                                    val pillTint = when {
+                                        child == null -> palette.subtitleColor.copy(alpha = 0.72f)
+                                        isActive -> palette.onFillColor
+                                        else -> palette.titleColor.copy(alpha = 0.88f)
+                                    }
+                                    val iconVec = if (child != null) {
+                                        QsTileIconHelper.getTileImageVector(child)
+                                    } else {
+                                        FOLDER_FALLBACK_MINI_ICONS[idx % FOLDER_FALLBACK_MINI_ICONS.size]
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(topRowH)
+                                            .clip(CircleShape)
+                                            .background(pillBg),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = iconVec,
+                                            contentDescription = null,
+                                            tint = pillTint,
+                                            modifier = Modifier.size((topRowH * 0.52f).coerceIn(14.dp, 22.dp))
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                for (idx in 2..4) {
+                                    FolderMiniTileBadge(
+                                        tile = assignedTiles.getOrNull(idx),
+                                        fallbackIndex = idx,
+                                        size = bottomCircle,
+                                        palette = palette
+                                    )
+                                }
+                            }
+                        }
+                        if (config.showExpandChevron) {
+                            FolderMiniChevronPill(
+                                isExpanded = isExpanded,
+                                rotation = chevronRotation,
+                                palette = palette,
+                                size = 20.dp,
+                                iconSize = 13.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -704,6 +881,7 @@ private fun FolderMiniIconMatrix(
     cellSize: Dp,
     gap: Dp,
     palette: ComplicationWidgetPalette,
+    badgeShape: Shape = CircleShape,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -725,13 +903,14 @@ private fun FolderMiniIconMatrix(
                             tile = child,
                             fallbackIndex = index,
                             size = cellSize,
-                            palette = palette
+                            palette = palette,
+                            shape = badgeShape
                         )
                     } else {
                         Box(
                             modifier = Modifier
                                 .size(cellSize)
-                                .clip(CircleShape)
+                                .clip(badgeShape)
                                 .background(palette.trackFill.copy(alpha = 0.28f))
                         )
                     }
@@ -746,7 +925,8 @@ private fun FolderMiniTileBadge(
     tile: QsTileModel?,
     fallbackIndex: Int,
     size: Dp,
-    palette: ComplicationWidgetPalette
+    palette: ComplicationWidgetPalette,
+    shape: Shape = CircleShape
 ) {
     val isActive = tile?.state == TileState.ACTIVE
     val bgColor = when {
@@ -763,7 +943,7 @@ private fun FolderMiniTileBadge(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {
@@ -808,54 +988,5 @@ private fun FolderMiniChevronPill(
                 .size(iconSize)
                 .rotate(rotation)
         )
-    }
-}
-
-@Composable
-private fun FolderLargeFooterRow(
-    title: String,
-    subtitle: String?,
-    showTitle: Boolean,
-    showChevron: Boolean,
-    isExpanded: Boolean,
-    chevronRotation: Float,
-    scale: Float,
-    palette: ComplicationWidgetPalette
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            if (showTitle) {
-                Text(
-                    text = title,
-                    color = palette.titleColor,
-                    fontSize = (12.5f * scale).coerceIn(10.5f, 15.5f).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    color = palette.subtitleColor,
-                    fontSize = (10f * scale).coerceIn(9f, 12.5f).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (showChevron) {
-            FolderMiniChevronPill(
-                isExpanded = isExpanded,
-                rotation = chevronRotation,
-                palette = palette,
-                size = 24.dp,
-                iconSize = 15.dp
-            )
-        }
     }
 }

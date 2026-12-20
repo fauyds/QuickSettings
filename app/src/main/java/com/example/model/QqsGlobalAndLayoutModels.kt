@@ -288,6 +288,7 @@ data class QqsGlobalTileSettings(
             style.compFlipArrangement?.let { obj.put("cFlip", it) }
             style.compAccentFillStyle?.let { obj.put("cAccentFill", it) }
             style.compInnerScale?.let { obj.put("cInnerScale", it.toDouble()) }
+            style.mediaLongStyleId?.let { obj.put("mediaLongStyle", it) }
             return obj
         }
 
@@ -328,7 +329,8 @@ data class QqsGlobalTileSettings(
                 compIndicatorThickness = if (obj.has("cIndThick") && !obj.isNull("cIndThick")) obj.optInt("cIndThick") else null,
                 compFlipArrangement = if (obj.has("cFlip") && !obj.isNull("cFlip")) obj.optBoolean("cFlip") else null,
                 compAccentFillStyle = if (obj.has("cAccentFill") && !obj.isNull("cAccentFill")) obj.optInt("cAccentFill") else null,
-                compInnerScale = if (obj.has("cInnerScale") && !obj.isNull("cInnerScale")) obj.optDouble("cInnerScale").toFloat() else null
+                compInnerScale = if (obj.has("cInnerScale") && !obj.isNull("cInnerScale")) obj.optDouble("cInnerScale").toFloat() else null,
+                mediaLongStyleId = if (obj.has("mediaLongStyle") && !obj.isNull("mediaLongStyle")) obj.optString("mediaLongStyle").takeIf { it.isNotBlank() } else null
             )
         }
     }

@@ -10551,6 +10551,7 @@ fun EditModeTileStudio(
                                                         val isPlacedMedia2x2 = isMedia2x2Tile(tile.id, placed.colSpan, placed.rowSpan)
                                                         val isLiveMedia2x2 = isMedia2x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
                                                         val isLiveMedia4x2 = isMedia4x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
+                                                        val isLiveMediaLong = isMediaLongComplicationTile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
                                                         val isLiveBatteryWidget = isBatteryWidgetTile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
                                                         val isLiveBatteryVertical = isBattery1x2Tile(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
                                                         val liveRichCompKind = resolveRichComplicationWidgetKind(tile.id, snappedPreviewSpan.colSpan, snappedPreviewSpan.rowSpan)
@@ -10791,6 +10792,29 @@ fun EditModeTileStudio(
                                                                     shapeWidth = shapeW,
                                                                     shapeHeight = shapeH,
                                                                     onVolumeChange = {}
+                                                                )
+                                                            } else if (isLiveMediaLong && (resolveMediaLongComplicationStyle(effectiveLargeStyle) != com.example.model.MediaLongComplicationStyle.DEFAULT || (!isLiveMedia4x1 && !isLiveMedia4x2 && snappedPreviewSpan.colSpan >= 3))) {
+                                                                val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                                                    isActive = true,
+                                                                    perTileCornerStyle = tileCornerStyles[tile.id],
+                                                                    globalActiveCornerDp = globalTileActiveCornerDp,
+                                                                    globalInactiveCornerDp = globalTileInactiveCornerDp
+                                                                )
+                                                                MediaLongStyledComplicationCell(
+                                                                    tile = tile,
+                                                                    style = resolveMediaLongComplicationStyle(effectiveLargeStyle),
+                                                                    mediaState = editDisplayMedia,
+                                                                    sessions = editDisplayMediaSessions,
+                                                                    selectedSessionIndex = editSelectedMediaIdx,
+                                                                    cornerDp = mediaCornerDp,
+                                                                    accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                                                    inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                                                    isInteractive = false,
+                                                                    largeTileStyle = effectiveLargeStyle,
+                                                                    tileWidth = liveWDp,
+                                                                    tileHeight = liveHDp,
+                                                                    shapeWidth = shapeW,
+                                                                    shapeHeight = shapeH
                                                                 )
                                                             } else if (isLiveMedia4x1) {
                                                                 val mediaCornerDp = resolveEffectiveTileCornerDp(
@@ -13659,6 +13683,29 @@ fun EditModeTileStudio(
                                 shapeWidth = dragShapeW,
                                 shapeHeight = dragShapeH,
                                 onVolumeChange = {}
+                            )
+                        } else if (isMediaLongComplicationTile(draggedTile.id, cSpan, rSpan) && (resolveMediaLongComplicationStyle(dragEffectiveLargeStyle) != com.example.model.MediaLongComplicationStyle.DEFAULT || (!isMedia4x1Tile(draggedTile.id, cSpan, rSpan) && !isMedia4x2Tile(draggedTile.id, cSpan, rSpan) && cSpan >= 3))) {
+                            val dragCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[draggedTile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            MediaLongStyledComplicationCell(
+                                tile = draggedTile,
+                                style = resolveMediaLongComplicationStyle(dragEffectiveLargeStyle),
+                                mediaState = editDisplayMedia,
+                                sessions = editDisplayMediaSessions,
+                                selectedSessionIndex = editSelectedMediaIdx,
+                                cornerDp = dragCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = false,
+                                largeTileStyle = dragEffectiveLargeStyle,
+                                tileWidth = dragW,
+                                tileHeight = dragH,
+                                shapeWidth = dragShapeW,
+                                shapeHeight = dragShapeH
                             )
                         } else if (isMedia4x1Tile(draggedTile.id, cSpan, rSpan)) {
                             val dragCornerDp = resolveEffectiveTileCornerDp(
@@ -18451,7 +18498,33 @@ private fun TilePageGrid(
                                 progressOverride = liveProgOverride,
                                 sublineOverride = liveSubOverride,
                                 onClick = { onTileClick(placed.tile) },
-                                onLongClick = { onTileLongClick(placed.tile) }
+                                onLongClick = { onTileLongClick(placed.tile) },
+                                onAdjustBrightness = { deltaFraction ->
+                                    val spanRange = (maxBrightness - minBrightness).coerceAtLeast(1)
+                                    val nextVal = (brightness + (spanRange * deltaFraction).roundToInt())
+                                        .coerceIn(minBrightness, maxBrightness)
+                                    onBrightnessChange(nextVal)
+                                },
+                                onAdjustVolume = { deltaFraction ->
+                                    val nextFrac = (liveMediaVolume + deltaFraction).coerceIn(0f, 1f)
+                                    com.example.system.NativeTileManager.markInternalVolumeAdjustment()
+                                    val mgr = com.example.system.NativeTileManager.instance
+                                    if (mgr != null) {
+                                        mgr.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, nextFrac)
+                                    } else {
+                                        try {
+                                            val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                                            if (am != null) {
+                                                val maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                                am.setStreamVolume(
+                                                    android.media.AudioManager.STREAM_MUSIC,
+                                                    (nextFrac * maxVol).roundToInt().coerceIn(0, maxVol),
+                                                    0
+                                                )
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
+                                }
                             )
                         } else if (isBrightness2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
                             val sliderCornerDp = resolveEffectiveTileCornerDp(
@@ -18597,6 +18670,59 @@ private fun TilePageGrid(
                                     }
                                 }
                             )
+                        } else if (isMediaLongComplicationTile(placed.tile.id, placed.colSpan, placed.rowSpan) && (resolveMediaLongComplicationStyle(effectiveLargeStyle) != com.example.model.MediaLongComplicationStyle.DEFAULT || (!isMedia4x1Tile(placed.tile.id, placed.colSpan, placed.rowSpan) && !isMedia4x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan) && placed.colSpan >= 3))) {
+                            val mediaCornerDp = resolveEffectiveTileCornerDp(
+                                isActive = true,
+                                perTileCornerStyle = tileCornerStyles[placed.tile.id],
+                                globalActiveCornerDp = globalTileActiveCornerDp,
+                                globalInactiveCornerDp = globalTileInactiveCornerDp
+                            )
+                            MediaLongStyledComplicationCell(
+                                tile = placed.tile,
+                                style = resolveMediaLongComplicationStyle(effectiveLargeStyle),
+                                mediaState = displayMediaState,
+                                sessions = displayMediaSessions,
+                                selectedSessionIndex = safeSelectedMediaIdx,
+                                cornerDp = mediaCornerDp,
+                                accentColor = com.example.ui.theme.getQsTilesElementColor(isDark),
+                                inactiveTrackColor = com.example.ui.theme.getInactiveTilesElementColor(isDark),
+                                isInteractive = true,
+                                largeTileStyle = effectiveLargeStyle,
+                                tileWidth = spanW,
+                                tileHeight = spanH,
+                                shapeWidth = shapeW,
+                                shapeHeight = shapeH,
+                                onSelectSession = { index ->
+                                    com.example.service.MediaSessionManagerHelper.selectSession(index)
+                                },
+                                onPlayPauseClick = {
+                                    com.example.service.MediaSessionManagerHelper.playPause()
+                                },
+                                onPreviousClick = {
+                                    com.example.service.MediaSessionManagerHelper.previous()
+                                },
+                                onNextClick = {
+                                    com.example.service.MediaSessionManagerHelper.next()
+                                },
+                                onFavoriteClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleFavorite()
+                                },
+                                onRepeatClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleRepeat()
+                                },
+                                onShuffleClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleShuffle()
+                                },
+                                onSeek = { nextProgress ->
+                                    com.example.service.MediaSessionManagerHelper.seekTo(nextProgress)
+                                },
+                                onOutputDeviceClick = {
+                                    com.example.service.MediaSessionManagerHelper.openAudioOutputPicker(context)
+                                },
+                                onCardClick = {
+                                    com.example.service.MediaSessionManagerHelper.openActivePlayerApp(context)
+                                }
+                            )
                         } else if (isMedia4x1Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {
                             val mediaCornerDp = resolveEffectiveTileCornerDp(
                                 isActive = true,
@@ -18631,6 +18757,23 @@ private fun TilePageGrid(
                                 },
                                 onOpenAppClick = {
                                     com.example.service.MediaSessionManagerHelper.openActivePlayerApp(context)
+                                },
+                                sessions = displayMediaSessions,
+                                selectedSessionIndex = safeSelectedMediaIdx,
+                                onSelectSession = { index ->
+                                    com.example.service.MediaSessionManagerHelper.selectSession(index)
+                                },
+                                onFavoriteClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleFavorite()
+                                },
+                                onRepeatClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleRepeat()
+                                },
+                                onShuffleClick = {
+                                    com.example.service.MediaSessionManagerHelper.toggleShuffle()
+                                },
+                                onOutputDeviceClick = {
+                                    com.example.service.MediaSessionManagerHelper.openAudioOutputPicker(context)
                                 }
                             )
                         } else if (isMedia2x2Tile(placed.tile.id, placed.colSpan, placed.rowSpan)) {

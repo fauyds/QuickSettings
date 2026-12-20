@@ -5,10 +5,10 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
@@ -38,6 +38,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -57,8 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -82,9 +84,11 @@ import com.example.service.ComplicationMediaPickerActivity
 import com.example.system.ComplicationDataHub
 import com.example.system.ComplicationSnapshot
 import com.example.system.DecorativeComplicationStorage
+import com.example.ui.customizer.TwoTabColorPicker
 import com.example.ui.overlay.PhotoComplicationCard
 import com.example.ui.overlay.TextNameComplicationCard
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.isLightTileAccentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,17 +100,14 @@ private val DecorativeCardMidShape = RoundedCornerShape(4.dp)
 private val DecorativeCardBottomShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
 private val DecorativePillShape = RoundedCornerShape(percent = 50)
 
-private val CURATED_TEXT_COLOR_SWATCHES: List<Pair<String, Int>> = listOf(
-    "White" to 0xFFFFFFFF.toInt(),
-    "Charcoal" to 0xFF1C1B1F.toInt(),
-    "Iris" to 0xFF6750A4.toInt(),
-    "Ocean" to 0xFF00639B.toInt(),
-    "Teal" to 0xFF006A60.toInt(),
-    "Emerald" to 0xFF2E7D32.toInt(),
-    "Amber" to 0xFFEF6C00.toInt(),
-    "Coral" to 0xFFD84315.toInt(),
-    "Rose" to 0xFFC2185B.toInt(),
-    "Sky" to 0xFF4FC3F7.toInt()
+private val TILE_STYLER_TEXT_COLOR_SWATCHES: List<Pair<String, Int?>> = listOf(
+    "Theme" to null,
+    "Ocean" to 0xFF0EA5E9.toInt(),
+    "Emerald" to 0xFF10B981.toInt(),
+    "Amber" to 0xFFF59E0B.toInt(),
+    "Coral" to 0xFFEF4444.toInt(),
+    "Violet" to 0xFF8B5CF6.toInt(),
+    "Rose" to 0xFFEC4899.toInt()
 )
 
 // =============================================================================
@@ -1112,42 +1113,220 @@ fun TextNameComplicationMicroContent(
                 )
 
                 if (config.colorMode == TextComplicationColorMode.CUSTOM) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CURATED_TEXT_COLOR_SWATCHES.forEachIndexed { idx, (name, argb) ->
-                            val swatchColor = Color(argb)
-                            val isSelected = config.customColorArgb == argb
-                            val checkTint = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White
+                    var showCustomColorPicker by remember(instanceId) { mutableStateOf(false) }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TILE_STYLER_TEXT_COLOR_SWATCHES.forEachIndexed { idx, (label, argb) ->
+                                val isChosen = if (argb == null) {
+                                    false
+                                } else {
+                                    config.customColorArgb == argb
+                                }
+                                val dotColor = argb?.let { Color(it) } ?: scheme.primary
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isChosen) dotColor.copy(alpha = 0.22f)
+                                            else Color.Transparent
+                                        )
+                                        .clickable {
+                                            if (argb == null) {
+                                                ComplicationDataHub.setTextNameColorMode(
+                                                    instanceId,
+                                                    TextComplicationColorMode.DEFAULT_TEXT
+                                                )
+                                                showCustomColorPicker = false
+                                            } else {
+                                                ComplicationDataHub.setTextNameCustomColor(instanceId, argb)
+                                            }
+                                        }
+                                        .semantics { contentDescription = "Text color $label" }
+                                        .testTag("text_name_color_swatch_$idx"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                            .border(
+                                                width = if (isChosen) 2.dp else 1.dp,
+                                                color = if (isChosen) scheme.onSurface else Color.White.copy(alpha = 0.35f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (argb == null) {
+                                            Text(
+                                                text = "A",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = scheme.onPrimary
+                                            )
+                                        } else if (isChosen) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = label,
+                                                tint = if (isLightTileAccentColor(dotColor)) Color.Black else Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            val isCustomChosen = TILE_STYLER_TEXT_COLOR_SWATCHES.none { it.second == config.customColorArgb }
+                            val customDotColor = if (isCustomChosen) Color(config.customColorArgb) else scheme.primary
+
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .size(38.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(swatchColor, CircleShape)
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 1.dp,
-                                        color = if (isSelected) accent else scheme.outlineVariant,
-                                        shape = CircleShape
+                                    .background(
+                                        if (isCustomChosen) customDotColor.copy(alpha = 0.22f)
+                                        else Color.Transparent
                                     )
                                     .clickable {
-                                        ComplicationDataHub.setTextNameCustomColor(instanceId, argb)
+                                        showCustomColorPicker = !showCustomColorPicker
                                     }
-                                    .semantics { contentDescription = "Text color $name" }
-                                    .testTag("text_name_color_swatch_$idx"),
+                                    .testTag("text_name_custom_color_picker"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = checkTint,
-                                        modifier = Modifier.size(16.dp)
+                                val dotBgModifier = if (isCustomChosen) {
+                                    Modifier.background(customDotColor)
+                                } else {
+                                    Modifier.background(
+                                        Brush.sweepGradient(
+                                            listOf(
+                                                Color(0xFFEF4444),
+                                                Color(0xFFF59E0B),
+                                                Color(0xFF10B981),
+                                                Color(0xFF0EA5E9),
+                                                Color(0xFF8B5CF6),
+                                                Color(0xFFEC4899),
+                                                Color(0xFFEF4444)
+                                            )
+                                        )
                                     )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .then(dotBgModifier)
+                                        .border(
+                                            width = if (isCustomChosen) 2.dp else 1.dp,
+                                            color = if (isCustomChosen) scheme.onSurface else Color.White.copy(alpha = 0.35f),
+                                            shape = CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isCustomChosen) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Custom Text Color",
+                                            tint = if (isLightTileAccentColor(customDotColor)) Color.Black else Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Palette,
+                                            contentDescription = "Pick Custom Text Color",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(visible = showCustomColorPicker) {
+                            var pendingColor by remember(showCustomColorPicker, config.customColorArgb) {
+                                mutableIntStateOf(config.customColorArgb)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = ExpressiveTheme.colors.nestedElementSurface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("text_name_two_tab_color_picker_card")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Custom Text Color",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = scheme.onSurface
+                                        )
+                                        IconButton(
+                                            onClick = { showCustomColorPicker = false },
+                                            modifier = Modifier.testTag("text_name_color_picker_close_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Close color picker",
+                                                tint = scheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    TwoTabColorPicker(
+                                        selectedColor = pendingColor,
+                                        onColorSelected = { pendingColor = it },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { showCustomColorPicker = false },
+                                            shape = DecorativePillShape,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("text_name_color_picker_cancel_btn")
+                                        ) {
+                                            Text("Cancel", fontSize = 12.5.sp)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                ComplicationDataHub.setTextNameCustomColor(instanceId, pendingColor)
+                                                showCustomColorPicker = false
+                                            },
+                                            shape = DecorativePillShape,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = ExpressiveTheme.colors.buttonPrimary,
+                                                contentColor = scheme.onPrimary
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("text_name_color_picker_confirm_btn")
+                                        ) {
+                                            Text("Apply", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
                                 }
                             }
                         }

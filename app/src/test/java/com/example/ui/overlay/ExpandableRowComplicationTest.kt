@@ -387,9 +387,28 @@ class ExpandableRowComplicationTest {
     }
 
     @Test
-    fun folderCompStyle_perSpanStorageSpanSwitcherUiAndJsonRoundTrip() {
+    fun folderCompStyle_previewOnlyLargeStylesNoSpanButtonsAndExternalLabelSubtitle() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        com.example.data.PanelPreferences.init(context)
+        com.example.data.PanelPreferences.setDisableLabelsInExpanded(context, false)
+        com.example.data.PanelPreferences.setTileLabelsInside(context, false)
+        com.example.data.PanelPreferences.setHideTileSubtitles(context, false)
+        com.example.data.PanelPreferences.setTileSubtitlesInside(context, false)
         ComplicationDataHub.init(context)
+
+        val largeStyles = FolderCollapsedStyle.stylesForSpan(FolderSpanCategory.LARGE)
+        assertTrue(largeStyles.size >= 6)
+        assertEquals(FolderCollapsedStyle.LARGE_PREVIEW_ONLY, FolderCollapsedStyle.defaultForSpan(FolderSpanCategory.LARGE))
+        assertTrue(largeStyles.none { it.id.contains("footer", ignoreCase = true) })
+        assertTrue(largeStyles.none { it.hidesExternalLabel })
+        assertEquals(
+            FolderCollapsedStyle.LARGE_PREVIEW_ONLY,
+            FolderCollapsedStyle.fromIdForSpan("large_grid_2x2_footer", FolderSpanCategory.LARGE)
+        )
+        assertEquals(
+            FolderCollapsedStyle.LARGE_PREVIEW_3X3,
+            FolderCollapsedStyle.fromIdForSpan("large_grid_3x3_footer", FolderSpanCategory.LARGE)
+        )
 
         val folderId = "comp_expandable_row__inst_style_test"
         ComplicationDataHub.updateExpandableRowConfig(folderId) {
@@ -399,16 +418,16 @@ class ExpandableRowComplicationTest {
             )
         }
 
+        var activeSpan by mutableStateOf(FolderSpanCategory.LARGE)
+
         composeRule.setContent {
             val snap by ComplicationDataHub.snapshot.collectAsState()
             val cfg = snap.expandableRowFor(folderId)
-            var activeSpan by remember { mutableStateOf(FolderSpanCategory.COMPACT) }
             QuickPanelTheme {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     FolderCompStyleControlsContent(
                         config = cfg,
                         selectedSpan = activeSpan,
-                        onSelectSpan = { activeSpan = it },
                         onSelectStyle = { span, style ->
                             ComplicationDataHub.setExpandableRowStyleForSpan(folderId, span, style)
                         },
@@ -419,23 +438,62 @@ class ExpandableRowComplicationTest {
                             ComplicationDataHub.setExpandableRowShowItemCount(folderId, show)
                         }
                     )
+                    ExpandableRowHeaderCell(
+                        tile = QsTileModel(
+                            id = folderId,
+                            label = "Tools",
+                            subtitle = "3 items",
+                            state = TileState.INACTIVE,
+                            category = TileCategory.COMPLICATION,
+                            iconVector = Icons.Default.MoreHoriz
+                        ),
+                        configOverride = cfg,
+                        isExpanded = false,
+                        cornerDp = 22f,
+                        accentColor = Color(0xFF4285F4),
+                        inactiveTrackColor = Color(0xFF333333),
+                        isInteractive = false,
+                        tileWidth = 176.dp,
+                        tileHeight = 208.dp,
+                        shapeWidth = 172.dp,
+                        shapeHeight = 156.dp,
+                        colSpan = 2,
+                        rowSpan = 2
+                    )
                 }
             }
         }
+        composeRule.waitForIdle()
 
-        // Select 1x1 Compact style
+        // Span switcher buttons are removed from Comp Style
+        assertEquals(0, composeRule.onAllNodesWithTag("folder_comp_style_span_switcher").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("folder_comp_style_span_${FolderSpanCategory.WIDE.id}").fetchSemanticsNodes().size)
+
+        // Large styles contain new Preview-Only options and render external label + subtitle on >1x1
+        composeRule.onNodeWithTag("folder_comp_style_option_${FolderCollapsedStyle.LARGE_PREVIEW_SPOTLIGHT.id}")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("folder_style_render_${FolderCollapsedStyle.LARGE_PREVIEW_SPOTLIGHT.id}")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Tools").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3 items").performScrollTo().assertIsDisplayed()
+
+        // Verify per-span selection works for Compact and Wide when resized
+        activeSpan = FolderSpanCategory.COMPACT
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("folder_comp_style_option_${FolderCollapsedStyle.COMPACT_FOLDER_ICON.id}")
             .performScrollTo().performClick()
-        // Switch chip to Wide and pick Icon Strip + Arrow
-        composeRule.onNodeWithTag("folder_comp_style_span_${FolderSpanCategory.WIDE.id}")
-            .performScrollTo().performClick()
+
+        activeSpan = FolderSpanCategory.WIDE
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("folder_comp_style_option_${FolderCollapsedStyle.WIDE_ICON_STRIP_ARROW.id}")
             .performScrollTo().performClick()
-        // Switch chip to Large (2x2) and pick 3x3 Grid + Footer
-        composeRule.onNodeWithTag("folder_comp_style_span_${FolderSpanCategory.LARGE.id}")
+
+        activeSpan = FolderSpanCategory.LARGE
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("folder_comp_style_option_${FolderCollapsedStyle.LARGE_PREVIEW_PILL_STACK.id}")
             .performScrollTo().performClick()
-        composeRule.onNodeWithTag("folder_comp_style_option_${FolderCollapsedStyle.LARGE_GRID_3X3_FOOTER.id}")
-            .performScrollTo().performClick()
+
         // Toggle chevron and item count subtitle off
         composeRule.onNodeWithTag("folder_comp_style_chevron_toggle").performScrollTo().performClick()
         composeRule.onNodeWithTag("folder_comp_style_count_toggle").performScrollTo().performClick()
@@ -445,7 +503,7 @@ class ExpandableRowComplicationTest {
         assertEquals(FolderCollapsedStyle.COMPACT_FOLDER_ICON, saved.styleForGridSpan(1, 1))
         assertEquals(FolderCollapsedStyle.WIDE_ICON_STRIP_ARROW, saved.styleForGridSpan(2, 1))
         assertEquals(FolderCollapsedStyle.VERTICAL_STACKED_ICONS_ARROW, saved.styleForGridSpan(1, 2))
-        assertEquals(FolderCollapsedStyle.LARGE_GRID_3X3_FOOTER, saved.styleForGridSpan(2, 2))
+        assertEquals(FolderCollapsedStyle.LARGE_PREVIEW_PILL_STACK, saved.styleForGridSpan(2, 2))
         assertFalse(saved.showExpandChevron)
         assertFalse(saved.showItemCountSubtitle)
 
@@ -461,7 +519,7 @@ class ExpandableRowComplicationTest {
         val restored = ComplicationDataHub.snapshot.value.expandableRowFor(folderId)
         assertEquals(FolderCollapsedStyle.COMPACT_FOLDER_ICON, restored.styleForGridSpan(1, 1))
         assertEquals(FolderCollapsedStyle.WIDE_ICON_STRIP_ARROW, restored.styleForGridSpan(2, 1))
-        assertEquals(FolderCollapsedStyle.LARGE_GRID_3X3_FOOTER, restored.styleForGridSpan(2, 2))
+        assertEquals(FolderCollapsedStyle.LARGE_PREVIEW_PILL_STACK, restored.styleForGridSpan(2, 2))
         assertFalse(restored.showExpandChevron)
         assertFalse(restored.showItemCountSubtitle)
     }
