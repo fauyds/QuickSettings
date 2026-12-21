@@ -7,9 +7,11 @@ import com.example.model.SavedLayoutPreset
 import com.example.model.TileGridPosition
 import com.example.model.TileGridSpan
 import com.example.system.ComplicationDataHub
+import com.example.ui.shape.QsShapeManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -28,6 +30,8 @@ data class ParsedLayoutImport(
     val preset: SavedLayoutPreset,
     val multiComplicationsJson: JSONObject?,
     val complicationActionsJson: JSONObject?,
+    val tileCommandsJson: JSONObject? = null,
+    val customShapesJson: JSONArray? = null,
     val activeTileCount: Int,
     val qqsTileCount: Int,
     val multiComplicationCount: Int,
@@ -51,20 +55,32 @@ data class AppliedLayoutJsonImportResult(
  */
 object LayoutJsonBackupManager {
 
-    const val CURRENT_SCHEMA_VERSION = 1
+    const val CURRENT_SCHEMA_VERSION = 2
     const val LAYOUT_FILE_TYPE = "quicksettings_layout"
+
+    private val LEGACY_EXPANDABLE_STYLE_MIGRATIONS = mapOf(
+        "compact_mini_grid_arrow" to "compact_mini_grid_2x2",
+        "large_grid_2x2_footer" to "large_preview_only",
+        "large_grid_3x3_footer" to "large_preview_3x3"
+    )
 
     private val RECOGNIZED_LAYOUT_KEYS = setOf(
         "activeTileIds",
         "tilePositions",
         "tileSpans",
+        "tilePageLayerOrders",
+        "hiddenTileIds",
         "globalSettings",
         "tileStyling",
         "complicationStyling",
         "widgetPositions",
         "widgetSizes",
         "qqsSection",
-        "landscapeQsLayout"
+        "landscapeQsLayout",
+        "multiComplications",
+        "complicationActions",
+        "tileCommands",
+        "customShapes"
     )
 
     fun defaultExportFileName(nowMs: Long = System.currentTimeMillis()): String {
@@ -151,15 +167,39 @@ object LayoutJsonBackupManager {
     ): String {
         val layoutObj = PanelPreferences.serializeLayoutPresetToJsonObject(preset).apply {
             // Keep exported JSON clean and portable by omitting internal local preset IDs
+            // and lifting side-data snapshots to top-level envelope sections.
             remove("id")
             remove("createdAtMs")
             remove("updatedAtMs")
+            remove("multiComplications")
+            remove("complicationActions")
+            remove("tileCommands")
+            remove("customShapes")
         }
 
-        val multiCompObj = ComplicationDataHub.exportPortableLayoutJson(appCtx)
-        val actionsObj = runCatching {
+        // Export the preset's *stored* snapshots so mutating live state never corrupts preset export.
+        // Fall back to live state only for legacy presets saved before embedded snapshots existed.
+        val multiCompObj = preset.multiComplicationsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()
+        } ?: ComplicationDataHub.exportPortableLayoutJson(appCtx)
+
+        val actionsObj = preset.complicationActionsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()
+        } ?: runCatching {
             ComplicationCommandRepository.exportBackupJson(appCtx)
         }.getOrElse { JSONObject() }
+
+        val tileCommandsObj = preset.tileCommandsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()
+        } ?: runCatching {
+            TileCommandRepository.exportBackupJson(appCtx)
+        }.getOrElse { JSONObject() }
+
+        val customShapesArr = preset.customShapesJson?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { JSONArray(raw) }.getOrNull()
+        } ?: runCatching {
+            QsShapeManager.exportBackupJson(appCtx)
+        }.getOrElse { JSONArray() }
 
         val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
@@ -174,8 +214,37 @@ object LayoutJsonBackupManager {
             put("layout", layoutObj)
             put("multiComplications", multiCompObj)
             put("complicationActions", actionsObj)
+            put("tileCommands", tileCommandsObj)
+            put("customShapes", customShapesArr)
         }
         return root.toString(2)
+    }
+
+    /**
+     * Migrates legacy layout JSON envelopes (e.g., v1 -> v2) in-place safely without dropping
+     * unrelated valid fields or fabricating absent modes like Landscape QQS.
+     */
+    private fun migrateLayoutJsonIfNeeded(root: JSONObject, sourceVersion: Int) {
+        if (sourceVersion < 2) {
+            root.optJSONObject("multiComplications")?.optJSONObject("expandableRows")?.let { rowsObj ->
+                val rowKeys = rowsObj.keys()
+                while (rowKeys.hasNext()) {
+                    val rowId = rowKeys.next()
+                    val stylesObj = rowsObj.optJSONObject(rowId)?.optJSONObject("stylesBySpan") ?: continue
+                    val styleKeys = buildList {
+                        val iter = stylesObj.keys()
+                        while (iter.hasNext()) add(iter.next())
+                    }
+                    styleKeys.forEach { sk ->
+                        val rawStyle = stylesObj.optString(sk, "").trim()
+                        val migrated = LEGACY_EXPANDABLE_STYLE_MIGRATIONS[rawStyle.lowercase(Locale.US)]
+                        if (migrated != null) {
+                            stylesObj.put(sk, migrated)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -233,6 +302,8 @@ object LayoutJsonBackupManager {
                 .ifEmpty { "Imported Layout" }
             val exportedAt = root.optString("exportedAt", "").trim().ifEmpty { null }
 
+            migrateLayoutJsonIfNeeded(root, schemaVersion)
+
             val parsedPreset = PanelPreferences.parseLayoutPresetFromJsonObject(
                 obj = layoutObj,
                 fallbackId = "json_import_${System.currentTimeMillis()}",
@@ -242,7 +313,13 @@ object LayoutJsonBackupManager {
             )
 
             val multiCompObj = root.optJSONObject("multiComplications")
+                ?: layoutObj.optJSONObject("multiComplications")
             val actionsObj = root.optJSONObject("complicationActions")
+                ?: layoutObj.optJSONObject("complicationActions")
+            val tileCommandsObj = root.optJSONObject("tileCommands")
+                ?: layoutObj.optJSONObject("tileCommands")
+            val customShapesArr = root.optJSONArray("customShapes")
+                ?: layoutObj.optJSONArray("customShapes")
 
             val multiCount = countMultiComplicationInstances(multiCompObj)
             val missingMedia = ComplicationDataHub.countMissingLocalMediaInPortableJson(multiCompObj)
@@ -255,6 +332,8 @@ object LayoutJsonBackupManager {
                     preset = parsedPreset,
                     multiComplicationsJson = multiCompObj,
                     complicationActionsJson = actionsObj,
+                    tileCommandsJson = tileCommandsObj,
+                    customShapesJson = customShapesArr,
                     activeTileCount = parsedPreset.activeTileIds.size,
                     qqsTileCount = if (parsedPreset.qqsSection.isPresent) parsedPreset.qqsSection.activeTileIds.size else 0,
                     multiComplicationCount = multiCount,
@@ -285,6 +364,12 @@ object LayoutJsonBackupManager {
     ): AppliedLayoutJsonImportResult {
         val appCtx = context.applicationContext
 
+        parsed.customShapesJson?.let { shapesArr ->
+            runCatching {
+                QsShapeManager.importBackupJson(appCtx, shapesArr)
+            }
+        }
+
         val missingMediaCount = parsed.multiComplicationsJson?.let { multiObj ->
             ComplicationDataHub.importPortableLayoutJson(appCtx, multiObj)
         } ?: 0
@@ -297,11 +382,20 @@ object LayoutJsonBackupManager {
             }
         }
 
+        parsed.tileCommandsJson?.let { tileCmdsObj ->
+            if (tileCmdsObj.length() > 0) {
+                runCatching {
+                    TileCommandRepository.importBackupJson(appCtx, tileCmdsObj)
+                }
+            }
+        }
+
         val presetResult = PanelPreferences.applyCustomLayoutPreset(
             context = appCtx,
             preset = parsed.preset,
             currentActiveTiles = currentActiveTiles,
-            currentInactiveTiles = currentInactiveTiles
+            currentInactiveTiles = currentInactiveTiles,
+            restoreEmbeddedSideData = false
         )
 
         return AppliedLayoutJsonImportResult(

@@ -216,6 +216,74 @@ class SessionBugFixesAndRemovalsTest {
     }
 
     @Test
+    fun expandableFolderRowVsGrid_threeItems_rendersDistinctCompactHorizontalStrip() {
+        val folderId = "comp_expandable_row__inst_row_vs_grid_3"
+        val itemIds = listOf("wifi", "bluetooth", "flashlight")
+        ComplicationDataHub.updateExpandableRowConfig(folderId) {
+            ExpandableRowComplicationConfig(
+                label = "More",
+                itemTileIds = itemIds,
+                layoutMode = ExpandableRowLayoutMode.GRID,
+                gridColumns = 3
+            )
+        }
+
+        val sampleTiles = listOf(
+            QsTileModel(folderId, "More", "3 items", TileState.INACTIVE, TileCategory.COMPLICATION, Icons.Default.MoreHoriz),
+            QsTileModel("wifi", "Dark theme", "On", TileState.ACTIVE, TileCategory.SYSTEM, Icons.Default.Wifi),
+            QsTileModel("bluetooth", "Bluetooth", "On", TileState.ACTIVE, TileCategory.SYSTEM, Icons.Default.Bluetooth),
+            QsTileModel("flashlight", "Battery Saver", "Off", TileState.INACTIVE, TileCategory.SYSTEM, Icons.Default.FlashlightOn)
+        )
+
+        composeRule.setContent {
+            val activeFolderId by ComplicationDataHub.activeExpandedFolderId.collectAsState()
+            val anchors = remember { mutableStateMapOf<String, Rect>() }
+            QuickPanelTheme {
+                Box(modifier = Modifier.size(width = 380.dp, height = 560.dp)) {
+                    ExpandableFolderFloatingOverlay(
+                        activeFolderId = activeFolderId,
+                        allTiles = sampleTiles,
+                        anchorBoundsMap = anchors,
+                        onDismiss = { ComplicationDataHub.closeAllExpandedFolders() },
+                        onNestedTileClick = {},
+                        onNestedTileLongClick = {}
+                    )
+                }
+            }
+        }
+
+        ComplicationDataHub.toggleExpandableRow(folderId)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("expandable_folder_grid_layout_$folderId").assertIsDisplayed()
+        val gridCardBounds = composeRule.onNodeWithTag("expandable_folder_card_$folderId").getUnclippedBoundsInRoot()
+        val gridWidth = gridCardBounds.right - gridCardBounds.left
+        val gridHeight = gridCardBounds.bottom - gridCardBounds.top
+
+        // Switch the exact same 3-item folder to ROW layout
+        ComplicationDataHub.setExpandableRowLayoutMode(folderId, ExpandableRowLayoutMode.ROW)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("expandable_folder_row_layout_$folderId").assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithTag("expandable_folder_grid_layout_$folderId")
+                .fetchSemanticsNodes().isEmpty()
+        )
+        val rowCardBounds = composeRule.onNodeWithTag("expandable_folder_card_$folderId").getUnclippedBoundsInRoot()
+        val rowWidth = rowCardBounds.right - rowCardBounds.left
+        val rowHeight = rowCardBounds.bottom - rowCardBounds.top
+
+        assertTrue(
+            "Expected ROW strip width ($rowWidth) to be wider than GRID card width ($gridWidth)",
+            rowWidth > gridWidth
+        )
+        assertTrue(
+            "Expected ROW strip height ($rowHeight) to be more compact than GRID card height ($gridHeight)",
+            rowHeight < gridHeight
+        )
+    }
+
+    @Test
     fun folderCollapsedStyle_compactMiniGridArrowRemovedAndMigrated() {
         val compactStyles = FolderCollapsedStyle.stylesForSpan(FolderSpanCategory.COMPACT)
         assertFalse(compactStyles.any { it.id == "compact_mini_grid_arrow" })

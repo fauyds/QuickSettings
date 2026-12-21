@@ -369,7 +369,9 @@ data class PresetQqsSection(
     // 7. QQS icons/row
     val iconsPerRow: Int = 6,
     // 8. Independent QQS global settings
-    val globalSettings: QqsGlobalTileSettings? = null
+    val globalSettings: QqsGlobalTileSettings? = null,
+    // 9. Per-page z-order layer ordering (send-to-back)
+    val pageLayerOrders: Map<Int, List<String>> = emptyMap()
 )
 
 data class SavedLayoutPreset(
@@ -393,8 +395,17 @@ data class SavedLayoutPreset(
     val widgetSizes: PresetWidgetSizesSection = PresetWidgetSizesSection(),
     // 6. QQS layout, per-category styling, rows, tile size, and icons/row
     val qqsSection: PresetQqsSection = PresetQqsSection(),
-    // 7. Separate Landscape QS tile layout
-    val landscapeQsLayout: QsLandscapeLayoutConfig? = null
+    // 7. Separate Landscape QQS tile layout (historically named landscapeQsLayout)
+    val landscapeQsLayout: QsLandscapeLayoutConfig? = null,
+    // 8. Portrait QS per-page z-order layer ordering (send-to-back)
+    val tilePageLayerOrders: Map<Int, List<String>> = emptyMap(),
+    // 9. Hidden tile IDs (nullable so legacy presets without this field preserve current hidden tiles)
+    val hiddenTileIds: Set<String>? = null,
+    // 10. Full side-data snapshots so presets and JSON export/import carry the exact same state graph
+    val multiComplicationsJson: String? = null,
+    val complicationActionsJson: String? = null,
+    val tileCommandsJson: String? = null,
+    val customShapesJson: String? = null
 )
 
 data class AppliedLayoutPresetResult(

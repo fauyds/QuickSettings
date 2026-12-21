@@ -111,10 +111,33 @@ private fun rememberBatteryComplicationPalette(
     isDark: Boolean
 ): BatteryComplicationPalette {
     val scheme = MaterialTheme.colorScheme
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val batteryScope = currentEffectiveTileStylingScope()
+    val batteryQqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val batteryLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val tileOutlineEnabled = when (batteryScope) {
+        TileStylingScope.QQS -> batteryQqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> batteryLandscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (batteryScope) {
+        TileStylingScope.QQS -> batteryQqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> batteryLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val showQsTileGradient = when (batteryScope) {
+        TileStylingScope.QQS -> batteryQqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> batteryLandscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
+    val enableTileTopRim = when (batteryScope) {
+        TileStylingScope.QQS -> batteryQqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> batteryLandscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
 
     val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
     val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE

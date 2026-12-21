@@ -502,18 +502,22 @@ fun UnifiedTileCustomizePopup(
     val liveVisualizerFrame by com.example.service.AudioVisualizerCaptureEngine.frame.collectAsState()
     val requestVisualizerPermission = rememberRequestAudioPermissionAction()
 
-    val hideInsideTabForStandardCustomComp = isLargeTile &&
+    val isStandardDefaultSliderOrMedia = isLargeTile &&
         effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&
         !qqsRow2x1Config.enabled && (
             isComplicationSlider ||
                 isMediaWidget ||
-                richCompKind == RichComplicationWidgetKind.TIMER ||
                 tile.id == BRIGHTNESS_COMPLICATION_TILE_ID ||
                 tile.id == BRIGHTNESS_COMPLICATION_ALT_TILE_ID ||
                 tile.id == VOLUME_COMPLICATION_TILE_ID ||
                 tile.id == VOLUME_COMPLICATION_ALT_TILE_ID ||
                 isMediaComplicationId(tile.id)
         )
+
+    val hideInsideTabForStandardCustomComp = isLargeTile &&
+        effectiveCompLayoutStyle == ComplicationLayoutStyle.DEFAULT &&
+        !qqsRow2x1Config.enabled &&
+        richCompKind == RichComplicationWidgetKind.TIMER
 
     val isTileGrid4Slot = com.example.model.isTileGrid4SlotComplicationId(tile.id)
     val isComplicationGrid = com.example.model.isComplicationGridComplicationId(tile.id)
@@ -1828,12 +1832,14 @@ fun UnifiedTileCustomizePopup(
                             !isNoteComp &&
                             !isTiltFluidComp &&
                             !isBatteryAny &&
-                            !isExpandableFolder,
+                            !isExpandableFolder &&
+                            !isStandardDefaultSliderOrMedia,
                         includeLayout = !isClipboardComp &&
                             !isPhotoComp &&
                             !isNoteComp &&
                             !isTiltFluidComp &&
-                            !isExpandableFolder,
+                            !isExpandableFolder &&
+                            !isStandardDefaultSliderOrMedia,
                         resolvedLargeStyle = resolvedLargeStyle,
                         globalLargeStyle = globalTileStyle,
                         currentInsideStyle = currentInsideStyle,
@@ -1915,13 +1921,16 @@ fun UnifiedTileCustomizePopup(
                 onMedia4x1ConfigChange(Media4x1Config())
             }
             if (isBatteryWidget) {
-                if (isLandscapeQs) {
-                    PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(
+                when {
+                    useQqsStyling -> PanelPreferences.setQqsBatteryComplicationCornerDp(
                         context,
                         PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
                     )
-                } else {
-                    PanelPreferences.setBatteryComplicationCornerDp(
+                    isLandscapeQs -> PanelPreferences.setQsLandscapeBatteryComplicationCornerDp(
+                        context,
+                        PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
+                    )
+                    else -> PanelPreferences.setBatteryComplicationCornerDp(
                         context,
                         PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP
                     )

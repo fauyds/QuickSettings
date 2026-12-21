@@ -172,10 +172,33 @@ internal fun rememberMediaWidgetPalette(
     isDark: Boolean
 ): MediaWidgetPalette {
     val scheme = MaterialTheme.colorScheme
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val mediaScope = currentEffectiveTileStylingScope()
+    val mediaQqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val mediaLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val tileOutlineEnabled = when (mediaScope) {
+        TileStylingScope.QQS -> mediaQqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> mediaLandscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (mediaScope) {
+        TileStylingScope.QQS -> mediaQqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> mediaLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val showQsTileGradient = when (mediaScope) {
+        TileStylingScope.QQS -> mediaQqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> mediaLandscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
+    val enableTileTopRim = when (mediaScope) {
+        TileStylingScope.QQS -> mediaQqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> mediaLandscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
 
     val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
     val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE

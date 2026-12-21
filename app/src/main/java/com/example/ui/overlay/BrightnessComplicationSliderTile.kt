@@ -163,10 +163,33 @@ fun BrightnessComplicationSliderTile(
         }
     }
     val secondaryAccent = scheme.tertiary
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val sliderScope = currentEffectiveTileStylingScope()
+    val sliderQqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val sliderLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val tileOutlineEnabled = when (sliderScope) {
+        TileStylingScope.QQS -> sliderQqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> sliderLandscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (sliderScope) {
+        TileStylingScope.QQS -> sliderQqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> sliderLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val showQsTileGradient = when (sliderScope) {
+        TileStylingScope.QQS -> sliderQqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> sliderLandscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
+    val enableTileTopRim = when (sliderScope) {
+        TileStylingScope.QQS -> sliderQqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> sliderLandscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
 
     val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
     val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE

@@ -32,6 +32,17 @@ data class QqsGlobalTileSettings(
     val appWidgetWidthScale: Float = 1.0f,
     val complicationWidthScale: Float = 1.0f,
 
+    // --- Complication Style Overrides (independent from Expanded QS) ---
+    val complicationTileShapeId: String = "circle",
+    val inactiveComplicationTileShapeId: String = "circle",
+    val complicationOutlineEnabled: Boolean = false,
+    val complicationArcThicknessDp: Float = 2.5f,
+    val brightnessTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+    val volumeTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+    val volume2x2Variant: Volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
+    val media4x1Config: Media4x1Config = Media4x1Config(),
+    val batteryComplicationCornerDp: Float = 16.0f,
+
     // --- Inside ---
     val iconPosition: TileInsideIconPosition = TileInsideIconPosition.CENTER,
     val iconBgEnabled: Boolean = false,
@@ -74,7 +85,16 @@ data class QqsGlobalTileSettings(
             !hideWidgetSubtitles ||
             abs(appWidgetContentPaddingDp) > 0.05f ||
             abs(appWidgetWidthScale - 1.0f) > 0.005f ||
-            abs(complicationWidthScale - 1.0f) > 0.005f
+            abs(complicationWidthScale - 1.0f) > 0.005f ||
+            complicationTileShapeId != "circle" ||
+            inactiveComplicationTileShapeId != "circle" ||
+            complicationOutlineEnabled ||
+            abs(complicationArcThicknessDp - 2.5f) > 0.05f ||
+            brightnessTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3 ||
+            volumeTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3 ||
+            volume2x2Variant != Volume2x2Variant.SLIDER_STEPPER ||
+            !media4x1Config.isDefault ||
+            abs(batteryComplicationCornerDp - 16.0f) > 0.05f
 
     val hasCustomInside: Boolean
         get() = iconPosition != TileInsideIconPosition.CENTER ||
@@ -124,7 +144,16 @@ data class QqsGlobalTileSettings(
         hideWidgetSubtitles = true,
         appWidgetContentPaddingDp = 0.0f,
         appWidgetWidthScale = 1.0f,
-        complicationWidthScale = 1.0f
+        complicationWidthScale = 1.0f,
+        complicationTileShapeId = "circle",
+        inactiveComplicationTileShapeId = "circle",
+        complicationOutlineEnabled = false,
+        complicationArcThicknessDp = 2.5f,
+        brightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+        volumeTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+        volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
+        media4x1Config = Media4x1Config(),
+        batteryComplicationCornerDp = 16.0f
     )
 
     fun resetInside(): QqsGlobalTileSettings = copy(
@@ -168,6 +197,23 @@ data class QqsGlobalTileSettings(
         obj.put("appWidgetContentPaddingDp", appWidgetContentPaddingDp.toDouble())
         obj.put("appWidgetWidthScale", appWidgetWidthScale.toDouble())
         obj.put("complicationWidthScale", complicationWidthScale.toDouble())
+        obj.put("complicationTileShapeId", complicationTileShapeId)
+        obj.put("inactiveComplicationTileShapeId", inactiveComplicationTileShapeId)
+        obj.put("complicationOutlineEnabled", complicationOutlineEnabled)
+        obj.put("complicationArcThicknessDp", complicationArcThicknessDp.toDouble())
+        obj.put("brightnessTileSliderStyleId", brightnessTileSliderStyle.id)
+        obj.put("volumeTileSliderStyleId", volumeTileSliderStyle.id)
+        obj.put("volume2x2VariantId", volume2x2Variant.id)
+        obj.put(
+            "media4x1Config",
+            JSONObject().apply {
+                put("hideArtwork", media4x1Config.hideArtwork)
+                put("showPrevButton", media4x1Config.showPrevButton)
+                put("showPlayPauseButton", media4x1Config.showPlayPauseButton)
+                put("showNextButton", media4x1Config.showNextButton)
+            }
+        )
+        obj.put("batteryComplicationCornerDp", batteryComplicationCornerDp.toDouble())
 
         obj.put("iconPosition", iconPosition.id)
         obj.put("iconBgEnabled", iconBgEnabled)
@@ -232,6 +278,28 @@ data class QqsGlobalTileSettings(
                 appWidgetContentPaddingDp = obj.optDouble("appWidgetContentPaddingDp", 0.0).toFloat().coerceIn(-24f, 24f),
                 appWidgetWidthScale = obj.optDouble("appWidgetWidthScale", 1.0).toFloat().coerceIn(0.60f, 1.0f),
                 complicationWidthScale = obj.optDouble("complicationWidthScale", 1.0).toFloat().coerceIn(0.60f, 1.0f),
+                complicationTileShapeId = obj.optString("complicationTileShapeId", "circle").ifBlank { "circle" },
+                inactiveComplicationTileShapeId = obj.optString("inactiveComplicationTileShapeId", "circle").ifBlank { "circle" },
+                complicationOutlineEnabled = obj.optBoolean("complicationOutlineEnabled", false),
+                complicationArcThicknessDp = obj.optDouble("complicationArcThicknessDp", 2.5).toFloat().coerceIn(1.5f, 6.0f),
+                brightnessTileSliderStyle = BrightnessTileSliderStyle.fromId(
+                    obj.optString("brightnessTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id)
+                ),
+                volumeTileSliderStyle = BrightnessTileSliderStyle.fromId(
+                    obj.optString("volumeTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id)
+                ),
+                volume2x2Variant = Volume2x2Variant.fromId(
+                    obj.optString("volume2x2VariantId", Volume2x2Variant.SLIDER_STEPPER.id)
+                ),
+                media4x1Config = obj.optJSONObject("media4x1Config")?.let { mediaObj ->
+                    Media4x1Config(
+                        hideArtwork = mediaObj.optBoolean("hideArtwork", false),
+                        showPrevButton = mediaObj.optBoolean("showPrevButton", true),
+                        showPlayPauseButton = mediaObj.optBoolean("showPlayPauseButton", true),
+                        showNextButton = mediaObj.optBoolean("showNextButton", true)
+                    )
+                } ?: Media4x1Config(),
+                batteryComplicationCornerDp = obj.optDouble("batteryComplicationCornerDp", 16.0).toFloat().coerceIn(0f, 20f),
 
                 iconPosition = TileInsideIconPosition.fromId(obj.optString("iconPosition", TileInsideIconPosition.CENTER.id)),
                 iconBgEnabled = obj.optBoolean("iconBgEnabled", false),
@@ -288,6 +356,8 @@ data class QqsGlobalTileSettings(
             style.compFlipArrangement?.let { obj.put("cFlip", it) }
             style.compAccentFillStyle?.let { obj.put("cAccentFill", it) }
             style.compInnerScale?.let { obj.put("cInnerScale", it.toDouble()) }
+            style.batteryGaugeStyleId?.let { obj.put("batGaugeStyle", it) }
+            style.batteryInsideHeightScale?.let { obj.put("batInsideH", it.toDouble()) }
             style.mediaLongStyleId?.let { obj.put("mediaLongStyle", it) }
             return obj
         }
@@ -330,6 +400,13 @@ data class QqsGlobalTileSettings(
                 compFlipArrangement = if (obj.has("cFlip") && !obj.isNull("cFlip")) obj.optBoolean("cFlip") else null,
                 compAccentFillStyle = if (obj.has("cAccentFill") && !obj.isNull("cAccentFill")) obj.optInt("cAccentFill") else null,
                 compInnerScale = if (obj.has("cInnerScale") && !obj.isNull("cInnerScale")) obj.optDouble("cInnerScale").toFloat() else null,
+                batteryGaugeStyleId = if (obj.has("batGaugeStyle") && !obj.isNull("batGaugeStyle")) obj.optString("batGaugeStyle").takeIf { it.isNotBlank() } else null,
+                batteryInsideHeightScale = if (obj.has("batInsideH") && !obj.isNull("batInsideH")) {
+                    obj.optDouble("batInsideH").toFloat().coerceIn(
+                        LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
+                        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                    )
+                } else null,
                 mediaLongStyleId = if (obj.has("mediaLongStyle") && !obj.isNull("mediaLongStyle")) obj.optString("mediaLongStyle").takeIf { it.isNotBlank() } else null
             )
         }
@@ -367,7 +444,8 @@ data class QsLandscapeLayoutConfig(
     val volumeTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
     val volume2x2Variant: Volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
     val media4x1Config: Media4x1Config = Media4x1Config(),
-    val batteryComplicationCornerDp: Float = DEFAULT_LANDSCAPE_BATTERY_CORNER_DP
+    val batteryComplicationCornerDp: Float = DEFAULT_LANDSCAPE_BATTERY_CORNER_DP,
+    val pageLayerOrders: Map<Int, List<String>> = emptyMap()
 ) {
     val hasCustomLayout: Boolean
         get() = customLayoutEnabled ||
@@ -375,7 +453,8 @@ data class QsLandscapeLayoutConfig(
             tileCellSpans.isNotEmpty() ||
             advancedTilePositions.isNotEmpty() ||
             pageRowHeights.isNotEmpty() ||
-            additionalRows > 0
+            additionalRows > 0 ||
+            pageLayerOrders.isNotEmpty()
 
     val hasCustomStyling: Boolean
         get() = !globalSettings.isDefaultForSpacing(DEFAULT_LANDSCAPE_QS_TILE_SPACING_DP) ||
@@ -482,6 +561,18 @@ data class QsLandscapeLayoutConfig(
         obj.put("media4x1ShowPlayPause", media4x1Config.showPlayPauseButton)
         obj.put("media4x1ShowNext", media4x1Config.showNextButton)
         obj.put("batteryComplicationCornerDp", batteryComplicationCornerDp.toDouble())
+
+        if (pageLayerOrders.isNotEmpty()) {
+            val layerObj = JSONObject()
+            pageLayerOrders.entries.sortedBy { it.key }.forEach { (pageIdx, order) ->
+                if (pageIdx >= 0 && order.isNotEmpty()) {
+                    val arr = JSONArray()
+                    order.distinct().forEach { id -> if (id.isNotBlank()) arr.put(id) }
+                    if (arr.length() > 0) layerObj.put(pageIdx.toString(), arr)
+                }
+            }
+            if (layerObj.length() > 0) obj.put("pageLayerOrders", layerObj)
+        }
 
         return obj
     }
@@ -612,12 +703,32 @@ data class QsLandscapeLayoutConfig(
                 }
             }
             val additionalRows = obj.optInt("additionalRows", 0).coerceIn(0, 4)
+            val parsedLayerOrders = buildMap<Int, List<String>> {
+                val layerObj = obj.optJSONObject("pageLayerOrders")
+                if (layerObj != null) {
+                    val keys = layerObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val pageIdx = k.toIntOrNull() ?: continue
+                        if (pageIdx < 0) continue
+                        val arr = layerObj.optJSONArray(k) ?: continue
+                        val idsList = buildList {
+                            for (i in 0 until arr.length()) {
+                                val id = arr.optString(i, "").trim()
+                                if (id.isNotEmpty() && id !in this) add(id)
+                            }
+                        }
+                        if (idsList.isNotEmpty()) put(pageIdx, idsList)
+                    }
+                }
+            }
             val customEnabled = obj.optBoolean("customLayoutEnabled", false) ||
                 ids.isNotEmpty() ||
                 spans.isNotEmpty() ||
                 positions.isNotEmpty() ||
                 heights.isNotEmpty() ||
-                additionalRows > 0
+                additionalRows > 0 ||
+                parsedLayerOrders.isNotEmpty()
 
             val globalObj = obj.optJSONObject("globalSettings")
             val parsedGlobal = if (globalObj != null) {
@@ -724,7 +835,8 @@ data class QsLandscapeLayoutConfig(
                 ),
                 batteryComplicationCornerDp = obj.optDouble("batteryComplicationCornerDp", DEFAULT_LANDSCAPE_BATTERY_CORNER_DP.toDouble())
                     .toFloat()
-                    .coerceIn(0f, 20f)
+                    .coerceIn(0f, 20f),
+                pageLayerOrders = parsedLayerOrders
             )
         }
     }

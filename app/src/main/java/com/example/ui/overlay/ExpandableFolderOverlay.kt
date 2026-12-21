@@ -298,13 +298,7 @@ fun ExpandableFolderFloatingOverlay(
         val bottomMarginDp = 24.dp
         val maxCardWidthDp = (maxWidth - horizontalMarginDp * 2).coerceAtLeast(180.dp)
         val preferredCardWidthDp = if (isRowLayout) {
-            when (resolvedItems.size) {
-                0 -> 244.dp
-                1 -> 156.dp
-                2 -> 212.dp
-                3 -> 288.dp
-                else -> 352.dp
-            }
+            maxCardWidthDp
         } else {
             when {
                 cols <= 2 -> 244.dp
@@ -316,9 +310,13 @@ fun ExpandableFolderFloatingOverlay(
         val maxGridHeightDp = (maxHeight * 0.56f).coerceIn(200.dp, 360.dp)
 
         // Fallback height estimate before first layout pass so frame 1 is accurately anchored.
-        val estimatedRows = if (isRowLayout) 1 else tileRows.size.coerceAtLeast(1)
-        val estimatedGridDp = (estimatedRows * 96).dp.coerceAtMost(maxGridHeightDp)
-        val estimatedCardHeightPx = with(density) { (estimatedGridDp + 86.dp).toPx() }
+        val estimatedCardHeightPx = if (isRowLayout) {
+            with(density) { 112.dp.toPx() }
+        } else {
+            val estimatedRows = tileRows.size.coerceAtLeast(1)
+            val estimatedGridDp = (estimatedRows * 96).dp.coerceAtMost(maxGridHeightDp)
+            with(density) { (estimatedGridDp + 86.dp).toPx() }
+        }
         val cardWidthPx = if (measuredCardSize.width > 0) {
             measuredCardSize.width.toFloat()
         } else {
@@ -419,113 +417,367 @@ fun ExpandableFolderFloatingOverlay(
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = {})
                 }
-                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp)
+                .padding(
+                    start = if (isRowLayout) 14.dp else 16.dp,
+                    end = if (isRowLayout) 14.dp else 16.dp,
+                    top = if (isRowLayout) 12.dp else 20.dp,
+                    bottom = if (isRowLayout) 14.dp else 16.dp
+                )
                 .testTag("expandable_folder_card_$folderId")
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (resolvedItems.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(84.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                com.example.ui.theme.getInactiveTilesElementColor(isDark).copy(alpha = 0.55f)
-                            )
-                            .testTag("expandable_row_empty_$folderId"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No tiles yet • Add items in Edit Mode",
-                            color = folderTitleColor.copy(alpha = 0.72f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        )
-                    }
-                } else if (isRowLayout) {
-                    val useHorizontalScroll = resolvedItems.size > 4
+            if (isRowLayout) {
+                // Sleek full-width horizontal Row strip layout (distinct from vertical Grid folder)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .let { m ->
-                                if (useHorizontalScroll) m.horizontalScroll(rememberScrollState()) else m
-                            }
-                            .testTag("expandable_folder_row_layout_$folderId"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.Top
+                            .padding(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        resolvedItems.forEach { nestedTile ->
-                            FolderCircularTileItem(
-                                folderId = folderId,
-                                tile = nestedTile,
-                                isCopiedSnippet = nestedTile.id in clipboardCopiedIds,
-                                onClick = { onNestedTileClick(nestedTile) },
-                                onLongClick = { onNestedTileLongClick(nestedTile) },
-                                modifier = if (useHorizontalScroll) {
-                                    Modifier.width(72.dp)
-                                } else {
-                                    Modifier.weight(1f)
-                                }
+                        Text(
+                            text = config.resolvedLabel,
+                            color = folderTitleColor,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("expandable_folder_title_$folderId")
+                        )
+                        if (resolvedItems.isNotEmpty()) {
+                            Text(
+                                text = if (resolvedItems.size == 1) "1 item" else "${resolvedItems.size} items",
+                                color = folderTitleColor.copy(alpha = 0.62f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
                             )
                         }
                     }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = maxGridHeightDp)
-                            .verticalScroll(rememberScrollState())
-                            .testTag("expandable_folder_grid_layout_$folderId"),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        tileRows.forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                rowItems.forEach { nestedTile ->
-                                    FolderCircularTileItem(
-                                        folderId = folderId,
-                                        tile = nestedTile,
-                                        isCopiedSnippet = nestedTile.id in clipboardCopiedIds,
-                                        onClick = { onNestedTileClick(nestedTile) },
-                                        onLongClick = { onNestedTileLongClick(nestedTile) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                repeat((cols - rowItems.size).coerceAtLeast(0)) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
+
+                    if (resolvedItems.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    com.example.ui.theme.getInactiveTilesElementColor(isDark).copy(alpha = 0.55f)
+                                )
+                                .testTag("expandable_row_empty_$folderId"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No tiles yet • Add items in Edit Mode",
+                                color = folderTitleColor.copy(alpha = 0.72f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .testTag("expandable_folder_row_layout_$folderId"),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            resolvedItems.forEach { nestedTile ->
+                                FolderRowChipItem(
+                                    folderId = folderId,
+                                    tile = nestedTile,
+                                    isCopiedSnippet = nestedTile.id in clipboardCopiedIds,
+                                    onClick = { onNestedTileClick(nestedTile) },
+                                    onLongClick = { onNestedTileLongClick(nestedTile) }
+                                )
                             }
                         }
                     }
                 }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (resolvedItems.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(84.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    com.example.ui.theme.getInactiveTilesElementColor(isDark).copy(alpha = 0.55f)
+                                )
+                                .testTag("expandable_row_empty_$folderId"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No tiles yet • Add items in Edit Mode",
+                                color = folderTitleColor.copy(alpha = 0.72f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = maxGridHeightDp)
+                                .verticalScroll(rememberScrollState())
+                                .testTag("expandable_folder_grid_layout_$folderId"),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            tileRows.forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    rowItems.forEach { nestedTile ->
+                                        FolderCircularTileItem(
+                                            folderId = folderId,
+                                            tile = nestedTile,
+                                            isCopiedSnippet = nestedTile.id in clipboardCopiedIds,
+                                            onClick = { onNestedTileClick(nestedTile) },
+                                            onLongClick = { onNestedTileLongClick(nestedTile) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    repeat((cols - rowItems.size).coerceAtLeast(0)) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                // Centered folder name at the bottom inside the card (Pixel Launcher style)
-                Text(
-                    text = config.resolvedLabel,
-                    color = folderTitleColor,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .testTag("expandable_folder_title_$folderId")
+                    // Centered folder name at the bottom inside the card (Pixel Launcher style)
+                    Text(
+                        text = config.resolvedLabel,
+                        color = folderTitleColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .testTag("expandable_folder_title_$folderId")
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact horizontal pill tile rendered inside the Expandable Folder when configured in
+ * [ExpandableRowLayoutMode.ROW], displaying the tile's QS-shaped icon badge beside its label
+ * in a single horizontally scrollable row strip.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FolderRowChipItem(
+    folderId: String,
+    tile: QsTileModel,
+    isCopiedSnippet: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val view = LocalView.current
+    val isDark = LocalIsDarkTheme.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    val primaryColor = com.example.ui.theme.getQsTilesElementColor(isDark)
+    val onPrimaryColor = com.example.ui.theme.getQsTilesOnElementColor(isDark)
+    val inactiveTileColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
+    val inactiveOnTileColor = com.example.ui.theme.getInactiveTilesOnElementColor(isDark)
+    val scope = currentEffectiveTileStylingScope()
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val landscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val showQsTileGradient = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
+    val tileOutlineEnabled = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val enableTileTopRim = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
+    val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
+
+    val isActive = tile.state == TileState.ACTIVE || isCopiedSnippet
+    val isUnavailable = tile.state == TileState.UNAVAILABLE && !isCopiedSnippet
+    val qsShapesState = rememberQsTileShapesState()
+    val iconBadgeShape = remember(qsShapesState, tile.id, isActive) {
+        qsShapesState.resolveShapeForTile(
+            tileId = tile.id,
+            isActive = isActive,
+            allowCustomXmlShape = true,
+            fallbackCornerDp = 18f
+        )
+    }
+
+    val chipShape = RoundedCornerShape(percent = 50)
+    val chipFillColor by animateColorAsState(
+        targetValue = when {
+            tileOutlineEnabled -> Color.Transparent
+            isUnavailable -> (if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)).copy(alpha = 0.16f)
+            isActive -> primaryColor
+            else -> inactiveTileColor
+        },
+        animationSpec = tween(180),
+        label = "folderRowChipBg_${tile.id}"
+    )
+    val contentTint by animateColorAsState(
+        targetValue = when {
+            isUnavailable -> (if (isDark) Color(0xFF8E918F) else Color(0xFF757575)).copy(alpha = 0.55f)
+            tileOutlineEnabled -> if (isActive) primaryColor else inactiveOnTileColor
+            isActive -> if (primaryColor.luminance() > 0.58f) Color(0xFF141414) else onPrimaryColor
+            else -> inactiveOnTileColor
+        },
+        animationSpec = tween(180),
+        label = "folderRowChipTint_${tile.id}"
+    )
+    val iconBadgeBg = when {
+        tileOutlineEnabled -> Color.Transparent
+        isActive -> contentTint.copy(alpha = 0.14f)
+        else -> (if (isDark) Color.White else Color.Black).copy(alpha = 0.08f)
+    }
+    val activeGradientBrush = remember(showQsTileGradient, isActive, primaryColor, colorScheme.tertiary, tileOutlineEnabled) {
+        if (showQsTileGradient && isActive && !tileOutlineEnabled) {
+            Brush.linearGradient(colors = listOf(primaryColor, colorScheme.tertiary))
+        } else {
+            null
+        }
+    }
+    val displayLabel = if (isCopiedSnippet) "Copied!" else tile.label
+
+    Row(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .panelTopRim(enabled = enableTileTopRim && !tileOutlineEnabled, shape = chipShape)
+            .then(
+                if (tileOutlineEnabled) {
+                    Modifier.insideShapeBorder(
+                        width = tileOutlineThicknessDp.coerceIn(1f, 3f).dp,
+                        color = if (isActive) primaryColor else inactiveTileColor,
+                        shape = chipShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(chipShape)
+            .then(
+                if (activeGradientBrush != null) {
+                    Modifier.background(activeGradientBrush)
+                } else {
+                    Modifier.background(chipFillColor)
+                }
+            )
+            .panelTopRimBackground(enabled = enableTileTopRim && !tileOutlineEnabled)
+            .combinedClickable(
+                onClick = {
+                    runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                    onClick()
+                },
+                onLongClick = {
+                    runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+                    onLongClick()
+                }
+            )
+            .padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp)
+            .semantics { contentDescription = "${tile.label}, ${tile.subtitle}" }
+            .testTag("expandable_row_item_${folderId}_${tile.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(iconBadgeShape)
+                .background(iconBadgeBg),
+            contentAlignment = Alignment.Center
+        ) {
+            val isThirdParty = tile.category == com.example.model.TileCategory.THIRD_PARTY ||
+                !tile.packageName.isNullOrBlank()
+            if (isCopiedSnippet) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = contentTint,
+                    modifier = Modifier.size(19.dp)
+                )
+            } else if (isThirdParty) {
+                val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
+                val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
+                ExternalTileIcon(
+                    packageName = pkg,
+                    serviceClassName = cls,
+                    tintColor = contentTint,
+                    contentDescription = tile.label,
+                    fallbackDrawable = tile.externalDrawable,
+                    modifier = Modifier.size(19.dp)
+                )
+            } else {
+                val iconVec = tile.complicationSpec?.icon ?: QsTileIconHelper.getTileImageVector(tile)
+                Icon(
+                    imageVector = iconVec,
+                    contentDescription = null,
+                    tint = contentTint,
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
+
+        Text(
+            text = displayLabel,
+            color = contentTint,
+            fontSize = qsTileLabelFontSize.coerceIn(11.5f, 13.5f).sp,
+            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+            )
+        )
     }
 }
 
@@ -551,10 +803,33 @@ private fun FolderCircularTileItem(
     val onPrimaryColor = com.example.ui.theme.getQsTilesOnElementColor(isDark)
     val inactiveTileColor = com.example.ui.theme.getInactiveTilesElementColor(isDark)
     val inactiveOnTileColor = com.example.ui.theme.getInactiveTilesOnElementColor(isDark)
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val scope = currentEffectiveTileStylingScope()
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val landscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val showQsTileGradient = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
+    val tileOutlineEnabled = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val enableTileTopRim = when (scope) {
+        TileStylingScope.QQS -> qqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> landscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
 
     val isActive = tile.state == TileState.ACTIVE || isCopiedSnippet

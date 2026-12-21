@@ -5046,6 +5046,12 @@ object ComplicationDataHub {
         prefs.getString(KEY_TILT_FLUID_INSTANCES_JSON, null)?.let { json.put(KEY_TILT_FLUID_INSTANCES_JSON, it) }
         json.put(KEY_NET_SCALE_MBPS, prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
         json.put(KEY_LUX_MAX_SCALE, prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
+        prefs.getString(KEY_DAILY_NOTIF_DATE, null)?.takeIf { it.isNotBlank() }?.let {
+            json.put(KEY_DAILY_NOTIF_DATE, it)
+        }
+        if (prefs.contains(KEY_DAILY_NOTIF_COUNT)) {
+            json.put(KEY_DAILY_NOTIF_COUNT, prefs.getInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0))
+        }
         return json
     }
 
@@ -5053,6 +5059,12 @@ object ComplicationDataHub {
         val appCtx = context.applicationContext
         appContext = appCtx
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prevDailyNotifDate = prefs.getString(KEY_DAILY_NOTIF_DATE, null)
+        val prevDailyNotifCount = if (prefs.contains(KEY_DAILY_NOTIF_COUNT)) {
+            prefs.getInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0)
+        } else {
+            null
+        }
         val editor = prefs.edit().clear()
 
         val name = json.optString(KEY_EVENT_NAME, "").trim().ifBlank { "Target Event" }
@@ -5129,6 +5141,18 @@ object ComplicationDataHub {
                 json.optDouble(KEY_LUX_MAX_SCALE, 10_000.0).toFloat().coerceIn(500f, 100_000f)
             )
         }
+        if (json.has(KEY_DAILY_NOTIF_DATE) && !json.isNull(KEY_DAILY_NOTIF_DATE)) {
+            json.optString(KEY_DAILY_NOTIF_DATE, "").takeIf { it.isNotBlank() }?.let {
+                editor.putString(KEY_DAILY_NOTIF_DATE, it)
+            }
+        } else if (!prevDailyNotifDate.isNullOrBlank()) {
+            editor.putString(KEY_DAILY_NOTIF_DATE, prevDailyNotifDate)
+        }
+        if (json.has(KEY_DAILY_NOTIF_COUNT) && !json.isNull(KEY_DAILY_NOTIF_COUNT)) {
+            editor.putInt(KEY_DAILY_NOTIF_COUNT, json.optInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0))
+        } else if (prevDailyNotifCount != null) {
+            editor.putInt(KEY_DAILY_NOTIF_COUNT, prevDailyNotifCount)
+        }
         editor.commit()
         loadPreferences(appCtx)
         refreshTelemetryNow()
@@ -5189,7 +5213,7 @@ object ComplicationDataHub {
                     put("fontWeight", item.optString("fontWeight", TextComplicationWeight.BOLD.id))
                     put("fontSizeSp", item.optInt("fontSizeSp", TextNameComplicationConfig.DEFAULT_FONT_SIZE_SP))
                     put("alignment", item.optString("alignment", TextComplicationAlignment.CENTER.id))
-                    put("colorMode", item.optString("colorMode", TextComplicationColorMode.MONET_ACCENT.id))
+                    put("colorMode", item.optString("colorMode", TextComplicationColorMode.DEFAULT_TEXT.id))
                     put("customColorArgb", item.optInt("customColorArgb", TextNameComplicationConfig.DEFAULT_CUSTOM_COLOR_ARGB))
                     put("backgroundMode", item.optString("backgroundMode", TextComplicationBackgroundMode.SOLID.id))
                     put("badgeModeEnabled", item.optBoolean("badgeModeEnabled", false))
@@ -5236,6 +5260,13 @@ object ComplicationDataHub {
                 put("netScaleMbps", prefs.getInt(KEY_NET_SCALE_MBPS, configuredScaleMbps))
                 put("luxMaxScale", prefs.getFloat(KEY_LUX_MAX_SCALE, luxMaxScale).toDouble())
             })
+            val dailyDate = prefs.getString(KEY_DAILY_NOTIF_DATE, null)?.takeIf { it.isNotBlank() }
+            if (dailyDate != null || prefs.contains(KEY_DAILY_NOTIF_COUNT)) {
+                put("dailyNotificationCounter", org.json.JSONObject().apply {
+                    if (dailyDate != null) put("dateKey", dailyDate)
+                    put("count", prefs.getInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0))
+                })
+            }
         }
     }
 
@@ -5301,6 +5332,12 @@ object ComplicationDataHub {
         val appCtx = context.applicationContext
         appContext = appCtx
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prevDailyNotifDate = prefs.getString(KEY_DAILY_NOTIF_DATE, null)
+        val prevDailyNotifCount = if (prefs.contains(KEY_DAILY_NOTIF_COUNT)) {
+            prefs.getInt(KEY_DAILY_NOTIF_COUNT, 0).coerceAtLeast(0)
+        } else {
+            null
+        }
         val editor = prefs.edit().clear()
         var missingMediaCount = 0
 
@@ -5434,17 +5471,21 @@ object ComplicationDataHub {
             while (keys.hasNext()) {
                 val id = keys.next()
                 val item = rawClips.optJSONObject(id) ?: continue
+                val rawTitle = item.optString("title", ClipboardSnippetComplicationConfig.DEFAULT_TITLE)
+                    .take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH)
+                val rawSnippet = item.optString("snippetText", "")
+                    .take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
+                val migratedTitle = if (
+                    rawSnippet.isBlank() &&
+                    (rawTitle == "Quick Copy" || rawTitle.startsWith("Quick Copy ") || rawTitle == "Clipboard Snippet")
+                ) {
+                    ClipboardSnippetComplicationConfig.DEFAULT_TITLE
+                } else {
+                    rawTitle
+                }
                 sanitized.put(id, org.json.JSONObject().apply {
-                    put(
-                        "title",
-                        item.optString("title", ClipboardSnippetComplicationConfig.DEFAULT_TITLE)
-                            .take(ClipboardSnippetComplicationConfig.MAX_TITLE_LENGTH)
-                    )
-                    put(
-                        "snippetText",
-                        item.optString("snippetText", "")
-                            .take(ClipboardSnippetComplicationConfig.MAX_SNIPPET_LENGTH)
-                    )
+                    put("title", migratedTitle)
+                    put("snippetText", rawSnippet)
                     put("maskPreview", item.optBoolean("maskPreview", false))
                     put("iconId", ClipboardSnippetIcon.fromId(item.optString("iconId", "")).id)
                     if (item.has("customAccentColorArgb") && !item.isNull("customAccentColorArgb")) {
@@ -5614,6 +5655,28 @@ object ComplicationDataHub {
                     KEY_LUX_MAX_SCALE,
                     scales.optDouble("luxMaxScale", 10_000.0).toFloat().coerceIn(500f, 100_000f)
                 )
+            }
+        }
+
+        val counterObj = json.optJSONObject("dailyNotificationCounter")
+        if (counterObj != null) {
+            val dateKey = counterObj.optString("dateKey", "").takeIf { it.isNotBlank() }
+            if (dateKey != null) {
+                editor.putString(KEY_DAILY_NOTIF_DATE, dateKey)
+            } else if (!prevDailyNotifDate.isNullOrBlank()) {
+                editor.putString(KEY_DAILY_NOTIF_DATE, prevDailyNotifDate)
+            }
+            if (counterObj.has("count") && !counterObj.isNull("count")) {
+                editor.putInt(KEY_DAILY_NOTIF_COUNT, counterObj.optInt("count", 0).coerceAtLeast(0))
+            } else if (prevDailyNotifCount != null) {
+                editor.putInt(KEY_DAILY_NOTIF_COUNT, prevDailyNotifCount)
+            }
+        } else {
+            if (!prevDailyNotifDate.isNullOrBlank()) {
+                editor.putString(KEY_DAILY_NOTIF_DATE, prevDailyNotifDate)
+            }
+            if (prevDailyNotifCount != null) {
+                editor.putInt(KEY_DAILY_NOTIF_COUNT, prevDailyNotifCount)
             }
         }
 

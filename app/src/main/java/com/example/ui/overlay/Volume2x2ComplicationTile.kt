@@ -105,10 +105,33 @@ fun Volume2x2ComplicationTile(
             else -> accentColor
         }
     }
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val volScope = currentEffectiveTileStylingScope()
+    val volQqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val volLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val tileOutlineEnabled = when (volScope) {
+        TileStylingScope.QQS -> volQqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> volLandscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (volScope) {
+        TileStylingScope.QQS -> volQqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> volLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val showQsTileGradient = when (volScope) {
+        TileStylingScope.QQS -> volQqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> volLandscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
+    val enableTileTopRim = when (volScope) {
+        TileStylingScope.QQS -> volQqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> volLandscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
 
     val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
     val onAccentColor = resolveComplicationOnAccentColor(

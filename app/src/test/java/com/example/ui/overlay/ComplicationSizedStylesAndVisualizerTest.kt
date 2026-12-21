@@ -672,7 +672,7 @@ class ComplicationSizedStylesAndVisualizerTest {
     }
 
     @Test
-    fun standardCustomSizedBrightnessVolumeTimerAndMediaHideInsideTab() {
+    fun standardCustomSizedMediaAndSlidersShowInsideTabWhileDefaultTimerHidesIt() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         PanelPreferences.init(context)
         PanelPreferences.setGlobalTileStyle(context, null)
@@ -683,19 +683,20 @@ class ComplicationSizedStylesAndVisualizerTest {
             val colSpan: Int,
             val rowSpan: Int,
             val style: LargeTileCustomStyle? = null,
-            val expectInsideTab: Boolean
+            val expectInsideTab: Boolean,
+            val expectOutsideTextOnlyInInside: Boolean = false
         )
 
         val cases = listOf(
-            CaseSpec("comp_brightness", "Brightness", 2, 1, null, expectInsideTab = false),
-            CaseSpec("comp_brightness", "Brightness", 2, 2, null, expectInsideTab = false),
-            CaseSpec("comp_volume", "Volume", 2, 1, null, expectInsideTab = false),
-            CaseSpec("comp_volume", "Volume", 2, 2, null, expectInsideTab = false),
+            CaseSpec("comp_brightness", "Brightness", 2, 1, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
+            CaseSpec("comp_brightness", "Brightness", 2, 2, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
+            CaseSpec("comp_volume", "Volume", 2, 1, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
+            CaseSpec("comp_volume", "Volume", 2, 2, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
             CaseSpec("comp_timer", "Timer", 2, 1, null, expectInsideTab = false),
             CaseSpec("comp_timer", "Timer", 2, 2, null, expectInsideTab = false),
-            CaseSpec("comp_media_progress", "Media", 4, 1, null, expectInsideTab = false),
-            CaseSpec("comp_media_progress", "Media", 2, 2, null, expectInsideTab = false),
-            CaseSpec("comp_media_progress", "Media", 4, 2, null, expectInsideTab = false),
+            CaseSpec("comp_media_progress", "Media", 4, 1, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
+            CaseSpec("comp_media_progress", "Media", 2, 2, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
+            CaseSpec("comp_media_progress", "Media", 4, 2, null, expectInsideTab = true, expectOutsideTextOnlyInInside = true),
             CaseSpec("comp_brightness", "Brightness", 1, 1, null, expectInsideTab = true),
             CaseSpec("comp_cpu", "CPU", 2, 1, null, expectInsideTab = true),
             CaseSpec(
@@ -763,7 +764,13 @@ class ComplicationSizedStylesAndVisualizerTest {
             }
             composeTestRule.waitForIdle()
             if (spec.expectInsideTab) {
-                composeTestRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("unified_tile_tab_inside").assertIsDisplayed().performClick()
+                composeTestRule.waitForIdle()
+                if (spec.expectOutsideTextOnlyInInside) {
+                    composeTestRule.onNodeWithTag("unified_tile_cat_comp_inside_labels").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("unified_tile_cat_comp_inside_elements").assertDoesNotExist()
+                    composeTestRule.onNodeWithTag("unified_tile_cat_comp_inside_layout").assertDoesNotExist()
+                }
             } else {
                 composeTestRule.onNodeWithTag("unified_tile_tab_inside").assertDoesNotExist()
             }

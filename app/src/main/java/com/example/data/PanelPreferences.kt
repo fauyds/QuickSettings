@@ -950,6 +950,7 @@ object PanelPreferences {
     private const val KEY_ADVANCED_ADDITIONAL_ROWS = "advanced_additional_rows"
     private const val KEY_ADVANCED_SEPARATE_ROW_HEIGHT = "advanced_separate_row_height"
     private const val KEY_ADVANCED_PAGE_ROW_HEIGHTS = "advanced_page_row_heights"
+    private const val KEY_ADVANCED_PAGE_LAYER_ORDERS = "advanced_page_layer_orders"
     private const val KEY_ADVANCED_ALLOW_OVERLAP_EDITING = "advanced_allow_overlap_editing"
     private const val KEY_ADVANCED_TILE_POSITIONS = "advanced_tile_positions"
     const val DEFAULT_ADVANCED_ADDITIONAL_ROWS = 0
@@ -1004,6 +1005,7 @@ object PanelPreferences {
     private const val KEY_QQS_ADVANCED_TILE_POSITIONS = "qqs_advanced_tile_positions"
     private const val KEY_QQS_ROW_COUNT = "qqs_row_count"
     private const val KEY_QQS_PAGE_ROW_HEIGHTS = "qqs_page_row_heights"
+    private const val KEY_QQS_PAGE_LAYER_ORDERS = "qqs_page_layer_orders"
     private const val KEY_QQS_GLOBAL_TILE_SETTINGS = "qqs_global_tile_settings"
     private const val KEY_QS_LANDSCAPE_LAYOUT = "qs_landscape_layout"
     const val MIN_QQS_ROW_COUNT = 1
@@ -3004,6 +3006,9 @@ object PanelPreferences {
     private val _qqsPageRowHeights = MutableStateFlow<Map<String, Float>>(emptyMap())
     val qqsPageRowHeights: StateFlow<Map<String, Float>> = _qqsPageRowHeights.asStateFlow()
 
+    private val _qqsPageLayerOrders = MutableStateFlow<Map<Int, List<String>>>(emptyMap())
+    val qqsPageLayerOrders: StateFlow<Map<Int, List<String>>> = _qqsPageLayerOrders.asStateFlow()
+
     private val _qqsGlobalTileSettings = MutableStateFlow(QqsGlobalTileSettings())
     val qqsGlobalTileSettings: StateFlow<QqsGlobalTileSettings> = _qqsGlobalTileSettings.asStateFlow()
 
@@ -3459,6 +3464,46 @@ object PanelPreferences {
 
     private val _advancedPageRowHeights = MutableStateFlow<Map<String, Float>>(emptyMap())
     val advancedPageRowHeights: StateFlow<Map<String, Float>> = _advancedPageRowHeights.asStateFlow()
+
+    private val _advancedPageLayerOrders = MutableStateFlow<Map<Int, List<String>>>(emptyMap())
+    val advancedPageLayerOrders: StateFlow<Map<Int, List<String>>> = _advancedPageLayerOrders.asStateFlow()
+
+    private fun parsePageLayerOrdersJson(raw: String?): Map<Int, List<String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val result = mutableMapOf<Int, List<String>>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val pageIdx = key.toIntOrNull() ?: continue
+                if (pageIdx < 0) continue
+                val arr = obj.optJSONArray(key) ?: continue
+                val ids = buildList {
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i, "").trim()
+                        if (id.isNotEmpty() && id !in this) add(id)
+                    }
+                }
+                if (ids.isNotEmpty()) result[pageIdx] = ids
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializePageLayerOrdersJson(map: Map<Int, List<String>>): String {
+        val obj = org.json.JSONObject()
+        map.entries.sortedBy { it.key }.forEach { (pageIdx, order) ->
+            if (pageIdx >= 0 && order.isNotEmpty()) {
+                val arr = org.json.JSONArray()
+                order.distinct().forEach { id -> if (id.isNotBlank()) arr.put(id) }
+                if (arr.length() > 0) obj.put(pageIdx.toString(), arr)
+            }
+        }
+        return obj.toString()
+    }
 
     private fun parseAdvancedPageRowHeightsJson(raw: String?): Map<String, Float> {
         if (raw.isNullOrBlank()) return emptyMap()
@@ -4026,6 +4071,7 @@ object PanelPreferences {
         _qqsAdvancedTilePositions.value = parseAdvancedTilePositionsJson(getSafeString(prefs, KEY_QQS_ADVANCED_TILE_POSITIONS, null))
         _qqsRowCount.value = prefs.getInt(KEY_QQS_ROW_COUNT, DEFAULT_QQS_ROW_COUNT).coerceIn(MIN_QQS_ROW_COUNT, MAX_QQS_ROW_COUNT)
         _qqsPageRowHeights.value = parseAdvancedPageRowHeightsJson(getSafeString(prefs, KEY_QQS_PAGE_ROW_HEIGHTS, null))
+        _qqsPageLayerOrders.value = parsePageLayerOrdersJson(getSafeString(prefs, KEY_QQS_PAGE_LAYER_ORDERS, null))
         _qqsCustomLayoutEnabled.value = prefs.getBoolean(KEY_QQS_CUSTOM_LAYOUT_ENABLED, false) ||
             _qqsCustomTileIds.value.isNotEmpty() ||
             _qqsTileCellSpans.value.isNotEmpty() ||
@@ -4105,6 +4151,7 @@ object PanelPreferences {
             .coerceIn(MIN_ADVANCED_ADDITIONAL_ROWS, MAX_ADVANCED_ADDITIONAL_ROWS)
         _advancedSeparateRowHeight.value = prefs.getBoolean(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, false)
         _advancedPageRowHeights.value = parseAdvancedPageRowHeightsJson(getSafeString(prefs, KEY_ADVANCED_PAGE_ROW_HEIGHTS, null))
+        _advancedPageLayerOrders.value = parsePageLayerOrdersJson(getSafeString(prefs, KEY_ADVANCED_PAGE_LAYER_ORDERS, null))
         _advancedAllowOverlapEditing.value = prefs.getBoolean(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, false)
         _advancedTilePositions.value = parseAdvancedTilePositionsJson(getSafeString(prefs, KEY_ADVANCED_TILE_POSITIONS, null))
         _brightnessTileSliderStyle.value = BrightnessTileSliderStyle.fromId(getSafeString(prefs, KEY_BRIGHTNESS_TILE_SLIDER_STYLE, null))
@@ -4931,6 +4978,7 @@ object PanelPreferences {
             putString(getStyleKey(KEY_QQS_ADVANCED_TILE_POSITIONS, style), serializeAdvancedTilePositionsJson(_qqsAdvancedTilePositions.value))
             putInt(getStyleKey(KEY_QQS_ROW_COUNT, style), _qqsRowCount.value)
             putString(getStyleKey(KEY_QQS_PAGE_ROW_HEIGHTS, style), serializeAdvancedPageRowHeightsJson(_qqsPageRowHeights.value))
+            putString(getStyleKey(KEY_QQS_PAGE_LAYER_ORDERS, style), serializePageLayerOrdersJson(_qqsPageLayerOrders.value))
             putString(getStyleKey(KEY_QQS_GLOBAL_TILE_SETTINGS, style), _qqsGlobalTileSettings.value.toJsonString())
             putString(getStyleKey(KEY_QS_LANDSCAPE_LAYOUT, style), _qsLandscapeLayout.value.toJsonString())
             putBoolean(getStyleKey(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, style), _showMediaInNotificationContainer.value)
@@ -5012,6 +5060,7 @@ object PanelPreferences {
             putInt(getStyleKey(KEY_ADVANCED_ADDITIONAL_ROWS, style), _advancedAdditionalRows.value)
             putBoolean(getStyleKey(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, style), _advancedSeparateRowHeight.value)
             putString(getStyleKey(KEY_ADVANCED_PAGE_ROW_HEIGHTS, style), serializeAdvancedPageRowHeightsJson(_advancedPageRowHeights.value))
+            putString(getStyleKey(KEY_ADVANCED_PAGE_LAYER_ORDERS, style), serializePageLayerOrdersJson(_advancedPageLayerOrders.value))
             putBoolean(getStyleKey(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, style), _advancedAllowOverlapEditing.value)
             putString(getStyleKey(KEY_ADVANCED_TILE_POSITIONS, style), serializeAdvancedTilePositionsJson(_advancedTilePositions.value))
             putString(getStyleKey(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, style), _brightnessTileSliderStyle.value.id)
@@ -5172,6 +5221,7 @@ object PanelPreferences {
             readStyleInt(KEY_QQS_ROW_COUNT, DEFAULT_QQS_ROW_COUNT).coerceIn(MIN_QQS_ROW_COUNT, MAX_QQS_ROW_COUNT)
         } else DEFAULT_QQS_ROW_COUNT
         val targetQqsPageRowHeights = parseAdvancedPageRowHeightsJson(if (isInitialized) readStyleString(KEY_QQS_PAGE_ROW_HEIGHTS, "{}") else "{}")
+        val targetQqsPageLayerOrders = parsePageLayerOrdersJson(if (isInitialized) readStyleString(KEY_QQS_PAGE_LAYER_ORDERS, "{}") else "{}")
         val targetQqsCustomLayoutEnabled = (if (isInitialized) readStyleBool(KEY_QQS_CUSTOM_LAYOUT_ENABLED, false) else false) ||
             targetQqsCustomTileIds.isNotEmpty() ||
             targetQqsTileCellSpans.isNotEmpty() ||
@@ -5348,6 +5398,15 @@ object PanelPreferences {
             }
             parseAdvancedPageRowHeightsJson(rawRowHeights)
         } else emptyMap()
+        val targetAdvancedPageLayerOrders = if (isInitialized) {
+            val styleLayerOrdersKey = getStyleKey(KEY_ADVANCED_PAGE_LAYER_ORDERS, style)
+            val rawLayerOrders = if (prefs.contains(styleLayerOrdersKey)) {
+                getSafeString(prefs, styleLayerOrdersKey, null)
+            } else {
+                getSafeString(prefs, KEY_ADVANCED_PAGE_LAYER_ORDERS, null)
+            }
+            parsePageLayerOrdersJson(rawLayerOrders)
+        } else emptyMap()
         val targetAdvancedAllowOverlapEditing = if (isInitialized) {
             readStyleBool(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, false)
         } else false
@@ -5502,6 +5561,7 @@ object PanelPreferences {
         _qqsAdvancedTilePositions.value = targetQqsAdvancedTilePositions
         _qqsRowCount.value = targetQqsRowCount
         _qqsPageRowHeights.value = targetQqsPageRowHeights
+        _qqsPageLayerOrders.value = targetQqsPageLayerOrders
         _qqsCustomLayoutEnabled.value = targetQqsCustomLayoutEnabled
         _qqsGlobalTileSettings.value = targetQqsGlobalTileSettings
         _qsLandscapeLayout.value = targetQsLandscapeLayout
@@ -5593,6 +5653,7 @@ object PanelPreferences {
         _advancedAdditionalRows.value = targetAdvancedAdditionalRows
         _advancedSeparateRowHeight.value = targetAdvancedSeparateRowHeight
         _advancedPageRowHeights.value = targetAdvancedPageRowHeights
+        _advancedPageLayerOrders.value = targetAdvancedPageLayerOrders
         _advancedAllowOverlapEditing.value = targetAdvancedAllowOverlapEditing
         _advancedTilePositions.value = targetAdvancedTilePositions
         _brightnessTileSliderStyle.value = targetBrightnessTileSliderStyle
@@ -5654,6 +5715,7 @@ object PanelPreferences {
             putString(KEY_QQS_ADVANCED_TILE_POSITIONS, serializeAdvancedTilePositionsJson(targetQqsAdvancedTilePositions))
             putInt(KEY_QQS_ROW_COUNT, targetQqsRowCount)
             putString(KEY_QQS_PAGE_ROW_HEIGHTS, serializeAdvancedPageRowHeightsJson(targetQqsPageRowHeights))
+            putString(KEY_QQS_PAGE_LAYER_ORDERS, serializePageLayerOrdersJson(targetQqsPageLayerOrders))
             putString(KEY_QQS_GLOBAL_TILE_SETTINGS, targetQqsGlobalTileSettings.toJsonString())
             putString(KEY_QS_LANDSCAPE_LAYOUT, targetQsLandscapeLayout.toJsonString())
             putBoolean(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, targetMediaInNotif)
@@ -5735,6 +5797,7 @@ object PanelPreferences {
             putInt(KEY_ADVANCED_ADDITIONAL_ROWS, targetAdvancedAdditionalRows)
             putBoolean(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, targetAdvancedSeparateRowHeight)
             putString(KEY_ADVANCED_PAGE_ROW_HEIGHTS, serializeAdvancedPageRowHeightsJson(targetAdvancedPageRowHeights))
+            putString(KEY_ADVANCED_PAGE_LAYER_ORDERS, serializePageLayerOrdersJson(targetAdvancedPageLayerOrders))
             putBoolean(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, targetAdvancedAllowOverlapEditing)
             putString(KEY_ADVANCED_TILE_POSITIONS, serializeAdvancedTilePositionsJson(targetAdvancedTilePositions))
             putString(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, targetBrightnessTileSliderStyle.id)
@@ -6145,6 +6208,25 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setQqsPageLayerOrders(context: Context, orders: Map<Int, List<String>>) {
+        val cleaned = orders.entries
+            .filter { it.key >= 0 && it.value.isNotEmpty() }
+            .associate { (k, v) -> k to v.map { it.trim() }.filter { it.isNotEmpty() }.distinct() }
+            .filterValues { it.isNotEmpty() }
+        _qqsPageLayerOrders.value = cleaned
+        val serialized = serializePageLayerOrdersJson(cleaned)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_PAGE_LAYER_ORDERS, serialized)
+            .putString(getStyleKey(KEY_QQS_PAGE_LAYER_ORDERS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetQqsPageLayerOrders(context: Context) {
+        setQqsPageLayerOrders(context, emptyMap())
+    }
+
     fun resetQqsAdvancedLayout(context: Context) {
         _qqsCustomTileIds.value = emptyList()
         _qqsCustomLayoutEnabled.value = false
@@ -6152,6 +6234,7 @@ object PanelPreferences {
         _qqsAdvancedTilePositions.value = emptyMap()
         _qqsRowCount.value = DEFAULT_QQS_ROW_COUNT
         _qqsPageRowHeights.value = emptyMap()
+        _qqsPageLayerOrders.value = emptyMap()
         _qqsLargeTileStyles.value = emptyMap()
         _qqsTileCustomShapes.value = emptyMap()
         _qqsTileCustomInactiveShapes.value = emptyMap()
@@ -6171,6 +6254,8 @@ object PanelPreferences {
             .putInt(getStyleKey(KEY_QQS_ROW_COUNT), DEFAULT_QQS_ROW_COUNT)
             .putString(KEY_QQS_PAGE_ROW_HEIGHTS, "{}")
             .putString(getStyleKey(KEY_QQS_PAGE_ROW_HEIGHTS), "{}")
+            .putString(KEY_QQS_PAGE_LAYER_ORDERS, "{}")
+            .putString(getStyleKey(KEY_QQS_PAGE_LAYER_ORDERS), "{}")
             .putString(KEY_QQS_LARGE_TILE_STYLES, "{}")
             .putString(getStyleKey(KEY_QQS_LARGE_TILE_STYLES), "{}")
             .putString(KEY_QQS_TILE_CUSTOM_SHAPES, "{}")
@@ -6268,6 +6353,46 @@ object PanelPreferences {
         setQqsGlobalTileSettings(context, QqsGlobalTileSettings())
     }
 
+    fun setQqsComplicationTileShapeId(context: Context, shapeId: String) {
+        val clean = shapeId.ifBlank { "circle" }
+        updateQqsGlobalTileSettings(context) { it.copy(complicationTileShapeId = clean) }
+    }
+
+    fun setQqsInactiveComplicationTileShapeId(context: Context, shapeId: String) {
+        val clean = shapeId.ifBlank { "circle" }
+        updateQqsGlobalTileSettings(context) { it.copy(inactiveComplicationTileShapeId = clean) }
+    }
+
+    fun setQqsComplicationOutlineEnabled(context: Context, enabled: Boolean) {
+        updateQqsGlobalTileSettings(context) { it.copy(complicationOutlineEnabled = enabled) }
+    }
+
+    fun setQqsComplicationArcThicknessDp(context: Context, thicknessDp: Float) {
+        val clamped = thicknessDp.coerceIn(1.0f, 8.0f)
+        updateQqsGlobalTileSettings(context) { it.copy(complicationArcThicknessDp = clamped) }
+    }
+
+    fun setQqsBrightnessTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
+        updateQqsGlobalTileSettings(context) { it.copy(brightnessTileSliderStyle = style) }
+    }
+
+    fun setQqsVolumeTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
+        updateQqsGlobalTileSettings(context) { it.copy(volumeTileSliderStyle = style) }
+    }
+
+    fun setQqsVolume2x2Variant(context: Context, variant: Volume2x2Variant) {
+        updateQqsGlobalTileSettings(context) { it.copy(volume2x2Variant = variant) }
+    }
+
+    fun setQqsMedia4x1Config(context: Context, config: Media4x1Config) {
+        updateQqsGlobalTileSettings(context) { it.copy(media4x1Config = config) }
+    }
+
+    fun setQqsBatteryComplicationCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0f, 20f)
+        updateQqsGlobalTileSettings(context) { it.copy(batteryComplicationCornerDp = clamped) }
+    }
+
     /**
      * Synchronizes visual/shape/inside styles only between Expanded QS and QQS
      * without altering tile order, visibility, spans, positions, row counts, or tile sizes.
@@ -6295,6 +6420,15 @@ object PanelPreferences {
                 ),
                 appWidgetWidthScale = _appWidgetWidthScale.value.coerceIn(0.60f, 1.0f),
                 complicationWidthScale = _complicationWidthScale.value.coerceIn(0.60f, 1.0f),
+                complicationTileShapeId = _complicationTileShapeId.value,
+                inactiveComplicationTileShapeId = _inactiveComplicationTileShapeId.value,
+                complicationOutlineEnabled = _complicationOutlineEnabled.value,
+                complicationArcThicknessDp = _complicationArcThicknessDp.value.coerceIn(1.0f, 8.0f),
+                brightnessTileSliderStyle = _brightnessTileSliderStyle.value,
+                volumeTileSliderStyle = _volumeTileSliderStyle.value,
+                volume2x2Variant = _volume2x2Variant.value,
+                media4x1Config = _media4x1Config.value,
+                batteryComplicationCornerDp = _batteryComplicationCornerDp.value.coerceIn(0f, 20f),
                 iconPosition = _tileInsideIconPosition.value,
                 iconBgEnabled = _tileIconBgEnabled.value,
                 iconBgUseRounded = _tileIconBgUseRounded.value,
@@ -6341,6 +6475,15 @@ object PanelPreferences {
             setAppWidgetContentPaddingDp(appCtx, qqs.appWidgetContentPaddingDp)
             setAppWidgetWidthScale(appCtx, qqs.appWidgetWidthScale)
             setComplicationWidthScale(appCtx, qqs.complicationWidthScale)
+            setComplicationTileShapeId(appCtx, qqs.complicationTileShapeId)
+            setInactiveComplicationTileShapeId(appCtx, qqs.inactiveComplicationTileShapeId)
+            setComplicationOutlineEnabled(appCtx, qqs.complicationOutlineEnabled)
+            setComplicationArcThicknessDp(appCtx, qqs.complicationArcThicknessDp)
+            setBrightnessTileSliderStyle(appCtx, qqs.brightnessTileSliderStyle)
+            setVolumeTileSliderStyle(appCtx, qqs.volumeTileSliderStyle)
+            setVolume2x2Variant(appCtx, qqs.volume2x2Variant)
+            setMedia4x1Config(appCtx, qqs.media4x1Config)
+            setBatteryComplicationCornerDp(appCtx, qqs.batteryComplicationCornerDp)
             setTileInsideIconPosition(appCtx, qqs.iconPosition)
             setTileIconBgEnabled(appCtx, qqs.iconBgEnabled)
             setTileIconBgUseRounded(appCtx, qqs.iconBgUseRounded)
@@ -6511,6 +6654,25 @@ object PanelPreferences {
 
     fun resetQsLandscapePageRowHeights(context: Context) {
         setQsLandscapeLayout(context, _qsLandscapeLayout.value.copy(pageRowHeights = emptyMap()))
+    }
+
+    fun setQsLandscapePageLayerOrders(context: Context, orders: Map<Int, List<String>>) {
+        val cleaned = orders.entries
+            .filter { it.key >= 0 && it.value.isNotEmpty() }
+            .associate { (k, v) -> k to v.map { it.trim() }.filter { it.isNotEmpty() }.distinct() }
+            .filterValues { it.isNotEmpty() }
+        val cur = _qsLandscapeLayout.value
+        setQsLandscapeLayout(
+            context,
+            cur.copy(
+                pageLayerOrders = cleaned,
+                customLayoutEnabled = cur.customLayoutEnabled || cleaned.isNotEmpty()
+            )
+        )
+    }
+
+    fun resetQsLandscapePageLayerOrders(context: Context) {
+        setQsLandscapeLayout(context, _qsLandscapeLayout.value.copy(pageLayerOrders = emptyMap()))
     }
 
     fun resetQsLandscapeLayout(context: Context) {
@@ -7514,6 +7676,19 @@ object PanelPreferences {
         if (_qqsAdvancedTilePositions.value.containsKey(trimmedId)) {
             setQqsAdvancedTilePositions(context, _qqsAdvancedTilePositions.value - trimmedId)
         }
+
+        when (trimmedId) {
+            "comp_brightness", "complication_brightness" ->
+                setQqsBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.MATERIAL_3)
+            "comp_volume", "complication_volume" -> {
+                setQqsVolumeTileSliderStyle(context, BrightnessTileSliderStyle.MATERIAL_3)
+                setQqsVolume2x2Variant(context, Volume2x2Variant.SLIDER_STEPPER)
+            }
+            "comp_media_progress", "complication_media_progress", "comp_media" ->
+                setQqsMedia4x1Config(context, Media4x1Config())
+            "comp_battery", "complication_battery" ->
+                setQqsBatteryComplicationCornerDp(context, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
+        }
     }
 
     fun setTileInsideIconPosition(context: Context, position: TileInsideIconPosition) {
@@ -7766,6 +7941,25 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setAdvancedPageLayerOrders(context: Context, orders: Map<Int, List<String>>) {
+        val cleaned = orders.entries
+            .filter { it.key >= 0 && it.value.isNotEmpty() }
+            .associate { (k, v) -> k to v.map { it.trim() }.filter { it.isNotEmpty() }.distinct() }
+            .filterValues { it.isNotEmpty() }
+        _advancedPageLayerOrders.value = cleaned
+        val serialized = serializePageLayerOrdersJson(cleaned)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ADVANCED_PAGE_LAYER_ORDERS, serialized)
+            .putString(getStyleKey(KEY_ADVANCED_PAGE_LAYER_ORDERS), serialized)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetAdvancedPageLayerOrders(context: Context) {
+        setAdvancedPageLayerOrders(context, emptyMap())
+    }
+
     fun setAdvancedAllowOverlapEditing(context: Context, enabled: Boolean) {
         _advancedAllowOverlapEditing.value = enabled
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -7814,12 +8008,12 @@ object PanelPreferences {
         resetAllTileCellSpans(context)
         resetAdvancedTilePositions(context)
         resetAdvancedPageRowHeights(context)
+        resetAdvancedPageLayerOrders(context)
         setAdvancedSeparateRowHeight(context, false)
         setAdvancedTileHeightDp(context, AUTO_ADVANCED_TILE_HEIGHT_DP)
         setAdvancedTileSpacingDp(context, DEFAULT_ADVANCED_TILE_SPACING_DP)
         setAdvancedAdditionalRows(context, DEFAULT_ADVANCED_ADDITIONAL_ROWS)
         setAdvancedAllowOverlapEditing(context, false)
-        resetQqsAdvancedLayout(context)
     }
 
     fun setBrightnessTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
@@ -10643,6 +10837,7 @@ object PanelPreferences {
         KEY_QQS_ADVANCED_TILE_POSITIONS,
         KEY_QQS_ROW_COUNT,
         KEY_QQS_PAGE_ROW_HEIGHTS,
+        KEY_QQS_PAGE_LAYER_ORDERS,
         KEY_QQS_GLOBAL_TILE_SETTINGS,
         KEY_QS_LANDSCAPE_LAYOUT,
         KEY_ENABLE_QQS_HORIZONTAL_SCROLL,
@@ -10681,6 +10876,7 @@ object PanelPreferences {
         KEY_ADVANCED_ADDITIONAL_ROWS,
         KEY_ADVANCED_SEPARATE_ROW_HEIGHT,
         KEY_ADVANCED_PAGE_ROW_HEIGHTS,
+        KEY_ADVANCED_PAGE_LAYER_ORDERS,
         KEY_ADVANCED_ALLOW_OVERLAP_EDITING,
         KEY_ADVANCED_TILE_POSITIONS,
         KEY_BRIGHTNESS_TILE_SLIDER_STYLE,
@@ -11018,6 +11214,7 @@ object PanelPreferences {
         settingsJson.put(KEY_QQS_ADVANCED_TILE_POSITIONS, serializeAdvancedTilePositionsJson(_qqsAdvancedTilePositions.value))
         settingsJson.put(KEY_QQS_ROW_COUNT, _qqsRowCount.value)
         settingsJson.put(KEY_QQS_PAGE_ROW_HEIGHTS, serializeAdvancedPageRowHeightsJson(_qqsPageRowHeights.value))
+        settingsJson.put(KEY_QQS_PAGE_LAYER_ORDERS, serializePageLayerOrdersJson(_qqsPageLayerOrders.value))
         settingsJson.put(KEY_QQS_GLOBAL_TILE_SETTINGS, _qqsGlobalTileSettings.value.toJsonString())
         settingsJson.put(KEY_QS_LANDSCAPE_LAYOUT, _qsLandscapeLayout.value.toJsonString())
         settingsJson.put(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, _enableQqsHorizontalScroll.value)
@@ -11056,6 +11253,7 @@ object PanelPreferences {
         settingsJson.put(KEY_ADVANCED_ADDITIONAL_ROWS, _advancedAdditionalRows.value)
         settingsJson.put(KEY_ADVANCED_SEPARATE_ROW_HEIGHT, _advancedSeparateRowHeight.value)
         settingsJson.put(KEY_ADVANCED_PAGE_ROW_HEIGHTS, serializeAdvancedPageRowHeightsJson(_advancedPageRowHeights.value))
+        settingsJson.put(KEY_ADVANCED_PAGE_LAYER_ORDERS, serializePageLayerOrdersJson(_advancedPageLayerOrders.value))
         settingsJson.put(KEY_ADVANCED_ALLOW_OVERLAP_EDITING, _advancedAllowOverlapEditing.value)
         settingsJson.put(KEY_ADVANCED_TILE_POSITIONS, serializeAdvancedTilePositionsJson(_advancedTilePositions.value))
         settingsJson.put(KEY_BRIGHTNESS_TILE_SLIDER_STYLE, _brightnessTileSliderStyle.value.id)
@@ -11656,11 +11854,13 @@ object PanelPreferences {
         // Handled by buckets 1, 2, 4, 5
         KEY_TILE_CELL_SPANS,
         KEY_ADVANCED_TILE_POSITIONS,
+        KEY_ADVANCED_PAGE_LAYER_ORDERS,
         KEY_TILE_CUSTOM_SHAPES,
         KEY_TILE_CUSTOM_INACTIVE_SHAPES,
         KEY_TILE_CORNER_STYLES,
         KEY_LARGE_TILE_STYLES,
         KEY_TILE_INSIDE_STYLES,
+        KEY_HIDDEN_TILE_IDS,
         // Handled by bucket 3 (Complication Styling)
         KEY_COMPLICATION_TILE_SHAPE,
         KEY_INACTIVE_COMPLICATION_TILE_SHAPE,
@@ -11695,6 +11895,7 @@ object PanelPreferences {
         KEY_QQS_ADVANCED_TILE_POSITIONS,
         KEY_QQS_ROW_COUNT,
         KEY_QQS_PAGE_ROW_HEIGHTS,
+        KEY_QQS_PAGE_LAYER_ORDERS,
         KEY_QQS_TILE_SIZE,
         KEY_QQS_TILE_COUNT,
         KEY_QQS_LARGE_TILE_STYLES,
@@ -11816,6 +12017,9 @@ object PanelPreferences {
                     put("tilePositions", org.json.JSONObject(serializeAdvancedTilePositionsJson(qqs.tilePositions)))
                     put("tileSpans", org.json.JSONObject(serializeTileCellSpansJson(qqs.tileSpans)))
                     put("pageRowHeights", org.json.JSONObject(serializeAdvancedPageRowHeightsJson(qqs.pageRowHeights)))
+                    if (qqs.pageLayerOrders.isNotEmpty()) {
+                        put("pageLayerOrders", org.json.JSONObject(serializePageLayerOrdersJson(qqs.pageLayerOrders)))
+                    }
                     put("iconStyling", serializePresetStyleSectionJson(qqs.iconStyling))
                     put("widgetStyling", serializePresetStyleSectionJson(qqs.widgetStyling))
                     put("complicationStyling", serializePresetStyleSectionJson(qqs.complicationStyling))
@@ -11826,6 +12030,26 @@ object PanelPreferences {
                 })
             }
             preset.landscapeQsLayout?.let { put("landscapeQsLayout", it.toJsonObject()) }
+            if (preset.tilePageLayerOrders.isNotEmpty()) {
+                put("tilePageLayerOrders", org.json.JSONObject(serializePageLayerOrdersJson(preset.tilePageLayerOrders)))
+            }
+            preset.hiddenTileIds?.let { hiddenSet ->
+                val arr = org.json.JSONArray()
+                hiddenSet.sorted().forEach { id -> if (id.isNotBlank()) arr.put(id) }
+                put("hiddenTileIds", arr)
+            }
+            preset.multiComplicationsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { org.json.JSONObject(raw) }.getOrNull()?.let { put("multiComplications", it) }
+            }
+            preset.complicationActionsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { org.json.JSONObject(raw) }.getOrNull()?.let { put("complicationActions", it) }
+            }
+            preset.tileCommandsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { org.json.JSONObject(raw) }.getOrNull()?.let { put("tileCommands", it) }
+            }
+            preset.customShapesJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { org.json.JSONArray(raw) }.getOrNull()?.let { put("customShapes", it) }
+            }
         }
     }
 
@@ -11956,7 +12180,8 @@ object PanelPreferences {
                 rowCount = qqsObj.optInt("rowCount", DEFAULT_QQS_ROW_COUNT).coerceIn(MIN_QQS_ROW_COUNT, MAX_QQS_ROW_COUNT),
                 tileSizeDp = qqsObj.optInt("tileSizeDp", 48).coerceIn(32, 72),
                 iconsPerRow = qqsObj.optInt("iconsPerRow", 6).coerceIn(2, 10),
-                globalSettings = qqsObj.optJSONObject("globalSettings")?.let { QqsGlobalTileSettings.fromJsonObject(it) }
+                globalSettings = qqsObj.optJSONObject("globalSettings")?.let { QqsGlobalTileSettings.fromJsonObject(it) },
+                pageLayerOrders = parsePageLayerOrdersJson(qqsObj.optJSONObject("pageLayerOrders")?.toString())
             )
         } else {
             PresetQqsSection(isPresent = false)
@@ -11964,6 +12189,25 @@ object PanelPreferences {
         val landscapeQsLayout = obj.optJSONObject("landscapeQsLayout")?.let {
             QsLandscapeLayoutConfig.fromJsonObject(it)
         }
+        val tilePageLayerOrders = parsePageLayerOrdersJson(obj.optJSONObject("tilePageLayerOrders")?.toString())
+        val hiddenTileIds: Set<String>? = if (obj.has("hiddenTileIds") && !obj.isNull("hiddenTileIds")) {
+            when (val rawHidden = obj.opt("hiddenTileIds")) {
+                is org.json.JSONArray -> buildSet {
+                    for (j in 0 until rawHidden.length()) {
+                        val hid = rawHidden.optString(j, "").trim()
+                        if (hid.isNotEmpty()) add(hid)
+                    }
+                }
+                is String -> rawHidden.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                else -> null
+            }
+        } else {
+            null
+        }
+        val multiComplicationsJson = obj.optJSONObject("multiComplications")?.toString()
+        val complicationActionsJson = obj.optJSONObject("complicationActions")?.toString()
+        val tileCommandsJson = obj.optJSONObject("tileCommands")?.toString()
+        val customShapesJson = obj.optJSONArray("customShapes")?.toString()
         return SavedLayoutPreset(
             id = id,
             name = name,
@@ -11978,7 +12222,13 @@ object PanelPreferences {
             widgetPositions = widgetPositions,
             widgetSizes = widgetSizes,
             qqsSection = qqsSection,
-            landscapeQsLayout = landscapeQsLayout
+            landscapeQsLayout = landscapeQsLayout,
+            tilePageLayerOrders = tilePageLayerOrders,
+            hiddenTileIds = hiddenTileIds,
+            multiComplicationsJson = multiComplicationsJson,
+            complicationActionsJson = complicationActionsJson,
+            tileCommandsJson = tileCommandsJson,
+            customShapesJson = customShapesJson
         )
     }
 
@@ -12166,9 +12416,24 @@ object PanelPreferences {
                 rowCount = _qqsRowCount.value,
                 tileSizeDp = _qqsTileSize.value,
                 iconsPerRow = _qqsTileCount.value,
-                globalSettings = _qqsGlobalTileSettings.value
+                globalSettings = _qqsGlobalTileSettings.value,
+                pageLayerOrders = _qqsPageLayerOrders.value
             ),
-            landscapeQsLayout = _qsLandscapeLayout.value
+            landscapeQsLayout = _qsLandscapeLayout.value,
+            tilePageLayerOrders = _advancedPageLayerOrders.value,
+            hiddenTileIds = _hiddenTileIds.value,
+            multiComplicationsJson = runCatching {
+                com.example.system.ComplicationDataHub.exportPortableLayoutJson(appCtx).toString()
+            }.getOrNull(),
+            complicationActionsJson = runCatching {
+                ComplicationCommandRepository.exportBackupJson(appCtx).toString()
+            }.getOrNull(),
+            tileCommandsJson = runCatching {
+                TileCommandRepository.exportBackupJson(appCtx).toString()
+            }.getOrNull(),
+            customShapesJson = runCatching {
+                com.example.ui.shape.QsShapeManager.exportBackupJson(appCtx).toString()
+            }.getOrNull()
         )
     }
 
@@ -12331,10 +12596,82 @@ object PanelPreferences {
         context: Context,
         preset: SavedLayoutPreset,
         currentActiveTiles: List<QsTileModel> = emptyList(),
-        currentInactiveTiles: List<QsTileModel> = emptyList()
+        currentInactiveTiles: List<QsTileModel> = emptyList(),
+        restoreEmbeddedSideData: Boolean = true
     ): AppliedLayoutPresetResult {
         val appCtx = context.applicationContext
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Preserve independent modes (Landscape QQS, Portrait QQS, hidden tiles) when a partial/legacy preset omits them
+        val prevLandscapeLayout = _qsLandscapeLayout.value
+        val prevHiddenTileIds = _hiddenTileIds.value
+        val prevQqsSnapshot = if (!preset.qqsSection.isPresent) {
+            PresetQqsSection(
+                isPresent = true,
+                customLayoutEnabled = _qqsCustomLayoutEnabled.value,
+                activeTileIds = _qqsCustomTileIds.value,
+                tilePositions = _qqsAdvancedTilePositions.value,
+                tileSpans = _qqsTileCellSpans.value,
+                pageRowHeights = _qqsPageRowHeights.value,
+                iconStyling = buildPresetStyleSection(
+                    activeShapes = _qqsTileCustomShapes.value,
+                    inactiveShapes = _qqsTileCustomInactiveShapes.value,
+                    cornerStyles = _qqsTileCornerStyles.value,
+                    largeStyles = _qqsLargeTileStyles.value,
+                    insideStyles = _qqsTileInsideStyles.value,
+                    predicate = { !isPresetWidgetTileId(it) && !isPresetComplicationTileId(it) }
+                ),
+                widgetStyling = buildPresetStyleSection(
+                    activeShapes = _qqsTileCustomShapes.value,
+                    inactiveShapes = _qqsTileCustomInactiveShapes.value,
+                    cornerStyles = _qqsTileCornerStyles.value,
+                    largeStyles = _qqsLargeTileStyles.value,
+                    insideStyles = _qqsTileInsideStyles.value,
+                    predicate = { isPresetWidgetTileId(it) }
+                ),
+                complicationStyling = buildPresetStyleSection(
+                    activeShapes = _qqsTileCustomShapes.value,
+                    inactiveShapes = _qqsTileCustomInactiveShapes.value,
+                    cornerStyles = _qqsTileCornerStyles.value,
+                    largeStyles = _qqsLargeTileStyles.value,
+                    insideStyles = _qqsTileInsideStyles.value,
+                    predicate = { isPresetComplicationTileId(it) }
+                ),
+                rowCount = _qqsRowCount.value,
+                tileSizeDp = _qqsTileSize.value,
+                iconsPerRow = _qqsTileCount.value,
+                globalSettings = _qqsGlobalTileSettings.value,
+                pageLayerOrders = _qqsPageLayerOrders.value
+            )
+        } else {
+            null
+        }
+
+        // Restore embedded side-data snapshots (shapes first so tile/folder shape IDs resolve cleanly)
+        if (restoreEmbeddedSideData) {
+            preset.customShapesJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching {
+                    com.example.ui.shape.QsShapeManager.importBackupJson(appCtx, org.json.JSONArray(raw))
+                }
+            }
+            preset.tileCommandsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching {
+                    val obj = org.json.JSONObject(raw)
+                    if (obj.length() > 0) TileCommandRepository.importBackupJson(appCtx, obj)
+                }
+            }
+            preset.complicationActionsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching {
+                    val obj = org.json.JSONObject(raw)
+                    if (obj.length() > 0) ComplicationCommandRepository.importBackupJson(appCtx, obj)
+                }
+            }
+            preset.multiComplicationsJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching {
+                    com.example.system.ComplicationDataHub.importPortableLayoutJson(appCtx, org.json.JSONObject(raw))
+                }
+            }
+        }
 
         // 0. Restore Global settings cleanly without wiping custom presets list
         val globalJson = runCatching { org.json.JSONObject(preset.globalSettingsJson) }.getOrNull()
@@ -12362,6 +12699,8 @@ object PanelPreferences {
         }
         setAdvancedTilePositions(appCtx, mergedPositions)
         setTileCellSpansBatch(appCtx, mergedSpans)
+        setAdvancedPageLayerOrders(appCtx, preset.tilePageLayerOrders)
+        setAllTilesHidden(appCtx, preset.hiddenTileIds ?: prevHiddenTileIds)
 
         // 2, 3, 5. Merge per-tile styling across regular tiles, complications, and widgets
         val mergedActiveShapes = buildMap {
@@ -12483,11 +12822,11 @@ object PanelPreferences {
         }
 
         // 6. Restore QQS layout, icon/widget/complication styling, rows, tile size, and icons/row
-        val qqs = preset.qqsSection
+        val qqs = if (preset.qqsSection.isPresent) preset.qqsSection else prevQqsSnapshot
         var restoredQqsActive: List<QsTileModel> = emptyList()
         var restoredQqsSpans: Map<String, TileGridSpan> = _qqsTileCellSpans.value
         var restoredQqsPositions: Map<String, TileGridPosition> = _qqsAdvancedTilePositions.value
-        if (qqs.isPresent) {
+        if (qqs != null && qqs.isPresent) {
             val normalizedQqsPositions = qqs.tilePositions.mapValues { (_, pos) ->
                 if (pos.pageIndex == 0) pos else pos.copy(pageIndex = 0)
             }
@@ -12496,6 +12835,7 @@ object PanelPreferences {
             setQqsTileCellSpansBatch(appCtx, qqs.tileSpans)
             setQqsAdvancedTilePositions(appCtx, normalizedQqsPositions)
             setQqsPageRowHeightsBatch(appCtx, qqs.pageRowHeights)
+            setQqsPageLayerOrders(appCtx, qqs.pageLayerOrders)
             setQqsRowCount(appCtx, qqs.rowCount)
             setQqsTileSize(appCtx, qqs.tileSizeDp)
             setQqsTileCount(appCtx, qqs.iconsPerRow)
@@ -12544,7 +12884,8 @@ object PanelPreferences {
                 }
             }
         }
-        preset.landscapeQsLayout?.let { setQsLandscapeLayout(appCtx, it) }
+        // 7. Restore Landscape QQS layout (or preserve existing if preset omitted it)
+        setQsLandscapeLayout(appCtx, preset.landscapeQsLayout ?: prevLandscapeLayout)
 
         return AppliedLayoutPresetResult(
             activeTiles = restoredActive,

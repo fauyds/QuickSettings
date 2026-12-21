@@ -7162,17 +7162,49 @@ fun EditModeTileStudio(
         else -> TileStylingScope.PORTRAIT_QS
     }
     val landscapeGlobals = qsLandscapeLayout.globalSettings
-    val brightnessTileSliderStyle = if (isLandscapeQsEditor) qsLandscapeLayout.brightnessTileSliderStyle else qsBrightnessTileSliderStyle
-    val volumeTileSliderStyle = if (isLandscapeQsEditor) qsLandscapeLayout.volumeTileSliderStyle else qsVolumeTileSliderStyle
-    val volume2x2Variant = if (isLandscapeQsEditor) qsLandscapeLayout.volume2x2Variant else qsVolume2x2Variant
-    val media4x1Config = if (isLandscapeQsEditor) qsLandscapeLayout.media4x1Config else qsMedia4x1Config
-    val batteryComplicationCornerDp = if (isLandscapeQsEditor) qsLandscapeLayout.batteryComplicationCornerDp else qsBatteryComplicationCornerDp
-    val activeComplicationTileShapeId = if (isLandscapeQsEditor) qsLandscapeLayout.complicationTileShapeId else complicationTileShapeId
-    val activeInactiveComplicationTileShapeId = if (isLandscapeQsEditor) qsLandscapeLayout.inactiveComplicationTileShapeId else inactiveComplicationTileShapeId
+    val brightnessTileSliderStyle = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.brightnessTileSliderStyle
+        isLandscapeQsEditor -> qsLandscapeLayout.brightnessTileSliderStyle
+        else -> qsBrightnessTileSliderStyle
+    }
+    val volumeTileSliderStyle = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.volumeTileSliderStyle
+        isLandscapeQsEditor -> qsLandscapeLayout.volumeTileSliderStyle
+        else -> qsVolumeTileSliderStyle
+    }
+    val volume2x2Variant = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.volume2x2Variant
+        isLandscapeQsEditor -> qsLandscapeLayout.volume2x2Variant
+        else -> qsVolume2x2Variant
+    }
+    val media4x1Config = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.media4x1Config
+        isLandscapeQsEditor -> qsLandscapeLayout.media4x1Config
+        else -> qsMedia4x1Config
+    }
+    val batteryComplicationCornerDp = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.batteryComplicationCornerDp
+        isLandscapeQsEditor -> qsLandscapeLayout.batteryComplicationCornerDp
+        else -> qsBatteryComplicationCornerDp
+    }
+    val activeComplicationTileShapeId = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.complicationTileShapeId
+        isLandscapeQsEditor -> qsLandscapeLayout.complicationTileShapeId
+        else -> complicationTileShapeId
+    }
+    val activeInactiveComplicationTileShapeId = when {
+        useQqsGlobalsInEditor -> qqsGlobalSettings.inactiveComplicationTileShapeId
+        isLandscapeQsEditor -> qsLandscapeLayout.inactiveComplicationTileShapeId
+        else -> inactiveComplicationTileShapeId
+    }
     val tileCellSpans = if (isLandscapeQsEditor) qsLandscapeLayout.tileCellSpans else portraitTileCellSpans
     val advancedAdditionalRows = if (isLandscapeQsEditor) qsLandscapeLayout.additionalRows else portraitAdvancedAdditionalRows
     val advancedPageRowHeights = if (isLandscapeQsEditor) qsLandscapeLayout.pageRowHeights else portraitAdvancedPageRowHeights
     val savedAdvancedTilePositions = if (isLandscapeQsEditor) qsLandscapeLayout.advancedTilePositions else portraitSavedAdvancedTilePositions
+    val portraitAdvancedPageLayerOrders by PanelPreferences.advancedPageLayerOrders.collectAsState()
+    val savedQqsPageLayerOrders by PanelPreferences.qqsPageLayerOrders.collectAsState()
+    val qsPageLayerOrders = if (isLandscapeQsEditor) qsLandscapeLayout.pageLayerOrders else portraitAdvancedPageLayerOrders
+    val qqsPageLayerOrders = savedQqsPageLayerOrders
     val globalTileStyle = when {
         useQqsGlobalsInEditor -> qqsGlobalSettings.globalTileStyle
         isLandscapeQsEditor -> landscapeGlobals.globalTileStyle
@@ -7480,8 +7512,6 @@ fun EditModeTileStudio(
     var pendingDropSettle by remember { mutableStateOf<Triple<String, Offset, Long>?>(null) }
     var dragHasMoved by remember { mutableStateOf(false) }
     var dragSentToBack by remember { mutableStateOf(false) }
-    var qsPageLayerOrders by remember(isLandscapeQsEditor) { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
-    var qqsPageLayerOrders by remember { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
     var sentToBackFeedbackLabel by remember { mutableStateOf<String?>(null) }
     var sentToBackFeedbackNonce by remember { mutableIntStateOf(0) }
     var hovered4SlotTargetId by remember { mutableStateOf<String?>(null) }
@@ -7791,7 +7821,10 @@ fun EditModeTileStudio(
             targetTileId = targetId
         )
         if (isEditingQqs) {
-            qqsPageLayerOrders = currentMap + (targetPageIndex to updatedPageOrder)
+            PanelPreferences.setQqsPageLayerOrders(
+                context,
+                currentMap + (targetPageIndex to updatedPageOrder)
+            )
             if (isOverlapPlacementMode) {
                 val moved = localQqsActive.firstOrNull { it.id == targetId }
                 if (moved != null) {
@@ -7799,7 +7832,13 @@ fun EditModeTileStudio(
                 }
             }
         } else {
-            qsPageLayerOrders = currentMap + (targetPageIndex to updatedPageOrder)
+            val updatedMap = currentMap + (targetPageIndex to updatedPageOrder)
+            if (currentIsLandscapeQsEditor) {
+                hasMutatedLandscapeQs = true
+                PanelPreferences.setQsLandscapePageLayerOrders(context, updatedMap)
+            } else {
+                PanelPreferences.setAdvancedPageLayerOrders(context, updatedMap)
+            }
             if (isOverlapPlacementMode) {
                 val moved = localActive.firstOrNull { it.id == targetId }
                 if (moved != null) {
@@ -8291,33 +8330,33 @@ fun EditModeTileStudio(
                 },
                 onSelectBrightnessSliderStyle = { selectedStyle ->
                     if (isTargetVolumeSlider || isTargetVolume2x2) {
-                        if (currentIsLandscapeQsEditor) {
-                            PanelPreferences.setQsLandscapeVolumeTileSliderStyle(context, selectedStyle)
-                        } else {
-                            PanelPreferences.setVolumeTileSliderStyle(context, selectedStyle)
+                        when {
+                            isEditingQqs -> PanelPreferences.setQqsVolumeTileSliderStyle(context, selectedStyle)
+                            currentIsLandscapeQsEditor -> PanelPreferences.setQsLandscapeVolumeTileSliderStyle(context, selectedStyle)
+                            else -> PanelPreferences.setVolumeTileSliderStyle(context, selectedStyle)
                         }
                     } else {
-                        if (currentIsLandscapeQsEditor) {
-                            PanelPreferences.setQsLandscapeBrightnessTileSliderStyle(context, selectedStyle)
-                        } else {
-                            PanelPreferences.setBrightnessTileSliderStyle(context, selectedStyle)
+                        when {
+                            isEditingQqs -> PanelPreferences.setQqsBrightnessTileSliderStyle(context, selectedStyle)
+                            currentIsLandscapeQsEditor -> PanelPreferences.setQsLandscapeBrightnessTileSliderStyle(context, selectedStyle)
+                            else -> PanelPreferences.setBrightnessTileSliderStyle(context, selectedStyle)
                         }
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
                 onSelectVolume2x2Variant = { selectedVariant ->
-                    if (currentIsLandscapeQsEditor) {
-                        PanelPreferences.setQsLandscapeVolume2x2Variant(context, selectedVariant)
-                    } else {
-                        PanelPreferences.setVolume2x2Variant(context, selectedVariant)
+                    when {
+                        isEditingQqs -> PanelPreferences.setQqsVolume2x2Variant(context, selectedVariant)
+                        currentIsLandscapeQsEditor -> PanelPreferences.setQsLandscapeVolume2x2Variant(context, selectedVariant)
+                        else -> PanelPreferences.setVolume2x2Variant(context, selectedVariant)
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
                 onMedia4x1ConfigChange = { updatedConfig ->
-                    if (currentIsLandscapeQsEditor) {
-                        PanelPreferences.setQsLandscapeMedia4x1Config(context, updatedConfig)
-                    } else {
-                        PanelPreferences.setMedia4x1Config(context, updatedConfig)
+                    when {
+                        isEditingQqs -> PanelPreferences.setQqsMedia4x1Config(context, updatedConfig)
+                        currentIsLandscapeQsEditor -> PanelPreferences.setQsLandscapeMedia4x1Config(context, updatedConfig)
+                        else -> PanelPreferences.setMedia4x1Config(context, updatedConfig)
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
@@ -14221,7 +14260,7 @@ fun EditModeTileStudio(
                     showBatchPasteParametersDialog = false
 
                     if (isEditingQqs) {
-                        qqsPageLayerOrders = emptyMap()
+                        PanelPreferences.resetQqsPageLayerOrders(context)
                         localQqsTileSpans = emptyMap()
                         localQqsTilePositions = emptyMap()
                         if (restoreDefaultOrderAndVisibility) {
@@ -14242,7 +14281,7 @@ fun EditModeTileStudio(
                             PanelPreferences.setQqsRowCount(context, PanelPreferences.DEFAULT_QQS_ROW_COUNT)
                         }
                     } else if (isLandscapeQsEditor) {
-                        qsPageLayerOrders = emptyMap()
+                        PanelPreferences.resetQsLandscapePageLayerOrders(context)
                         localTileSpans = emptyMap()
                         localTilePositions = emptyMap()
                         extraBlankPages = 0
@@ -14258,7 +14297,7 @@ fun EditModeTileStudio(
                             PanelPreferences.setQsLandscapeAdditionalRows(context, PanelPreferences.DEFAULT_ADVANCED_ADDITIONAL_ROWS)
                         }
                     } else {
-                        qsPageLayerOrders = emptyMap()
+                        PanelPreferences.resetAdvancedPageLayerOrders(context)
                         localTileSpans = emptyMap()
                         localTilePositions = emptyMap()
                         extraBlankPages = 0
@@ -18242,10 +18281,26 @@ private fun TilePageGrid(
         val qsVolumeTileSliderStyle by PanelPreferences.volumeTileSliderStyle.collectAsState()
         val qsVolume2x2Variant by PanelPreferences.volume2x2Variant.collectAsState()
         val qsMedia4x1Config by PanelPreferences.media4x1Config.collectAsState()
-        val brightnessTileSliderStyle = if (useLandscapeQsTop) qsLandscapeLayout.brightnessTileSliderStyle else qsBrightnessTileSliderStyle
-        val volumeTileSliderStyle = if (useLandscapeQsTop) qsLandscapeLayout.volumeTileSliderStyle else qsVolumeTileSliderStyle
-        val volume2x2Variant = if (useLandscapeQsTop) qsLandscapeLayout.volume2x2Variant else qsVolume2x2Variant
-        val media4x1Config = if (useLandscapeQsTop) qsLandscapeLayout.media4x1Config else qsMedia4x1Config
+        val brightnessTileSliderStyle = when {
+            useQqsGlobalStyling -> qqsGlobal.brightnessTileSliderStyle
+            useLandscapeQsTop -> qsLandscapeLayout.brightnessTileSliderStyle
+            else -> qsBrightnessTileSliderStyle
+        }
+        val volumeTileSliderStyle = when {
+            useQqsGlobalStyling -> qqsGlobal.volumeTileSliderStyle
+            useLandscapeQsTop -> qsLandscapeLayout.volumeTileSliderStyle
+            else -> qsVolumeTileSliderStyle
+        }
+        val volume2x2Variant = when {
+            useQqsGlobalStyling -> qqsGlobal.volume2x2Variant
+            useLandscapeQsTop -> qsLandscapeLayout.volume2x2Variant
+            else -> qsVolume2x2Variant
+        }
+        val media4x1Config = when {
+            useQqsGlobalStyling -> qqsGlobal.media4x1Config
+            useLandscapeQsTop -> qsLandscapeLayout.media4x1Config
+            else -> qsMedia4x1Config
+        }
         val liveMediaState by com.example.service.MediaSessionManagerHelper.mediaState.collectAsState()
         val liveMediaSessions by com.example.service.MediaSessionManagerHelper.sessionsList.collectAsState()
         val liveSelectedMediaIdx by com.example.service.MediaSessionManagerHelper.selectedSessionIndex.collectAsState()
@@ -20231,16 +20286,44 @@ fun Qqs2x1ComplicationCard(
         PanelPreferences.getInactiveTilesHue(isDark).collectAsState().value != 0f ||
         PanelPreferences.getInactiveTilesSat(isDark).collectAsState().value != 1f ||
         PanelPreferences.getInactiveTilesVal(isDark).collectAsState().value != 1f
-    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
-    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val cardScope = currentEffectiveTileStylingScope()
+    val cardQqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val cardLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
+    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val tileOutlineEnabled = when (cardScope) {
+        TileStylingScope.QQS -> cardQqsGlobal.tileOutlineEnabled
+        TileStylingScope.LANDSCAPE_QS -> cardLandscapeLayout.globalSettings.tileOutlineEnabled
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
+    }
+    val tileOutlineThicknessDp = when (cardScope) {
+        TileStylingScope.QQS -> cardQqsGlobal.tileOutlineThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> cardLandscapeLayout.globalSettings.tileOutlineThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
+    }
+    val enableTileTopRim = when (cardScope) {
+        TileStylingScope.QQS -> cardQqsGlobal.enableTileTopRim
+        TileStylingScope.LANDSCAPE_QS -> cardLandscapeLayout.globalSettings.enableTileTopRim
+        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
+    }
+    val showQsTileGradient = when (cardScope) {
+        TileStylingScope.QQS -> cardQqsGlobal.showTileGradient
+        TileStylingScope.LANDSCAPE_QS -> cardLandscapeLayout.globalSettings.showTileGradient
+        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
+    }
     val useHorizontalLine by PanelPreferences.qqs2x1HorizontalLine.collectAsState()
     val usePerimeterProgress by PanelPreferences.qqs2x1PerimeterProgress.collectAsState()
     val activeCornerDp by PanelPreferences.qqs2x1ActiveCornerDp.collectAsState()
     val inactiveCornerDp by PanelPreferences.qqs2x1InactiveCornerDp.collectAsState()
     val cardHeightDp by PanelPreferences.qqs2x1TileHeightDp.collectAsState()
-    val complicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
+    val qsComplicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
+    val complicationArcThicknessDp = when (cardScope) {
+        TileStylingScope.QQS -> cardQqsGlobal.complicationArcThicknessDp
+        TileStylingScope.LANDSCAPE_QS -> cardLandscapeLayout.complicationArcThicknessDp
+        TileStylingScope.PORTRAIT_QS -> qsComplicationArcThicknessDp
+    }
 
     val targetCornerDp = (if (!isActive) inactiveCornerDp else activeCornerDp).dp
     val animatedCornerDp by animateDpAsState(

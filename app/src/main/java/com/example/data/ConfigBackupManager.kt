@@ -15,7 +15,7 @@ import org.json.JSONObject
 
 object ConfigBackupManager {
     private const val BACKUP_FORMAT_ID = "quickpanel_full_backup"
-    private const val BACKUP_VERSION = 2
+    private const val BACKUP_VERSION = 3
 
     suspend fun exportFullBackupJson(context: Context): String = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
