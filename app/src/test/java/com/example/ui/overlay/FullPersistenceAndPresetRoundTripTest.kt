@@ -26,11 +26,14 @@ import com.example.model.COMP_NOTES_BASE_ID
 import com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID
 import com.example.model.COMP_PHOTO_BASE_ID
 import com.example.model.COMP_RANDOMIZER_BASE_ID
+import com.example.model.COMP_STOPWATCH_BASE_ID
 import com.example.model.COMP_TEXT_NAME_BASE_ID
 import com.example.model.COMP_TILE_GRID_BASE_ID
 import com.example.model.COMP_TILT_FLUID_BASE_ID
 import com.example.model.COMP_TIMER_BASE_ID
+import com.example.model.ComplicationCommandConfig
 import com.example.model.ComplicationGridLayoutMode
+import com.example.model.ComplicationTriggerBehavior
 import com.example.model.ExpandableRowLayoutMode
 import com.example.model.FolderCollapsedStyle
 import com.example.model.FolderSpanCategory
@@ -50,7 +53,9 @@ import com.example.model.TextComplicationAlignment
 import com.example.model.TextComplicationBackgroundMode
 import com.example.model.TextComplicationColorMode
 import com.example.model.TextComplicationWeight
+import com.example.model.TileActionOverrideType
 import com.example.model.TileCategory
+import com.example.model.TileCommandConfig
 import com.example.model.TileCornerStyle
 import com.example.model.TileGridComplicationStyle
 import com.example.model.TileGridPosition
@@ -62,6 +67,8 @@ import com.example.model.TiltFluidFillMode
 import com.example.model.Volume2x2Variant
 import com.example.system.ComplicationDataHub
 import com.example.ui.shape.QsShapeManager
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,6 +120,8 @@ class FullPersistenceAndPresetRoundTripTest {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences(PanelPreferences.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("quickpanel_complications_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("complication_commands_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("tile_custom_commands_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         PanelPreferences.init(context, forceRefresh = true)
         ComplicationDataHub.init(context)
         QsShapeManager.init(context)
@@ -625,5 +634,317 @@ class FullPersistenceAndPresetRoundTripTest {
         assertFalse(PanelPreferences.qqsGlobalTileSettings.value.complicationOutlineEnabled)
         assertEquals(3f, PanelPreferences.qqsGlobalTileSettings.value.complicationArcThicknessDp, 0.01f)
         assertEquals(BrightnessTileSliderStyle.PILL, PanelPreferences.qsLandscapeLayout.value.brightnessTileSliderStyle)
+    }
+
+    @Test
+    fun qqsGlobalTileSettings_preservesFullArcThicknessWidthScaleAndDefaultMedia4x1() {
+        // Default values must match PanelPreferences & Media4x1Config
+        val defaultParsed = QqsGlobalTileSettings.fromJsonObject(JSONObject())
+        assertEquals(4.0f, defaultParsed.complicationArcThicknessDp, 0.001f)
+        assertFalse(defaultParsed.hasCustomStyle)
+        assertFalse(defaultParsed.media4x1Config.showPrevButton)
+        assertTrue(defaultParsed.media4x1Config.showPlayPauseButton)
+        assertFalse(defaultParsed.media4x1Config.showNextButton)
+
+        // Extreme valid arc thickness (1.25dp & 7.5dp) and widthScale > 1.0f (1.65f) must round-trip without truncation
+        val lowArc = QqsGlobalTileSettings(
+            complicationArcThicknessDp = 1.25f,
+            complicationWidthScale = 1.65f
+        )
+        val parsedLow = QqsGlobalTileSettings.fromJsonObject(lowArc.toJsonObject())
+        assertEquals(1.25f, parsedLow.complicationArcThicknessDp, 0.001f)
+        assertEquals(1.65f, parsedLow.complicationWidthScale, 0.001f)
+
+        val highArc = QqsGlobalTileSettings(
+            complicationArcThicknessDp = 7.5f,
+            complicationWidthScale = 1.95f
+        )
+        val parsedHigh = QqsGlobalTileSettings.fromJsonObject(highArc.toJsonObject())
+        assertEquals(7.5f, parsedHigh.complicationArcThicknessDp, 0.001f)
+        assertEquals(1.95f, parsedHigh.complicationWidthScale, 0.001f)
+    }
+
+    @Test
+    fun stopwatchAndTimer_baseAndExtraInstances_fullRoundTripAcrossPrefsPresetsExportAndBackup() = runBlocking {
+        val swExtraId = "${COMP_STOPWATCH_BASE_ID}__inst_1"
+        val timerExtraId = "${COMP_TIMER_BASE_ID}__inst_1"
+
+        // Reset clean
+        ComplicationDataHub.resetStopwatch(COMP_STOPWATCH_BASE_ID)
+        ComplicationDataHub.resetStopwatch(swExtraId)
+        ComplicationDataHub.resetTimer(COMP_TIMER_BASE_ID)
+        ComplicationDataHub.resetTimer(timerExtraId)
+
+        // Drive base stopwatch: run 3.5s, lap, run 1.5s, pause
+        ComplicationDataHub.toggleStopwatch(COMP_STOPWATCH_BASE_ID)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(3500))
+        ComplicationDataHub.lapStopwatch(COMP_STOPWATCH_BASE_ID)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1500))
+        ComplicationDataHub.toggleStopwatch(COMP_STOPWATCH_BASE_ID)
+
+        // Drive extra stopwatch instance: run 2s, lap, pause
+        ComplicationDataHub.toggleStopwatch(swExtraId)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(2000))
+        ComplicationDataHub.lapStopwatch(swExtraId)
+        ComplicationDataHub.toggleStopwatch(swExtraId)
+
+        // Drive base & extra timers: set custom durations, run briefly, then pause mid-countdown
+        ComplicationDataHub.setTimerDuration(600_000L, COMP_TIMER_BASE_ID)
+        ComplicationDataHub.toggleTimer(context, COMP_TIMER_BASE_ID)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(25))
+        ComplicationDataHub.toggleTimer(context, COMP_TIMER_BASE_ID)
+
+        ComplicationDataHub.setTimerDuration(180_000L, timerExtraId)
+        ComplicationDataHub.toggleTimer(context, timerExtraId)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+        ComplicationDataHub.toggleTimer(context, timerExtraId)
+
+        val expectedBaseSwElapsed = ComplicationDataHub.snapshot.value.stopwatchFor(COMP_STOPWATCH_BASE_ID).elapsedMs
+        val expectedBaseSwLaps = ComplicationDataHub.snapshot.value.stopwatchFor(COMP_STOPWATCH_BASE_ID).laps
+        val expectedExtraSwElapsed = ComplicationDataHub.snapshot.value.stopwatchFor(swExtraId).elapsedMs
+        val expectedExtraSwLaps = ComplicationDataHub.snapshot.value.stopwatchFor(swExtraId).laps
+        val expectedBaseTimerRemaining = ComplicationDataHub.snapshot.value.timerFor(COMP_TIMER_BASE_ID).remainingMs
+        val expectedExtraTimerRemaining = ComplicationDataHub.snapshot.value.timerFor(timerExtraId).remainingMs
+
+        assertTrue(expectedBaseSwElapsed >= 4900L)
+        assertEquals(1, expectedBaseSwLaps.size)
+        assertTrue(expectedExtraSwElapsed >= 1900L)
+        assertEquals(1, expectedExtraSwLaps.size)
+        assertTrue(expectedBaseTimerRemaining in 570_000L..576_000L)
+        assertTrue(expectedExtraTimerRemaining in 165_000L..171_000L)
+
+        // 1. Export via LayoutJsonBackupManager AND full ConfigBackupManager
+        val savedPreset = PanelPreferences.saveCustomLayoutPreset(context, "Clock Snapshot", allTiles)
+        val exportedLayoutJson = LayoutJsonBackupManager.exportSavedPresetJson(context, savedPreset)
+        val fullBackupJson = ConfigBackupManager.exportFullBackupJson(context)
+
+        // 2. Mutate & reset live stopwatch + timer state
+        ComplicationDataHub.resetStopwatch(COMP_STOPWATCH_BASE_ID)
+        ComplicationDataHub.resetStopwatch(swExtraId)
+        ComplicationDataHub.setTimerDuration(60_000L, COMP_TIMER_BASE_ID)
+        ComplicationDataHub.setTimerDuration(30_000L, timerExtraId)
+
+        // 3. Apply local SavedLayoutPreset -> verify stopwatch + timer restored
+        PanelPreferences.applyCustomLayoutPreset(context, savedPreset, allTiles, emptyList())
+        assertEquals(expectedBaseSwElapsed, ComplicationDataHub.snapshot.value.stopwatchFor(COMP_STOPWATCH_BASE_ID).elapsedMs)
+        assertEquals(expectedBaseSwLaps, ComplicationDataHub.snapshot.value.stopwatchFor(COMP_STOPWATCH_BASE_ID).laps)
+        assertEquals(expectedExtraSwElapsed, ComplicationDataHub.snapshot.value.stopwatchFor(swExtraId).elapsedMs)
+        assertEquals(expectedExtraSwLaps, ComplicationDataHub.snapshot.value.stopwatchFor(swExtraId).laps)
+        assertEquals(600_000L, ComplicationDataHub.snapshot.value.timerFor(COMP_TIMER_BASE_ID).totalDurationMs)
+        assertEquals(expectedBaseTimerRemaining, ComplicationDataHub.snapshot.value.timerFor(COMP_TIMER_BASE_ID).remainingMs)
+        assertEquals(180_000L, ComplicationDataHub.snapshot.value.timerFor(timerExtraId).totalDurationMs)
+        assertEquals(expectedExtraTimerRemaining, ComplicationDataHub.snapshot.value.timerFor(timerExtraId).remainingMs)
+
+        // 4. Wipe prefs and import LayoutJsonBackupManager JSON -> verify restored
+        context.getSharedPreferences("quickpanel_complications_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        ComplicationDataHub.resetStopwatch(COMP_STOPWATCH_BASE_ID)
+        ComplicationDataHub.resetStopwatch(swExtraId)
+        val parsedLayout = LayoutJsonBackupManager.parseAndValidateLayoutJson(exportedLayoutJson).getOrThrow()
+        assertTrue(parsedLayout.multiComplicationCount >= 2)
+        LayoutJsonBackupManager.applyImportedLayout(context, parsedLayout, allTiles, emptyList())
+        assertEquals(expectedBaseSwElapsed, ComplicationDataHub.snapshot.value.stopwatchFor(COMP_STOPWATCH_BASE_ID).elapsedMs)
+        assertEquals(expectedExtraSwElapsed, ComplicationDataHub.snapshot.value.stopwatchFor(swExtraId).elapsedMs)
+        assertEquals(expectedBaseTimerRemaining, ComplicationDataHub.snapshot.value.timerFor(COMP_TIMER_BASE_ID).remainingMs)
+        assertEquals(expectedExtraTimerRemaining, ComplicationDataHub.snapshot.value.timerFor(timerExtraId).remainingMs)
+
+        // 5. Wipe prefs and import full ConfigBackupManager JSON -> verify restored
+        context.getSharedPreferences(PanelPreferences.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("quickpanel_complications_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        ComplicationDataHub.resetStopwatch(COMP_STOPWATCH_BASE_ID)
+        ComplicationDataHub.resetStopwatch(swExtraId)
+        assertTrue(ConfigBackupManager.importFullBackupJson(context, fullBackupJson))
+        assertEquals(expectedBaseSwElapsed, ComplicationDataHub.snapshot.value.stopwatchFor(COMP_STOPWATCH_BASE_ID).elapsedMs)
+        assertEquals(expectedExtraSwElapsed, ComplicationDataHub.snapshot.value.stopwatchFor(swExtraId).elapsedMs)
+        assertEquals(expectedBaseTimerRemaining, ComplicationDataHub.snapshot.value.timerFor(COMP_TIMER_BASE_ID).remainingMs)
+        assertEquals(expectedExtraTimerRemaining, ComplicationDataHub.snapshot.value.timerFor(timerExtraId).remainingMs)
+
+        // 6. Verify legacy bare-Long timer instances JSON still imports cleanly
+        val legacyTimerPortable = JSONObject().apply {
+            put("timers", JSONObject().apply {
+                put("defaultDurationMs", 240_000L)
+                put("instances", JSONObject().apply {
+                    put(timerExtraId, 95_000L)
+                })
+            })
+        }
+        ComplicationDataHub.importPortableLayoutJson(context, legacyTimerPortable)
+        assertEquals(240_000L, ComplicationDataHub.snapshot.value.timerFor(COMP_TIMER_BASE_ID).totalDurationMs)
+        assertEquals(95_000L, ComplicationDataHub.snapshot.value.timerFor(timerExtraId).totalDurationMs)
+        assertEquals(95_000L, ComplicationDataHub.snapshot.value.timerFor(timerExtraId).remainingMs)
+    }
+
+    @Test
+    fun perInstanceComplicationActions_andExplicitEmptyMaps_roundTripAndClearStaleState() {
+        val notesInstId = "${COMP_NOTES_BASE_ID}__inst_1"
+        ComplicationCommandRepository.saveConfig(
+            context,
+            ComplicationCommandConfig(
+                tileId = notesInstId,
+                tapBehavior = ComplicationTriggerBehavior.STANDARD_COMMAND,
+                tapShellCommand = "echo note_instance_1"
+            )
+        )
+        TileCommandRepository.saveConfig(
+            context,
+            TileCommandConfig(
+                tileId = "wifi",
+                isOverrideEnabled = true,
+                overrideType = TileActionOverrideType.SYSTEM_COMMAND,
+                commandOn = "echo wifi_on",
+                commandOff = "echo wifi_off"
+            )
+        )
+
+        // Re-init from disk: per-instance override must be discovered and loaded
+        ComplicationCommandRepository.init(context, forceRefresh = true)
+        val reloaded = ComplicationCommandRepository.getConfig(notesInstId, context)
+        assertEquals(ComplicationTriggerBehavior.STANDARD_COMMAND, reloaded.tapBehavior)
+        assertEquals("echo note_instance_1", reloaded.tapShellCommand)
+
+        // Save preset A with overrides, then wipe and save preset B with NO overrides (empty {})
+        val presetWithOverrides = PanelPreferences.saveCustomLayoutPreset(context, "With Overrides", allTiles)
+        val exportedWithOverrides = LayoutJsonBackupManager.exportSavedPresetJson(context, presetWithOverrides)
+
+        context.getSharedPreferences("complication_commands_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("tile_custom_commands_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        ComplicationCommandRepository.init(context, forceRefresh = true)
+        TileCommandRepository.init(context, forceRefresh = true)
+        val presetEmptyActions = PanelPreferences.saveCustomLayoutPreset(context, "Clean Actions", allTiles)
+        val exportedEmptyActions = LayoutJsonBackupManager.exportSavedPresetJson(context, presetEmptyActions)
+
+        // Import preset with overrides -> restored
+        val parsedWith = LayoutJsonBackupManager.parseAndValidateLayoutJson(exportedWithOverrides).getOrThrow()
+        LayoutJsonBackupManager.applyImportedLayout(context, parsedWith, allTiles, emptyList())
+        assertEquals(ComplicationTriggerBehavior.STANDARD_COMMAND, ComplicationCommandRepository.getConfig(notesInstId, context).tapBehavior)
+        assertEquals("echo note_instance_1", ComplicationCommandRepository.getConfig(notesInstId, context).tapShellCommand)
+        assertTrue(TileCommandRepository.tileConfigs.value["wifi"]?.isOverrideEnabled == true)
+
+        // Import preset with explicit empty {} actions/commands -> stale overrides must be cleared
+        val parsedEmpty = LayoutJsonBackupManager.parseAndValidateLayoutJson(exportedEmptyActions).getOrThrow()
+        LayoutJsonBackupManager.applyImportedLayout(context, parsedEmpty, allTiles, emptyList())
+        assertEquals(ComplicationTriggerBehavior.DEFAULT, ComplicationCommandRepository.getConfig(notesInstId, context).tapBehavior)
+        assertFalse(TileCommandRepository.tileConfigs.value["wifi"]?.isOverrideEnabled == true)
+    }
+
+    @Test
+    fun localSavedLayoutPreset_schemaVersioningLegacyMigrationAndPartialQqsPreservation() {
+        // 1. Saved local preset writes schemaVersion == CURRENT_SCHEMA_VERSION
+        val saved = PanelPreferences.saveCustomLayoutPreset(context, "Local V3", allTiles)
+        val serialized = PanelPreferences.serializeLayoutPresetToJsonObject(saved)
+        assertEquals(LayoutJsonBackupManager.CURRENT_SCHEMA_VERSION, serialized.optInt("schemaVersion", -1))
+
+        // 2. Legacy local preset without schemaVersion migrates removed folder & large-tile styles cleanly
+        val legacyLocalPresetObj = JSONObject().apply {
+            put("id", "legacy_local_1")
+            put("name", "Legacy Local")
+            put("activeTileIds", JSONArray(listOf("wifi")))
+            put("tileStyling", JSONObject().apply {
+                put("largeStyles", JSONObject().apply {
+                    put(COMP_EXPANDABLE_ROW_BASE_ID, JSONObject().apply {
+                        put("css", JSONObject().apply {
+                            put("compact", "compact_mini_grid_arrow")
+                            put("large", "large_grid_3x3_footer")
+                        })
+                    })
+                })
+            })
+            put("qqsSection", JSONObject().apply {
+                put("customLayoutEnabled", true)
+                put("activeTileIds", JSONArray(listOf("wifi")))
+                put("rowCount", 2)
+                // Note: deliberately omitting "globalSettings" to simulate a legacy local preset
+            })
+            put("multiComplications", JSONObject().apply {
+                put("expandableRows", JSONObject().apply {
+                    put(COMP_EXPANDABLE_ROW_BASE_ID, JSONObject().apply {
+                        put("label", "Folder")
+                        put("layoutMode", "row")
+                        put("itemTileIds", JSONArray(listOf("wifi", "bluetooth")))
+                        put("stylesBySpan", JSONObject().apply {
+                            put("compact", "compact_mini_grid_arrow")
+                            put("large", "large_grid_2x2_footer")
+                        })
+                    })
+                })
+            })
+        }
+
+        // Seed distinct QQS global settings before applying legacy partial preset
+        PanelPreferences.setQqsBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.GRADIENT_PILL)
+        PanelPreferences.setQqsComplicationArcThicknessDp(context, 6.5f)
+
+        val parsedLocal = PanelPreferences.parseLayoutPresetFromJsonObject(legacyLocalPresetObj)
+        assertNotNull(parsedLocal)
+        assertEquals(
+            "compact_mini_grid_2x2",
+            parsedLocal!!.tileStyling.largeStyles[COMP_EXPANDABLE_ROW_BASE_ID]?.complicationSizeStyles?.get("compact")
+        )
+        assertEquals(
+            "large_preview_3x3",
+            parsedLocal.tileStyling.largeStyles[COMP_EXPANDABLE_ROW_BASE_ID]?.complicationSizeStyles?.get("large")
+        )
+        assertNull(parsedLocal.qqsSection.globalSettings)
+        assertNull(parsedLocal.landscapeQsLayout)
+
+        PanelPreferences.applyCustomLayoutPreset(context, parsedLocal, allTiles, emptyList())
+
+        // Existing QQS global settings must be preserved when legacy preset omitted qqsSection.globalSettings
+        assertEquals(BrightnessTileSliderStyle.GRADIENT_PILL, PanelPreferences.qqsGlobalTileSettings.value.brightnessTileSliderStyle)
+        assertEquals(6.5f, PanelPreferences.qqsGlobalTileSettings.value.complicationArcThicknessDp, 0.01f)
+        // Folder ROW mode + migrated styles restored
+        val restoredFolder = ComplicationDataHub.getExpandableRowConfig(COMP_EXPANDABLE_ROW_BASE_ID)
+        assertEquals(ExpandableRowLayoutMode.ROW, restoredFolder.layoutMode)
+        assertEquals(FolderCollapsedStyle.COMPACT_MINI_GRID_2X2, restoredFolder.styleForSpan(FolderSpanCategory.COMPACT))
+        assertEquals(FolderCollapsedStyle.LARGE_PREVIEW_ONLY, restoredFolder.styleForSpan(FolderSpanCategory.LARGE))
+    }
+
+    @Test
+    fun legacyComplicationFieldAliases_importCleanlyWithoutDataLoss() {
+        val legacyPortable = JSONObject().apply {
+            put("randomizers", JSONObject().apply {
+                put(COMP_RANDOMIZER_BASE_ID, JSONObject().apply {
+                    put("title", "Legacy Roll")
+                    put("mode", RandomizerMode.RANDOM_NUMBER.id)
+                    put("minValue", 5)
+                    put("maxValue", 50)
+                    put("hapticsEnabled", false)
+                })
+            })
+            put("notificationRadars", JSONObject().apply {
+                put(COMP_NOTIFICATION_RADAR_BASE_ID, JSONObject().apply {
+                    put("title", "Alerts")
+                    put("filterMode", NotificationRadarFilterMode.ALLOWLIST.id)
+                    put("filterPackages", JSONArray(listOf("com.example.chat")))
+                })
+            })
+            put("tiltFluids", JSONObject().apply {
+                put(COMP_TILT_FLUID_BASE_ID, JSONObject().apply {
+                    put("fillMode", TiltFluidFillMode.CUSTOM.id)
+                    put("customFillPercent", 81)
+                    put("colorMode", TiltFluidColorMode.SOLID.id)
+                    put("solidColorArgb", 0xFF112233.toInt())
+                    put("showLabel", false)
+                    put("customLabel", "Tank")
+                })
+            })
+        }
+
+        ComplicationDataHub.importPortableLayoutJson(context, legacyPortable)
+
+        val rand = ComplicationDataHub.getRandomizerConfig(COMP_RANDOMIZER_BASE_ID)
+        assertEquals("Legacy Roll", rand.title)
+        assertEquals(5, rand.minValue)
+        assertEquals(50, rand.maxValue)
+        assertFalse(rand.hapticsEnabled)
+
+        val radar = ComplicationDataHub.getNotificationRadarConfig(COMP_NOTIFICATION_RADAR_BASE_ID)
+        assertEquals("Alerts", radar.title)
+        assertEquals(listOf("com.example.chat"), radar.filterPackages)
+
+        val fluid = ComplicationDataHub.getTiltFluidConfig(COMP_TILT_FLUID_BASE_ID)
+        assertEquals(81, fluid.customFillPercent)
+        assertEquals(0xFF112233.toInt(), fluid.solidColorArgb)
+        assertFalse(fluid.showLabel)
+        assertEquals("Tank", fluid.customLabel)
     }
 }

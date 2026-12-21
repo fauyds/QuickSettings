@@ -364,25 +364,51 @@ object ComplicationCommandRepository {
     private val _configs = MutableStateFlow<Map<String, ComplicationCommandConfig>>(emptyMap())
     val configs: StateFlow<Map<String, ComplicationCommandConfig>> = _configs.asStateFlow()
 
+    private val knownPrefixes = listOf(
+        "tap_behavior_",
+        "tap_shell_off_",
+        "tap_shell_",
+        "tap_intent_action_",
+        "tap_intent_pkg_",
+        "tap_intent_comp_",
+        "lp_behavior_",
+        "lp_shell_",
+        "lp_intent_action_",
+        "lp_intent_pkg_",
+        "lp_intent_comp_"
+    )
+
     private fun readConfigFromPrefs(
         prefs: android.content.SharedPreferences,
-        def: KnownComplicationDefinition
+        tileId: String,
+        def: KnownComplicationDefinition?
     ): ComplicationCommandConfig {
-        val id = def.id
+        val defaultShellOn = def?.defaultShellOn ?: ""
+        val defaultShellOff = def?.defaultShellOff ?: ""
+        val defaultIntentAction = def?.defaultIntentAction ?: ""
         return ComplicationCommandConfig(
-            tileId = id,
-            tapBehavior = ComplicationTriggerBehavior.fromId(prefs.getString("tap_behavior_$id", ComplicationTriggerBehavior.DEFAULT.id)),
-            tapShellCommand = prefs.getString("tap_shell_$id", def.defaultShellOn) ?: def.defaultShellOn,
-            tapShellCommandOff = prefs.getString("tap_shell_off_$id", def.defaultShellOff) ?: def.defaultShellOff,
-            tapIntentAction = prefs.getString("tap_intent_action_$id", def.defaultIntentAction) ?: def.defaultIntentAction,
-            tapIntentPackage = prefs.getString("tap_intent_pkg_$id", "") ?: "",
-            tapIntentComponent = prefs.getString("tap_intent_comp_$id", "") ?: "",
-            longPressBehavior = ComplicationTriggerBehavior.fromId(prefs.getString("lp_behavior_$id", ComplicationTriggerBehavior.DEFAULT.id)),
-            longPressShellCommand = prefs.getString("lp_shell_$id", def.defaultShellOn) ?: def.defaultShellOn,
-            longPressIntentAction = prefs.getString("lp_intent_action_$id", def.defaultIntentAction) ?: def.defaultIntentAction,
-            longPressIntentPackage = prefs.getString("lp_intent_pkg_$id", "") ?: "",
-            longPressIntentComponent = prefs.getString("lp_intent_comp_$id", "") ?: ""
+            tileId = tileId,
+            tapBehavior = ComplicationTriggerBehavior.fromId(prefs.getString("tap_behavior_$tileId", ComplicationTriggerBehavior.DEFAULT.id)),
+            tapShellCommand = prefs.getString("tap_shell_$tileId", defaultShellOn) ?: defaultShellOn,
+            tapShellCommandOff = prefs.getString("tap_shell_off_$tileId", defaultShellOff) ?: defaultShellOff,
+            tapIntentAction = prefs.getString("tap_intent_action_$tileId", defaultIntentAction) ?: defaultIntentAction,
+            tapIntentPackage = prefs.getString("tap_intent_pkg_$tileId", "") ?: "",
+            tapIntentComponent = prefs.getString("tap_intent_comp_$tileId", "") ?: "",
+            longPressBehavior = ComplicationTriggerBehavior.fromId(prefs.getString("lp_behavior_$tileId", ComplicationTriggerBehavior.DEFAULT.id)),
+            longPressShellCommand = prefs.getString("lp_shell_$tileId", defaultShellOn) ?: defaultShellOn,
+            longPressIntentAction = prefs.getString("lp_intent_action_$tileId", defaultIntentAction) ?: defaultIntentAction,
+            longPressIntentPackage = prefs.getString("lp_intent_pkg_$tileId", "") ?: "",
+            longPressIntentComponent = prefs.getString("lp_intent_comp_$tileId", "") ?: ""
         )
+    }
+
+    private fun extractTileIdFromPrefKey(key: String): String? {
+        for (prefix in knownPrefixes) {
+            if (key.startsWith(prefix)) {
+                return key.removePrefix(prefix).takeIf { it.isNotBlank() }
+            }
+        }
+        return null
     }
 
     private val initLock = Any()
@@ -396,9 +422,20 @@ object ComplicationCommandRepository {
             val appCtx = context.applicationContext
             appContext = appCtx
             val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val defsByBaseId = knownComplications.associateBy { it.id }
             val map = mutableMapOf<String, ComplicationCommandConfig>()
             for (def in knownComplications) {
-                map[def.id] = readConfigFromPrefs(prefs, def)
+                map[def.id] = readConfigFromPrefs(prefs, def.id, def)
+            }
+            // Also restore any persisted per-instance overrides (e.g., comp_notes__inst_1)
+            val discoveredIds = LinkedHashSet<String>()
+            for (prefKey in prefs.all.keys) {
+                val tid = extractTileIdFromPrefKey(prefKey) ?: continue
+                if (tid !in map) discoveredIds.add(tid)
+            }
+            for (tid in discoveredIds) {
+                val def = defsByBaseId[complicationBaseId(tid)]
+                map[tid] = readConfigFromPrefs(prefs, tid, def)
             }
             _configs.value = map
             isInitialized = true

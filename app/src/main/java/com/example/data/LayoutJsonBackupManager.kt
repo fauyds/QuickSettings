@@ -55,7 +55,7 @@ data class AppliedLayoutJsonImportResult(
  */
 object LayoutJsonBackupManager {
 
-    const val CURRENT_SCHEMA_VERSION = 2
+    const val CURRENT_SCHEMA_VERSION = 3
     const val LAYOUT_FILE_TYPE = "quicksettings_layout"
 
     private val LEGACY_EXPANDABLE_STYLE_MIGRATIONS = mapOf(
@@ -168,6 +168,7 @@ object LayoutJsonBackupManager {
         val layoutObj = PanelPreferences.serializeLayoutPresetToJsonObject(preset).apply {
             // Keep exported JSON clean and portable by omitting internal local preset IDs
             // and lifting side-data snapshots to top-level envelope sections.
+            remove("schemaVersion")
             remove("id")
             remove("createdAtMs")
             remove("updatedAtMs")
@@ -221,29 +222,97 @@ object LayoutJsonBackupManager {
     }
 
     /**
-     * Migrates legacy layout JSON envelopes (e.g., v1 -> v2) in-place safely without dropping
-     * unrelated valid fields or fabricating absent modes like Landscape QQS.
+     * Migrates legacy multiComplications JSON payloads in-place safely without dropping
+     * unrelated valid fields.
      */
-    private fun migrateLayoutJsonIfNeeded(root: JSONObject, sourceVersion: Int) {
-        if (sourceVersion < 2) {
-            root.optJSONObject("multiComplications")?.optJSONObject("expandableRows")?.let { rowsObj ->
-                val rowKeys = rowsObj.keys()
-                while (rowKeys.hasNext()) {
-                    val rowId = rowKeys.next()
-                    val stylesObj = rowsObj.optJSONObject(rowId)?.optJSONObject("stylesBySpan") ?: continue
-                    val styleKeys = buildList {
-                        val iter = stylesObj.keys()
-                        while (iter.hasNext()) add(iter.next())
-                    }
-                    styleKeys.forEach { sk ->
-                        val rawStyle = stylesObj.optString(sk, "").trim()
-                        val migrated = LEGACY_EXPANDABLE_STYLE_MIGRATIONS[rawStyle.lowercase(Locale.US)]
-                        if (migrated != null) {
-                            stylesObj.put(sk, migrated)
-                        }
+    internal fun migrateMultiComplicationsInPlace(multiObj: JSONObject, sourceVersion: Int) {
+        if (sourceVersion < 1) return
+        multiObj.optJSONObject("expandableRows")?.let { rowsObj ->
+            val rowKeys = rowsObj.keys()
+            while (rowKeys.hasNext()) {
+                val rowId = rowKeys.next()
+                val stylesObj = rowsObj.optJSONObject(rowId)?.optJSONObject("stylesBySpan") ?: continue
+                val styleKeys = buildList {
+                    val iter = stylesObj.keys()
+                    while (iter.hasNext()) add(iter.next())
+                }
+                styleKeys.forEach { sk ->
+                    val rawStyle = stylesObj.optString(sk, "").trim()
+                    val migrated = LEGACY_EXPANDABLE_STYLE_MIGRATIONS[rawStyle.lowercase(Locale.US)]
+                    if (migrated != null) {
+                        stylesObj.put(sk, migrated)
                     }
                 }
             }
+        }
+    }
+
+    private fun migrateLargeStylesMapInPlace(largeStylesObj: JSONObject?) {
+        if (largeStylesObj == null) return
+        val tileIds = buildList {
+            val iter = largeStylesObj.keys()
+            while (iter.hasNext()) add(iter.next())
+        }
+        tileIds.forEach { tid ->
+            val entry = largeStylesObj.optJSONObject(tid) ?: return@forEach
+            listOf("css", "compSizeStyles").forEach { cssKey ->
+                val cssObj = entry.optJSONObject(cssKey) ?: return@forEach
+                val bucketKeys = buildList {
+                    val bIter = cssObj.keys()
+                    while (bIter.hasNext()) add(bIter.next())
+                }
+                bucketKeys.forEach { bk ->
+                    val rawStyle = cssObj.optString(bk, "").trim()
+                    val migrated = LEGACY_EXPANDABLE_STYLE_MIGRATIONS[rawStyle.lowercase(Locale.US)]
+                    if (migrated != null) {
+                        cssObj.put(bk, migrated)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Migrates a preset/layout JSON object (both standalone exported files and local
+     * SavedLayoutPreset storage) in-place safely without dropping valid fields or fabricating
+     * absent modes (like Landscape QQS or Portrait QQS).
+     */
+    internal fun migratePresetObjectInPlace(layoutObj: JSONObject, sourceVersion: Int) {
+        if (sourceVersion < 1) return
+        migrateLargeStylesMapInPlace(layoutObj.optJSONObject("tileStyling")?.optJSONObject("largeStyles"))
+        migrateLargeStylesMapInPlace(
+            layoutObj.optJSONObject("complicationStyling")
+                ?.optJSONObject("perTileStyling")
+                ?.optJSONObject("largeStyles")
+        )
+        migrateLargeStylesMapInPlace(
+            layoutObj.optJSONObject("widgetSizes")
+                ?.optJSONObject("perWidgetStyling")
+                ?.optJSONObject("largeStyles")
+        )
+        layoutObj.optJSONObject("qqsSection")?.let { qqsObj ->
+            migrateLargeStylesMapInPlace(qqsObj.optJSONObject("iconStyling")?.optJSONObject("largeStyles"))
+            migrateLargeStylesMapInPlace(qqsObj.optJSONObject("widgetStyling")?.optJSONObject("largeStyles"))
+            migrateLargeStylesMapInPlace(qqsObj.optJSONObject("complicationStyling")?.optJSONObject("largeStyles"))
+        }
+        layoutObj.optJSONObject("landscapeQsLayout")?.let { lsObj ->
+            migrateLargeStylesMapInPlace(lsObj.optJSONObject("largeTileStyles"))
+        }
+        layoutObj.optJSONObject("multiComplications")?.let { embeddedMulti ->
+            migrateMultiComplicationsInPlace(embeddedMulti, sourceVersion)
+        }
+    }
+
+    /**
+     * Migrates legacy layout JSON envelopes (e.g., v1/v2 -> v3) in-place safely without dropping
+     * unrelated valid fields or fabricating absent modes like Landscape QQS.
+     */
+    private fun migrateLayoutJsonIfNeeded(root: JSONObject, sourceVersion: Int) {
+        root.optJSONObject("layout")?.let { layoutObj ->
+            migratePresetObjectInPlace(layoutObj, sourceVersion)
+        }
+        root.optJSONObject("multiComplications")?.let { multiObj ->
+            migrateMultiComplicationsInPlace(multiObj, sourceVersion)
         }
     }
 
@@ -375,18 +444,14 @@ object LayoutJsonBackupManager {
         } ?: 0
 
         parsed.complicationActionsJson?.let { actionsObj ->
-            if (actionsObj.length() > 0) {
-                runCatching {
-                    ComplicationCommandRepository.importBackupJson(appCtx, actionsObj)
-                }
+            runCatching {
+                ComplicationCommandRepository.importBackupJson(appCtx, actionsObj)
             }
         }
 
         parsed.tileCommandsJson?.let { tileCmdsObj ->
-            if (tileCmdsObj.length() > 0) {
-                runCatching {
-                    TileCommandRepository.importBackupJson(appCtx, tileCmdsObj)
-                }
+            runCatching {
+                TileCommandRepository.importBackupJson(appCtx, tileCmdsObj)
             }
         }
 
@@ -428,6 +493,7 @@ object LayoutJsonBackupManager {
         }
         total += multiCompObj.optJSONObject("eventCountdown")?.optJSONObject("instances")?.length() ?: 0
         total += multiCompObj.optJSONObject("timers")?.optJSONObject("instances")?.length() ?: 0
+        total += multiCompObj.optJSONObject("stopwatches")?.optJSONObject("instances")?.length() ?: 0
         return total
     }
 }

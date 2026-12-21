@@ -36,7 +36,7 @@ data class QqsGlobalTileSettings(
     val complicationTileShapeId: String = "circle",
     val inactiveComplicationTileShapeId: String = "circle",
     val complicationOutlineEnabled: Boolean = false,
-    val complicationArcThicknessDp: Float = 2.5f,
+    val complicationArcThicknessDp: Float = 4.0f,
     val brightnessTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
     val volumeTileSliderStyle: BrightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
     val volume2x2Variant: Volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
@@ -89,7 +89,7 @@ data class QqsGlobalTileSettings(
             complicationTileShapeId != "circle" ||
             inactiveComplicationTileShapeId != "circle" ||
             complicationOutlineEnabled ||
-            abs(complicationArcThicknessDp - 2.5f) > 0.05f ||
+            abs(complicationArcThicknessDp - 4.0f) > 0.05f ||
             brightnessTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3 ||
             volumeTileSliderStyle != BrightnessTileSliderStyle.MATERIAL_3 ||
             volume2x2Variant != Volume2x2Variant.SLIDER_STEPPER ||
@@ -148,7 +148,7 @@ data class QqsGlobalTileSettings(
         complicationTileShapeId = "circle",
         inactiveComplicationTileShapeId = "circle",
         complicationOutlineEnabled = false,
-        complicationArcThicknessDp = 2.5f,
+        complicationArcThicknessDp = 4.0f,
         brightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
         volumeTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
         volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
@@ -277,11 +277,11 @@ data class QqsGlobalTileSettings(
                 hideWidgetSubtitles = obj.optBoolean("hideWidgetSubtitles", true),
                 appWidgetContentPaddingDp = obj.optDouble("appWidgetContentPaddingDp", 0.0).toFloat().coerceIn(-24f, 24f),
                 appWidgetWidthScale = obj.optDouble("appWidgetWidthScale", 1.0).toFloat().coerceIn(0.60f, 1.0f),
-                complicationWidthScale = obj.optDouble("complicationWidthScale", 1.0).toFloat().coerceIn(0.60f, 1.0f),
+                complicationWidthScale = obj.optDouble("complicationWidthScale", 1.0).toFloat().coerceIn(0.60f, 2.0f),
                 complicationTileShapeId = obj.optString("complicationTileShapeId", "circle").ifBlank { "circle" },
                 inactiveComplicationTileShapeId = obj.optString("inactiveComplicationTileShapeId", "circle").ifBlank { "circle" },
                 complicationOutlineEnabled = obj.optBoolean("complicationOutlineEnabled", false),
-                complicationArcThicknessDp = obj.optDouble("complicationArcThicknessDp", 2.5).toFloat().coerceIn(1.5f, 6.0f),
+                complicationArcThicknessDp = obj.optDouble("complicationArcThicknessDp", 4.0).toFloat().coerceIn(1.0f, 8.0f),
                 brightnessTileSliderStyle = BrightnessTileSliderStyle.fromId(
                     obj.optString("brightnessTileSliderStyleId", BrightnessTileSliderStyle.MATERIAL_3.id)
                 ),
@@ -294,9 +294,9 @@ data class QqsGlobalTileSettings(
                 media4x1Config = obj.optJSONObject("media4x1Config")?.let { mediaObj ->
                     Media4x1Config(
                         hideArtwork = mediaObj.optBoolean("hideArtwork", false),
-                        showPrevButton = mediaObj.optBoolean("showPrevButton", true),
+                        showPrevButton = mediaObj.optBoolean("showPrevButton", false),
                         showPlayPauseButton = mediaObj.optBoolean("showPlayPauseButton", true),
-                        showNextButton = mediaObj.optBoolean("showNextButton", true)
+                        showNextButton = mediaObj.optBoolean("showNextButton", false)
                     )
                 } ?: Media4x1Config(),
                 batteryComplicationCornerDp = obj.optDouble("batteryComplicationCornerDp", 16.0).toFloat().coerceIn(0f, 20f),
@@ -380,15 +380,15 @@ data class QqsGlobalTileSettings(
                 customAccentArgb = if (obj.has("accent") && !obj.isNull("accent")) obj.optInt("accent") else null,
                 topRimOverride = if (obj.has("topRim") && !obj.isNull("topRim")) obj.optBoolean("topRim") else null,
                 removeBackground = if (obj.has("removeBg") && !obj.isNull("removeBg")) obj.optBoolean("removeBg") else null,
-                contentPaddingDp = if (obj.has("pad") && !obj.isNull("pad")) obj.optDouble("pad").toFloat() else null,
-                widthScale = if (obj.has("widthScale") && !obj.isNull("widthScale")) obj.optDouble("widthScale").toFloat() else null,
+                contentPaddingDp = if (obj.has("pad") && !obj.isNull("pad")) obj.optDouble("pad").toFloat().coerceIn(-24f, 24f) else null,
+                widthScale = if (obj.has("widthScale") && !obj.isNull("widthScale")) obj.optDouble("widthScale").toFloat().coerceIn(0.60f, 2.0f) else null,
                 useQqsRow2x1Style = if (obj.has("useQqsRow2x1") && !obj.isNull("useQqsRow2x1")) obj.optBoolean("useQqsRow2x1") else null,
                 qqsRow2x1HorizontalLine = if (obj.has("qqsRow2x1HLine") && !obj.isNull("qqsRow2x1HLine")) obj.optBoolean("qqsRow2x1HLine") else null,
                 qqsRow2x1PerimeterProgress = if (obj.has("qqsRow2x1Perim") && !obj.isNull("qqsRow2x1Perim")) obj.optBoolean("qqsRow2x1Perim") else null,
                 complicationSizeStyles = compSizeMap,
-                visualizerStyleId = if (obj.has("visStyle") && !obj.isNull("visStyle")) obj.optString("visStyle").takeIf { it.isNotBlank() } else null,
-                visualizerDensity = if (obj.has("visDensity") && !obj.isNull("visDensity")) obj.optInt("visDensity") else null,
-                visualizerEnergy = if (obj.has("visEnergy") && !obj.isNull("visEnergy")) obj.optInt("visEnergy") else null,
+                visualizerStyleId = if (obj.has("visStyle") && !obj.isNull("visStyle")) obj.optString("visStyle").trim().takeIf { it.isNotBlank() } else null,
+                visualizerDensity = if (obj.has("visDensity") && !obj.isNull("visDensity")) obj.optInt("visDensity").coerceIn(0, 2) else null,
+                visualizerEnergy = if (obj.has("visEnergy") && !obj.isNull("visEnergy")) obj.optInt("visEnergy").coerceIn(0, 2) else null,
                 visualizerRoundedCaps = if (obj.has("visCaps") && !obj.isNull("visCaps")) obj.optBoolean("visCaps") else null,
                 visualizerShowTrackInfo = if (obj.has("visTrack") && !obj.isNull("visTrack")) obj.optBoolean("visTrack") else null,
                 compShowIcon = if (obj.has("cShowIcon") && !obj.isNull("cShowIcon")) obj.optBoolean("cShowIcon") else null,
@@ -396,18 +396,23 @@ data class QqsGlobalTileSettings(
                 compShowValue = if (obj.has("cShowValue") && !obj.isNull("cShowValue")) obj.optBoolean("cShowValue") else null,
                 compShowIndicator = if (obj.has("cShowInd") && !obj.isNull("cShowInd")) obj.optBoolean("cShowInd") else null,
                 compShowSecondaryMeta = if (obj.has("cShowMeta") && !obj.isNull("cShowMeta")) obj.optBoolean("cShowMeta") else null,
-                compIndicatorThickness = if (obj.has("cIndThick") && !obj.isNull("cIndThick")) obj.optInt("cIndThick") else null,
+                compIndicatorThickness = if (obj.has("cIndThick") && !obj.isNull("cIndThick")) obj.optInt("cIndThick").coerceIn(0, 2) else null,
                 compFlipArrangement = if (obj.has("cFlip") && !obj.isNull("cFlip")) obj.optBoolean("cFlip") else null,
-                compAccentFillStyle = if (obj.has("cAccentFill") && !obj.isNull("cAccentFill")) obj.optInt("cAccentFill") else null,
-                compInnerScale = if (obj.has("cInnerScale") && !obj.isNull("cInnerScale")) obj.optDouble("cInnerScale").toFloat() else null,
-                batteryGaugeStyleId = if (obj.has("batGaugeStyle") && !obj.isNull("batGaugeStyle")) obj.optString("batGaugeStyle").takeIf { it.isNotBlank() } else null,
+                compAccentFillStyle = if (obj.has("cAccentFill") && !obj.isNull("cAccentFill")) obj.optInt("cAccentFill").coerceIn(0, 2) else null,
+                compInnerScale = if (obj.has("cInnerScale") && !obj.isNull("cInnerScale")) {
+                    obj.optDouble("cInnerScale").toFloat().coerceIn(
+                        ResolvedComplicationElementsConfig.MIN_INNER_SCALE,
+                        ResolvedComplicationElementsConfig.MAX_INNER_SCALE
+                    )
+                } else null,
+                batteryGaugeStyleId = if (obj.has("batGaugeStyle") && !obj.isNull("batGaugeStyle")) obj.optString("batGaugeStyle").trim().takeIf { it.isNotBlank() } else null,
                 batteryInsideHeightScale = if (obj.has("batInsideH") && !obj.isNull("batInsideH")) {
                     obj.optDouble("batInsideH").toFloat().coerceIn(
                         LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE,
                         LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
                     )
                 } else null,
-                mediaLongStyleId = if (obj.has("mediaLongStyle") && !obj.isNull("mediaLongStyle")) obj.optString("mediaLongStyle").takeIf { it.isNotBlank() } else null
+                mediaLongStyleId = if (obj.has("mediaLongStyle") && !obj.isNull("mediaLongStyle")) obj.optString("mediaLongStyle").trim().takeIf { it.isNotBlank() } else null
             )
         }
     }

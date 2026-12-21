@@ -11711,6 +11711,9 @@ object PanelPreferences {
         prefs.getString(KEY_SAVED_ACTIVE_TILE_IDS, null)?.let {
             settingsJson.put(KEY_SAVED_ACTIVE_TILE_IDS, it)
         }
+        if (_savedLayoutPresets.value.isNotEmpty()) {
+            settingsJson.put(KEY_CUSTOM_LAYOUT_PRESETS, serializeSavedLayoutPresetsJson(_savedLayoutPresets.value))
+        }
 
         // Triggers, Override & Detectors
         settingsJson.put(KEY_INVISIBLE_STATUS_BAR_TRIGGER, _invisibleStatusBarTrigger.value)
@@ -11952,6 +11955,7 @@ object PanelPreferences {
 
     internal fun serializeLayoutPresetToJsonObject(preset: SavedLayoutPreset): org.json.JSONObject {
         return org.json.JSONObject().apply {
+            put("schemaVersion", LayoutJsonBackupManager.CURRENT_SCHEMA_VERSION)
             put("id", preset.id)
             put("name", preset.name)
             put("createdAtMs", preset.createdAtMs)
@@ -12058,6 +12062,8 @@ object PanelPreferences {
         fallbackId: String? = null,
         fallbackName: String? = null
     ): SavedLayoutPreset? {
+        val presetSchemaVersion = obj.optInt("schemaVersion", 1).coerceAtLeast(1)
+        LayoutJsonBackupManager.migratePresetObjectInPlace(obj, presetSchemaVersion)
         val id = obj.optString("id", "").trim().ifEmpty { fallbackId.orEmpty() }
         val name = obj.optString("name", "").trim().ifEmpty { fallbackName.orEmpty() }
         if (id.isEmpty() || name.isEmpty()) return null
@@ -12605,6 +12611,7 @@ object PanelPreferences {
         // Preserve independent modes (Landscape QQS, Portrait QQS, hidden tiles) when a partial/legacy preset omits them
         val prevLandscapeLayout = _qsLandscapeLayout.value
         val prevHiddenTileIds = _hiddenTileIds.value
+        val prevQqsGlobalSettings = _qqsGlobalTileSettings.value
         val prevQqsSnapshot = if (!preset.qqsSection.isPresent) {
             PresetQqsSection(
                 isPresent = true,
@@ -12656,14 +12663,12 @@ object PanelPreferences {
             }
             preset.tileCommandsJson?.takeIf { it.isNotBlank() }?.let { raw ->
                 runCatching {
-                    val obj = org.json.JSONObject(raw)
-                    if (obj.length() > 0) TileCommandRepository.importBackupJson(appCtx, obj)
+                    TileCommandRepository.importBackupJson(appCtx, org.json.JSONObject(raw))
                 }
             }
             preset.complicationActionsJson?.takeIf { it.isNotBlank() }?.let { raw ->
                 runCatching {
-                    val obj = org.json.JSONObject(raw)
-                    if (obj.length() > 0) ComplicationCommandRepository.importBackupJson(appCtx, obj)
+                    ComplicationCommandRepository.importBackupJson(appCtx, org.json.JSONObject(raw))
                 }
             }
             preset.multiComplicationsJson?.takeIf { it.isNotBlank() }?.let { raw ->
@@ -12839,7 +12844,7 @@ object PanelPreferences {
             setQqsRowCount(appCtx, qqs.rowCount)
             setQqsTileSize(appCtx, qqs.tileSizeDp)
             setQqsTileCount(appCtx, qqs.iconsPerRow)
-            qqs.globalSettings?.let { setQqsGlobalTileSettings(appCtx, it) }
+            setQqsGlobalTileSettings(appCtx, qqs.globalSettings ?: prevQqsGlobalSettings)
 
             val mergedQqsActiveShapes = buildMap {
                 putAll(qqs.iconStyling.customActiveShapes)

@@ -400,7 +400,9 @@ object ComplicationDataHub {
     private const val KEY_EVENT_START_MS = "event_countdown_start_ms"
     private const val KEY_EVENT_INSTANCES_JSON = "event_countdown_instances_json"
     private const val KEY_TIMER_DURATION_MS = "local_timer_duration_ms"
+    private const val KEY_TIMER_BASE_STATE_JSON = "local_timer_base_state_json"
     private const val KEY_TIMER_INSTANCES_JSON = "local_timer_instances_json"
+    private const val KEY_STOPWATCH_STATE_JSON = "local_stopwatch_state_json"
     private const val KEY_TILE_GRID_INSTANCES_JSON = "tile_grid_instances_json"
     private const val KEY_COMP_GRID_INSTANCES_JSON = "comp_grid_instances_json"
     private const val KEY_NOTES_INSTANCES_JSON = "notes_instances_json"
@@ -689,8 +691,22 @@ object ComplicationDataHub {
             eventStartMs = if (savedStart > 0L) savedStart else (savedTarget - 14L * 86_400_000L)
         }
         configuredTimerDurationMs = prefs.getLong(KEY_TIMER_DURATION_MS, 300_000L).coerceIn(10_000L, 36_000_000L)
+        localTimerRunning = false
+        localTimerFinishedAlerted = false
         localTimerTotalMs = configuredTimerDurationMs
         localTimerRemainingMs = localTimerTotalMs
+        val rawBaseTimerJson = prefs.getString(KEY_TIMER_BASE_STATE_JSON, null)
+        if (!rawBaseTimerJson.isNullOrBlank()) {
+            try {
+                val baseTimerObj = org.json.JSONObject(rawBaseTimerJson)
+                val savedTotal = baseTimerObj.optLong("totalMs", configuredTimerDurationMs)
+                    .coerceIn(10_000L, 36_000_000L)
+                val savedRem = baseTimerObj.optLong("remainingMs", savedTotal)
+                    .coerceIn(0L, savedTotal)
+                localTimerTotalMs = savedTotal
+                localTimerRemainingMs = savedRem
+            } catch (_: Throwable) {}
+        }
         configuredScaleMbps = prefs.getInt(KEY_NET_SCALE_MBPS, 0)
         luxMaxScale = prefs.getFloat(KEY_LUX_MAX_SCALE, 10_000f).coerceIn(500f, 100_000f)
 
@@ -723,7 +739,7 @@ object ComplicationDataHub {
             } catch (_: Throwable) {}
         }
 
-        // Load multi-instance timer durations
+        // Load multi-instance timer durations & saved remaining/total state (backward compatible with legacy bare Long)
         extraTimerRecords.clear()
         val rawTimerJson = prefs.getString(KEY_TIMER_INSTANCES_JSON, null)
         if (!rawTimerJson.isNullOrBlank()) {
@@ -733,12 +749,64 @@ object ComplicationDataHub {
                 while (keys.hasNext()) {
                     val key = keys.next()
                     if (key == COMP_TIMER_BASE_ID) continue
-                    val dur = root.optLong(key, 300_000L).coerceIn(10_000L, 36_000_000L)
-                    extraTimerRecords[key] = LocalTimerRecord(
-                        configuredDurationMs = dur,
-                        totalMs = dur,
-                        remainingMs = dur
-                    )
+                    val itemObj = root.optJSONObject(key)
+                    if (itemObj != null) {
+                        val dur = itemObj.optLong("configuredDurationMs", 300_000L).coerceIn(10_000L, 36_000_000L)
+                        val total = itemObj.optLong("totalMs", dur).coerceIn(10_000L, 36_000_000L)
+                        val rem = itemObj.optLong("remainingMs", total).coerceIn(0L, total)
+                        extraTimerRecords[key] = LocalTimerRecord(
+                            configuredDurationMs = dur,
+                            totalMs = total,
+                            remainingMs = rem
+                        )
+                    } else {
+                        val dur = root.optLong(key, 300_000L).coerceIn(10_000L, 36_000_000L)
+                        extraTimerRecords[key] = LocalTimerRecord(
+                            configuredDurationMs = dur,
+                            totalMs = dur,
+                            remainingMs = dur
+                        )
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
+
+        // Load persisted stopwatch state (base + extra instances & laps)
+        localSwRunning = false
+        localSwAccumulatedMs = 0L
+        localSwLaps = emptyList()
+        extraStopwatchRecords.clear()
+        val rawStopwatchJson = prefs.getString(KEY_STOPWATCH_STATE_JSON, null)
+        if (!rawStopwatchJson.isNullOrBlank()) {
+            try {
+                val root = org.json.JSONObject(rawStopwatchJson)
+                fun parseLaps(arr: org.json.JSONArray?): List<Long> = buildList {
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val v = arr.optLong(i, -1L)
+                            if (v > 0L) add(v)
+                        }
+                    }
+                }.take(20)
+
+                val baseObj = root.optJSONObject(COMP_STOPWATCH_BASE_ID) ?: root.optJSONObject("base")
+                if (baseObj != null) {
+                    localSwAccumulatedMs = baseObj.optLong("accumulatedMs", 0L).coerceAtLeast(0L)
+                    localSwLaps = parseLaps(baseObj.optJSONArray("laps"))
+                }
+                val instancesObj = root.optJSONObject("instances")
+                if (instancesObj != null) {
+                    val keys = instancesObj.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        if (key.isBlank() || key == COMP_STOPWATCH_BASE_ID) continue
+                        val obj = instancesObj.optJSONObject(key) ?: continue
+                        extraStopwatchRecords[key] = LocalStopwatchRecord(
+                            accumulatedMs = obj.optLong("accumulatedMs", 0L).coerceAtLeast(0L),
+                            isRunning = false,
+                            laps = parseLaps(obj.optJSONArray("laps"))
+                        )
+                    }
                 }
             } catch (_: Throwable) {}
         }
@@ -1943,13 +2011,85 @@ object ComplicationDataHub {
         return out
     }
 
+    private fun persistBaseTimerState() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        val currentRemaining = if (localTimerRunning) {
+            (localTimerEndElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        } else {
+            localTimerRemainingMs.coerceAtLeast(0L)
+        }
+        val stateObj = org.json.JSONObject().apply {
+            put("totalMs", localTimerTotalMs.coerceIn(10_000L, 36_000_000L))
+            put("remainingMs", currentRemaining.coerceIn(0L, localTimerTotalMs.coerceIn(10_000L, 36_000_000L)))
+        }
+        prefs.edit()
+            .putLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs.coerceIn(10_000L, 36_000_000L))
+            .putString(KEY_TIMER_BASE_STATE_JSON, stateObj.toString())
+            .apply()
+    }
+
     private fun persistExtraTimerRecords() {
         val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
         val json = org.json.JSONObject()
         for ((id, rec) in extraTimerRecords) {
-            json.put(id, rec.configuredDurationMs)
+            val currentRemaining = if (rec.isRunning) {
+                (rec.endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            } else {
+                rec.remainingMs.coerceAtLeast(0L)
+            }
+            val safeTotal = rec.totalMs.coerceIn(10_000L, 36_000_000L)
+            json.put(
+                id,
+                org.json.JSONObject().apply {
+                    put("configuredDurationMs", rec.configuredDurationMs.coerceIn(10_000L, 36_000_000L))
+                    put("totalMs", safeTotal)
+                    put("remainingMs", currentRemaining.coerceIn(0L, safeTotal))
+                }
+            )
         }
         prefs.edit().putString(KEY_TIMER_INSTANCES_JSON, json.toString()).apply()
+    }
+
+    private fun serializeStopwatchStateJson(): org.json.JSONObject {
+        val baseElapsed = if (localSwRunning) {
+            localSwAccumulatedMs + (SystemClock.elapsedRealtime() - localSwStartElapsedMs).coerceAtLeast(0L)
+        } else {
+            localSwAccumulatedMs
+        }.coerceAtLeast(0L)
+        val baseLapsArr = org.json.JSONArray()
+        localSwLaps.take(20).forEach { if (it > 0L) baseLapsArr.put(it) }
+        val instancesObj = org.json.JSONObject()
+        for ((id, rec) in extraStopwatchRecords) {
+            val recElapsed = if (rec.isRunning) {
+                rec.accumulatedMs + (SystemClock.elapsedRealtime() - rec.startElapsedMs).coerceAtLeast(0L)
+            } else {
+                rec.accumulatedMs
+            }.coerceAtLeast(0L)
+            val recLapsArr = org.json.JSONArray()
+            rec.laps.take(20).forEach { if (it > 0L) recLapsArr.put(it) }
+            instancesObj.put(
+                id,
+                org.json.JSONObject().apply {
+                    put("accumulatedMs", recElapsed)
+                    put("laps", recLapsArr)
+                }
+            )
+        }
+        return org.json.JSONObject().apply {
+            put(
+                "base",
+                org.json.JSONObject().apply {
+                    put("accumulatedMs", baseElapsed)
+                    put("laps", baseLapsArr)
+                }
+            )
+            put("instances", instancesObj)
+        }
+    }
+
+    private fun persistStopwatchRecords() {
+        val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
+        prefs.edit().putString(KEY_STOPWATCH_STATE_JSON, serializeStopwatchStateJson().toString()).apply()
     }
 
     fun isTimerFinished(instanceId: String = COMP_TIMER_BASE_ID): Boolean {
@@ -1973,6 +2113,7 @@ object ComplicationDataHub {
             rec.finishedAlerted = false
             rec.totalMs = rec.configuredDurationMs
             rec.remainingMs = rec.configuredDurationMs
+            persistExtraTimerRecords()
             refreshTelemetryNow()
             return
         }
@@ -1992,6 +2133,7 @@ object ComplicationDataHub {
         localTimerFinishedAlerted = false
         localTimerTotalMs = configuredTimerDurationMs
         localTimerRemainingMs = configuredTimerDurationMs
+        persistBaseTimerState()
         refreshTelemetryNow()
     }
 
@@ -2072,6 +2214,7 @@ object ComplicationDataHub {
                 rec.endElapsedMs = SystemClock.elapsedRealtime() + rec.remainingMs
                 rec.isRunning = true
             }
+            persistExtraTimerRecords()
             refreshTelemetryNow()
             return
         }
@@ -2104,6 +2247,7 @@ object ComplicationDataHub {
             localTimerEndElapsedMs = SystemClock.elapsedRealtime() + localTimerRemainingMs
             localTimerRunning = true
         }
+        persistBaseTimerState()
         refreshTelemetryNow()
     }
 
@@ -2115,6 +2259,7 @@ object ComplicationDataHub {
             rec.finishedAlerted = false
             rec.totalMs = rec.configuredDurationMs
             rec.remainingMs = rec.configuredDurationMs
+            persistExtraTimerRecords()
             refreshTelemetryNow()
             return
         }
@@ -2129,6 +2274,7 @@ object ComplicationDataHub {
         localTimerFinishedAlerted = false
         localTimerTotalMs = configuredTimerDurationMs
         localTimerRemainingMs = configuredTimerDurationMs
+        persistBaseTimerState()
         refreshTelemetryNow()
     }
 
@@ -2151,9 +2297,7 @@ object ComplicationDataHub {
         localTimerRemainingMs = clamped
         localTimerRunning = false
         localTimerFinishedAlerted = false
-        appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()
-            ?.putLong(KEY_TIMER_DURATION_MS, clamped)
-            ?.apply()
+        persistBaseTimerState()
         refreshTelemetryNow()
     }
 
@@ -2171,6 +2315,7 @@ object ComplicationDataHub {
                     rec.totalMs = rec.remainingMs
                 }
             }
+            persistExtraTimerRecords()
             refreshTelemetryNow()
             return
         }
@@ -2192,6 +2337,7 @@ object ComplicationDataHub {
                 localTimerTotalMs = localTimerRemainingMs
             }
         }
+        persistBaseTimerState()
         refreshTelemetryNow()
     }
 
@@ -2205,6 +2351,7 @@ object ComplicationDataHub {
                 rec.startElapsedMs = SystemClock.elapsedRealtime()
                 rec.isRunning = true
             }
+            persistStopwatchRecords()
             refreshTelemetryNow()
             return
         }
@@ -2233,6 +2380,7 @@ object ComplicationDataHub {
             localSwStartElapsedMs = SystemClock.elapsedRealtime()
             localSwRunning = true
         }
+        persistStopwatchRecords()
         refreshTelemetryNow()
     }
 
@@ -2246,6 +2394,7 @@ object ComplicationDataHub {
             }
             if (current > 0L) {
                 rec.laps = (listOf(current) + rec.laps).take(20)
+                persistStopwatchRecords()
                 refreshTelemetryNow()
             }
             return
@@ -2264,6 +2413,7 @@ object ComplicationDataHub {
         }
         if (current > 0L) {
             localSwLaps = (listOf(current) + localSwLaps).take(20)
+            persistStopwatchRecords()
             refreshTelemetryNow()
         }
     }
@@ -2274,6 +2424,7 @@ object ComplicationDataHub {
             rec.isRunning = false
             rec.accumulatedMs = 0L
             rec.laps = emptyList()
+            persistStopwatchRecords()
             refreshTelemetryNow()
             return
         }
@@ -2287,6 +2438,7 @@ object ComplicationDataHub {
         localSwRunning = false
         localSwAccumulatedMs = 0L
         localSwLaps = emptyList()
+        persistStopwatchRecords()
         refreshTelemetryNow()
     }
 
@@ -4419,6 +4571,7 @@ object ComplicationDataHub {
             COMP_STOPWATCH_BASE_ID -> {
                 if (instanceId != COMP_STOPWATCH_BASE_ID && !extraStopwatchRecords.containsKey(instanceId)) {
                     extraStopwatchRecords[instanceId] = LocalStopwatchRecord()
+                    persistStopwatchRecords()
                     refreshTelemetryNow()
                 }
             }
@@ -4512,6 +4665,7 @@ object ComplicationDataHub {
             changed = true
         }
         if (instanceId != COMP_STOPWATCH_BASE_ID && extraStopwatchRecords.remove(instanceId) != null) {
+            persistStopwatchRecords()
             changed = true
         }
         if (changed) {
@@ -5028,7 +5182,9 @@ object ComplicationDataHub {
         json.put(KEY_EVENT_START_MS, prefs.getLong(KEY_EVENT_START_MS, eventStartMs))
         prefs.getString(KEY_EVENT_INSTANCES_JSON, null)?.let { json.put(KEY_EVENT_INSTANCES_JSON, it) }
         json.put(KEY_TIMER_DURATION_MS, prefs.getLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs))
+        prefs.getString(KEY_TIMER_BASE_STATE_JSON, null)?.let { json.put(KEY_TIMER_BASE_STATE_JSON, it) }
         prefs.getString(KEY_TIMER_INSTANCES_JSON, null)?.let { json.put(KEY_TIMER_INSTANCES_JSON, it) }
+        json.put(KEY_STOPWATCH_STATE_JSON, serializeStopwatchStateJson().toString())
         prefs.getString(KEY_TILE_GRID_INSTANCES_JSON, null)?.let { json.put(KEY_TILE_GRID_INSTANCES_JSON, it) }
         prefs.getString(KEY_COMP_GRID_INSTANCES_JSON, null)?.let { json.put(KEY_COMP_GRID_INSTANCES_JSON, it) }
         prefs.getString(KEY_NOTES_INSTANCES_JSON, null)?.let { json.put(KEY_NOTES_INSTANCES_JSON, it) }
@@ -5084,8 +5240,14 @@ object ComplicationDataHub {
                 json.optLong(KEY_TIMER_DURATION_MS, 300_000L).coerceIn(10_000L, 36_000_000L)
             )
         }
+        if (json.has(KEY_TIMER_BASE_STATE_JSON) && !json.isNull(KEY_TIMER_BASE_STATE_JSON)) {
+            editor.putString(KEY_TIMER_BASE_STATE_JSON, json.optString(KEY_TIMER_BASE_STATE_JSON, ""))
+        }
         if (json.has(KEY_TIMER_INSTANCES_JSON) && !json.isNull(KEY_TIMER_INSTANCES_JSON)) {
             editor.putString(KEY_TIMER_INSTANCES_JSON, json.optString(KEY_TIMER_INSTANCES_JSON, ""))
+        }
+        if (json.has(KEY_STOPWATCH_STATE_JSON) && !json.isNull(KEY_STOPWATCH_STATE_JSON)) {
+            editor.putString(KEY_STOPWATCH_STATE_JSON, json.optString(KEY_STOPWATCH_STATE_JSON, ""))
         }
         if (json.has(KEY_TILE_GRID_INSTANCES_JSON) && !json.isNull(KEY_TILE_GRID_INSTANCES_JSON)) {
             editor.putString(KEY_TILE_GRID_INSTANCES_JSON, json.optString(KEY_TILE_GRID_INSTANCES_JSON, ""))
@@ -5232,8 +5394,13 @@ object ComplicationDataHub {
             })
             put("timers", org.json.JSONObject().apply {
                 put("defaultDurationMs", prefs.getLong(KEY_TIMER_DURATION_MS, configuredTimerDurationMs))
+                val baseState = parseStoredObj(KEY_TIMER_BASE_STATE_JSON)
+                if (baseState.length() > 0) {
+                    put("baseState", baseState)
+                }
                 put("instances", parseStoredObj(KEY_TIMER_INSTANCES_JSON))
             })
+            put("stopwatches", serializeStopwatchStateJson())
             put("tileGrids", parseStoredObj(KEY_TILE_GRID_INSTANCES_JSON))
             put("complicationGrids", parseStoredObj(KEY_COMP_GRID_INSTANCES_JSON))
             put("notes", parseStoredObj(KEY_NOTES_INSTANCES_JSON))
@@ -5362,9 +5529,15 @@ object ComplicationDataHub {
                     tm.optLong("defaultDurationMs", 300_000L).coerceIn(10_000L, 36_000_000L)
                 )
             }
+            tm.optJSONObject("baseState")?.let {
+                editor.putString(KEY_TIMER_BASE_STATE_JSON, it.toString())
+            }
             tm.optJSONObject("instances")?.let {
                 editor.putString(KEY_TIMER_INSTANCES_JSON, it.toString())
             }
+        }
+        json.optJSONObject("stopwatches")?.let { sw ->
+            editor.putString(KEY_STOPWATCH_STATE_JSON, sw.toString())
         }
 
         json.optJSONObject("tileGrids")?.let {
@@ -5582,7 +5755,7 @@ object ComplicationDataHub {
                     put("customItemsRaw", item.optString("customItemsRaw", RandomizerComplicationConfig.DEFAULT_CUSTOM_ITEMS).take(RandomizerComplicationConfig.MAX_CUSTOM_RAW_LENGTH))
                     put("lastResult", item.optString("lastResult", ""))
                     put("showTitle", item.optBoolean("showTitle", true))
-                    put("hapticFeedback", item.optBoolean("hapticFeedback", true))
+                    put("hapticFeedback", item.optBoolean("hapticFeedback", item.optBoolean("hapticsEnabled", true)))
                 })
             }
             editor.putString(KEY_RANDOMIZER_INSTANCES_JSON, sanitized.toString())
@@ -5595,7 +5768,7 @@ object ComplicationDataHub {
                 val item = rawRadar.optJSONObject(id) ?: continue
                 val pkgsArr = org.json.JSONArray()
                 val seen = LinkedHashSet<String>()
-                item.optJSONArray("filteredPackages")?.let { arr ->
+                (item.optJSONArray("filteredPackages") ?: item.optJSONArray("filterPackages"))?.let { arr ->
                     for (i in 0 until arr.length()) {
                         val pkg = arr.optString(i, "").trim()
                         if (pkg.isNotEmpty() && seen.add(pkg)) pkgsArr.put(pkg)
@@ -5618,15 +5791,32 @@ object ComplicationDataHub {
             while (keys.hasNext()) {
                 val id = keys.next()
                 val item = rawFluid.optJSONObject(id) ?: continue
+                val rawLevel = if (item.has("customLevelPercent") && !item.isNull("customLevelPercent")) {
+                    item.optInt("customLevelPercent", TiltFluidComplicationConfig.DEFAULT_CUSTOM_FILL_PERCENT)
+                } else {
+                    item.optInt("customFillPercent", TiltFluidComplicationConfig.DEFAULT_CUSTOM_FILL_PERCENT)
+                }
+                val rawSolid = if (item.has("customColorArgb") && !item.isNull("customColorArgb")) {
+                    item.optInt("customColorArgb", TiltFluidComplicationConfig.DEFAULT_SOLID_COLOR_ARGB)
+                } else {
+                    item.optInt("solidColorArgb", TiltFluidComplicationConfig.DEFAULT_SOLID_COLOR_ARGB)
+                }
+                val rawShowLabel = if (item.has("showOverlayLabel") && !item.isNull("showOverlayLabel")) {
+                    item.optBoolean("showOverlayLabel", true)
+                } else {
+                    item.optBoolean("showLabel", true)
+                }
                 sanitized.put(id, org.json.JSONObject().apply {
                     put("fillMode", TiltFluidFillMode.fromId(item.optString("fillMode", "")).id)
                     put(
                         "customLevelPercent",
-                        item.optInt("customLevelPercent", TiltFluidComplicationConfig.DEFAULT_CUSTOM_FILL_PERCENT)
-                            .coerceIn(TiltFluidComplicationConfig.MIN_CUSTOM_FILL_PERCENT, TiltFluidComplicationConfig.MAX_CUSTOM_FILL_PERCENT)
+                        rawLevel.coerceIn(
+                            TiltFluidComplicationConfig.MIN_CUSTOM_FILL_PERCENT,
+                            TiltFluidComplicationConfig.MAX_CUSTOM_FILL_PERCENT
+                        )
                     )
                     put("colorMode", TiltFluidColorMode.fromId(item.optString("colorMode", "")).id)
-                    put("customColorArgb", item.optInt("customColorArgb", TiltFluidComplicationConfig.DEFAULT_SOLID_COLOR_ARGB))
+                    put("customColorArgb", rawSolid)
                     put("gradientTopArgb", item.optInt("gradientTopArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_TOP_ARGB))
                     put("gradientBottomArgb", item.optInt("gradientBottomArgb", TiltFluidComplicationConfig.DEFAULT_GRADIENT_BOTTOM_ARGB))
                     put(
@@ -5639,7 +5829,7 @@ object ComplicationDataHub {
                         item.optDouble("particleSize", TiltFluidComplicationConfig.DEFAULT_PARTICLE_SIZE.toDouble())
                             .toFloat().coerceIn(0f, 1f).toDouble()
                     )
-                    put("showOverlayLabel", item.optBoolean("showOverlayLabel", true))
+                    put("showOverlayLabel", rawShowLabel)
                     put("customLabel", item.optString("customLabel", "").take(TiltFluidComplicationConfig.MAX_LABEL_LENGTH))
                 })
             }
