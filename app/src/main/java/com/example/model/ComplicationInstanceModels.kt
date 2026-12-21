@@ -814,7 +814,7 @@ enum class ExpandableRowLayoutMode(
     val label: String,
     val description: String
 ) {
-    ROW("row", "Row", "Single horizontal row of nested items"),
+    ROW("row", "Row", "Vertical list of stacked tile rows"),
     GRID("grid", "Grid", "Multi-row grid of nested items");
 
     companion object {
@@ -1077,7 +1077,7 @@ data class ExpandableRowComplicationConfig(
         val count = itemCount
         if (count == 0) return 1
         return when (layoutMode) {
-            ExpandableRowLayoutMode.ROW -> 1
+            ExpandableRowLayoutMode.ROW -> count.coerceAtLeast(1)
             ExpandableRowLayoutMode.GRID -> {
                 val cols = safeGridColumns
                 ((count + cols - 1) / cols).coerceAtLeast(1)

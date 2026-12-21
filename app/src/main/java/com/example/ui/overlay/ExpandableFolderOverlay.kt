@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -155,7 +154,7 @@ fun resolveFolderGridColumns(
 ): Int {
     if (itemCount <= 0) return 3
     return when (config.layoutMode) {
-        ExpandableRowLayoutMode.ROW -> itemCount.coerceAtLeast(1)
+        ExpandableRowLayoutMode.ROW -> 1
         ExpandableRowLayoutMode.GRID -> {
             val preferred = config.safeGridColumns.coerceIn(2, 4)
             if (itemCount in 1..3 && preferred == 4) 3 else preferred
@@ -298,7 +297,7 @@ fun ExpandableFolderFloatingOverlay(
         val bottomMarginDp = 24.dp
         val maxCardWidthDp = (maxWidth - horizontalMarginDp * 2).coerceAtLeast(180.dp)
         val preferredCardWidthDp = if (isRowLayout) {
-            maxCardWidthDp
+            268.dp
         } else {
             when {
                 cols <= 2 -> 244.dp
@@ -311,7 +310,9 @@ fun ExpandableFolderFloatingOverlay(
 
         // Fallback height estimate before first layout pass so frame 1 is accurately anchored.
         val estimatedCardHeightPx = if (isRowLayout) {
-            with(density) { 112.dp.toPx() }
+            val estimatedRows = resolvedItems.size.coerceAtLeast(1)
+            val estimatedListDp = (estimatedRows * 60).dp.coerceAtMost(maxGridHeightDp)
+            with(density) { (estimatedListDp + 64.dp).toPx() }
         } else {
             val estimatedRows = tileRows.size.coerceAtLeast(1)
             val estimatedGridDp = (estimatedRows * 96).dp.coerceAtMost(maxGridHeightDp)
@@ -426,7 +427,7 @@ fun ExpandableFolderFloatingOverlay(
                 .testTag("expandable_folder_card_$folderId")
         ) {
             if (isRowLayout) {
-                // Sleek full-width horizontal Row strip layout (distinct from vertical Grid folder)
+                // Vertical stacked row list layout (distinct from multi-column Grid folder)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -434,7 +435,7 @@ fun ExpandableFolderFloatingOverlay(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 2.dp),
+                            .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -484,13 +485,13 @@ fun ExpandableFolderFloatingOverlay(
                             )
                         }
                     } else {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
+                                .heightIn(max = maxGridHeightDp)
+                                .verticalScroll(rememberScrollState())
                                 .testTag("expandable_folder_row_layout_$folderId"),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             resolvedItems.forEach { nestedTile ->
                                 FolderRowChipItem(
@@ -498,7 +499,8 @@ fun ExpandableFolderFloatingOverlay(
                                     tile = nestedTile,
                                     isCopiedSnippet = nestedTile.id in clipboardCopiedIds,
                                     onClick = { onNestedTileClick(nestedTile) },
-                                    onLongClick = { onNestedTileLongClick(nestedTile) }
+                                    onLongClick = { onNestedTileLongClick(nestedTile) },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
@@ -763,21 +765,44 @@ private fun FolderRowChipItem(
             }
         }
 
-        Text(
-            text = displayLabel,
-            color = contentTint,
-            fontSize = qsTileLabelFontSize.coerceIn(11.5f, 13.5f).sp,
-            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                lineHeightStyle = LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Center,
-                    trim = LineHeightStyle.Trim.Both
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = displayLabel,
+                color = contentTint,
+                fontSize = qsTileLabelFontSize.coerceIn(11.5f, 13.5f).sp,
+                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both
+                    )
                 )
             )
-        )
+            val subtitleText = if (isCopiedSnippet) "" else tile.subtitle.trim()
+            if (subtitleText.isNotEmpty()) {
+                Text(
+                    text = subtitleText,
+                    color = contentTint.copy(alpha = 0.72f),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )
+                    )
+                )
+            }
+        }
     }
 }
 

@@ -368,23 +368,27 @@ private fun CompactRingBadgeContent(
     cfg: ResolvedComplicationElementsConfig
 ) {
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(5.dp),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        val minDim = minOf(maxWidth, maxHeight)
-        val showPill = cfg.showValue && maxHeight >= 44.dp
+        val rawMinDim = minOf(maxWidth, maxHeight)
+        val isCompactTile = rawMinDim < 52.dp
+        val outerPad = if (isCompactTile) 3.dp else 5.dp
+        val minDim = (rawMinDim - outerPad * 2).coerceAtLeast(24.dp)
+        val showPill = cfg.showValue && maxHeight >= 28.dp
         val showTopUnit = cfg.showIcon || cfg.showIndicator
         val scale = cfg.innerScale
         val ringSide = if (showPill) {
-            (minDim * 0.54f * scale).coerceIn(20.dp, 44.dp)
+            (minDim * (if (isCompactTile) 0.50f else 0.54f) * scale).coerceIn(16.dp, 44.dp)
         } else {
             (minDim * 0.72f * scale).coerceIn(22.dp, 48.dp)
         }
-        val iconSide = (ringSide * 0.54f).coerceIn(11.dp, 26.dp)
-        val fontSp = (minDim.value * 0.16f * scale).coerceIn(8.5f, 13.5f)
-        val stroke = (ringSide * 0.11f * cfg.indicatorThickness.strokeMultiplier).coerceIn(2.dp, 5.5.dp)
+        val iconSide = (ringSide * 0.54f).coerceIn(10.dp, 26.dp)
+        val fontSp = (minDim.value * (if (isCompactTile) 0.19f else 0.16f) * scale).coerceIn(7.5f, 13.5f)
+        val stroke = (ringSide * 0.11f * cfg.indicatorThickness.strokeMultiplier).coerceIn(1.8.dp, 5.5.dp)
+        val pillPadH = if (isCompactTile) 4.dp else 6.dp
+        val pillPadV = if (isCompactTile) 1.dp else 2.dp
+        val stackGap = if (isCompactTile) 1.5.dp else 3.dp
 
         val ringNode: @Composable () -> Unit = {
             if (showTopUnit) {
@@ -416,7 +420,7 @@ private fun CompactRingBadgeContent(
                     modifier = Modifier
                         .clip(RoundedCornerShape(percent = 50))
                         .then(if (cfg.showSecondaryMeta) Modifier.background(palette.iconContainerBg) else Modifier)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = pillPadH, vertical = pillPadV),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -432,9 +436,11 @@ private fun CompactRingBadgeContent(
         }
 
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(outerPad),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(stackGap, Alignment.CenterVertically)
         ) {
             if (cfg.flipArrangement) {
                 pillNode()
@@ -531,10 +537,11 @@ private fun LiquidFillContent(
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val minDim = minOf(maxWidth, maxHeight)
+        val isCompactTile = minDim < 50.dp
         val scale = cfg.innerScale
-        val iconSide = (minDim * 0.34f * scale).coerceIn(14.dp, 28.dp)
-        val valueSp = (minDim.value * 0.19f * scale).coerceIn(9.5f, 16f)
-        val showValue = cfg.showValue && maxHeight >= 42.dp
+        val iconSide = (minDim * 0.34f * scale).coerceIn(13.dp, 28.dp)
+        val valueSp = (minDim.value * 0.19f * scale).coerceIn(8f, 16f)
+        val showValue = cfg.showValue && maxHeight >= 28.dp
         val fillAlpha = cfg.accentFillAlpha(0.24f)
         val crestDp = (2.dp * cfg.indicatorThickness.strokeMultiplier).coerceIn(1.2.dp, 4.dp)
 
@@ -566,9 +573,9 @@ private fun LiquidFillContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(6.dp),
+                .padding(if (isCompactTile) 3.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(if (isCompactTile) 1.5.dp else 3.dp, Alignment.CenterVertically)
         ) {
             if (cfg.showIcon) {
                 Icon(

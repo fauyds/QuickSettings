@@ -1051,13 +1051,14 @@ fun ComplicationTileView(
                         val valuePart: @Composable () -> Unit = {
                             Text(
                                 text = model.subline,
-                                fontSize = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(8f, 18f).sp,
+                                fontSize = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(6.5f, 18f).sp,
                                 fontWeight = FontWeight.Bold,
                                 color = insideSublineColor,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("complication_inside_subline_${model.id}"),
                                 style = TextStyle(
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     fontFeatureSettings = "tnum"
@@ -1122,57 +1123,230 @@ fun ComplicationTileView(
                         isActive = model.isActive
                     )
 
-                    TileInsideIconAndLabelLayout(
-                        showInsideLabel = hasInsideLabel,
-                        iconPosition = insideIconPosition,
-                        labelPosition = insideLabelPosition,
-                        iconPadding = safeIconPadDp,
-                        labelPadding = safeLabelPadDp,
-                        labelText = insideLabelText ?: "",
-                        labelFontSize = safeLabelSp,
-                        labelFontWeight = FontWeight.SemiBold,
-                        labelColor = insideSublineColor,
-                        showInsideSubtitle = hasInsideSubtitle,
-                        subtitleText = insideSubtitleText ?: "",
-                        subtitleFontSize = safeSubtitleSp,
-                        subtitleColor = insideSublineColor.copy(alpha = 0.80f)
-                    ) {
-                        Box(
-                            modifier = Modifier.tileIconBackdropModifier(
-                                enabled = effectiveIconBgEnabled,
-                                size = iconBackdropSize,
-                                shape = iconBackdropShape,
-                                style = iconBgStyle,
-                                fgColor = iconTint,
-                                gradientStart = animatedAccent,
-                                gradientEnd = colorScheme.tertiary,
-                                isDark = isDark,
-                                isActive = model.isActive
+                    val isDefaultIconOffset = kotlin.math.abs(
+                        insideIconOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+                    ) <= 0.05f
+                    val isDefaultLabelOffset = kotlin.math.abs(
+                        insideLabelOffsetPaddingDp - com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+                    ) <= 0.05f
+
+                    val renderSublineStackDirect = hasInsideSubline &&
+                        !hasInsideLabel &&
+                        !hasInsideSubtitle &&
+                        insideIconPosition == TileInsideIconPosition.CENTER &&
+                        isDefaultIconOffset
+
+                    val renderCompactCenteredLabelStack = (hasInsideLabel || hasInsideSubtitle) &&
+                        insideIconPosition == TileInsideIconPosition.CENTER &&
+                        insideLabelPosition == TileInsideLabelPosition.BOTTOM_CENTER &&
+                        isDefaultIconOffset &&
+                        isDefaultLabelOffset &&
+                        resolvedBoxHeight <= 84.dp
+
+                    val arcMarginDp = if (effectiveShowProgressArc && !isOutlineMode) strokeWidthDp.value * 2f + 6f else 6f
+
+                    if (renderSublineStackDirect) {
+                        val sublineSp = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(6.5f, 18f)
+                        val sublineReserveDp = sublineSp * 1.25f + insideMetrics.verticalGapDp
+                        val maxBadgeDp = (resolvedBoxHeight.value - arcMarginDp - sublineReserveDp).coerceIn(18f, 38f)
+                        val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(18.dp, maxBadgeDp.dp)
+                        val compactIconInBackdrop = if (effectiveIconBgEnabled) {
+                            (compactBackdropSize * 0.66f).coerceIn(11.dp, effectiveInnerIconSize)
+                        } else {
+                            effectiveInnerIconSize
+                        }
+                        val iconPart: @Composable () -> Unit = {
+                            if (compElements.showIcon) {
+                                Box(
+                                    modifier = Modifier.tileIconBackdropModifier(
+                                        enabled = effectiveIconBgEnabled,
+                                        size = compactBackdropSize,
+                                        shape = iconBackdropShape,
+                                        style = iconBgStyle,
+                                        fgColor = iconTint,
+                                        gradientStart = animatedAccent,
+                                        gradientEnd = colorScheme.tertiary,
+                                        isDark = isDark,
+                                        isActive = model.isActive
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ComplicationCenterIcon(
+                                        icon = model.icon,
+                                        iconResId = model.iconResId,
+                                        tint = iconInBgTint,
+                                        size = compactIconInBackdrop,
+                                        contentDescription = null
+                                    )
+                                }
+                            }
+                        }
+                        val valuePart: @Composable () -> Unit = {
+                            Text(
+                                text = model.subline,
+                                fontSize = sublineSp.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = insideSublineColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("complication_inside_subline_${model.id}"),
+                                style = TextStyle(
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(
+                                insideMetrics.verticalGapDp.dp,
+                                Alignment.CenterVertically
                             ),
-                            contentAlignment = Alignment.Center
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = insideMetrics.horizontalInsetDp.dp)
+                        ) {
+                            if (compElements.flipArrangement) {
+                                valuePart()
+                                iconPart()
+                            } else {
+                                iconPart()
+                                valuePart()
+                            }
+                        }
+                    } else if (renderCompactCenteredLabelStack) {
+                        val labelLinesReserveDp = (if (hasInsideLabel) safeLabelSp.value * 1.25f else 0f) +
+                            (if (hasInsideSubtitle) safeSubtitleSp.value * 1.25f + 1f else 0f) + 2f
+                        val maxTopSlotDp = (resolvedBoxHeight.value - arcMarginDp - labelLinesReserveDp).coerceIn(16f, 38f)
+                        val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(18.dp, maxTopSlotDp.dp)
+                        val compactIconSize = if (effectiveIconBgEnabled) {
+                            (compactBackdropSize * 0.66f).coerceIn(11.dp, effectiveInnerIconSize)
+                        } else {
+                            effectiveInnerIconSize.coerceAtMost(maxTopSlotDp.dp)
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.5.dp, Alignment.CenterVertically),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = insideMetrics.horizontalInsetDp.dp)
+                        ) {
+                            if (compElements.showIcon) {
+                                Box(
+                                    modifier = Modifier.tileIconBackdropModifier(
+                                        enabled = effectiveIconBgEnabled,
+                                        size = compactBackdropSize,
+                                        shape = iconBackdropShape,
+                                        style = iconBgStyle,
+                                        fgColor = iconTint,
+                                        gradientStart = animatedAccent,
+                                        gradientEnd = colorScheme.tertiary,
+                                        isDark = isDark,
+                                        isActive = model.isActive
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ComplicationCenterIcon(
+                                        icon = model.icon,
+                                        iconResId = model.iconResId,
+                                        tint = iconInBgTint,
+                                        size = compactIconSize,
+                                        contentDescription = null
+                                    )
+                                }
+                            }
+                            if (hasInsideLabel) {
+                                Text(
+                                    text = insideLabelText ?: "",
+                                    fontSize = safeLabelSp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = insideSublineColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.testTag("complication_inside_label_${model.id}"),
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                            if (hasInsideSubtitle) {
+                                Text(
+                                    text = insideSubtitleText ?: "",
+                                    fontSize = safeSubtitleSp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = insideSublineColor.copy(alpha = 0.80f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.testTag("complication_inside_subtitle_${model.id}"),
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                        }
+                    } else {
+                        TileInsideIconAndLabelLayout(
+                            showInsideLabel = hasInsideLabel,
+                            iconPosition = insideIconPosition,
+                            labelPosition = insideLabelPosition,
+                            iconPadding = safeIconPadDp,
+                            labelPadding = safeLabelPadDp,
+                            labelText = insideLabelText ?: "",
+                            labelFontSize = safeLabelSp,
+                            labelFontWeight = FontWeight.SemiBold,
+                            labelColor = insideSublineColor,
+                            showInsideSubtitle = hasInsideSubtitle,
+                            subtitleText = insideSubtitleText ?: "",
+                            subtitleFontSize = safeSubtitleSp,
+                            subtitleColor = insideSublineColor.copy(alpha = 0.80f)
                         ) {
                             if (hasInsideSubline && !hasInsideLabel && !hasInsideSubtitle) {
+                                val sublineSp = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(6.5f, 18f)
+                                val sublineReserveDp = sublineSp * 1.25f + insideMetrics.verticalGapDp
+                                val maxBadgeDp = (resolvedBoxHeight.value - arcMarginDp - sublineReserveDp).coerceIn(18f, 38f)
+                                val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(18.dp, maxBadgeDp.dp)
+                                val compactIconInBackdrop = if (effectiveIconBgEnabled) {
+                                    (compactBackdropSize * 0.66f).coerceIn(11.dp, effectiveInnerIconSize)
+                                } else {
+                                    effectiveInnerIconSize
+                                }
                                 val iconPart: @Composable () -> Unit = {
                                     if (compElements.showIcon) {
-                                        ComplicationCenterIcon(
-                                            icon = model.icon,
-                                            iconResId = model.iconResId,
-                                            tint = iconInBgTint,
-                                            size = effectiveInnerIconSize,
-                                            contentDescription = null
-                                        )
+                                        Box(
+                                            modifier = Modifier.tileIconBackdropModifier(
+                                                enabled = effectiveIconBgEnabled,
+                                                size = compactBackdropSize,
+                                                shape = iconBackdropShape,
+                                                style = iconBgStyle,
+                                                fgColor = iconTint,
+                                                gradientStart = animatedAccent,
+                                                gradientEnd = colorScheme.tertiary,
+                                                isDark = isDark,
+                                                isActive = model.isActive
+                                            ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ComplicationCenterIcon(
+                                                icon = model.icon,
+                                                iconResId = model.iconResId,
+                                                tint = iconInBgTint,
+                                                size = compactIconInBackdrop,
+                                                contentDescription = null
+                                            )
+                                        }
                                     }
                                 }
                                 val valuePart: @Composable () -> Unit = {
                                     Text(
                                         text = model.subline,
-                                        fontSize = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(8f, 18f).sp,
+                                        fontSize = sublineSp.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (effectiveIconBgEnabled) iconInBgTint else insideSublineColor,
+                                        color = insideSublineColor,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
+                                        modifier = Modifier.testTag("complication_inside_subline_${model.id}"),
                                         style = TextStyle(
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             fontFeatureSettings = "tnum"
@@ -1197,14 +1371,31 @@ fun ComplicationTileView(
                                         valuePart()
                                     }
                                 }
-                            } else if (compElements.showIcon) {
-                                ComplicationCenterIcon(
-                                    icon = model.icon,
-                                    iconResId = model.iconResId,
-                                    tint = iconInBgTint,
-                                    size = effectiveInnerIconSize,
-                                    contentDescription = null
-                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.tileIconBackdropModifier(
+                                        enabled = effectiveIconBgEnabled,
+                                        size = iconBackdropSize,
+                                        shape = iconBackdropShape,
+                                        style = iconBgStyle,
+                                        fgColor = iconTint,
+                                        gradientStart = animatedAccent,
+                                        gradientEnd = colorScheme.tertiary,
+                                        isDark = isDark,
+                                        isActive = model.isActive
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (compElements.showIcon) {
+                                        ComplicationCenterIcon(
+                                            icon = model.icon,
+                                            iconResId = model.iconResId,
+                                            tint = iconInBgTint,
+                                            size = effectiveInnerIconSize,
+                                            contentDescription = null
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

@@ -54,9 +54,28 @@ import com.example.model.TileCategory
 import com.example.model.TileCornerStyle
 import com.example.model.TileState
 import com.example.system.ComplicationDataHub
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Timer
+import com.example.model.COMP_APP_LAUNCHER_BASE_ID
+import com.example.model.COMP_CHECKLIST_BASE_ID
+import com.example.model.COMP_COUNTDOWN_BASE_ID
+import com.example.model.COMP_GOAL_PROGRESS_BASE_ID
+import com.example.model.COMP_GRID_BASE_ID
+import com.example.model.COMP_HABIT_COUNTER_BASE_ID
+import com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID
+import com.example.model.COMP_STOPWATCH_BASE_ID
+import com.example.model.COMP_TILE_GRID_BASE_ID
+import com.example.model.COMP_TIMER_BASE_ID
+import com.example.model.ComplicationLayoutMode
+import com.example.model.ComplicationLayoutStyle
+import com.example.model.ComplicationSublinePlacement
+import com.example.model.ComplicationTileModel
+import com.example.model.TileInsideLabelPosition
+import com.example.system.ComplicationSnapshot
 import com.example.ui.shape.QsShapeManager
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.QuickPanelTheme
+import com.example.ui.tile.ComplicationTileView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -152,7 +171,7 @@ class SessionBugFixesAndRemovalsTest {
     }
 
     @Test
-    fun expandableFolderRowLayout_rendersAllItemsInSingleHorizontalRow() {
+    fun expandableFolderRowLayout_rendersAllItemsInVerticalList() {
         val folderId = "comp_expandable_row__inst_row_layout"
         val itemIds = listOf("wifi", "bluetooth", "flashlight", "dnd", "airplane", "location")
         val cfg = ExpandableRowComplicationConfig(
@@ -160,7 +179,8 @@ class SessionBugFixesAndRemovalsTest {
             itemTileIds = itemIds,
             layoutMode = ExpandableRowLayoutMode.ROW
         )
-        assertEquals(6, resolveFolderGridColumns(cfg, itemIds.size))
+        assertEquals(1, resolveFolderGridColumns(cfg, itemIds.size))
+        assertEquals(6, cfg.computeRowCount())
 
         ComplicationDataHub.updateExpandableRowConfig(folderId) { cfg }
 
@@ -202,21 +222,27 @@ class SessionBugFixesAndRemovalsTest {
 
         val firstBounds = composeRule.onNodeWithTag("expandable_row_item_${folderId}_wifi")
             .getUnclippedBoundsInRoot()
+        val secondBounds = composeRule.onNodeWithTag("expandable_row_item_${folderId}_bluetooth")
+            .getUnclippedBoundsInRoot()
         val lastBounds = composeRule.onNodeWithTag("expandable_row_item_${folderId}_location")
             .getUnclippedBoundsInRoot()
 
         assertTrue(
-            "Expected items on same horizontal row (first.top=${firstBounds.top}, last.top=${lastBounds.top})",
-            kotlin.math.abs((firstBounds.top - lastBounds.top).value) <= 2f
+            "Expected items aligned in single vertical column (first.left=${firstBounds.left}, second.left=${secondBounds.left})",
+            kotlin.math.abs((firstBounds.left - secondBounds.left).value) <= 2f
         )
         assertTrue(
-            "Expected last item to be placed right of first item (first.left=${firstBounds.left}, last.left=${lastBounds.left})",
-            lastBounds.left > firstBounds.left
+            "Expected second item stacked below first item (first.top=${firstBounds.top}, second.top=${secondBounds.top})",
+            secondBounds.top > firstBounds.top
+        )
+        assertTrue(
+            "Expected last item stacked below second item (second.top=${secondBounds.top}, last.top=${lastBounds.top})",
+            lastBounds.top > secondBounds.top
         )
     }
 
     @Test
-    fun expandableFolderRowVsGrid_threeItems_rendersDistinctCompactHorizontalStrip() {
+    fun expandableFolderRowVsGrid_threeItems_rendersDistinctVerticalRowList() {
         val folderId = "comp_expandable_row__inst_row_vs_grid_3"
         val itemIds = listOf("wifi", "bluetooth", "flashlight")
         ComplicationDataHub.updateExpandableRowConfig(folderId) {
@@ -257,10 +283,9 @@ class SessionBugFixesAndRemovalsTest {
 
         composeRule.onNodeWithTag("expandable_folder_grid_layout_$folderId").assertIsDisplayed()
         val gridCardBounds = composeRule.onNodeWithTag("expandable_folder_card_$folderId").getUnclippedBoundsInRoot()
-        val gridWidth = gridCardBounds.right - gridCardBounds.left
         val gridHeight = gridCardBounds.bottom - gridCardBounds.top
 
-        // Switch the exact same 3-item folder to ROW layout
+        // Switch the exact same 3-item folder to ROW layout (vertical list of rows)
         ComplicationDataHub.setExpandableRowLayoutMode(folderId, ExpandableRowLayoutMode.ROW)
         composeRule.waitForIdle()
 
@@ -270,16 +295,18 @@ class SessionBugFixesAndRemovalsTest {
                 .fetchSemanticsNodes().isEmpty()
         )
         val rowCardBounds = composeRule.onNodeWithTag("expandable_folder_card_$folderId").getUnclippedBoundsInRoot()
-        val rowWidth = rowCardBounds.right - rowCardBounds.left
         val rowHeight = rowCardBounds.bottom - rowCardBounds.top
+        val item1 = composeRule.onNodeWithTag("expandable_row_item_${folderId}_wifi").getUnclippedBoundsInRoot()
+        val item2 = composeRule.onNodeWithTag("expandable_row_item_${folderId}_bluetooth").getUnclippedBoundsInRoot()
+        val item3 = composeRule.onNodeWithTag("expandable_row_item_${folderId}_flashlight").getUnclippedBoundsInRoot()
 
         assertTrue(
-            "Expected ROW strip width ($rowWidth) to be wider than GRID card width ($gridWidth)",
-            rowWidth > gridWidth
+            "Expected 3 items stacked vertically (item1.top=${item1.top}, item2.top=${item2.top}, item3.top=${item3.top})",
+            item2.top > item1.top && item3.top > item2.top
         )
         assertTrue(
-            "Expected ROW strip height ($rowHeight) to be more compact than GRID card height ($gridHeight)",
-            rowHeight < gridHeight
+            "Expected vertical ROW list height ($rowHeight) to be taller than 1-row 3-column GRID height ($gridHeight)",
+            rowHeight > gridHeight
         )
     }
 
@@ -544,5 +571,265 @@ class SessionBugFixesAndRemovalsTest {
             fallbackCornerDp = 18f
         )
         assertEquals(RoundedCornerShape(18.dp), nonSquareFallback)
+    }
+
+    @Test
+    fun resolveInitialMultiComplicationDisplay_returnsNonBlankSublineForMultiComplications() {
+        val snapshot = ComplicationSnapshot()
+        val multiBaseIds = listOf(
+            COMP_COUNTDOWN_BASE_ID,
+            COMP_TILE_GRID_BASE_ID,
+            COMP_GRID_BASE_ID,
+            COMP_TIMER_BASE_ID,
+            COMP_STOPWATCH_BASE_ID,
+            COMP_NOTES_BASE_ID,
+            COMP_CHECKLIST_BASE_ID,
+            COMP_APP_LAUNCHER_BASE_ID,
+            COMP_HABIT_COUNTER_BASE_ID,
+            COMP_GOAL_PROGRESS_BASE_ID,
+            COMP_EXPANDABLE_ROW_BASE_ID,
+            COMP_RANDOMIZER_BASE_ID,
+            COMP_NOTIFICATION_RADAR_BASE_ID,
+            COMP_TILT_FLUID_BASE_ID
+        )
+        multiBaseIds.forEach { baseId ->
+            val instanceId = "${baseId}__inst_test_1"
+            val display = resolveInitialMultiComplicationDisplay(baseId, instanceId, snapshot)
+            assertTrue(
+                "Expected non-blank initial subline for $baseId, got '${display.subline}'",
+                display.subline.isNotBlank()
+            )
+        }
+    }
+
+    @Test
+    fun complicationTileView_1x1AdvancedEditMode_rendersInsideSublineWithAndWithoutBackdrop() {
+        val qsModel = ComplicationTileModel(
+            id = "comp_battery_qs_1x1",
+            title = "Battery",
+            subline = "82%",
+            progress = 0.82f,
+            icon = Icons.Default.BatteryFull,
+            isActive = true,
+            sublinePlacement = ComplicationSublinePlacement.INSIDE_RING,
+            layoutMode = ComplicationLayoutMode.GRID_TILE
+        )
+        val qqsModel = ComplicationTileModel(
+            id = "comp_timer_qqs_1x1",
+            title = "Timer",
+            subline = "5:00",
+            progress = 0.5f,
+            icon = Icons.Default.Timer,
+            isActive = false,
+            sublinePlacement = ComplicationSublinePlacement.INSIDE_RING,
+            layoutMode = ComplicationLayoutMode.HEADER_ROW
+        )
+
+        var iconBackdropEnabled by mutableStateOf(false)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides true) {
+                    Column {
+                        ComplicationTileView(
+                            model = qsModel,
+                            showGridCardContainer = false,
+                            isInteractive = false,
+                            showTitle = false,
+                            showBelowSubline = false,
+                            showInsideSubline = true,
+                            customRingSize = 56.dp,
+                            customBoxWidth = 56.dp,
+                            customBoxHeight = 56.dp,
+                            iconBgEnabled = iconBackdropEnabled
+                        )
+                        ComplicationTileView(
+                            model = qqsModel,
+                            showGridCardContainer = false,
+                            isInteractive = false,
+                            showTitle = false,
+                            showBelowSubline = false,
+                            showInsideSubline = true,
+                            customRingSize = 44.dp,
+                            customBoxWidth = 44.dp,
+                            customBoxHeight = 44.dp,
+                            iconBgEnabled = iconBackdropEnabled
+                        )
+                    }
+                }
+            }
+        }
+
+        // Without icon backdrop
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("complication_inside_subline_${qsModel.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("complication_inside_subline_${qqsModel.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        // With icon backdrop enabled (previously clipped out the subline inside the backdrop box)
+        iconBackdropEnabled = true
+        composeRule.waitForIdle()
+        val qsSublineNode = composeRule.onNodeWithTag(
+            "complication_inside_subline_${qsModel.id}",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        val qsBounds = qsSublineNode.getUnclippedBoundsInRoot()
+        assertTrue("Expected positive height for QS subline", (qsBounds.bottom - qsBounds.top) > 0.dp)
+
+        val qqsSublineNode = composeRule.onNodeWithTag(
+            "complication_inside_subline_${qqsModel.id}",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        val qqsBounds = qqsSublineNode.getUnclippedBoundsInRoot()
+        assertTrue("Expected positive height for QQS subline", (qqsBounds.bottom - qqsBounds.top) > 0.dp)
+    }
+
+    @Test
+    fun complicationTile1x1_promotesBelowRingInQqsAndDisplaysInsideLabelWhenEnabled() {
+        val belowRingTile = QsTileModel(
+            id = "comp_below_ring_qqs",
+            label = "Battery",
+            subtitle = "76%",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = ComplicationTileModel(
+                id = "comp_below_ring_qqs",
+                title = "Battery",
+                subline = "76%",
+                progress = 0.76f,
+                icon = Icons.Default.BatteryFull,
+                isActive = true,
+                sublinePlacement = ComplicationSublinePlacement.BELOW_RING,
+                layoutMode = ComplicationLayoutMode.HEADER_ROW
+            )
+        )
+        val insideLabelModel = ComplicationTileModel(
+            id = "comp_inside_label_1x1",
+            title = "Timer",
+            subline = "5:00",
+            progress = 0.4f,
+            icon = Icons.Default.Timer,
+            isActive = true,
+            sublinePlacement = ComplicationSublinePlacement.INSIDE_RING,
+            layoutMode = ComplicationLayoutMode.GRID_TILE
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(
+                    LocalIsDarkTheme provides true,
+                    LocalUseQqsTileStyling provides true
+                ) {
+                    Column {
+                        CircularQsTile(
+                            tile = belowRingTile,
+                            morphProgress = 0f,
+                            tileWidth = 52.dp,
+                            isInteractive = false,
+                            customShapeWidth = 52.dp,
+                            customShapeHeight = 52.dp
+                        )
+                        ComplicationTileView(
+                            model = insideLabelModel,
+                            showGridCardContainer = false,
+                            isInteractive = false,
+                            showTitle = false,
+                            showBelowSubline = false,
+                            showInsideSubline = true,
+                            customRingSize = 64.dp,
+                            customBoxWidth = 64.dp,
+                            customBoxHeight = 64.dp,
+                            insideLabelText = "Timer",
+                            insideLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("complication_inside_subline_${belowRingTile.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("complication_inside_label_${insideLabelModel.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun sizedComplication1x1_compactRingBadgeAndLiquidFill_displayValueAtCompactSize() {
+        val ringTile = QsTileModel(
+            id = "comp_compact_ring_1x1",
+            label = "Battery",
+            subtitle = "68%",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = ComplicationTileModel(
+                id = "comp_compact_ring_1x1",
+                title = "Battery",
+                subline = "68%",
+                progress = 0.68f,
+                icon = Icons.Default.BatteryFull,
+                isActive = true
+            )
+        )
+        val liquidTile = QsTileModel(
+            id = "comp_liquid_fill_1x1",
+            label = "Timer",
+            subtitle = "2:30",
+            state = TileState.ACTIVE,
+            category = TileCategory.COMPLICATION,
+            complicationSpec = ComplicationTileModel(
+                id = "comp_liquid_fill_1x1",
+                title = "Timer",
+                subline = "2:30",
+                progress = 0.55f,
+                icon = Icons.Default.Timer,
+                isActive = true
+            )
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(
+                    LocalIsDarkTheme provides true,
+                    LocalUseQqsTileStyling provides true
+                ) {
+                    Column {
+                        SizedComplicationStyleGridCell(
+                            tile = ringTile,
+                            style = ComplicationLayoutStyle.COMPACT_RING_BADGE,
+                            cornerDp = 16f,
+                            accentColor = Color(0xFF4285F4),
+                            inactiveTrackColor = Color(0xFF333333),
+                            isInteractive = false,
+                            largeTileStyle = null,
+                            tileWidth = 42.dp,
+                            tileHeight = 42.dp,
+                            shapeWidth = 42.dp,
+                            shapeHeight = 42.dp
+                        )
+                        SizedComplicationStyleGridCell(
+                            tile = liquidTile,
+                            style = ComplicationLayoutStyle.LIQUID_FILL,
+                            cornerDp = 16f,
+                            accentColor = Color(0xFF4285F4),
+                            inactiveTrackColor = Color(0xFF333333),
+                            isInteractive = false,
+                            largeTileStyle = null,
+                            tileWidth = 42.dp,
+                            tileHeight = 42.dp,
+                            shapeWidth = 42.dp,
+                            shapeHeight = 42.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sized_comp_value_${ringTile.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("sized_comp_value_${liquidTile.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 }

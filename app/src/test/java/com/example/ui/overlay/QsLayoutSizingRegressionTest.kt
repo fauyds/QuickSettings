@@ -25,13 +25,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import com.example.data.PanelPreferences
-import com.example.model.QsGridLayout
+import com.example.model.BrightnessTileSliderStyle
+import com.example.model.ComplicationSublinePlacement
 import com.example.model.LargeTileCustomStyle
 import com.example.model.LargeTileStylePreset
+import com.example.model.Media4x1Config
+import com.example.model.QsGridLayout
 import com.example.model.QsTileModel
 import com.example.model.TileCategory
+import com.example.model.TileCornerStyle
 import com.example.model.TileGridPosition
+import com.example.model.TileInsideStyle
 import com.example.model.TileState
+import com.example.model.Volume2x2Variant
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.QuickPanelTheme
 import org.junit.After
@@ -412,6 +418,31 @@ class QsLayoutSizingRegressionTest {
         PanelPreferences.setAdvancedAllowOverlapEditing(context, true)
         PanelPreferences.setAdvancedTilePositions(context, mapOf("wifi" to TileGridPosition(0, 1, 1)))
 
+        // Customize Portrait QS tile & complication settings
+        PanelPreferences.setEnabledTileShapeId(context, "squircle")
+        PanelPreferences.setDisabledTileShapeId(context, "pill")
+        PanelPreferences.setTileCustomActiveShapeId(context, "wifi", "hexagon")
+        PanelPreferences.setTileCornerStyle(context, "wifi", TileCornerStyle(activeCornerDp = 12f, inactiveCornerDp = 6f, replaceXmlWithRounded = true))
+        PanelPreferences.setLargeTileCustomStyle(context, "bluetooth", LargeTileCustomStyle(preset = LargeTileStylePreset.GLASS))
+        PanelPreferences.setTileInsideStyle(context, "wifi", TileInsideStyle(hideLabel = true, iconSizeDp = 28f))
+        PanelPreferences.setTileOutlineEnabled(context, true)
+        PanelPreferences.setShowQsTileGradient(context, true)
+        PanelPreferences.setEnableTileTopRim(context, true)
+        PanelPreferences.setComplicationTileShapeId(context, "clover")
+        PanelPreferences.setInactiveComplicationTileShapeId(context, "diamond")
+        PanelPreferences.setComplicationArcThicknessDp(context, 6.5f)
+        PanelPreferences.setComplicationOutlineEnabled(context, true)
+        PanelPreferences.setComplicationSublinePlacement(context, ComplicationSublinePlacement.BELOW_RING)
+        PanelPreferences.setBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.GRADIENT_PILL)
+        PanelPreferences.setVolumeTileSliderStyle(context, BrightnessTileSliderStyle.WAVY)
+        PanelPreferences.setVolume2x2Variant(context, Volume2x2Variant.SOUND_MODES)
+        PanelPreferences.setMedia4x1Config(context, Media4x1Config(hideArtwork = true, showPrevButton = true, showPlayPauseButton = true, showNextButton = true))
+        PanelPreferences.setBatteryComplicationCornerDp(context, 16f)
+
+        // Seed distinct Portrait QQS & Landscape QQS settings to verify Reset Layout stays mode-isolated
+        PanelPreferences.setQqsBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.MINIMAL)
+        PanelPreferences.setQsLandscapeBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.PILL)
+
         val initialActive = listOf(
             sampleTile("bluetooth"),
             sampleTile("wifi"),
@@ -451,6 +482,7 @@ class QsLayoutSizingRegressionTest {
         composeRule.onNodeWithTag("edit_studio_reset_layout_confirm_button").performClick()
 
         composeRule.waitForIdle()
+        // Layout reset
         assertTrue(PanelPreferences.tileCellSpans.value.isEmpty())
         assertTrue(PanelPreferences.advancedTilePositions.value.isEmpty())
         assertEquals(PanelPreferences.DEFAULT_ADVANCED_TILE_SPACING_DP, PanelPreferences.advancedTileSpacingDp.value, 0.01f)
@@ -458,6 +490,33 @@ class QsLayoutSizingRegressionTest {
         assertFalse(PanelPreferences.advancedAllowOverlapEditing.value)
         assertEquals(listOf("wifi", "bluetooth", "torch"), updatedActive?.map { it.id })
         assertEquals(listOf("nfc"), updatedInactive?.map { it.id })
+
+        // Portrait QS tile settings reset
+        assertEquals("circle", PanelPreferences.enabledTileShapeId.value)
+        assertEquals("circle", PanelPreferences.disabledTileShapeId.value)
+        assertTrue(PanelPreferences.tileCustomShapes.value.isEmpty())
+        assertTrue(PanelPreferences.tileCornerStyles.value.isEmpty())
+        assertTrue(PanelPreferences.largeTileStyles.value.isEmpty())
+        assertTrue(PanelPreferences.tileInsideStyles.value.isEmpty())
+        assertFalse(PanelPreferences.tileOutlineEnabled.value)
+        assertFalse(PanelPreferences.showQsTileGradient.value)
+        assertFalse(PanelPreferences.enableTileTopRim.value)
+
+        // Portrait QS complication settings reset
+        assertEquals("circle", PanelPreferences.complicationTileShapeId.value)
+        assertEquals("circle", PanelPreferences.inactiveComplicationTileShapeId.value)
+        assertEquals(4.0f, PanelPreferences.complicationArcThicknessDp.value, 0.01f)
+        assertFalse(PanelPreferences.complicationOutlineEnabled.value)
+        assertEquals(ComplicationSublinePlacement.INSIDE_RING, PanelPreferences.complicationSublinePlacement.value)
+        assertEquals(BrightnessTileSliderStyle.MATERIAL_3, PanelPreferences.brightnessTileSliderStyle.value)
+        assertEquals(BrightnessTileSliderStyle.MATERIAL_3, PanelPreferences.volumeTileSliderStyle.value)
+        assertEquals(Volume2x2Variant.SLIDER_STEPPER, PanelPreferences.volume2x2Variant.value)
+        assertEquals(Media4x1Config(), PanelPreferences.media4x1Config.value)
+        assertEquals(PanelPreferences.DEFAULT_BATTERY_COMPLICATION_CORNER_DP, PanelPreferences.batteryComplicationCornerDp.value, 0.01f)
+
+        // Portrait QQS & Landscape QQS settings stay isolated
+        assertEquals(BrightnessTileSliderStyle.MINIMAL, PanelPreferences.qqsGlobalTileSettings.value.brightnessTileSliderStyle)
+        assertEquals(BrightnessTileSliderStyle.PILL, PanelPreferences.qsLandscapeLayout.value.brightnessTileSliderStyle)
     }
 
     // Bug 4: Subtitles on custom-sized complications (1x2, 2x1, 2x2) must never be cut off; 1x1 stays untouched.

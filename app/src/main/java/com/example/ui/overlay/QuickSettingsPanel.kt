@@ -6974,6 +6974,199 @@ internal fun buildAvailableMultiComplicationTemplate(
     )
 }
 
+internal data class InitialMultiComplicationDisplay(
+    val subline: String,
+    val subtitle: String,
+    val progress: Float,
+    val isActive: Boolean
+)
+
+internal fun resolveInitialMultiComplicationDisplay(
+    baseId: String,
+    instanceId: String,
+    snapshot: com.example.system.ComplicationSnapshot
+): InitialMultiComplicationDisplay {
+    return when (baseId) {
+        com.example.model.COMP_COUNTDOWN_BASE_ID -> {
+            val cd = snapshot.countdownFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cd.compactSubline,
+                subtitle = cd.detailedSubtitle,
+                progress = cd.progress,
+                isActive = cd.isPast
+            )
+        }
+        com.example.model.COMP_TILE_GRID_BASE_ID -> {
+            val cfg = snapshot.tileGridConfigFor(instanceId)
+            val assigned = cfg.assignedActiveCount
+            val slots = cfg.normalizedSlotCount
+            InitialMultiComplicationDisplay(
+                subline = "$assigned/$slots",
+                subtitle = "$assigned/$slots slots",
+                progress = (assigned.toFloat() / slots.toFloat()).coerceIn(0f, 1f),
+                isActive = assigned > 0
+            )
+        }
+        com.example.model.COMP_GRID_BASE_ID -> {
+            val cfg = snapshot.complicationGridConfigFor(instanceId)
+            val assigned = cfg.assignedActiveCount
+            val maxSlots = com.example.model.ComplicationGridConfig.MAX_SLOTS
+            InitialMultiComplicationDisplay(
+                subline = "$assigned/$maxSlots",
+                subtitle = "$assigned/$maxSlots • ${cfg.layoutMode.label}",
+                progress = (assigned.toFloat() / maxSlots.toFloat()).coerceIn(0f, 1f),
+                isActive = assigned > 0
+            )
+        }
+        com.example.model.COMP_TIMER_BASE_ID -> {
+            val t = snapshot.timerFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = t.compactSubline,
+                subtitle = t.detailedSubtitle,
+                progress = t.progress,
+                isActive = t.isRunning || t.isFinished
+            )
+        }
+        com.example.model.COMP_STOPWATCH_BASE_ID -> {
+            val sw = snapshot.stopwatchFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = sw.compactSubline,
+                subtitle = sw.detailedSubtitle,
+                progress = sw.progress,
+                isActive = sw.isRunning
+            )
+        }
+        com.example.model.COMP_NOTES_BASE_ID -> {
+            val cfg = snapshot.notesFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.previewLine,
+                progress = if (cfg.hasContent) 1f else 0f,
+                isActive = cfg.hasContent
+            )
+        }
+        com.example.model.COMP_CHECKLIST_BASE_ID -> {
+            val cfg = snapshot.checklistFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = if (cfg.totalCount == 0) "No tasks" else "${cfg.completedCount}/${cfg.totalCount} done",
+                progress = cfg.progress,
+                isActive = cfg.isAllDone || cfg.completedCount > 0
+            )
+        }
+        com.example.model.COMP_APP_LAUNCHER_BASE_ID -> {
+            val cfg = snapshot.appLauncherFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.compactSubline,
+                progress = (cfg.normalizedApps.size.toFloat() / com.example.model.AppLauncherComplicationConfig.MAX_APPS.toFloat()).coerceIn(0f, 1f),
+                isActive = cfg.normalizedApps.isNotEmpty()
+            )
+        }
+        com.example.model.COMP_HABIT_COUNTER_BASE_ID -> {
+            val cfg = snapshot.habitCounterFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.formattedValue,
+                progress = if (cfg.safeCount > 0) 1f else 0f,
+                isActive = cfg.safeCount > 0
+            )
+        }
+        com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> {
+            val cfg = snapshot.goalProgressFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.formattedRatio,
+                progress = cfg.progress,
+                isActive = cfg.isCompleted || cfg.safeCurrent > 0
+            )
+        }
+        com.example.model.COMP_PHOTO_BASE_ID -> {
+            val cfg = snapshot.photoFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.compactSubline,
+                progress = if (cfg.hasImage) 1f else 0f,
+                isActive = cfg.hasImage
+            )
+        }
+        com.example.model.COMP_TEXT_NAME_BASE_ID -> {
+            val cfg = snapshot.textNameFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.compactSubline,
+                progress = 1f,
+                isActive = true
+            )
+        }
+        com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> {
+            val cfg = snapshot.clipboardSnippetFor(instanceId)
+            val latest = snapshot.clipboardHistory.firstOrNull()?.previewLine
+            val hasAny = snapshot.clipboardHistory.isNotEmpty() || cfg.hasSnippet
+            val preview = when {
+                !hasAny -> "Empty"
+                cfg.maskPreview -> "••••••••"
+                !latest.isNullOrBlank() -> latest
+                else -> cfg.previewLine
+            }
+            val subText = when {
+                !hasAny -> "Empty"
+                cfg.maskPreview -> "Hidden"
+                !latest.isNullOrBlank() -> latest.take(18)
+                else -> cfg.compactSubline
+            }
+            InitialMultiComplicationDisplay(
+                subline = subText,
+                subtitle = preview,
+                progress = if (hasAny) 1f else 0f,
+                isActive = hasAny
+            )
+        }
+        com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> {
+            val cfg = snapshot.expandableRowFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.compactSubline,
+                subtitle = cfg.compactSubline,
+                progress = if (cfg.itemCount > 0) 1f else 0f,
+                isActive = cfg.itemCount > 0
+            )
+        }
+        com.example.model.COMP_RANDOMIZER_BASE_ID -> {
+            val cfg = snapshot.randomizerFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = cfg.displayResult,
+                subtitle = cfg.displayResult,
+                progress = if (cfg.lastResult.isNotBlank()) 1f else 0f,
+                isActive = cfg.lastResult.isNotBlank()
+            )
+        }
+        com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> {
+            val today = com.example.system.ComplicationDataHub.dailyNotificationCount.value
+            InitialMultiComplicationDisplay(
+                subline = "$today today",
+                subtitle = "$today today",
+                progress = (today / 50f).coerceIn(0f, 1f),
+                isActive = today > 0
+            )
+        }
+        com.example.model.COMP_TILT_FLUID_BASE_ID -> {
+            val cfg = snapshot.tiltFluidFor(instanceId)
+            InitialMultiComplicationDisplay(
+                subline = "${cfg.safeCustomFillPercent}%",
+                subtitle = cfg.fillMode.label,
+                progress = cfg.safeCustomFillPercent / 100f,
+                isActive = true
+            )
+        }
+        else -> InitialMultiComplicationDisplay(
+            subline = "",
+            subtitle = "",
+            progress = 0f,
+            isActive = false
+        )
+    }
+}
+
 @Composable
 fun EditStudioTileView(
     tile: QsTileModel,
@@ -12362,6 +12555,11 @@ fun EditModeTileStudio(
                                 }
                             else -> if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
                         }
+                        val initialDisplay = resolveInitialMultiComplicationDisplay(
+                            baseId = baseId,
+                            instanceId = newInstanceId,
+                            snapshot = com.example.system.ComplicationDataHub.snapshot.value
+                        )
                         val updatedSpec = targetTile.complicationSpec?.let { spec ->
                             val newTapAction = when (baseId) {
                                 com.example.model.COMP_COUNTDOWN_BASE_ID ->
@@ -12400,11 +12598,20 @@ fun EditModeTileStudio(
                                     com.example.model.ComplicationAction.Shortcut("tilt_fluid_tap:$newInstanceId")
                                 else -> spec.tapAction
                             }
-                            spec.copy(id = newInstanceId, title = resolvedLabel, tapAction = newTapAction)
+                            spec.copy(
+                                id = newInstanceId,
+                                title = resolvedLabel,
+                                subline = initialDisplay.subline.ifBlank { spec.subline },
+                                progress = initialDisplay.progress,
+                                isActive = initialDisplay.isActive,
+                                tapAction = newTapAction
+                            )
                         }
                         targetTile.copy(
                             id = newInstanceId,
                             label = resolvedLabel,
+                            subtitle = initialDisplay.subtitle.ifBlank { targetTile.subtitle },
+                            state = if (initialDisplay.isActive) TileState.ACTIVE else TileState.INACTIVE,
                             isVisible = true,
                             complicationSpec = updatedSpec
                         )
@@ -12413,16 +12620,38 @@ fun EditModeTileStudio(
                         val pkg = moved.packageName ?: if (moved.id.contains("/")) moved.id.substringBefore('/') else null
                         val cls = moved.serviceClassName ?: if (moved.id.contains("/")) moved.id.substringAfter('/') else null
                         val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else moved.id
+                        var hydratedSubtitle = moved.subtitle
+                        var hydratedState = moved.state
+                        var hydratedSpec = moved.complicationSpec
                         if (isMultiSupported) {
                             com.example.system.ComplicationDataHub.ensureMultiInstanceInitialized(compId)
+                            if (hydratedSpec != null && hydratedSpec.subline.isBlank()) {
+                                val initialDisplay = resolveInitialMultiComplicationDisplay(
+                                    baseId = baseId,
+                                    instanceId = compId,
+                                    snapshot = com.example.system.ComplicationDataHub.snapshot.value
+                                )
+                                hydratedSpec = hydratedSpec.copy(
+                                    subline = initialDisplay.subline.ifBlank { hydratedSpec.subline },
+                                    progress = initialDisplay.progress,
+                                    isActive = initialDisplay.isActive
+                                )
+                                if (initialDisplay.subtitle.isNotBlank()) {
+                                    hydratedSubtitle = initialDisplay.subtitle
+                                }
+                                hydratedState = if (initialDisplay.isActive) TileState.ACTIVE else TileState.INACTIVE
+                            }
                         }
                         moved.copy(
                             id = compId,
+                            subtitle = hydratedSubtitle,
+                            state = hydratedState,
                             isVisible = true,
                             isExternal = isExt,
                             category = if (isExt) TileCategory.THIRD_PARTY else moved.category,
                             packageName = pkg,
-                            serviceClassName = cls
+                            serviceClassName = cls,
+                            complicationSpec = hydratedSpec
                         )
                     } else {
                         null
@@ -14265,6 +14494,7 @@ fun EditModeTileStudio(
                         localQqsTilePositions = emptyMap()
                         if (restoreDefaultOrderAndVisibility) {
                             PanelPreferences.resetQqsAdvancedLayout(context)
+                            PanelPreferences.resetAllQqsGlobalSettings(context)
                             localQqsActive = resolveQqsGridTiles(
                                 allKnownTiles = allKnownEditTiles,
                                 activeTiles = localActive,
@@ -14278,6 +14508,7 @@ fun EditModeTileStudio(
                             PanelPreferences.resetQqsAdvancedTilePositions(context)
                             PanelPreferences.resetQqsPageRowHeights(context)
                             PanelPreferences.resetAllQqsTileStyles(context)
+                            PanelPreferences.resetAllQqsGlobalSettings(context)
                             PanelPreferences.setQqsRowCount(context, PanelPreferences.DEFAULT_QQS_ROW_COUNT)
                         }
                     } else if (isLandscapeQsEditor) {
@@ -14294,6 +14525,8 @@ fun EditModeTileStudio(
                             PanelPreferences.resetAllQsLandscapeTileCellSpans(context)
                             PanelPreferences.resetQsLandscapeAdvancedTilePositions(context)
                             PanelPreferences.resetQsLandscapePageRowHeights(context)
+                            PanelPreferences.resetAllQsLandscapeTileStyles(context)
+                            PanelPreferences.resetAllQsLandscapeGlobalSettings(context)
                             PanelPreferences.setQsLandscapeAdditionalRows(context, PanelPreferences.DEFAULT_ADVANCED_ADDITIONAL_ROWS)
                         }
                     } else {
@@ -14302,6 +14535,7 @@ fun EditModeTileStudio(
                         localTilePositions = emptyMap()
                         extraBlankPages = 0
                         PanelPreferences.resetAdvancedTileLayout(context)
+                        PanelPreferences.resetAllPortraitQsTileAndComplicationSettings(context)
 
                         if (restoreDefaultOrderAndVisibility) {
                             val (resetActive, resetInactive) = restoreDefaultTileOrderAndVisibility(
@@ -14409,7 +14643,7 @@ private fun ResetAdvancedLayoutConfirmPopup(
                                 color = scheme.onSurface
                             )
                             Text(
-                                text = "Restore default grid sizing and placement",
+                                text = "Restore default grid, tile & complication settings",
                                 fontSize = 11.5.sp,
                                 color = scheme.onSurfaceVariant
                             )
@@ -14418,9 +14652,9 @@ private fun ResetAdvancedLayoutConfirmPopup(
 
                     Text(
                         text = when {
-                            isQqsMode -> "Resets QQS tile sizes back to 1×1, clears custom positions and blank pages, and restores QQS row count and heights."
-                            isLandscapeQsMode -> "Resets Landscape QS tile sizes back to 1×1, clears custom landscape positions and row heights, without changing your portrait layout."
-                            else -> "Resets all tile sizes back to 1×1, clears custom positions and blank pages, and restores default row heights, extra rows, and spacing."
+                            isQqsMode -> "Resets QQS tile sizes back to 1×1, clears custom positions and row heights, and resets all QQS tile and complication settings."
+                            isLandscapeQsMode -> "Resets Landscape QS tile sizes back to 1×1, clears custom landscape positions and row heights, and resets all Landscape tile and complication settings without changing your portrait layout."
+                            else -> "Resets all tile sizes back to 1×1, clears custom positions, row heights, and spacing, and resets all QS tile and complication settings."
                         },
                         fontSize = 12.5.sp,
                         lineHeight = 17.sp,
@@ -21337,7 +21571,8 @@ fun CircularQsTile(
     } else {
         com.example.model.ComplicationLayoutMode.HEADER_ROW
     }
-    val effectiveCompModelForReserve = if (compSpec != null && !renderShapeBg && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) {
+    val forceInsideSublinePlacement = !renderShapeBg || useQqsStyling || effectiveHideSubtitles || hideLabels
+    val effectiveCompModelForReserve = if (compSpec != null && forceInsideSublinePlacement && compSpec.sublinePlacement == com.example.model.ComplicationSublinePlacement.BELOW_RING) {
         compSpec.copy(
             layoutMode = effectiveLayoutModeForReserve,
             sublinePlacement = com.example.model.ComplicationSublinePlacement.INSIDE_RING

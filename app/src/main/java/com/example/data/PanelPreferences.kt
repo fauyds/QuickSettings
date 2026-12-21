@@ -6727,7 +6727,12 @@ object PanelPreferences {
                 complicationTileShapeId = "circle",
                 inactiveComplicationTileShapeId = "circle",
                 complicationOutlineEnabled = false,
-                complicationArcThicknessDp = 4.0f
+                complicationArcThicknessDp = 4.0f,
+                brightnessTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+                volumeTileSliderStyle = BrightnessTileSliderStyle.MATERIAL_3,
+                volume2x2Variant = Volume2x2Variant.SLIDER_STEPPER,
+                media4x1Config = Media4x1Config(),
+                batteryComplicationCornerDp = DEFAULT_BATTERY_COMPLICATION_CORNER_DP
             )
         }
     }
@@ -8014,6 +8019,67 @@ object PanelPreferences {
         setAdvancedTileSpacingDp(context, DEFAULT_ADVANCED_TILE_SPACING_DP)
         setAdvancedAdditionalRows(context, DEFAULT_ADVANCED_ADDITIONAL_ROWS)
         setAdvancedAllowOverlapEditing(context, false)
+    }
+
+    /**
+     * Resets all Portrait QS global and per-tile settings (shapes, corners, styles, inside
+     * options, widget appearance) and Portrait QS complication settings back to defaults
+     * without affecting Portrait QQS or Landscape QQS modes.
+     */
+    fun resetAllPortraitQsTileAndComplicationSettings(context: Context) {
+        // Per-tile overrides
+        resetAllTileCustomShapes(context)
+        resetAllTileCornerStyles(context)
+        resetAllLargeTileStyles(context)
+        resetAllTileInsideStyles(context)
+
+        // Global Portrait QS tile shape & corner settings
+        setReplaceCustomXmlWithRoundedShape(context, false)
+        setGlobalTileActiveCornerDp(context, 22.0f)
+        setGlobalTileInactiveCornerDp(context, 22.0f)
+        setEnabledTileShapeId(context, "circle")
+        setDisabledTileShapeId(context, "circle")
+
+        // Global Portrait QS tile & widget style settings
+        setGlobalTileStyle(context, LargeTileCustomStyle())
+        setTileOutlineEnabled(context, false)
+        setTileOutlineThicknessDp(context, 2.0f)
+        setShowQsTileGradient(context, false)
+        setEnableTileTopRim(context, false)
+        setAppWidgetRemoveBackground(context, false)
+        setHideWidgetSubtitles(context, true)
+        setAppWidgetContentPaddingDp(context, DEFAULT_APP_WIDGET_CONTENT_PADDING_DP)
+        setAppWidgetWidthScale(context, DEFAULT_TILE_WIDTH_SCALE)
+
+        // Global Portrait QS inside tile settings
+        setTileInsideIconPosition(context, TileInsideIconPosition.CENTER)
+        setTileIconBgEnabled(context, false)
+        setTileIconBgUseRounded(context, true)
+        setTileIconBgCornerDp(context, 12.0f)
+        setTileIconBgShapeId(context, "circle")
+        setTileIconBgStyle(context, TileIconBgStyle.SOFT_TINTED)
+        setDisableLabelsInExpanded(context, false)
+        setTileLabelsInside(context, false)
+        setHideTileSubtitles(context, false)
+        setTileSubtitlesInside(context, false)
+        setTileInsideLabelPosition(context, TileInsideLabelPosition.BOTTOM_CENTER)
+        setTileInsideIconSizeDp(context, com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP)
+        setTileInsideLabelSizeSp(context, com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP)
+        setTileInsideIconOffsetPaddingDp(context, com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+        setTileInsideLabelOffsetPaddingDp(context, com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP)
+
+        // Global Portrait QS complication settings
+        setComplicationTileShapeId(context, "circle")
+        setInactiveComplicationTileShapeId(context, "circle")
+        setComplicationArcThicknessDp(context, 4.0f)
+        setComplicationOutlineEnabled(context, false)
+        setComplicationSublinePlacement(context, com.example.model.ComplicationSublinePlacement.INSIDE_RING)
+        setComplicationWidthScale(context, DEFAULT_TILE_WIDTH_SCALE)
+        setBrightnessTileSliderStyle(context, BrightnessTileSliderStyle.MATERIAL_3)
+        setVolumeTileSliderStyle(context, BrightnessTileSliderStyle.MATERIAL_3)
+        setVolume2x2Variant(context, Volume2x2Variant.SLIDER_STEPPER)
+        setMedia4x1Config(context, Media4x1Config())
+        setBatteryComplicationCornerDp(context, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
     }
 
     fun setBrightnessTileSliderStyle(context: Context, style: BrightnessTileSliderStyle) {
