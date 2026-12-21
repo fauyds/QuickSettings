@@ -7851,25 +7851,33 @@ fun EditModeTileStudio(
 
     val holdStill4SlotSlopPx = with(density) { 18.dp.toPx() }
     val findHovered4SlotGridId: (Offset, String?) -> String? = { center, dragId ->
-        if (dragId == null ||
-            com.example.model.isTileGrid4SlotComplicationId(dragId) ||
-            com.example.model.isComplicationGridComplicationId(dragId) ||
-            isAppWidgetTileId(dragId)
-        ) {
+        if (dragId == null || isAppWidgetTileId(dragId)) {
             null
         } else {
+            val isDraggedFolder = com.example.model.isExpandableRowComplicationId(dragId)
+            val isDraggedGridContainer = com.example.model.isTileGrid4SlotComplicationId(dragId) ||
+                com.example.model.isComplicationGridComplicationId(dragId)
             val activeList = if (currentIsEditingQqs) localQqsActive else localActive
             val draggedCandidate = allEditTileMap[dragId]
                 ?: multiComplicationTemplates.firstOrNull { it.id == dragId }
             val isDraggedComplication = (draggedCandidate != null && isComplicationAnyTile(draggedCandidate)) ||
                 isComplicationTileId(dragId)
+            val compSnap = com.example.system.ComplicationDataHub.snapshot.value
             activeList.firstOrNull { candidate ->
                 candidate.id != dragId &&
                     tileBoundsMap[candidate.id]?.contains(center) == true &&
-                    (
-                        com.example.model.isTileGrid4SlotComplicationId(candidate.id) ||
-                            (com.example.model.isComplicationGridComplicationId(candidate.id) && isDraggedComplication)
-                        )
+                    when {
+                        com.example.model.isExpandableRowComplicationId(candidate.id) -> {
+                            val folderCfg = compSnap.expandableRowFor(candidate.id)
+                            !isDraggedFolder &&
+                                dragId !in folderCfg.sanitizedItemIds &&
+                                folderCfg.sanitizedItemIds.size < com.example.model.ExpandableRowComplicationConfig.MAX_ITEMS
+                        }
+                        com.example.model.isTileGrid4SlotComplicationId(candidate.id) -> !isDraggedGridContainer
+                        com.example.model.isComplicationGridComplicationId(candidate.id) ->
+                            !isDraggedGridContainer && isDraggedComplication
+                        else -> false
+                    }
             }?.id
         }
     }
@@ -7889,7 +7897,7 @@ fun EditModeTileStudio(
         }
     }
 
-    // 4-Slot Tile Grid & Complication Grid drag-and-hold adding engine: hold still inside target for 2 seconds
+    // 4-Slot Tile Grid, Complication Grid & Expandable Tile drag-and-hold adding engine: hold still inside target for 2 seconds
     LaunchedEffect(draggedTileId, hovered4SlotTargetId, hovered4SlotHoldEpoch) {
         val dragId = draggedTileId
         val targetId = hovered4SlotTargetId
@@ -7908,24 +7916,39 @@ fun EditModeTileStudio(
             val progress = (elapsedMs.toFloat() / holdDurationMs.toFloat()).coerceIn(0f, 1f)
             hovered4SlotHoldProgress = progress
             if (elapsedMs >= holdDurationMs) {
-                val slotIdx = if (com.example.model.isComplicationGridComplicationId(targetId)) {
-                    com.example.system.ComplicationDataHub.addComplicationToComplicationGrid(
+                val dragLabel = allEditTileMap[dragId]?.label
+                    ?: multiComplicationTemplates.firstOrNull { it.id == dragId }?.label
+                    ?: dragId
+                if (com.example.model.isExpandableRowComplicationId(targetId)) {
+                    val added = com.example.system.ComplicationDataHub.addExpandableRowItem(
                         instanceId = targetId,
-                        complicationId = dragId
+                        tileId = dragId
                     )
+                    if (added) {
+                        val folderLabel = com.example.system.ComplicationDataHub.snapshot.value
+                            .expandableRowFor(targetId)
+                            .resolvedLabel
+                        addedTo4SlotFeedbackText = "Added $dragLabel to $folderLabel"
+                        addedTo4SlotFeedbackNonce++
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
                 } else {
-                    com.example.system.ComplicationDataHub.addTileToTileGrid4Slot(
-                        instanceId = targetId,
-                        assignedTileId = dragId
-                    )
-                }
-                if (slotIdx >= 0) {
-                    val dragLabel = allEditTileMap[dragId]?.label
-                        ?: multiComplicationTemplates.firstOrNull { it.id == dragId }?.label
-                        ?: dragId
-                    addedTo4SlotFeedbackText = "Added $dragLabel to Slot ${slotIdx + 1}"
-                    addedTo4SlotFeedbackNonce++
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val slotIdx = if (com.example.model.isComplicationGridComplicationId(targetId)) {
+                        com.example.system.ComplicationDataHub.addComplicationToComplicationGrid(
+                            instanceId = targetId,
+                            complicationId = dragId
+                        )
+                    } else {
+                        com.example.system.ComplicationDataHub.addTileToTileGrid4Slot(
+                            instanceId = targetId,
+                            assignedTileId = dragId
+                        )
+                    }
+                    if (slotIdx >= 0) {
+                        addedTo4SlotFeedbackText = "Added $dragLabel to Slot ${slotIdx + 1}"
+                        addedTo4SlotFeedbackNonce++
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
                 }
                 hovered4SlotAddedCommitted = true
                 autoScrollDirection = 0
@@ -8445,192 +8468,162 @@ fun EditModeTileStudio(
                                 contentColor = doneIconTint,
                                 modifier = Modifier
                                     .padding(end = 8.dp)
+                                    .height(40.dp)
                                     .testTag("edit_studio_exit_row_height_mode_button")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 12.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Height,
                                         contentDescription = "Exit row height resize mode",
                                         tint = doneIconTint,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "Rows",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = doneIconTint,
                                         maxLines = 1
                                     )
                                 }
                             }
-                        }
-
-                        Surface(
-                            onClick = {
-                                showEditActionsMenu = false
-                                showResetLayoutConfirmDialog = true
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            },
-                            shape = headerActionShape,
-                            color = globalButtonBg,
-                            contentColor = globalButtonFg,
-                            modifier = Modifier.testTag("edit_studio_reset_layout_button")
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.RestartAlt,
-                                    contentDescription = "Reset layout",
-                                    tint = globalButtonFg,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        Box {
+                        } else {
                             Surface(
                                 onClick = {
-                                    showEditActionsMenu = !showEditActionsMenu
+                                    showEditActionsMenu = false
+                                    showResetLayoutConfirmDialog = true
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 },
                                 shape = headerActionShape,
-                                color = if (showEditActionsMenu) legacyAccent else globalButtonBg,
-                                contentColor = if (showEditActionsMenu) doneIconTint else globalButtonFg,
-                                modifier = Modifier.testTag("edit_studio_plus_menu_button")
+                                color = globalButtonBg,
+                                contentColor = globalButtonFg,
+                                modifier = Modifier.testTag("edit_studio_reset_layout_button")
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = "Tile editor actions",
-                                        tint = if (showEditActionsMenu) doneIconTint else globalButtonFg,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .rotate(plusIconRotation)
+                                        imageVector = Icons.Default.RestartAlt,
+                                        contentDescription = "Reset layout",
+                                        tint = globalButtonFg,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
 
-                            DropdownMenu(
-                                expanded = showEditActionsMenu,
-                                onDismissRequest = { showEditActionsMenu = false },
-                                containerColor = com.example.ui.theme.ExpressiveTheme.colors.cardSurface,
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.testTag("edit_studio_plus_dropdown_menu")
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = "Row Height",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isRowHeightResizeMode) {
-                                                    legacyAccent
-                                                } else {
-                                                    androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                            Box {
+                                Surface(
+                                    onClick = {
+                                        showEditActionsMenu = !showEditActionsMenu
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    shape = headerActionShape,
+                                    color = if (showEditActionsMenu) legacyAccent else globalButtonBg,
+                                    contentColor = if (showEditActionsMenu) doneIconTint else globalButtonFg,
+                                    modifier = Modifier.testTag("edit_studio_plus_menu_button")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = "Tile editor actions",
+                                            tint = if (showEditActionsMenu) doneIconTint else globalButtonFg,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .rotate(plusIconRotation)
+                                        )
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = showEditActionsMenu,
+                                    onDismissRequest = { showEditActionsMenu = false },
+                                    containerColor = com.example.ui.theme.ExpressiveTheme.colors.cardSurface,
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier.testTag("edit_studio_plus_dropdown_menu")
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Row Height",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (isRowHeightResizeMode) {
+                                                        legacyAccent
+                                                    } else {
+                                                        androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                )
+                                                if (isRowHeightResizeMode) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(percent = 50))
+                                                            .background(legacyAccent.copy(alpha = 0.16f))
+                                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "ON",
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = legacyAccent
+                                                        )
+                                                    }
                                                 }
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Height,
+                                                contentDescription = null,
+                                                tint = if (isRowHeightResizeMode) legacyAccent else globalButtonFg,
+                                                modifier = Modifier.size(18.dp)
                                             )
-                                            if (isRowHeightResizeMode) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(percent = 50))
-                                                        .background(legacyAccent.copy(alpha = 0.16f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "ON",
-                                                        fontSize = 9.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = legacyAccent
-                                                    )
+                                        },
+                                        onClick = {
+                                            val nextMode = !isRowHeightResizeMode
+                                            isRowHeightResizeMode = nextMode
+                                            if (nextMode) {
+                                                resizingTileId = null
+                                                resizeDragOffset = Offset.Zero
+                                                draggedTileId = null
+                                                customizeTileId = null
+                                                copiedStyleSnapshot = null
+                                                selectedCopyTargetIds = emptySet()
+                                                showBatchPasteParametersDialog = false
+                                                if (isLandscapeQsEditor && !advancedSeparateRowHeight) {
+                                                    PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
+                                                        cur.copy(separateRowHeight = true)
+                                                    }
+                                                } else if (!isEditingQqs && !isLandscapeQsEditor && !advancedSeparateRowHeight) {
+                                                    PanelPreferences.setAdvancedSeparateRowHeight(context, true)
                                                 }
+                                            } else {
+                                                resizingRowPageIndex = null
+                                                resizingRowIndices = emptySet()
                                             }
-                                        }
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Height,
-                                            contentDescription = null,
-                                            tint = if (isRowHeightResizeMode) legacyAccent else globalButtonFg,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        val nextMode = !isRowHeightResizeMode
-                                        isRowHeightResizeMode = nextMode
-                                        if (nextMode) {
-                                            resizingTileId = null
-                                            resizeDragOffset = Offset.Zero
-                                            draggedTileId = null
-                                            customizeTileId = null
-                                            copiedStyleSnapshot = null
-                                            selectedCopyTargetIds = emptySet()
-                                            showBatchPasteParametersDialog = false
-                                            if (isLandscapeQsEditor && !advancedSeparateRowHeight) {
-                                                PanelPreferences.updateQsLandscapeGlobalSettings(context) { cur ->
-                                                    cur.copy(separateRowHeight = true)
-                                                }
-                                            } else if (!isEditingQqs && !isLandscapeQsEditor && !advancedSeparateRowHeight) {
-                                                PanelPreferences.setAdvancedSeparateRowHeight(context, true)
-                                            }
-                                        } else {
-                                            resizingRowPageIndex = null
-                                            resizingRowIndices = emptySet()
-                                        }
-                                        showEditActionsMenu = false
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    modifier = Modifier.testTag("edit_studio_menu_row_height_button")
-                                )
+                                            showEditActionsMenu = false
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        modifier = Modifier.testTag("edit_studio_menu_row_height_button")
+                                    )
 
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = if (isEditingQqs) "Global (QQS)" else "Global (QS)",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Tune,
-                                            contentDescription = null,
-                                            tint = globalButtonFg,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showEditActionsMenu = false
-                                        if (useLandscapeSplitLayout) {
-                                            customizeTileId = null
-                                            showGlobalInsideStylePopup = false
-                                            globalOpenTrigger++
-                                        } else {
-                                            showGlobalInsideStylePopup = true
-                                        }
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    modifier = Modifier.testTag("edit_studio_menu_global_button")
-                                )
-
-                                if (!isDeviceLandscape) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "Sync Style",
+                                                text = if (isEditingQqs) "Global (QQS)" else "Global (QS)",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
@@ -8638,7 +8631,7 @@ fun EditModeTileStudio(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.Sync,
+                                                imageVector = Icons.Default.Tune,
                                                 contentDescription = null,
                                                 tint = globalButtonFg,
                                                 modifier = Modifier.size(18.dp)
@@ -8646,92 +8639,125 @@ fun EditModeTileStudio(
                                         },
                                         onClick = {
                                             showEditActionsMenu = false
-                                            showSyncStyleDirectionPopup = true
+                                            if (useLandscapeSplitLayout) {
+                                                customizeTileId = null
+                                                showGlobalInsideStylePopup = false
+                                                globalOpenTrigger++
+                                            } else {
+                                                showGlobalInsideStylePopup = true
+                                            }
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         },
-                                        modifier = Modifier.testTag("edit_studio_menu_sync_styles_button")
+                                        modifier = Modifier.testTag("edit_studio_menu_global_button")
+                                    )
+
+                                    if (!isDeviceLandscape) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "Sync Style",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.Sync,
+                                                    contentDescription = null,
+                                                    tint = globalButtonFg,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            },
+                                            onClick = {
+                                                showEditActionsMenu = false
+                                                showSyncStyleDirectionPopup = true
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            },
+                                            modifier = Modifier.testTag("edit_studio_menu_sync_styles_button")
+                                        )
+                                    }
+
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Widget",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Widgets,
+                                                contentDescription = null,
+                                                tint = globalButtonFg,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showEditActionsMenu = false
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            AppWidgetPickerActivity.start(context)
+                                        },
+                                        modifier = Modifier.testTag("edit_studio_menu_widget_button")
+                                    )
+
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Layout Presets",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Bookmarks,
+                                                contentDescription = null,
+                                                tint = globalButtonFg,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showEditActionsMenu = false
+                                            showLayoutPresetsDialog = true
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        modifier = Modifier.testTag("edit_studio_menu_layout_presets_button")
+                                    )
+
+                                    HorizontalDivider(
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Reset Layout",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.RestartAlt,
+                                                contentDescription = null,
+                                                tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showEditActionsMenu = false
+                                            showResetLayoutConfirmDialog = true
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        modifier = Modifier.testTag("edit_studio_menu_reset_layout_button")
                                     )
                                 }
-
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "Widget",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Widgets,
-                                            contentDescription = null,
-                                            tint = globalButtonFg,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showEditActionsMenu = false
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        AppWidgetPickerActivity.start(context)
-                                    },
-                                    modifier = Modifier.testTag("edit_studio_menu_widget_button")
-                                )
-
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "Layout Presets",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Bookmarks,
-                                            contentDescription = null,
-                                            tint = globalButtonFg,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showEditActionsMenu = false
-                                        showLayoutPresetsDialog = true
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    modifier = Modifier.testTag("edit_studio_menu_layout_presets_button")
-                                )
-
-                                HorizontalDivider(
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "Reset Layout",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.error
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.RestartAlt,
-                                            contentDescription = null,
-                                            tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showEditActionsMenu = false
-                                        showResetLayoutConfirmDialog = true
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    modifier = Modifier.testTag("edit_studio_menu_reset_layout_button")
-                                )
                             }
                         }
                     }
@@ -10974,7 +11000,12 @@ fun EditModeTileStudio(
                                                                     shapeWidth = shapeW,
                                                                     shapeHeight = shapeH,
                                                                     colSpan = snappedPreviewSpan.colSpan,
-                                                                    rowSpan = snappedPreviewSpan.rowSpan
+                                                                    rowSpan = snappedPreviewSpan.rowSpan,
+                                                                    allowCustomShape = allowCustomShape,
+                                                                    perTileActiveShapeId = perTileShapeId,
+                                                                    perTileInactiveShapeId = perTileInactiveShapeId,
+                                                                    dragHoldProgress = if (hovered4SlotTargetId == tile.id) hovered4SlotHoldProgress else 0f,
+                                                                    dragHoldTileLabel = if (hovered4SlotTargetId == tile.id) draggedTileObj?.label else null
                                                                 )
                                                             } else if (liveRichCompKind != null) {
                                                                 val widgetCornerDp = resolveEffectiveTileCornerDp(
@@ -13876,7 +13907,10 @@ fun EditModeTileStudio(
                                 shapeWidth = dragShapeW,
                                 shapeHeight = dragShapeH,
                                 colSpan = cSpan,
-                                rowSpan = rSpan
+                                rowSpan = rSpan,
+                                allowCustomShape = dragCustomAllowed,
+                                perTileActiveShapeId = dragPerTileShapeId,
+                                perTileInactiveShapeId = dragPerTileInactiveShapeId
                             )
                         } else if (!isInactiveMultiTemplateDrag && resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan) != null) {
                             val dragRichKind = resolveRichComplicationWidgetKind(draggedTile.id, cSpan, rSpan)!!
@@ -18955,6 +18989,9 @@ private fun TilePageGrid(
                                 shapeHeight = shapeH,
                                 colSpan = placed.colSpan,
                                 rowSpan = placed.rowSpan,
+                                allowCustomShape = allowCustom,
+                                perTileActiveShapeId = perTileShapeId,
+                                perTileInactiveShapeId = perTileInactiveShapeId,
                                 onToggleExpand = {
                                     com.example.system.ComplicationDataHub.toggleExpandableRow(placed.tile.id)
                                 },

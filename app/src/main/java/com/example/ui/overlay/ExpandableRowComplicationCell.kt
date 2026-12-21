@@ -5,8 +5,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.FlashlightOn
@@ -32,8 +34,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,8 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
@@ -52,6 +62,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,8 +76,11 @@ import com.example.model.FolderCollapsedStyle
 import com.example.model.FolderSpanCategory
 import com.example.model.LargeTileCustomStyle
 import com.example.model.QsTileModel
+import com.example.model.TileCornerStyle
 import com.example.model.TileState
 import com.example.system.ComplicationDataHub
+import com.example.ui.shape.QsShapeItem
+import com.example.ui.shape.QsShapeManager
 import com.example.ui.shape.insideShapeBorder
 import com.example.ui.shape.panelTopRim
 import com.example.ui.shape.panelTopRimBackground
@@ -86,11 +101,160 @@ private val FOLDER_FALLBACK_MINI_ICONS: List<ImageVector> = listOf(
     Icons.Default.Apps
 )
 
+@Immutable
+internal data class ResolvedQsTileShapesState(
+    val enabledTileShapeId: String,
+    val disabledTileShapeId: String,
+    val tileCustomShapes: Map<String, String>,
+    val tileCustomInactiveShapes: Map<String, String>,
+    val replaceCustomXmlWithRoundedShape: Boolean,
+    val globalActiveCornerDp: Float,
+    val globalInactiveCornerDp: Float,
+    val tileCornerStyles: Map<String, TileCornerStyle>,
+    val allShapes: List<QsShapeItem>
+) {
+    fun resolveShapeId(
+        tileId: String?,
+        isActive: Boolean,
+        perTileActiveShapeOverride: String? = null,
+        perTileInactiveShapeOverride: String? = null
+    ): String {
+        val activeOverride = perTileActiveShapeOverride ?: tileId?.let { tileCustomShapes[it] }
+        val inactiveOverride = perTileInactiveShapeOverride ?: tileId?.let { tileCustomInactiveShapes[it] }
+        return resolvePerTileCustomShapeIdForState(
+            isActive = isActive,
+            perTileActiveShapeId = activeOverride,
+            perTileInactiveShapeId = inactiveOverride,
+            globalActiveShapeId = enabledTileShapeId,
+            globalInactiveShapeId = disabledTileShapeId
+        )
+    }
+
+    fun resolveShapeForTile(
+        tileId: String?,
+        isActive: Boolean,
+        allowCustomXmlShape: Boolean,
+        fallbackCornerDp: Float? = null,
+        perTileActiveShapeOverride: String? = null,
+        perTileInactiveShapeOverride: String? = null
+    ): Shape {
+        val cornerStyle = tileId?.let { tileCornerStyles[it] }
+        val useRounded = resolveTileUsesRoundedShape(
+            allowCustomShapeByAspect = allowCustomXmlShape,
+            globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
+            perTileReplaceXmlWithRounded = cornerStyle?.replaceXmlWithRounded
+        )
+        if (useRounded) {
+            val effectiveDp = resolveEffectiveTileCornerDp(
+                isActive = isActive,
+                perTileCornerStyle = cornerStyle,
+                globalActiveCornerDp = if (cornerStyle == null && fallbackCornerDp != null) fallbackCornerDp else globalActiveCornerDp,
+                globalInactiveCornerDp = if (cornerStyle == null && fallbackCornerDp != null) fallbackCornerDp else globalInactiveCornerDp
+            )
+            return RoundedCornerShape(effectiveDp.coerceIn(0f, PanelPreferences.MAX_TILE_CORNER_DP).dp)
+        }
+        val shapeId = resolveShapeId(
+            tileId = tileId,
+            isActive = isActive,
+            perTileActiveShapeOverride = perTileActiveShapeOverride,
+            perTileInactiveShapeOverride = perTileInactiveShapeOverride
+        )
+        return QsShapeManager.getComposeShape(shapeId)
+    }
+}
+
+@Composable
+internal fun rememberQsTileShapesState(): ResolvedQsTileShapesState {
+    val effectiveScope = currentEffectiveTileStylingScope()
+    val useQqsStyling = effectiveScope == TileStylingScope.QQS
+    val useLandscapeQsStyling = effectiveScope == TileStylingScope.LANDSCAPE_QS
+    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
+    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
+    val landscapeGlobals = qsLandscapeLayout.globalSettings
+
+    val qsEnabledTileShapeId by PanelPreferences.enabledTileShapeId.collectAsState()
+    val qsDisabledTileShapeId by PanelPreferences.disabledTileShapeId.collectAsState()
+    val qsTileCustomShapes by PanelPreferences.tileCustomShapes.collectAsState()
+    val qsTileCustomInactiveShapes by PanelPreferences.tileCustomInactiveShapes.collectAsState()
+    val qqsTileCustomShapes by PanelPreferences.qqsTileCustomShapes.collectAsState()
+    val qqsTileCustomInactiveShapes by PanelPreferences.qqsTileCustomInactiveShapes.collectAsState()
+    val qsReplaceCustomXmlWithRoundedShape by PanelPreferences.replaceCustomXmlWithRoundedShape.collectAsState()
+    val qsGlobalActiveCornerDp by PanelPreferences.globalTileActiveCornerDp.collectAsState()
+    val qsGlobalInactiveCornerDp by PanelPreferences.globalTileInactiveCornerDp.collectAsState()
+    val qsTileCornerStyles by PanelPreferences.tileCornerStyles.collectAsState()
+    val qqsTileCornerStyles by PanelPreferences.qqsTileCornerStyles.collectAsState()
+    val allShapes by QsShapeManager.allShapes.collectAsState()
+
+    return remember(
+        useQqsStyling,
+        useLandscapeQsStyling,
+        qqsGlobal,
+        qsLandscapeLayout,
+        qsEnabledTileShapeId,
+        qsDisabledTileShapeId,
+        qsTileCustomShapes,
+        qsTileCustomInactiveShapes,
+        qqsTileCustomShapes,
+        qqsTileCustomInactiveShapes,
+        qsReplaceCustomXmlWithRoundedShape,
+        qsGlobalActiveCornerDp,
+        qsGlobalInactiveCornerDp,
+        qsTileCornerStyles,
+        qqsTileCornerStyles,
+        allShapes
+    ) {
+        ResolvedQsTileShapesState(
+            enabledTileShapeId = when {
+                useQqsStyling -> qqsGlobal.enabledTileShapeId
+                useLandscapeQsStyling -> landscapeGlobals.enabledTileShapeId
+                else -> qsEnabledTileShapeId
+            },
+            disabledTileShapeId = when {
+                useQqsStyling -> qqsGlobal.disabledTileShapeId
+                useLandscapeQsStyling -> landscapeGlobals.disabledTileShapeId
+                else -> qsDisabledTileShapeId
+            },
+            tileCustomShapes = when {
+                useQqsStyling -> qqsTileCustomShapes
+                useLandscapeQsStyling -> qsLandscapeLayout.tileCustomShapes
+                else -> qsTileCustomShapes
+            },
+            tileCustomInactiveShapes = when {
+                useQqsStyling -> qqsTileCustomInactiveShapes
+                useLandscapeQsStyling -> qsLandscapeLayout.tileCustomInactiveShapes
+                else -> qsTileCustomInactiveShapes
+            },
+            replaceCustomXmlWithRoundedShape = when {
+                useQqsStyling -> qqsGlobal.replaceCustomXmlWithRoundedShape
+                useLandscapeQsStyling -> landscapeGlobals.replaceCustomXmlWithRoundedShape
+                else -> qsReplaceCustomXmlWithRoundedShape
+            },
+            globalActiveCornerDp = when {
+                useQqsStyling -> qqsGlobal.activeCornerDp
+                useLandscapeQsStyling -> landscapeGlobals.activeCornerDp
+                else -> qsGlobalActiveCornerDp
+            },
+            globalInactiveCornerDp = when {
+                useQqsStyling -> qqsGlobal.inactiveCornerDp
+                useLandscapeQsStyling -> landscapeGlobals.inactiveCornerDp
+                else -> qsGlobalInactiveCornerDp
+            },
+            tileCornerStyles = when {
+                useQqsStyling -> qqsTileCornerStyles
+                useLandscapeQsStyling -> qsLandscapeLayout.tileCornerStyles
+                else -> qsTileCornerStyles
+            },
+            allShapes = allShapes
+        )
+    }
+}
+
 /**
  * Responsive collapsed folder tile rendered in-place inside the Quick Settings grid.
  *
  * Adapts to its current span (`1×1`, `Wide`, `1×2`, `2×2+`) using the per-span
- * [FolderCollapsedStyle] selected in the Comp Style sheet, and opens
+ * [FolderCollapsedStyle] selected in the Comp Style sheet, supports QS shapes for
+ * the 1×1 folder container and nested ON/OFF mini preview tiles, and opens
  * [ExpandableFolderFloatingOverlay] in place on tap without shifting any grid rows.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -110,8 +274,13 @@ fun ExpandableRowHeaderCell(
     shapeHeight: Dp,
     colSpan: Int = 2,
     rowSpan: Int = 1,
+    allowCustomShape: Boolean = isTileXmlShapeAllowed(colSpan, rowSpan, hasCustomRowHeight = false),
+    perTileActiveShapeId: String? = null,
+    perTileInactiveShapeId: String? = null,
     spanOverride: FolderSpanCategory? = null,
     allTiles: List<QsTileModel> = LocalAllQsTiles.current,
+    dragHoldProgress: Float = 0f,
+    dragHoldTileLabel: String? = null,
     onToggleExpand: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -121,6 +290,7 @@ fun ExpandableRowHeaderCell(
     val isDark = LocalIsDarkTheme.current
     val view = LocalView.current
     val registerAnchor = LocalRegisterFolderAnchor.current
+    val qsShapesState = rememberQsTileShapesState()
 
     val effectiveSpan = spanOverride ?: FolderSpanCategory.fromSpan(colSpan, rowSpan)
     val resolvedStyle = remember(config.stylesBySpan, effectiveSpan) {
@@ -145,7 +315,21 @@ fun ExpandableRowHeaderCell(
     )
 
     val outerCornerDp = cornerDp.coerceIn(12f, PanelPreferences.MAX_TILE_CORNER_DP).dp
-    val headerShape = RoundedCornerShape(outerCornerDp)
+    val canUseFolderXmlShape = allowCustomShape && isTileXmlShapeAllowed(colSpan, rowSpan, hasCustomRowHeight = false)
+    val headerShape = remember(qsShapesState, tile.id, isExpanded, canUseFolderXmlShape, outerCornerDp, perTileActiveShapeId, perTileInactiveShapeId) {
+        if (canUseFolderXmlShape) {
+            qsShapesState.resolveShapeForTile(
+                tileId = tile.id,
+                isActive = isExpanded,
+                allowCustomXmlShape = true,
+                fallbackCornerDp = outerCornerDp.value,
+                perTileActiveShapeOverride = perTileActiveShapeId,
+                perTileInactiveShapeOverride = perTileInactiveShapeId
+            )
+        } else {
+            RoundedCornerShape(outerCornerDp)
+        }
+    }
 
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
@@ -254,38 +438,9 @@ fun ExpandableRowHeaderCell(
                         cellSize = gridCellSize,
                         gap = 3.dp,
                         palette = palette,
+                        qsShapesState = qsShapesState,
                         modifier = Modifier.testTag("folder_style_render_${resolvedStyle.id}")
                     )
-                }
-
-                FolderCollapsedStyle.COMPACT_MINI_GRID_ARROW -> {
-                    val gridCellSize = ((minOf(maxWidth, maxHeight) - 20.dp) / 2f).coerceIn(13.dp, 24.dp)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp)
-                            .testTag("folder_style_render_${resolvedStyle.id}")
-                    ) {
-                        FolderMiniIconMatrix(
-                            tiles = assignedTiles,
-                            columns = 2,
-                            rows = 2,
-                            cellSize = gridCellSize,
-                            gap = 3.dp,
-                            palette = palette,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                        if (config.showExpandChevron) {
-                            FolderMiniChevronPill(
-                                isExpanded = isExpanded,
-                                rotation = chevronRotation,
-                                palette = palette,
-                                size = 16.dp,
-                                iconSize = 11.dp,
-                                modifier = Modifier.align(Alignment.BottomEnd)
-                            )
-                        }
-                    }
                 }
 
                 FolderCollapsedStyle.COMPACT_FOLDER_ICON -> {
@@ -331,7 +486,8 @@ fun ExpandableRowHeaderCell(
                                 rows = 2,
                                 cellSize = miniCell,
                                 gap = 2.5.dp,
-                                palette = palette
+                                palette = palette,
+                                qsShapesState = qsShapesState
                             )
                         }
                         Column(
@@ -454,7 +610,8 @@ fun ExpandableRowHeaderCell(
                                     tile = child,
                                     fallbackIndex = idx,
                                     size = iconCell,
-                                    palette = palette
+                                    palette = palette,
+                                    qsShapesState = qsShapesState
                                 )
                             }
                         }
@@ -491,7 +648,8 @@ fun ExpandableRowHeaderCell(
                                     tile = assignedTiles.getOrNull(idx),
                                     fallbackIndex = idx,
                                     size = iconCell,
-                                    palette = palette
+                                    palette = palette,
+                                    qsShapesState = qsShapesState
                                 )
                             }
                         }
@@ -523,7 +681,8 @@ fun ExpandableRowHeaderCell(
                             rows = 2,
                             cellSize = cellSize,
                             gap = 4.dp,
-                            palette = palette
+                            palette = palette,
+                            qsShapesState = qsShapesState
                         )
                         if (config.showExpandChevron) {
                             FolderMiniChevronPill(
@@ -553,7 +712,8 @@ fun ExpandableRowHeaderCell(
                             rows = 2,
                             cellSize = cellSize,
                             gap = 3.5.dp,
-                            palette = palette
+                            palette = palette,
+                            qsShapesState = qsShapesState
                         )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -602,7 +762,8 @@ fun ExpandableRowHeaderCell(
                             rows = gridCols,
                             cellSize = cellSize,
                             gap = gap,
-                            palette = palette
+                            palette = palette,
+                            qsShapesState = qsShapesState
                         )
                         if (config.showExpandChevron) {
                             FolderMiniChevronPill(
@@ -634,7 +795,8 @@ fun ExpandableRowHeaderCell(
                             rows = 2,
                             cellSize = cellSize,
                             gap = gap,
-                            palette = palette
+                            palette = palette,
+                            qsShapesState = qsShapesState
                         )
                         if (config.showExpandChevron) {
                             FolderMiniChevronPill(
@@ -666,7 +828,8 @@ fun ExpandableRowHeaderCell(
                             rows = 3,
                             cellSize = cellSize,
                             gap = gap,
-                            palette = palette
+                            palette = palette,
+                            qsShapesState = qsShapesState
                         )
                         if (config.showExpandChevron) {
                             FolderMiniChevronPill(
@@ -701,7 +864,8 @@ fun ExpandableRowHeaderCell(
                             cellSize = cellSize,
                             gap = gap,
                             palette = palette,
-                            badgeShape = tileBadgeShape
+                            badgeShapeOverride = tileBadgeShape,
+                            qsShapesState = qsShapesState
                         )
                         if (config.showExpandChevron) {
                             FolderMiniChevronPill(
@@ -772,7 +936,8 @@ fun ExpandableRowHeaderCell(
                                 rows = 2,
                                 cellSize = miniCell,
                                 gap = miniGap,
-                                palette = palette
+                                palette = palette,
+                                qsShapesState = qsShapesState
                             )
                         }
                         if (config.showExpandChevron) {
@@ -851,7 +1016,8 @@ fun ExpandableRowHeaderCell(
                                         tile = assignedTiles.getOrNull(idx),
                                         fallbackIndex = idx,
                                         size = bottomCircle,
-                                        palette = palette
+                                        palette = palette,
+                                        qsShapesState = qsShapesState
                                     )
                                 }
                             }
@@ -869,6 +1035,85 @@ fun ExpandableRowHeaderCell(
                     }
                 }
             }
+
+            // Visual feedback overlay for edit-mode 2-second drag-and-hold adding into folder
+            val clampedHold = dragHoldProgress.coerceIn(0f, 1f)
+            if (clampedHold > 0.001f) {
+                val scheme = MaterialTheme.colorScheme
+                val ringColor = palette.primaryFill
+                val isCompactHold = minOf(maxWidth, maxHeight) < 92.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(headerShape)
+                        .background(scheme.surface.copy(alpha = 0.78f))
+                        .border(
+                            width = 2.5.dp,
+                            color = ringColor,
+                            shape = headerShape
+                        )
+                        .testTag("expandable_row_drag_hold_overlay_${tile.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactHold) 2.dp else 4.dp),
+                        modifier = Modifier.padding(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(if (isCompactHold) 28.dp else 40.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeW = (if (isCompactHold) 3.dp else 4.dp).toPx()
+                                val inset = strokeW / 2f
+                                val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                                drawArc(
+                                    color = ringColor.copy(alpha = 0.22f),
+                                    startAngle = -90f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    topLeft = Offset(inset, inset),
+                                    size = arcSize,
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                )
+                                drawArc(
+                                    color = ringColor,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * clampedHold,
+                                    useCenter = false,
+                                    topLeft = Offset(inset, inset),
+                                    size = arcSize,
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Hold to add tile to folder",
+                                tint = ringColor,
+                                modifier = Modifier.size(if (isCompactHold) 14.dp else 18.dp)
+                            )
+                        }
+                        if (!isCompactHold || !dragHoldTileLabel.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = ringColor
+                            ) {
+                                Text(
+                                    text = dragHoldTileLabel?.takeIf { it.isNotBlank() }?.let { "Add • $it" } ?: "Hold to add",
+                                    fontSize = if (isCompactHold) 8.sp else 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.onFillColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -881,7 +1126,8 @@ private fun FolderMiniIconMatrix(
     cellSize: Dp,
     gap: Dp,
     palette: ComplicationWidgetPalette,
-    badgeShape: Shape = CircleShape,
+    badgeShapeOverride: Shape? = null,
+    qsShapesState: ResolvedQsTileShapesState? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -904,13 +1150,21 @@ private fun FolderMiniIconMatrix(
                             fallbackIndex = index,
                             size = cellSize,
                             palette = palette,
-                            shape = badgeShape
+                            shapeOverride = badgeShapeOverride,
+                            qsShapesState = qsShapesState
                         )
                     } else {
+                        val emptyShape = badgeShapeOverride
+                            ?: qsShapesState?.resolveShapeForTile(
+                                tileId = null,
+                                isActive = false,
+                                allowCustomXmlShape = true
+                            )
+                            ?: CircleShape
                         Box(
                             modifier = Modifier
                                 .size(cellSize)
-                                .clip(badgeShape)
+                                .clip(emptyShape)
                                 .background(palette.trackFill.copy(alpha = 0.28f))
                         )
                     }
@@ -926,9 +1180,17 @@ private fun FolderMiniTileBadge(
     fallbackIndex: Int,
     size: Dp,
     palette: ComplicationWidgetPalette,
-    shape: Shape = CircleShape
+    shapeOverride: Shape? = null,
+    qsShapesState: ResolvedQsTileShapesState? = null
 ) {
     val isActive = tile?.state == TileState.ACTIVE
+    val resolvedShape = shapeOverride
+        ?: qsShapesState?.resolveShapeForTile(
+            tileId = tile?.id,
+            isActive = isActive,
+            allowCustomXmlShape = true
+        )
+        ?: CircleShape
     val bgColor = when {
         tile == null -> palette.iconContainerBg.copy(alpha = 0.55f)
         isActive -> palette.primaryFill
@@ -943,7 +1205,7 @@ private fun FolderMiniTileBadge(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(shape)
+            .clip(resolvedShape)
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {

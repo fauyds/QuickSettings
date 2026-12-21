@@ -320,6 +320,8 @@ internal fun buildComplicationInsideCategoryItems(
     isVisualizerComplication: Boolean,
     isBatteryWidget: Boolean = false,
     includeClassicIconPosAndBackdrop: Boolean,
+    includeElements: Boolean = true,
+    includeLayout: Boolean = true,
     resolvedLargeStyle: LargeTileCustomStyle,
     globalLargeStyle: LargeTileCustomStyle?,
     currentInsideStyle: TileInsideStyle?,
@@ -368,69 +370,73 @@ internal fun buildComplicationInsideCategoryItems(
         )
     }
 
-    add(
-        ExpressiveCategoryItem(
-            id = "comp_inside_elements",
-            label = "Elements",
-            icon = Icons.Default.Visibility,
-            summary = if (hiddenCount == 0) "All On" else "$hiddenCount hidden",
-            hasOverride = resolvedLargeStyle.compShowIcon != null ||
-                resolvedLargeStyle.compShowTitle != null ||
-                resolvedLargeStyle.compShowValue != null ||
-                resolvedLargeStyle.compShowIndicator != null ||
-                resolvedLargeStyle.compShowSecondaryMeta != null,
-            testTag = "unified_tile_cat_comp_inside_elements"
-        ) {
-            ComplicationInsideElementsControlsContent(
-                tileId = tileId,
-                tileLabel = tileLabel,
-                isVisualizerComplication = isVisualizerComplication,
-                resolved = resolvedLargeStyle,
-                effectiveElements = effectiveElements,
-                globalStyle = globalLargeStyle,
-                onStyleChange = onLargeStyleChange
-            )
-        }
-    )
+    if (includeElements) {
+        add(
+            ExpressiveCategoryItem(
+                id = "comp_inside_elements",
+                label = "Elements",
+                icon = Icons.Default.Visibility,
+                summary = if (hiddenCount == 0) "All On" else "$hiddenCount hidden",
+                hasOverride = resolvedLargeStyle.compShowIcon != null ||
+                    resolvedLargeStyle.compShowTitle != null ||
+                    resolvedLargeStyle.compShowValue != null ||
+                    resolvedLargeStyle.compShowIndicator != null ||
+                    resolvedLargeStyle.compShowSecondaryMeta != null,
+                testTag = "unified_tile_cat_comp_inside_elements"
+            ) {
+                ComplicationInsideElementsControlsContent(
+                    tileId = tileId,
+                    tileLabel = tileLabel,
+                    isVisualizerComplication = isVisualizerComplication,
+                    resolved = resolvedLargeStyle,
+                    effectiveElements = effectiveElements,
+                    globalStyle = globalLargeStyle,
+                    onStyleChange = onLargeStyleChange
+                )
+            }
+        )
+    }
 
-    add(
-        ExpressiveCategoryItem(
-            id = "comp_inside_layout",
-            label = "Layout",
-            icon = Icons.Default.Tune,
-            summary = buildList {
-                add("${(effectiveElements.innerScale * 100f).roundToInt()}%")
-                if (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null) {
-                    val activeBatteryStyle = com.example.model.resolveBatteryComplicationStyle(
-                        largeTileStyle = resolvedLargeStyle,
-                        globalStyle = globalLargeStyle
-                    )
-                    val maxH = if (activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill) {
-                        LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
-                    } else {
-                        LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+    if (includeLayout) {
+        add(
+            ExpressiveCategoryItem(
+                id = "comp_inside_layout",
+                label = "Layout",
+                icon = Icons.Default.Tune,
+                summary = buildList {
+                    add("${(effectiveElements.innerScale * 100f).roundToInt()}%")
+                    if (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null) {
+                        val activeBatteryStyle = com.example.model.resolveBatteryComplicationStyle(
+                            largeTileStyle = resolvedLargeStyle,
+                            globalStyle = globalLargeStyle
+                        )
+                        val maxH = if (activeBatteryStyle is com.example.model.BatteryComplicationStyleSelection.ClassicAndroid16Pill) {
+                            LargeTileCustomStyle.MAX_CLASSIC_BATTERY_INSIDE_HEIGHT_SCALE
+                        } else {
+                            LargeTileCustomStyle.MAX_BATTERY_INSIDE_HEIGHT_SCALE
+                        }
+                        val pct = (com.example.model.resolveBatteryInsideHeightScale(resolvedLargeStyle, globalLargeStyle)
+                            .coerceIn(LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE, maxH) * 100f).roundToInt()
+                        add("H $pct%")
                     }
-                    val pct = (com.example.model.resolveBatteryInsideHeightScale(resolvedLargeStyle, globalLargeStyle)
-                        .coerceIn(LargeTileCustomStyle.MIN_BATTERY_INSIDE_HEIGHT_SCALE, maxH) * 100f).roundToInt()
-                    add("H $pct%")
-                }
-                if (effectiveElements.flipArrangement) add("Flip")
-            }.joinToString(" • "),
-            hasOverride = resolvedLargeStyle.compFlipArrangement != null ||
-                resolvedLargeStyle.compInnerScale != null ||
-                resolvedLargeStyle.compIndicatorThickness != null ||
-                (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null),
-            testTag = "unified_tile_cat_comp_inside_layout"
-        ) {
-            ComplicationInsideLayoutControlsContent(
-                resolved = resolvedLargeStyle,
-                effectiveElements = effectiveElements,
-                globalStyle = globalLargeStyle,
-                isBatteryWidget = isBatteryWidget,
-                onStyleChange = onLargeStyleChange
-            )
-        }
-    )
+                    if (effectiveElements.flipArrangement) add("Flip")
+                }.joinToString(" • "),
+                hasOverride = resolvedLargeStyle.compFlipArrangement != null ||
+                    resolvedLargeStyle.compInnerScale != null ||
+                    resolvedLargeStyle.compIndicatorThickness != null ||
+                    (isBatteryWidget && resolvedLargeStyle.batteryInsideHeightScale != null),
+                testTag = "unified_tile_cat_comp_inside_layout"
+            ) {
+                ComplicationInsideLayoutControlsContent(
+                    resolved = resolvedLargeStyle,
+                    effectiveElements = effectiveElements,
+                    globalStyle = globalLargeStyle,
+                    isBatteryWidget = isBatteryWidget,
+                    onStyleChange = onLargeStyleChange
+                )
+            }
+        )
+    }
 
     val baseInside = currentInsideStyle ?: TileInsideStyle()
     val effectiveHideLabels = baseInside.hideLabel ?: globalHideLabels

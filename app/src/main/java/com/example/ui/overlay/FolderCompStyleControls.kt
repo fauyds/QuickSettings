@@ -287,8 +287,7 @@ internal fun FolderCompStyleControlsContent(
 }
 
 private fun iconForFolderStyle(style: FolderCollapsedStyle): ImageVector = when (style) {
-    FolderCollapsedStyle.COMPACT_MINI_GRID_2X2,
-    FolderCollapsedStyle.COMPACT_MINI_GRID_ARROW -> Icons.Default.GridView
+    FolderCollapsedStyle.COMPACT_MINI_GRID_2X2 -> Icons.Default.GridView
     FolderCollapsedStyle.COMPACT_FOLDER_ICON -> Icons.Default.Folder
     FolderCollapsedStyle.WIDE_PREVIEW_TITLE_ARROW,
     FolderCollapsedStyle.WIDE_TITLE_ARROW,
@@ -330,10 +329,6 @@ private fun FolderStyleWireframePreview(
         when (style) {
             FolderCollapsedStyle.COMPACT_MINI_GRID_2X2 -> {
                 drawMiniDotsGrid(2, 2, accent, insetX = 5f, insetY = 5f, areaW = size.width - 10f, areaH = size.height - 10f)
-            }
-            FolderCollapsedStyle.COMPACT_MINI_GRID_ARROW -> {
-                drawMiniDotsGrid(2, 2, accent, insetX = 4f, insetY = 4f, areaW = size.width - 12f, areaH = size.height - 12f)
-                drawCircle(color = accent, radius = 3.2f, center = Offset(size.width - 6f, size.height - 6f))
             }
             FolderCollapsedStyle.COMPACT_FOLDER_ICON -> {
                 drawRoundRect(

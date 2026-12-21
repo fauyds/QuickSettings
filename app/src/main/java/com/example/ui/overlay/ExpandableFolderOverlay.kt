@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,7 +155,7 @@ fun resolveFolderGridColumns(
 ): Int {
     if (itemCount <= 0) return 3
     return when (config.layoutMode) {
-        ExpandableRowLayoutMode.ROW -> itemCount.coerceIn(2, 4)
+        ExpandableRowLayoutMode.ROW -> itemCount.coerceAtLeast(1)
         ExpandableRowLayoutMode.GRID -> {
             val preferred = config.safeGridColumns.coerceIn(2, 4)
             if (itemCount in 1..3 && preferred == 4) 3 else preferred
@@ -221,10 +222,17 @@ fun ExpandableFolderFloatingOverlay(
         }
     }
 
+    val isRowLayout = config.layoutMode == ExpandableRowLayoutMode.ROW
     val cols = remember(config.layoutMode, config.safeGridColumns, resolvedItems.size) {
         resolveFolderGridColumns(config, resolvedItems.size)
     }
-    val tileRows = remember(resolvedItems, cols) { resolvedItems.chunked(cols) }
+    val tileRows = remember(resolvedItems, cols, isRowLayout) {
+        if (isRowLayout) {
+            if (resolvedItems.isEmpty()) emptyList() else listOf(resolvedItems)
+        } else {
+            resolvedItems.chunked(cols)
+        }
+    }
 
     val scrimAlpha by transition.animateFloat(
         transitionSpec = {
@@ -288,17 +296,27 @@ fun ExpandableFolderFloatingOverlay(
         val horizontalMarginDp = 16.dp
         val topMarginDp = 20.dp
         val bottomMarginDp = 24.dp
-        val maxCardWidthDp = (maxWidth - horizontalMarginDp * 2).coerceAtLeast(210.dp)
-        val preferredCardWidthDp = when {
-            cols <= 2 -> 244.dp
-            cols == 3 -> 304.dp
-            else -> 352.dp
+        val maxCardWidthDp = (maxWidth - horizontalMarginDp * 2).coerceAtLeast(180.dp)
+        val preferredCardWidthDp = if (isRowLayout) {
+            when (resolvedItems.size) {
+                0 -> 244.dp
+                1 -> 156.dp
+                2 -> 212.dp
+                3 -> 288.dp
+                else -> 352.dp
+            }
+        } else {
+            when {
+                cols <= 2 -> 244.dp
+                cols == 3 -> 304.dp
+                else -> 352.dp
+            }
         }
         val cardWidthDp = preferredCardWidthDp.coerceAtMost(maxCardWidthDp)
         val maxGridHeightDp = (maxHeight * 0.56f).coerceIn(200.dp, 360.dp)
 
         // Fallback height estimate before first layout pass so frame 1 is accurately anchored.
-        val estimatedRows = tileRows.size.coerceAtLeast(1)
+        val estimatedRows = if (isRowLayout) 1 else tileRows.size.coerceAtLeast(1)
         val estimatedGridDp = (estimatedRows * 96).dp.coerceAtMost(maxGridHeightDp)
         val estimatedCardHeightPx = with(density) { (estimatedGridDp + 86.dp).toPx() }
         val cardWidthPx = if (measuredCardSize.width > 0) {
@@ -430,12 +448,40 @@ fun ExpandableFolderFloatingOverlay(
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )
                     }
+                } else if (isRowLayout) {
+                    val useHorizontalScroll = resolvedItems.size > 4
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .let { m ->
+                                if (useHorizontalScroll) m.horizontalScroll(rememberScrollState()) else m
+                            }
+                            .testTag("expandable_folder_row_layout_$folderId"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        resolvedItems.forEach { nestedTile ->
+                            FolderCircularTileItem(
+                                folderId = folderId,
+                                tile = nestedTile,
+                                isCopiedSnippet = nestedTile.id in clipboardCopiedIds,
+                                onClick = { onNestedTileClick(nestedTile) },
+                                onLongClick = { onNestedTileLongClick(nestedTile) },
+                                modifier = if (useHorizontalScroll) {
+                                    Modifier.width(72.dp)
+                                } else {
+                                    Modifier.weight(1f)
+                                }
+                            )
+                        }
+                    }
                 } else {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = maxGridHeightDp)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState())
+                            .testTag("expandable_folder_grid_layout_$folderId"),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         tileRows.forEach { rowItems ->
@@ -513,6 +559,15 @@ private fun FolderCircularTileItem(
 
     val isActive = tile.state == TileState.ACTIVE || isCopiedSnippet
     val isUnavailable = tile.state == TileState.UNAVAILABLE && !isCopiedSnippet
+    val qsShapesState = rememberQsTileShapesState()
+    val tileShape = remember(qsShapesState, tile.id, isActive) {
+        qsShapesState.resolveShapeForTile(
+            tileId = tile.id,
+            isActive = isActive,
+            allowCustomXmlShape = true,
+            fallbackCornerDp = 28f
+        )
+    }
 
     val circleFillColor by animateColorAsState(
         targetValue = when {
@@ -575,19 +630,19 @@ private fun FolderCircularTileItem(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .panelTopRim(enabled = enableTileTopRim && !tileOutlineEnabled, shape = CircleShape)
+                .panelTopRim(enabled = enableTileTopRim && !tileOutlineEnabled, shape = tileShape)
                 .then(
                     if (tileOutlineEnabled) {
                         Modifier.insideShapeBorder(
                             width = tileOutlineThicknessDp.coerceIn(1f, 3f).dp,
                             color = if (isActive) primaryColor else inactiveTileColor,
-                            shape = CircleShape
+                            shape = tileShape
                         )
                     } else {
                         Modifier
                     }
                 )
-                .clip(CircleShape)
+                .clip(tileShape)
                 .then(
                     if (activeGradientBrush != null) {
                         Modifier.background(activeGradientBrush)

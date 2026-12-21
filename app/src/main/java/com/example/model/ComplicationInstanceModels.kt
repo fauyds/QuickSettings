@@ -892,12 +892,6 @@ enum class FolderCollapsedStyle(
         label = "2x2 Mini Grid",
         description = "Tight 2×2 mini-icon preview cluster inside the tile"
     ),
-    COMPACT_MINI_GRID_ARROW(
-        id = "compact_mini_grid_arrow",
-        span = FolderSpanCategory.COMPACT,
-        label = "2x2 + Corner Arrow",
-        description = "2×2 mini grid with a subtle bottom-right chevron"
-    ),
     COMPACT_FOLDER_ICON(
         id = "compact_folder_icon",
         span = FolderSpanCategory.COMPACT,
@@ -1006,6 +1000,9 @@ enum class FolderCollapsedStyle(
 
         fun fromIdForSpan(id: String?, span: FolderSpanCategory): FolderCollapsedStyle {
             val trimmed = id?.trim()
+            if (span == FolderSpanCategory.COMPACT && trimmed.equals("compact_mini_grid_arrow", ignoreCase = true)) {
+                return COMPACT_MINI_GRID_2X2
+            }
             if (span == FolderSpanCategory.LARGE) {
                 when {
                     trimmed.equals("large_grid_2x2_footer", ignoreCase = true) -> return LARGE_PREVIEW_ONLY

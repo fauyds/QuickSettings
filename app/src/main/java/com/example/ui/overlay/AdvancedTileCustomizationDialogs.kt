@@ -519,6 +519,13 @@ fun UnifiedTileCustomizePopup(
     val isComplicationGrid = com.example.model.isComplicationGridComplicationId(tile.id)
     val isAppLauncherComp = com.example.model.isAppLauncherComplicationId(tile.id)
     val isExpandableFolder = com.example.model.isExpandableRowComplicationId(tile.id)
+    val isTitleNameComp = com.example.model.isTextNameComplicationId(tile.id)
+    val isPhotoComp = com.example.model.isPhotoComplicationId(tile.id)
+    val isClipboardComp = com.example.model.isClipboardSnippetComplicationId(tile.id)
+    val isNoteComp = com.example.model.complicationBaseId(tile.id) == com.example.model.COMP_NOTES_BASE_ID
+    val isRandomizerComp = com.example.model.isRandomizerComplicationId(tile.id)
+    val isTiltFluidComp = com.example.model.isTiltFluidComplicationId(tile.id)
+    val isBatteryAny = isBatteryWidget || isBatteryComplicationId(tile.id)
     val tileGridLiveSnap by ComplicationDataHub.snapshot.collectAsState()
     val defaultFolderSpan = remember(colSpan, rowSpan) {
         com.example.model.FolderSpanCategory.fromSpan(colSpan, rowSpan)
@@ -1119,7 +1126,19 @@ fun UnifiedTileCustomizePopup(
                 )
             }
             // Complication Grid Container layout options moved into the Inside tab alongside its Slots
-            if (isAnyComplication && !isTileGrid4Slot && !isComplicationGrid && !isAppLauncherComp && !isBatteryWidget && !isExpandableFolder) {
+            if (isAnyComplication &&
+                !isTileGrid4Slot &&
+                !isComplicationGrid &&
+                !isAppLauncherComp &&
+                !isBatteryWidget &&
+                !isExpandableFolder &&
+                !isTitleNameComp &&
+                !isPhotoComp &&
+                !isClipboardComp &&
+                !isNoteComp &&
+                !isRandomizerComp &&
+                !isTiltFluidComp
+            ) {
                 addAll(
                     buildPerTileComplicationStyleCategories(
                         isVisualizerComplication = isVisualizerComplication,
@@ -1530,22 +1549,24 @@ fun UnifiedTileCustomizePopup(
                     }
                 )
             }
-            add(
-                ExpressiveCategoryItem(
-                    id = "style_preset",
-                    label = "Preset",
-                    icon = Icons.Default.AutoAwesome,
-                    summary = resolvedLargeStyle.preset.label,
-                    hasOverride = resolvedLargeStyle.preset != LargeTileStylePreset.DEFAULT,
-                    testTag = "unified_tile_cat_preset"
-                ) {
-                    TileStylePresetControlsContent(
-                        resolved = resolvedLargeStyle,
-                        showOutlineAndGradientPresets = true,
-                        onStyleChange = onLargeStyleChange
-                    )
-                }
-            )
+            if (!isPhotoComp) {
+                add(
+                    ExpressiveCategoryItem(
+                        id = "style_preset",
+                        label = "Preset",
+                        icon = Icons.Default.AutoAwesome,
+                        summary = resolvedLargeStyle.preset.label,
+                        hasOverride = resolvedLargeStyle.preset != LargeTileStylePreset.DEFAULT,
+                        testTag = "unified_tile_cat_preset"
+                    ) {
+                        TileStylePresetControlsContent(
+                            resolved = resolvedLargeStyle,
+                            showOutlineAndGradientPresets = true,
+                            onStyleChange = onLargeStyleChange
+                        )
+                    }
+                )
+            }
             add(
                 ExpressiveCategoryItem(
                     id = "style_accent",
@@ -1561,25 +1582,27 @@ fun UnifiedTileCustomizePopup(
                     )
                 }
             )
-            add(
-                ExpressiveCategoryItem(
-                    id = "style_top_rim",
-                    label = "Top Rim",
-                    icon = Icons.Default.Star,
-                    summary = when (resolvedLargeStyle.topRimOverride) {
-                        true -> "On"
-                        false -> "Off"
-                        null -> "Auto"
-                    },
-                    hasOverride = resolvedLargeStyle.topRimOverride != null,
-                    testTag = "unified_tile_cat_top_rim"
-                ) {
-                    TileTopRimControlsContent(
-                        resolved = resolvedLargeStyle,
-                        onStyleChange = onLargeStyleChange
-                    )
-                }
-            )
+            if (!isPhotoComp) {
+                add(
+                    ExpressiveCategoryItem(
+                        id = "style_top_rim",
+                        label = "Top Rim",
+                        icon = Icons.Default.Star,
+                        summary = when (resolvedLargeStyle.topRimOverride) {
+                            true -> "On"
+                            false -> "Off"
+                            null -> "Auto"
+                        },
+                        hasOverride = resolvedLargeStyle.topRimOverride != null,
+                        testTag = "unified_tile_cat_top_rim"
+                    ) {
+                        TileTopRimControlsContent(
+                            resolved = resolvedLargeStyle,
+                            onStyleChange = onLargeStyleChange
+                        )
+                    }
+                )
+            }
         }
 
         TileCustomizeTab.INSIDE -> if (isAnyComplication) {
@@ -1798,7 +1821,19 @@ fun UnifiedTileCustomizePopup(
                             !isComplicationSlider &&
                             !isMediaWidget &&
                             !isBatteryWidget &&
+                            !isExpandableFolder &&
                             richCompKind == null,
+                        includeElements = !isClipboardComp &&
+                            !isPhotoComp &&
+                            !isNoteComp &&
+                            !isTiltFluidComp &&
+                            !isBatteryAny &&
+                            !isExpandableFolder,
+                        includeLayout = !isClipboardComp &&
+                            !isPhotoComp &&
+                            !isNoteComp &&
+                            !isTiltFluidComp &&
+                            !isExpandableFolder,
                         resolvedLargeStyle = resolvedLargeStyle,
                         globalLargeStyle = globalTileStyle,
                         currentInsideStyle = currentInsideStyle,
@@ -2440,7 +2475,10 @@ fun UnifiedTileCustomizePopup(
                                         shapeWidth = realisticShapeW,
                                         shapeHeight = realisticShapeH,
                                         colSpan = colSpan,
-                                        rowSpan = rowSpan
+                                        rowSpan = rowSpan,
+                                        allowCustomShape = isSquareAspect,
+                                        perTileActiveShapeId = currentPerTileShapeId,
+                                        perTileInactiveShapeId = currentPerTileInactiveShapeId
                                     )
                                 }
                             } else if (richCompKind != null) {
@@ -3071,7 +3109,10 @@ fun UnifiedTileCustomizePopup(
                             shapeWidth = realisticShapeW,
                             shapeHeight = realisticShapeH,
                             colSpan = colSpan,
-                            rowSpan = rowSpan
+                            rowSpan = rowSpan,
+                            allowCustomShape = isSquareAspect,
+                            perTileActiveShapeId = currentPerTileShapeId,
+                            perTileInactiveShapeId = currentPerTileInactiveShapeId
                         )
                     }
                     OutlinedButton(

@@ -583,20 +583,22 @@ fun BrightnessComplicationSliderTile(
                         )
                     }
 
-                    val pctOnGradColor = if (isGrad && !isSolidGradient) onSecondaryAccentColor else onFillContentColor
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = innerPadDp + oneToOneDp + 8.dp, end = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = "${pct}%",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (pctOnFill) pctOnGradColor else onTrackContentColor
-                        )
+                    if (sliderKind != ComplicationSliderKind.BRIGHTNESS) {
+                        val pctOnGradColor = if (isGrad && !isSolidGradient) onSecondaryAccentColor else onFillContentColor
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = innerPadDp + oneToOneDp + 8.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = "${pct}%",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (pctOnFill) pctOnGradColor else onTrackContentColor
+                            )
+                        }
                     }
                 }
             }
@@ -853,7 +855,8 @@ fun BrightnessComplicationSliderTile(
                         )
                     } else {
                         val startX = 40.dp.toPx()
-                        val endX = (size.width - 42.dp.toPx()).coerceAtLeast(startX + 20f)
+                        val rightInsetPx = if (sliderKind == ComplicationSliderKind.BRIGHTNESS) 14.dp.toPx() else 42.dp.toPx()
+                        val endX = (size.width - rightInsetPx).coerceAtLeast(startX + 20f)
                         val trackW = (endX - startX).coerceAtLeast(10f)
                         val centerY = size.height / 2f
                         val thumbX = startX + trackW * animatedFraction
@@ -919,12 +922,14 @@ fun BrightnessComplicationSliderTile(
                             tint = sliderPrimaryFg,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = "${pct}%",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onTrackContentColor
-                        )
+                        if (sliderKind != ComplicationSliderKind.BRIGHTNESS) {
+                            Text(
+                                text = "${pct}%",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = onTrackContentColor
+                            )
+                        }
                     }
                 }
             }
