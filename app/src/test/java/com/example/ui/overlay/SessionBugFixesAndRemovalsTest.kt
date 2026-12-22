@@ -1071,5 +1071,213 @@ class SessionBugFixesAndRemovalsTest {
         assertEquals("4.0", com.example.BuildConfig.VERSION_NAME)
         assertEquals(7, com.example.BuildConfig.VERSION_CODE)
     }
+
+    @Test
+    fun editModeTileStudio_withSubtitlesInsideAloneAndWithLabelsInside_doesNotCrash() {
+        val activeTiles = listOf(
+            QsTileModel(
+                id = "wifi",
+                label = "Wi-Fi",
+                subtitle = "HomeNet",
+                state = TileState.ACTIVE,
+                category = TileCategory.CONNECTIVITY,
+                iconVector = Icons.Default.Wifi
+            ),
+            QsTileModel(
+                id = "comp_battery",
+                label = "Battery",
+                subtitle = "84%",
+                state = TileState.ACTIVE,
+                category = TileCategory.COMPLICATION,
+                iconVector = Icons.Default.BatteryFull,
+                complicationSpec = ComplicationTileModel(
+                    id = "comp_battery",
+                    title = "Battery",
+                    subline = "84%",
+                    progress = 0.84f,
+                    icon = Icons.Default.BatteryFull,
+                    isActive = true
+                )
+            ),
+            QsTileModel(
+                id = "comp_timer",
+                label = "Timer",
+                subtitle = "05:00",
+                state = TileState.ACTIVE,
+                category = TileCategory.COMPLICATION,
+                iconVector = Icons.Default.Timer,
+                complicationSpec = ComplicationTileModel(
+                    id = "comp_timer",
+                    title = "Timer",
+                    subline = "05:00",
+                    progress = 0.5f,
+                    icon = Icons.Default.Timer,
+                    isActive = true
+                )
+            )
+        )
+        val inactiveTiles = listOf(
+            QsTileModel(
+                id = "bluetooth",
+                label = "Bluetooth",
+                subtitle = "Off",
+                state = TileState.INACTIVE,
+                category = TileCategory.CONNECTIVITY,
+                iconVector = Icons.Default.Bluetooth,
+                isVisible = false
+            ),
+            QsTileModel(
+                id = COMP_NOTES_BASE_ID,
+                label = "Notes",
+                subtitle = "Tap to edit",
+                state = TileState.INACTIVE,
+                category = TileCategory.COMPLICATION,
+                iconVector = Icons.Default.Description,
+                isVisible = false,
+                complicationSpec = ComplicationTileModel(
+                    id = COMP_NOTES_BASE_ID,
+                    title = "Notes",
+                    subline = "Tap to edit",
+                    progress = 0f,
+                    icon = Icons.Default.Description,
+                    isActive = false
+                )
+            ),
+            QsTileModel(
+                id = COMP_STOPWATCH_BASE_ID,
+                label = "Stopwatch",
+                subtitle = "00:00",
+                state = TileState.INACTIVE,
+                category = TileCategory.COMPLICATION,
+                iconVector = Icons.Default.Timer,
+                isVisible = false,
+                complicationSpec = ComplicationTileModel(
+                    id = COMP_STOPWATCH_BASE_ID,
+                    title = "Stopwatch",
+                    subline = "00:00",
+                    progress = 0.25f,
+                    icon = Icons.Default.Timer,
+                    isActive = false
+                )
+            )
+        )
+
+        PanelPreferences.setExperimentalAdvancedEditMode(context, true)
+        PanelPreferences.setTileSubtitlesInside(context, true)
+        PanelPreferences.setTileLabelsInside(context, true)
+        PanelPreferences.setQqsGlobalTileSettings(
+            context,
+            PanelPreferences.qqsGlobalTileSettings.value.copy(
+                labelsInside = true,
+                subtitlesInside = true
+            )
+        )
+
+        var labelsInsideState by mutableStateOf(true)
+        var subtitlesInsideState by mutableStateOf(true)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides true) {
+                    val scrollState = rememberScrollState()
+                    Box(modifier = Modifier.size(width = 360.dp, height = 740.dp)) {
+                        // Reference state vars to trigger recomposition when toggling modes
+                        if (labelsInsideState || subtitlesInsideState) {
+                            EditModeTileStudio(
+                                activeTiles = activeTiles,
+                                inactiveTiles = inactiveTiles,
+                                gridLayout = QsGridLayout.GRID_4X3,
+                                editScrollState = scrollState,
+                                onTilesUpdated = { _, _ -> },
+                                onDone = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Case 1: Both labels inside + subtitles inside enabled when entering tile editor
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("inline_done_button").assertIsDisplayed()
+
+        // Case 2: Only subtitles inside enabled (labels inside off)
+        composeRule.runOnIdle {
+            PanelPreferences.setTileLabelsInside(context, false)
+            PanelPreferences.setTileSubtitlesInside(context, true)
+            labelsInsideState = false
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("inline_done_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun complicationTileView_compactSizesWithInsideLabelAndSubtitle_doesNotCrash() {
+        val batteryModel = ComplicationTileModel(
+            id = "comp_battery",
+            title = "Battery",
+            subline = "84%",
+            progress = 0.84f,
+            icon = Icons.Default.BatteryFull,
+            isActive = true
+        )
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides true) {
+                    Column {
+                        listOf(40.dp, 48.dp, 54.dp, 64.dp).forEach { boxSide ->
+                            ComplicationTileView(
+                                model = batteryModel,
+                                showGridCardContainer = false,
+                                isInteractive = false,
+                                showTitle = false,
+                                showBelowSubline = false,
+                                showRingBackground = true,
+                                showInsideSubline = true,
+                                customRingSize = boxSide,
+                                customBoxWidth = boxSide,
+                                customBoxHeight = boxSide,
+                                customIconSize = 10.dp,
+                                iconBgEnabled = true,
+                                insideLabelText = "Battery",
+                                insideSubtitleText = "84%",
+                                insideLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER,
+                                insideLabelFontSizeSp = 14f
+                            )
+                            ComplicationTileView(
+                                model = batteryModel,
+                                showGridCardContainer = false,
+                                isInteractive = false,
+                                showTitle = false,
+                                showBelowSubline = false,
+                                showRingBackground = true,
+                                showInsideSubline = true,
+                                customRingSize = boxSide,
+                                customBoxWidth = boxSide,
+                                customBoxHeight = boxSide,
+                                iconBgEnabled = false,
+                                insideLabelText = null,
+                                insideSubtitleText = "84%",
+                                insideLabelPosition = TileInsideLabelPosition.BOTTOM_CENTER,
+                                insideLabelFontSizeSp = 12f
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertTrue(
+            composeRule.onAllNodesWithTag("complication_inside_label_comp_battery", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            composeRule.onAllNodesWithTag("complication_inside_subtitle_comp_battery", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+    }
 }
+
 

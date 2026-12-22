@@ -1607,10 +1607,14 @@ internal fun resolveBrightnessSliderEffectiveCornerDp(
     style: BrightnessTileSliderStyle,
     cornerDp: Float,
     maxCornerDp: Float = com.example.data.PanelPreferences.MAX_TILE_CORNER_DP
-): Float = when (style) {
-    BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL -> cornerDp.coerceIn(14f, maxCornerDp)
-    BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(0f, maxCornerDp)
-    else -> cornerDp.coerceIn(0f, maxCornerDp)
+): Float {
+    val safeMax = maxCornerDp.coerceAtLeast(0f)
+    return when (style) {
+        BrightnessTileSliderStyle.PILL, BrightnessTileSliderStyle.GRADIENT_PILL ->
+            cornerDp.coerceIn(minOf(14f, safeMax), safeMax)
+        BrightnessTileSliderStyle.SPLIT_CAPSULE -> cornerDp.coerceIn(0f, safeMax)
+        else -> cornerDp.coerceIn(0f, safeMax)
+    }
 }
 
 internal fun resolveSplitCapsuleInnerCornerDp(

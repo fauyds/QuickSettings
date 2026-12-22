@@ -1148,12 +1148,12 @@ fun ComplicationTileView(
                     if (renderSublineStackDirect) {
                         val sublineSp = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(6.5f, 18f)
                         val sublineReserveDp = sublineSp * 1.25f + insideMetrics.verticalGapDp
-                        val maxBadgeDp = (resolvedBoxHeight.value - arcMarginDp - sublineReserveDp).coerceIn(18f, 38f)
-                        val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(18.dp, maxBadgeDp.dp)
+                        val maxBadgeDp = (resolvedBoxHeight.value - arcMarginDp - sublineReserveDp).coerceIn(14f, 38f)
+                        val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(14.dp, maxBadgeDp.dp.coerceAtLeast(14.dp))
                         val compactIconInBackdrop = if (effectiveIconBgEnabled) {
-                            (compactBackdropSize * 0.66f).coerceIn(11.dp, effectiveInnerIconSize)
+                            (compactBackdropSize * 0.66f).coerceIn(10.dp, effectiveInnerIconSize.coerceAtLeast(10.dp))
                         } else {
-                            effectiveInnerIconSize
+                            effectiveInnerIconSize.coerceAtMost(maxBadgeDp.dp)
                         }
                         val iconPart: @Composable () -> Unit = {
                             if (compElements.showIcon) {
@@ -1219,10 +1219,10 @@ fun ComplicationTileView(
                     } else if (renderCompactCenteredLabelStack) {
                         val labelLinesReserveDp = (if (hasInsideLabel) safeLabelSp.value * 1.25f else 0f) +
                             (if (hasInsideSubtitle) safeSubtitleSp.value * 1.25f + 1f else 0f) + 2f
-                        val maxTopSlotDp = (resolvedBoxHeight.value - arcMarginDp - labelLinesReserveDp).coerceIn(16f, 38f)
-                        val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(18.dp, maxTopSlotDp.dp)
+                        val maxTopSlotDp = (resolvedBoxHeight.value - arcMarginDp - labelLinesReserveDp).coerceIn(14f, 38f)
+                        val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(14.dp, maxTopSlotDp.dp.coerceAtLeast(14.dp))
                         val compactIconSize = if (effectiveIconBgEnabled) {
-                            (compactBackdropSize * 0.66f).coerceIn(11.dp, effectiveInnerIconSize)
+                            (compactBackdropSize * 0.66f).coerceIn(10.dp, effectiveInnerIconSize.coerceAtLeast(10.dp))
                         } else {
                             effectiveInnerIconSize.coerceAtMost(maxTopSlotDp.dp)
                         }
@@ -1303,12 +1303,12 @@ fun ComplicationTileView(
                             if (hasInsideSubline && !hasInsideLabel && !hasInsideSubtitle) {
                                 val sublineSp = (insideMetrics.sublineFontSizeSp * compElements.innerScale).coerceIn(6.5f, 18f)
                                 val sublineReserveDp = sublineSp * 1.25f + insideMetrics.verticalGapDp
-                                val maxBadgeDp = (resolvedBoxHeight.value - arcMarginDp - sublineReserveDp).coerceIn(18f, 38f)
-                                val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(18.dp, maxBadgeDp.dp)
+                                val maxBadgeDp = (resolvedBoxHeight.value - arcMarginDp - sublineReserveDp).coerceIn(14f, 38f)
+                                val compactBackdropSize = (effectiveInnerIconSize * 1.32f).coerceIn(14.dp, maxBadgeDp.dp.coerceAtLeast(14.dp))
                                 val compactIconInBackdrop = if (effectiveIconBgEnabled) {
-                                    (compactBackdropSize * 0.66f).coerceIn(11.dp, effectiveInnerIconSize)
+                                    (compactBackdropSize * 0.66f).coerceIn(10.dp, effectiveInnerIconSize.coerceAtLeast(10.dp))
                                 } else {
-                                    effectiveInnerIconSize
+                                    effectiveInnerIconSize.coerceAtMost(maxBadgeDp.dp)
                                 }
                                 val iconPart: @Composable () -> Unit = {
                                     if (compElements.showIcon) {
@@ -1475,7 +1475,7 @@ internal fun resolveComplicationInsideMetrics(
 ): ComplicationInsideMetrics {
     val minSide = minOf(boxWidthDp, boxHeightDp).coerceAtLeast(32f)
     val arcInset = if (showProgressArc) (strokeWidthDp + 2.5f) else 2.5f
-    val horizontalInset = (arcInset + (minSide * 0.05f)).coerceIn(5f, minSide * 0.24f)
+    val horizontalInset = (arcInset + (minSide * 0.05f)).coerceIn(5f, (minSide * 0.24f).coerceAtLeast(5f))
     val safeInnerWidth = (boxWidthDp - horizontalInset * 2f).coerceAtLeast(22f)
     val trimmedLen = sublineText.trim().length.coerceAtLeast(1)
 
@@ -1484,7 +1484,7 @@ internal fun resolveComplicationInsideMetrics(
         minSide <= 58f -> 9.5f
         else -> 10.5f
     }
-    val widthConstrainedSp = (safeInnerWidth / (trimmedLen * 0.62f)).coerceIn(6.5f, baseSp)
+    val widthConstrainedSp = (safeInnerWidth / (trimmedLen * 0.62f)).coerceIn(6.5f, baseSp.coerceAtLeast(6.5f))
     val sublineSp = when {
         trimmedLen >= 7 -> minOf(widthConstrainedSp, baseSp - 1.5f).coerceAtLeast(6.5f)
         trimmedLen >= 5 -> minOf(widthConstrainedSp, baseSp - 0.8f).coerceAtLeast(7.0f)
