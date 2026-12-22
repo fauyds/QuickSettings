@@ -6947,6 +6947,56 @@ object PanelPreferences {
         }
     }
 
+    /**
+     * Migrates all Landscape QQS references (active order, spans, positions, layer orders, and
+     * per-tile styling maps) from [oldId] to [newId] without touching Portrait QS or Portrait QQS.
+     */
+    fun migrateQsLandscapeTileIdReferences(context: Context, oldId: String, newId: String) {
+        val from = oldId.trim()
+        val to = newId.trim()
+        if (from.isEmpty() || to.isEmpty() || from == to) return
+        updateQsLandscapeLayout(context) { cur ->
+            val nextActiveIds = cur.activeTileIds
+                .map { if (it == from) to else it }
+                .distinct()
+            val nextSpans = cur.tileCellSpans.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            val nextPositions = cur.advancedTilePositions.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            val nextLayerOrders = cur.pageLayerOrders.mapValues { (_, list) ->
+                list.map { if (it == from) to else it }.distinct()
+            }
+            val nextActiveShapes = cur.tileCustomShapes.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            val nextInactiveShapes = cur.tileCustomInactiveShapes.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            val nextCorners = cur.tileCornerStyles.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            val nextLarge = cur.largeTileStyles.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            val nextInside = cur.tileInsideStyles.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            cur.copy(
+                activeTileIds = nextActiveIds,
+                tileCellSpans = nextSpans,
+                advancedTilePositions = nextPositions,
+                pageLayerOrders = nextLayerOrders,
+                tileCustomShapes = nextActiveShapes,
+                tileCustomInactiveShapes = nextInactiveShapes,
+                tileCornerStyles = nextCorners,
+                largeTileStyles = nextLarge,
+                tileInsideStyles = nextInside
+            )
+        }
+    }
+
     fun setAllQsLandscapePerTileStyleSections(
         context: Context,
         activeShapes: Map<String, String>,
@@ -7693,6 +7743,67 @@ object PanelPreferences {
                 setQqsMedia4x1Config(context, Media4x1Config())
             "comp_battery", "complication_battery" ->
                 setQqsBatteryComplicationCornerDp(context, DEFAULT_BATTERY_COMPLICATION_CORNER_DP)
+        }
+    }
+
+    /**
+     * Migrates all Portrait QQS references (custom tile list, spans, positions, layer orders, and
+     * per-tile styling maps) from [oldId] to [newId] without modifying Portrait QS or Landscape QQS.
+     */
+    fun migrateQqsTileIdReferences(context: Context, oldId: String, newId: String) {
+        val from = oldId.trim()
+        val to = newId.trim()
+        if (from.isEmpty() || to.isEmpty() || from == to) return
+
+        val curIds = _qqsCustomTileIds.value
+        if (from in curIds) {
+            val nextIds = curIds.map { if (it == from) to else it }.distinct()
+            setQqsCustomTileIds(
+                context,
+                nextIds,
+                markCustomEnabled = _qqsCustomLayoutEnabled.value || nextIds.isNotEmpty()
+            )
+        }
+        val curSpans = _qqsTileCellSpans.value
+        if (curSpans.containsKey(from)) {
+            val nextSpans = curSpans.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            setQqsTileCellSpansBatch(context, nextSpans)
+        }
+        val curPositions = _qqsAdvancedTilePositions.value
+        if (curPositions.containsKey(from)) {
+            val nextPositions = curPositions.toMutableMap().apply {
+                remove(from)?.let { put(to, it) }
+            }
+            setQqsAdvancedTilePositions(context, nextPositions)
+        }
+        val curLayers = _qqsPageLayerOrders.value
+        if (curLayers.values.any { from in it }) {
+            val nextLayers = curLayers.mapValues { (_, list) ->
+                list.map { if (it == from) to else it }.distinct()
+            }
+            setQqsPageLayerOrders(context, nextLayers)
+        }
+        val activeShapes = _qqsTileCustomShapes.value
+        val inactiveShapes = _qqsTileCustomInactiveShapes.value
+        val cornerStyles = _qqsTileCornerStyles.value
+        val largeStyles = _qqsLargeTileStyles.value
+        val insideStyles = _qqsTileInsideStyles.value
+        if (activeShapes.containsKey(from) ||
+            inactiveShapes.containsKey(from) ||
+            cornerStyles.containsKey(from) ||
+            largeStyles.containsKey(from) ||
+            insideStyles.containsKey(from)
+        ) {
+            setAllQqsPerTileStyleSections(
+                context = context,
+                activeShapes = activeShapes.toMutableMap().apply { remove(from)?.let { put(to, it) } },
+                inactiveShapes = inactiveShapes.toMutableMap().apply { remove(from)?.let { put(to, it) } },
+                cornerStyles = cornerStyles.toMutableMap().apply { remove(from)?.let { put(to, it) } },
+                largeStyles = largeStyles.toMutableMap().apply { remove(from)?.let { put(to, it) } },
+                insideStyles = insideStyles.toMutableMap().apply { remove(from)?.let { put(to, it) } }
+            )
         }
     }
 
@@ -12956,11 +13067,30 @@ object PanelPreferences {
             }
         }
         // 7. Restore Landscape QQS layout (or preserve existing if preset omitted it)
-        setQsLandscapeLayout(appCtx, preset.landscapeQsLayout ?: prevLandscapeLayout)
+        val restoredLandscapeLayout = preset.landscapeQsLayout ?: prevLandscapeLayout
+        setQsLandscapeLayout(appCtx, restoredLandscapeLayout)
+
+        // Retain any QQS-only, 2x1-only, or Landscape-only spawned multi-instance complication tiles
+        // inside restoredInactive so Room persists them and TileRegistry never orphan-deletes them.
+        val activeIdSet = restoredActive.map { it.id }.toSet()
+        val inactiveIdSet = restoredInactive.map { it.id }.toMutableSet()
+        val finalInactive = restoredInactive.toMutableList()
+        val crossModeSpawnedIds = buildSet {
+            qqs?.activeTileIds?.forEach { if (com.example.model.isComplicationInstanceId(it)) add(it) }
+            comp.qqs2x1ComplicationIds.forEach { if (com.example.model.isComplicationInstanceId(it)) add(it) }
+            restoredLandscapeLayout.activeTileIds.forEach { if (com.example.model.isComplicationInstanceId(it)) add(it) }
+        }
+        for (spawnedId in crossModeSpawnedIds) {
+            if (spawnedId !in activeIdSet && inactiveIdSet.add(spawnedId)) {
+                resolveTileForRestore(spawnedId)?.let { tile ->
+                    finalInactive.add(tile.copy(isVisible = false))
+                }
+            }
+        }
 
         return AppliedLayoutPresetResult(
             activeTiles = restoredActive,
-            inactiveTiles = restoredInactive,
+            inactiveTiles = finalInactive.toList(),
             tileSpans = mergedSpans,
             tilePositions = mergedPositions,
             qqsActiveTiles = restoredQqsActive,

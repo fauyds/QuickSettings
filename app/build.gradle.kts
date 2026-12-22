@@ -12,8 +12,8 @@ android {
     applicationId = "com.fauyds.quicksettings"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "3.1"
+    versionCode = 7
+    versionName = "4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

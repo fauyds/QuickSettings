@@ -7654,6 +7654,110 @@ fun EditModeTileStudio(
         localQqsTileSpans.isNotEmpty() ||
         localQqsTilePositions.isNotEmpty()
 
+    val ensureQqsMultiInstanceDetached: (String?) -> String? = { preferredId ->
+        val otherModeIds = buildSet {
+            localActive.forEach { add(it.id) }
+            PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+        }
+        val allKnownIds = buildSet {
+            localActive.forEach { add(it.id) }
+            localInactive.forEach { add(it.id) }
+            portraitAllKnownTiles.forEach { add(it.id) }
+            localQqsActive.forEach { add(it.id) }
+            PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+            PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+            PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+        }
+        val detached = detachSharedMultiInstanceComplicationIds(
+            targetModeTiles = localQqsActive,
+            otherModeIds = otherModeIds,
+            allKnownIds = allKnownIds,
+            onMigrateTileId = { oldId, newId ->
+                PanelPreferences.migrateQqsTileIdReferences(context, oldId, newId)
+            }
+        )
+        if (detached.remappedIds.isNotEmpty()) {
+            val remap = detached.remappedIds
+            localQqsTileSpans = localQqsTileSpans.entries.associate { (k, v) -> (remap[k] ?: k) to v }
+            localQqsTilePositions = localQqsTilePositions.entries.associate { (k, v) -> (remap[k] ?: k) to v }
+            customizeTileId?.let { curId ->
+                remap[curId]?.let { customizeTileId = it }
+            }
+            val updatedInactive = localInactive.toMutableList().apply {
+                val existingIds = (localActive.map { it.id } + map { it.id }).toMutableSet()
+                detached.newlySpawnedInactiveTiles.forEach { spawned ->
+                    if (existingIds.add(spawned.id)) {
+                        add(spawned)
+                    }
+                }
+            }
+            localInactive = updatedInactive
+            localQqsActive = detached.updatedTargetTiles
+            PanelPreferences.setQqsCustomTileIds(
+                context,
+                detached.updatedTargetTiles.map { it.id },
+                markCustomEnabled = true
+            )
+            onTilesUpdated(localActive, updatedInactive)
+        }
+        preferredId?.let { detached.remappedIds[it] ?: it }
+    }
+
+    val ensureLandscapeMultiInstanceDetached: (String?) -> String? = { preferredId ->
+        if (!currentIsLandscapeQsEditor) {
+            preferredId
+        } else {
+            val otherModeIds = buildSet {
+                activeTiles.forEach { add(it.id) }
+                PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+            }
+            val allKnownIds = buildSet {
+                activeTiles.forEach { add(it.id) }
+                inactiveTiles.forEach { add(it.id) }
+                localActive.forEach { add(it.id) }
+                localInactive.forEach { add(it.id) }
+                PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+                PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+            }
+            val detached = detachSharedMultiInstanceComplicationIds(
+                targetModeTiles = localActive,
+                otherModeIds = otherModeIds,
+                allKnownIds = allKnownIds,
+                onMigrateTileId = { oldId, newId ->
+                    PanelPreferences.migrateQsLandscapeTileIdReferences(context, oldId, newId)
+                }
+            )
+            if (detached.remappedIds.isNotEmpty()) {
+                val remap = detached.remappedIds
+                localTileSpans = localTileSpans.entries.associate { (k, v) -> (remap[k] ?: k) to v }
+                localTilePositions = localTilePositions.entries.associate { (k, v) -> (remap[k] ?: k) to v }
+                customizeTileId?.let { curId ->
+                    remap[curId]?.let { customizeTileId = it }
+                }
+                localActive = detached.updatedTargetTiles
+                hasMutatedLandscapeQs = true
+                PanelPreferences.setQsLandscapeActiveTileIds(context, detached.updatedTargetTiles.map { it.id })
+                val updatedPortraitInactive = (inactiveTiles + detached.newlySpawnedInactiveTiles).distinctBy { it.id }
+                onTilesUpdated(activeTiles, updatedPortraitInactive)
+            }
+            preferredId?.let { detached.remappedIds[it] ?: it }
+        }
+    }
+
+    LaunchedEffect(isEditingQqs, qqsCustomLayoutEnabled, qqsCustomTileIds) {
+        if (isEditingQqs && (qqsCustomLayoutEnabled || qqsCustomTileIds.isNotEmpty())) {
+            ensureQqsMultiInstanceDetached(null)
+        }
+    }
+
+    LaunchedEffect(isLandscapeQsEditor, qsLandscapeLayout.customLayoutEnabled, qsLandscapeLayout.activeTileIds) {
+        if (isLandscapeQsEditor && (qsLandscapeLayout.customLayoutEnabled || qsLandscapeLayout.activeTileIds.isNotEmpty())) {
+            ensureLandscapeMultiInstanceDetached(null)
+        }
+    }
+
     val allEditTileMap = remember(localActive, localInactive) {
         (localActive + localInactive).associateBy { it.id }
     }
@@ -8317,7 +8421,28 @@ fun EditModeTileStudio(
                 }
             }
             if (shouldPersistLandscape) {
-                persistQsTilesUpdated(localActive, localInactive)
+                if (isLandscapeQsEditor) {
+                    persistQsTilesUpdated(localActive, localInactive)
+                    val portraitIds = (activeTiles.map { it.id } + inactiveTiles.map { it.id }).toSet()
+                    val extraLandscapeInstances = localActive
+                        .filter { com.example.model.isComplicationInstanceId(it.id) && it.id !in portraitIds }
+                        .map { it.copy(isVisible = false) }
+                    if (extraLandscapeInstances.isNotEmpty()) {
+                        onTilesUpdated(activeTiles, (inactiveTiles + extraLandscapeInstances).distinctBy { it.id })
+                    }
+                } else {
+                    val keptSpawnedIds = buildSet {
+                        localActive.forEach { add(it.id) }
+                        localQqsActive.forEach { add(it.id) }
+                        PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                        PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+                        PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+                    }
+                    val prunedInactive = localInactive.filter {
+                        !com.example.model.isComplicationInstanceId(it.id) || it.id in keptSpawnedIds
+                    }
+                    persistQsTilesUpdated(localActive, prunedInactive)
+                }
             }
             onDone()
         }
@@ -9087,6 +9212,7 @@ fun EditModeTileStudio(
                     onRowsChange = { nextRows ->
                         PanelPreferences.setQqsRowCount(context, nextRows)
                         if (!qqsCustomLayoutEnabled && qqsCustomTileIds.isEmpty()) {
+                            ensureQqsMultiInstanceDetached(null)
                             PanelPreferences.setQqsCustomTileIds(context, localQqsActive.map { it.id }, markCustomEnabled = true)
                         }
                     }
@@ -10673,6 +10799,14 @@ fun EditModeTileStudio(
                                                                                     if (!currentIsOverlapMode) {
                                                                                         PanelPreferences.removeQqsCustomTileId(context, moved.id)
                                                                                         PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
+                                                                                        val usedElsewhere = localActive.any { it.id == moved.id } ||
+                                                                                            PanelPreferences.qsLandscapeLayout.value.activeTileIds.contains(moved.id) ||
+                                                                                            PanelPreferences.qqs2x1ComplicationIds.value.contains(moved.id)
+                                                                                        if (com.example.model.isComplicationInstanceId(moved.id) && !usedElsewhere) {
+                                                                                            val prunedInactive = localInactive.filterNot { it.id == moved.id }
+                                                                                            localInactive = prunedInactive
+                                                                                            onTilesUpdated(localActive, prunedInactive)
+                                                                                        }
                                                                                     }
                                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                                 }
@@ -10860,7 +10994,12 @@ fun EditModeTileStudio(
                                                                     detectTapGestures(
                                                                         onTap = {
                                                                             if (!isRowHeightResizeMode && resizingTileId == null && draggedTileId == null) {
-                                                                                customizeTileId = tile.id
+                                                                                val resolvedTargetId = when {
+                                                                                    currentIsEditingQqs -> ensureQqsMultiInstanceDetached(tile.id) ?: tile.id
+                                                                                    currentIsLandscapeQsEditor -> ensureLandscapeMultiInstanceDetached(tile.id) ?: tile.id
+                                                                                    else -> tile.id
+                                                                                }
+                                                                                customizeTileId = resolvedTargetId
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                             }
                                                                         }
@@ -11499,7 +11638,12 @@ fun EditModeTileStudio(
                                                                             interactionSource = remember { MutableInteractionSource() },
                                                                             indication = null
                                                                         ) {
-                                                                            customizeTileId = tile.id
+                                                                            val resolvedTargetId = when {
+                                                                                currentIsEditingQqs -> ensureQqsMultiInstanceDetached(tile.id) ?: tile.id
+                                                                                currentIsLandscapeQsEditor -> ensureLandscapeMultiInstanceDetached(tile.id) ?: tile.id
+                                                                                else -> tile.id
+                                                                            }
+                                                                            customizeTileId = resolvedTargetId
                                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                         },
                                                                     contentAlignment = Alignment.Center
@@ -11543,6 +11687,14 @@ fun EditModeTileStudio(
                                                                                         if (!currentIsOverlapMode) {
                                                                                             PanelPreferences.removeQqsCustomTileId(context, moved.id)
                                                                                             PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
+                                                                                            val usedElsewhere = localActive.any { it.id == moved.id } ||
+                                                                                                PanelPreferences.qsLandscapeLayout.value.activeTileIds.contains(moved.id) ||
+                                                                                                PanelPreferences.qqs2x1ComplicationIds.value.contains(moved.id)
+                                                                                            if (com.example.model.isComplicationInstanceId(moved.id) && !usedElsewhere) {
+                                                                                                val prunedInactive = localInactive.filterNot { it.id == moved.id }
+                                                                                                localInactive = prunedInactive
+                                                                                                onTilesUpdated(localActive, prunedInactive)
+                                                                                            }
                                                                                         }
                                                                                     }
                                                                                 } else {
@@ -12489,169 +12641,48 @@ fun EditModeTileStudio(
             ) {
                 val handleAddTileToActive: (QsTileModel, Int?, Triple<Int, Int, Int>?) -> Unit = { targetTile, slotIndex, freeCell ->
                     val sourceInactive = if (currentIsEditingQqs) localQqsInactive else localInactive
-                    val targetActiveList = if (currentIsEditingQqs) localQqsActive else localActive
                     val baseId = com.example.model.complicationBaseId(targetTile.id)
                     val isMultiSupported = com.example.model.isMultiInstanceSupportedComplication(targetTile.id)
-                    val alreadyInTargetActive = targetActiveList.any { it.id == targetTile.id }
                     val moved = sourceInactive.firstOrNull { it.id == targetTile.id }
-                    val shouldSpawnInstance = isMultiSupported && (alreadyInTargetActive || moved == null)
+                    // Always spawn a brand-new, empty independent instance for multi-instance
+                    // complications so QS, QQS, and Landscape never share configs and every newly
+                    // added multi-instance complication starts unconfigured.
+                    val shouldSpawnInstance = isMultiSupported
 
                     val activated: QsTileModel? = if (shouldSpawnInstance) {
                         val allKnownIds = buildSet {
                             localActive.forEach { add(it.id) }
                             localInactive.forEach { add(it.id) }
+                            portraitAllKnownTiles.forEach { add(it.id) }
                             localQqsActive.forEach { add(it.id) }
+                            PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                            PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
                             PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
                         }
                         val newInstanceId = com.example.model.nextComplicationInstanceId(baseId, allKnownIds)
-                        val instanceNum = com.example.model.complicationInstanceNumber(newInstanceId)
-                        com.example.system.ComplicationDataHub.ensureMultiInstanceInitialized(newInstanceId)
-                        val baseLabel = when (baseId) {
-                            com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
-                            com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
-                            com.example.model.COMP_GRID_BASE_ID -> "Complication Grid"
-                            com.example.model.COMP_TIMER_BASE_ID -> "Timer"
-                            com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
-                            com.example.model.COMP_NOTES_BASE_ID -> "Notes"
-                            com.example.model.COMP_CHECKLIST_BASE_ID -> "Checklist"
-                            com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
-                            com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
-                            com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
-                            com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
-                            com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
-                            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard"
-                            com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> "Expandable Row"
-                            com.example.model.COMP_RANDOMIZER_BASE_ID -> "Randomizer"
-                            com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> "Notification Radar"
-                            com.example.model.COMP_TILT_FLUID_BASE_ID -> "Tilt Fluid Pill"
-                            else -> targetTile.label
+                        com.example.system.ComplicationDataHub.resetMultiInstanceToFreshEmpty(newInstanceId)
+                        when {
+                            currentIsEditingQqs -> PanelPreferences.resetQqsTileStylingOptions(context, newInstanceId)
+                            currentIsLandscapeQsEditor -> PanelPreferences.resetQsLandscapeTileStylingOptions(context, newInstanceId)
+                            else -> PanelPreferences.resetTileStylingOptions(context, newInstanceId)
                         }
-                        val resolvedLabel = when (baseId) {
-                            com.example.model.COMP_COUNTDOWN_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.countdownFor(newInstanceId).eventName
-                            com.example.model.COMP_NOTES_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.notesFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_CHECKLIST_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.checklistFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_APP_LAUNCHER_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.appLauncherFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_HABIT_COUNTER_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.habitCounterFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.goalProgressFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_TEXT_NAME_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.textNameFor(newInstanceId).resolvedText
-                            com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.clipboardSnippetFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_EXPANDABLE_ROW_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.expandableRowFor(newInstanceId).resolvedLabel
-                            com.example.model.COMP_RANDOMIZER_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.randomizerFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.notificationRadarFor(newInstanceId).resolvedTitle
-                            com.example.model.COMP_TILT_FLUID_BASE_ID ->
-                                com.example.system.ComplicationDataHub.snapshot.value.tiltFluidFor(newInstanceId).customLabel.ifBlank {
-                                    if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
-                                }
-                            else -> if (instanceNum != null) "$baseLabel $instanceNum" else baseLabel
-                        }
-                        val initialDisplay = resolveInitialMultiComplicationDisplay(
-                            baseId = baseId,
+                        synthesizeComplicationInstanceTile(
                             instanceId = newInstanceId,
-                            snapshot = com.example.system.ComplicationDataHub.snapshot.value
-                        )
-                        val updatedSpec = targetTile.complicationSpec?.let { spec ->
-                            val newTapAction = when (baseId) {
-                                com.example.model.COMP_COUNTDOWN_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:EVENT_COUNTDOWN:$newInstanceId")
-                                com.example.model.COMP_TILE_GRID_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("tile_grid_no_tap")
-                                com.example.model.COMP_GRID_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("comp_grid_no_tap")
-                                com.example.model.COMP_TIMER_BASE_ID ->
-                                    com.example.model.ComplicationAction.Toggle("timer_toggle:$newInstanceId", false)
-                                com.example.model.COMP_STOPWATCH_BASE_ID ->
-                                    com.example.model.ComplicationAction.Toggle("stopwatch_toggle:$newInstanceId", false)
-                                com.example.model.COMP_NOTES_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:NOTES:$newInstanceId")
-                                com.example.model.COMP_CHECKLIST_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:CHECKLIST:$newInstanceId")
-                                com.example.model.COMP_APP_LAUNCHER_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:APP_LAUNCHER:$newInstanceId")
-                                com.example.model.COMP_HABIT_COUNTER_BASE_ID ->
-                                    com.example.model.ComplicationAction.Toggle("habit_increment:$newInstanceId", false)
-                                com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
-                                    com.example.model.ComplicationAction.Toggle("goal_increment:$newInstanceId", false)
-                                com.example.model.COMP_PHOTO_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:PHOTO:$newInstanceId")
-                                com.example.model.COMP_TEXT_NAME_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:TEXT_NAME:$newInstanceId")
-                                com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("micro:CLIPBOARD_SNIPPET:$newInstanceId")
-                                com.example.model.COMP_EXPANDABLE_ROW_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("expandable_row_toggle:$newInstanceId")
-                                com.example.model.COMP_RANDOMIZER_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("randomizer_roll:$newInstanceId")
-                                com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("notification_radar_tap:$newInstanceId")
-                                com.example.model.COMP_TILT_FLUID_BASE_ID ->
-                                    com.example.model.ComplicationAction.Shortcut("tilt_fluid_tap:$newInstanceId")
-                                else -> spec.tapAction
-                            }
-                            spec.copy(
-                                id = newInstanceId,
-                                title = resolvedLabel,
-                                subline = initialDisplay.subline.ifBlank { spec.subline },
-                                progress = initialDisplay.progress,
-                                isActive = initialDisplay.isActive,
-                                tapAction = newTapAction
-                            )
-                        }
-                        targetTile.copy(
-                            id = newInstanceId,
-                            label = resolvedLabel,
-                            subtitle = initialDisplay.subtitle.ifBlank { targetTile.subtitle },
-                            state = if (initialDisplay.isActive) TileState.ACTIVE else TileState.INACTIVE,
-                            isVisible = true,
-                            complicationSpec = updatedSpec
+                            template = targetTile,
+                            isVisible = true
                         )
                     } else if (moved != null) {
                         val isExt = moved.isExternal || moved.category == TileCategory.THIRD_PARTY || moved.category == TileCategory.EXTERNAL || moved.id.contains("/")
                         val pkg = moved.packageName ?: if (moved.id.contains("/")) moved.id.substringBefore('/') else null
                         val cls = moved.serviceClassName ?: if (moved.id.contains("/")) moved.id.substringAfter('/') else null
                         val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else moved.id
-                        var hydratedSubtitle = moved.subtitle
-                        var hydratedState = moved.state
-                        var hydratedSpec = moved.complicationSpec
-                        if (isMultiSupported) {
-                            com.example.system.ComplicationDataHub.ensureMultiInstanceInitialized(compId)
-                            if (hydratedSpec != null && hydratedSpec.subline.isBlank()) {
-                                val initialDisplay = resolveInitialMultiComplicationDisplay(
-                                    baseId = baseId,
-                                    instanceId = compId,
-                                    snapshot = com.example.system.ComplicationDataHub.snapshot.value
-                                )
-                                hydratedSpec = hydratedSpec.copy(
-                                    subline = initialDisplay.subline.ifBlank { hydratedSpec.subline },
-                                    progress = initialDisplay.progress,
-                                    isActive = initialDisplay.isActive
-                                )
-                                if (initialDisplay.subtitle.isNotBlank()) {
-                                    hydratedSubtitle = initialDisplay.subtitle
-                                }
-                                hydratedState = if (initialDisplay.isActive) TileState.ACTIVE else TileState.INACTIVE
-                            }
-                        }
                         moved.copy(
                             id = compId,
-                            subtitle = hydratedSubtitle,
-                            state = hydratedState,
                             isVisible = true,
                             isExternal = isExt,
                             category = if (isExt) TileCategory.THIRD_PARTY else moved.category,
                             packageName = pkg,
-                            serviceClassName = cls,
-                            complicationSpec = hydratedSpec
+                            serviceClassName = cls
                         )
                     } else {
                         null
@@ -12677,6 +12708,9 @@ fun EditModeTileStudio(
                         }
 
                         if (currentIsEditingQqs) {
+                            if (!qqsCustomLayoutEnabled && qqsCustomTileIds.isEmpty()) {
+                                ensureQqsMultiInstanceDetached(null)
+                            }
                             val updatedQqs = localQqsActive.toMutableList().apply {
                                 if (none { it.id == activated.id }) {
                                     if (slotIndex != null) {
@@ -12700,9 +12734,21 @@ fun EditModeTileStudio(
                                     )
                                 )
                             }
+                            val updatedInactiveForQqs = if (shouldSpawnInstance &&
+                                localActive.none { it.id == activated.id } &&
+                                localInactive.none { it.id == activated.id }
+                            ) {
+                                localInactive + activated.copy(isVisible = false)
+                            } else {
+                                localInactive
+                            }
+                            localInactive = updatedInactiveForQqs
                             localQqsActive = updatedQqs
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
+                            if (shouldSpawnInstance && !currentIsOverlapMode) {
+                                onTilesUpdated(localActive, updatedInactiveForQqs)
+                            }
                         } else {
                             val updatedInactive = if (!shouldSpawnInstance && moved != null) {
                                 localInactive.toMutableList().apply { remove(moved) }
@@ -12736,6 +12782,10 @@ fun EditModeTileStudio(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (!currentIsOverlapMode) {
                                 persistQsTilesUpdated(localActive, localInactive)
+                                if (currentIsLandscapeQsEditor && shouldSpawnInstance) {
+                                    val updatedPortraitInactive = (inactiveTiles + activated.copy(isVisible = false)).distinctBy { it.id }
+                                    onTilesUpdated(activeTiles, updatedPortraitInactive)
+                                }
                             }
                         }
                     }
@@ -12867,11 +12917,37 @@ fun EditModeTileStudio(
                                                      (dropBounds != null && currentDragCenter.y < dropBounds.top))
 
                                                 if (isDraggedToCompRow) {
-                                                    PanelPreferences.insertQqs2x1ComplicationId(
-                                                        context,
-                                                        tile.id,
-                                                        hoveredCompSlotIndex.takeIf { it != -1 }
-                                                    )
+                                                    val insertedId = if (com.example.model.isMultiInstanceSupportedComplication(tile.id)) {
+                                                        val baseId = com.example.model.complicationBaseId(tile.id)
+                                                        val allKnownIds = buildSet {
+                                                            localActive.forEach { add(it.id) }
+                                                            localInactive.forEach { add(it.id) }
+                                                            portraitAllKnownTiles.forEach { add(it.id) }
+                                                            localQqsActive.forEach { add(it.id) }
+                                                            PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                                                            PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+                                                            PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+                                                        }
+                                                        val freshId = com.example.model.nextComplicationInstanceId(baseId, allKnownIds)
+                                                        com.example.system.ComplicationDataHub.resetMultiInstanceToFreshEmpty(freshId)
+                                                        val spawnedTile = synthesizeComplicationInstanceTile(freshId, tile, isVisible = false)
+                                                        val updatedInactive = (localInactive + spawnedTile).distinctBy { it.id }
+                                                        localInactive = updatedInactive
+                                                        PanelPreferences.insertQqs2x1ComplicationId(
+                                                            context,
+                                                            freshId,
+                                                            hoveredCompSlotIndex.takeIf { it != -1 }
+                                                        )
+                                                        onTilesUpdated(localActive, updatedInactive)
+                                                        freshId
+                                                    } else {
+                                                        PanelPreferences.insertQqs2x1ComplicationId(
+                                                            context,
+                                                            tile.id,
+                                                            hoveredCompSlotIndex.takeIf { it != -1 }
+                                                        )
+                                                        tile.id
+                                                    }
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 } else if (isDraggedToActive) {
                                                     var targetSlot: Int? = null
@@ -12931,7 +13007,27 @@ fun EditModeTileStudio(
                                                         interactionSource = remember { MutableInteractionSource() },
                                                         indication = null
                                                     ) {
-                                                        PanelPreferences.toggleQqs2x1ComplicationId(context, tile.id)
+                                                        if (com.example.model.isMultiInstanceSupportedComplication(tile.id)) {
+                                                            val baseId = com.example.model.complicationBaseId(tile.id)
+                                                            val allKnownIds = buildSet {
+                                                                localActive.forEach { add(it.id) }
+                                                                localInactive.forEach { add(it.id) }
+                                                                portraitAllKnownTiles.forEach { add(it.id) }
+                                                                localQqsActive.forEach { add(it.id) }
+                                                                PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                                                                PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+                                                                PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+                                                            }
+                                                            val freshId = com.example.model.nextComplicationInstanceId(baseId, allKnownIds)
+                                                            com.example.system.ComplicationDataHub.resetMultiInstanceToFreshEmpty(freshId)
+                                                            val spawnedTile = synthesizeComplicationInstanceTile(freshId, tile, isVisible = false)
+                                                            val updatedInactive = (localInactive + spawnedTile).distinctBy { it.id }
+                                                            localInactive = updatedInactive
+                                                            PanelPreferences.insertQqs2x1ComplicationId(context, freshId, null)
+                                                            onTilesUpdated(localActive, updatedInactive)
+                                                        } else {
+                                                            PanelPreferences.toggleQqs2x1ComplicationId(context, tile.id)
+                                                        }
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     }
                                                     .padding(horizontal = 4.dp, vertical = 1.dp)

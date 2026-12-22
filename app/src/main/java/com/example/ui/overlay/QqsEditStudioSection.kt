@@ -70,7 +70,14 @@ internal fun resolveQqsDisplayTiles(
     }
     val byId = (allKnownTiles + activeTiles).associateBy { it.id }
     val mapped = customTileIds.mapNotNull { id ->
-        byId[id]?.takeUnless { isAppWidgetTileId(it.id) || it.category == TileCategory.WIDGET }
+        val direct = byId[id]
+        val resolved = direct ?: if (com.example.model.isComplicationInstanceId(id)) {
+            val baseTemplate = byId[com.example.model.complicationBaseId(id)]
+            baseTemplate?.let { synthesizeComplicationInstanceTile(id, it, isVisible = true) }
+        } else {
+            null
+        }
+        resolved?.takeUnless { isAppWidgetTileId(it.id) || it.category == TileCategory.WIDGET }
     }
     if (mapped.isEmpty()) {
         return when {
@@ -104,7 +111,183 @@ internal fun resolveQqsGridTiles(
         return autoTiles.map { it.copy(isVisible = true) }
     }
     val byId = (allKnownTiles + activeTiles).associateBy { it.id }
-    return customTileIds.mapNotNull { id -> byId[id]?.copy(isVisible = true) }
+    return customTileIds.mapNotNull { id ->
+        val direct = byId[id]
+        if (direct != null) {
+            direct.copy(isVisible = true)
+        } else if (com.example.model.isComplicationInstanceId(id)) {
+            val baseTemplate = byId[com.example.model.complicationBaseId(id)]
+            baseTemplate?.let { synthesizeComplicationInstanceTile(id, it, isVisible = true) }
+        } else {
+            null
+        }
+    }
+}
+
+internal fun buildComplicationInstanceTapAction(
+    baseId: String,
+    instanceId: String,
+    fallback: com.example.model.ComplicationAction
+): com.example.model.ComplicationAction = when (baseId) {
+    com.example.model.COMP_COUNTDOWN_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:EVENT_COUNTDOWN:$instanceId")
+    com.example.model.COMP_TILE_GRID_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("tile_grid_no_tap")
+    com.example.model.COMP_GRID_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("comp_grid_no_tap")
+    com.example.model.COMP_TIMER_BASE_ID ->
+        com.example.model.ComplicationAction.Toggle("timer_toggle:$instanceId", false)
+    com.example.model.COMP_STOPWATCH_BASE_ID ->
+        com.example.model.ComplicationAction.Toggle("stopwatch_toggle:$instanceId", false)
+    com.example.model.COMP_NOTES_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:NOTES:$instanceId")
+    com.example.model.COMP_CHECKLIST_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:CHECKLIST:$instanceId")
+    com.example.model.COMP_APP_LAUNCHER_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:APP_LAUNCHER:$instanceId")
+    com.example.model.COMP_HABIT_COUNTER_BASE_ID ->
+        com.example.model.ComplicationAction.Toggle("habit_increment:$instanceId", false)
+    com.example.model.COMP_GOAL_PROGRESS_BASE_ID ->
+        com.example.model.ComplicationAction.Toggle("goal_increment:$instanceId", false)
+    com.example.model.COMP_PHOTO_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:PHOTO:$instanceId")
+    com.example.model.COMP_TEXT_NAME_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:TEXT_NAME:$instanceId")
+    com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("micro:CLIPBOARD_SNIPPET:$instanceId")
+    com.example.model.COMP_EXPANDABLE_ROW_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("expandable_row_toggle:$instanceId")
+    com.example.model.COMP_RANDOMIZER_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("randomizer_roll:$instanceId")
+    com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("notification_radar_tap:$instanceId")
+    com.example.model.COMP_TILT_FLUID_BASE_ID ->
+        com.example.model.ComplicationAction.Shortcut("tilt_fluid_tap:$instanceId")
+    else -> fallback
+}
+
+internal fun synthesizeComplicationInstanceTile(
+    instanceId: String,
+    template: QsTileModel,
+    isVisible: Boolean
+): QsTileModel {
+    val baseId = com.example.model.complicationBaseId(instanceId)
+    val snapshot = com.example.system.ComplicationDataHub.snapshot.value
+    val initialDisplay = resolveInitialMultiComplicationDisplay(
+        baseId = baseId,
+        instanceId = instanceId,
+        snapshot = snapshot
+    )
+    val num = com.example.model.complicationInstanceNumber(instanceId)
+    val baseLabel = when (baseId) {
+        com.example.model.COMP_COUNTDOWN_BASE_ID -> "Countdown"
+        com.example.model.COMP_TILE_GRID_BASE_ID -> "4-Slot Grid"
+        com.example.model.COMP_GRID_BASE_ID -> "Complication Grid"
+        com.example.model.COMP_TIMER_BASE_ID -> "Timer"
+        com.example.model.COMP_STOPWATCH_BASE_ID -> "Stopwatch"
+        com.example.model.COMP_NOTES_BASE_ID -> "Notes"
+        com.example.model.COMP_CHECKLIST_BASE_ID -> "Checklist"
+        com.example.model.COMP_APP_LAUNCHER_BASE_ID -> "App Launcher"
+        com.example.model.COMP_HABIT_COUNTER_BASE_ID -> "Habit Counter"
+        com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> "Goal Progress"
+        com.example.model.COMP_PHOTO_BASE_ID -> "Photo"
+        com.example.model.COMP_TEXT_NAME_BASE_ID -> "Text / Name"
+        com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> "Clipboard"
+        com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> "Expandable Row"
+        com.example.model.COMP_RANDOMIZER_BASE_ID -> "Randomizer"
+        com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> "Notification Radar"
+        com.example.model.COMP_TILT_FLUID_BASE_ID -> "Tilt Fluid Pill"
+        else -> template.label.substringBefore(" #").trim()
+    }
+    val fallbackLabel = if (num != null && num > 0) "$baseLabel $num" else baseLabel
+    val resolvedLabel = when (baseId) {
+        com.example.model.COMP_COUNTDOWN_BASE_ID -> snapshot.countdownFor(instanceId).eventName
+        com.example.model.COMP_NOTES_BASE_ID -> snapshot.notesFor(instanceId).resolvedTitle
+        com.example.model.COMP_CHECKLIST_BASE_ID -> snapshot.checklistFor(instanceId).resolvedTitle
+        com.example.model.COMP_APP_LAUNCHER_BASE_ID -> snapshot.appLauncherFor(instanceId).resolvedTitle
+        com.example.model.COMP_HABIT_COUNTER_BASE_ID -> snapshot.habitCounterFor(instanceId).resolvedTitle
+        com.example.model.COMP_GOAL_PROGRESS_BASE_ID -> snapshot.goalProgressFor(instanceId).resolvedTitle
+        com.example.model.COMP_TEXT_NAME_BASE_ID -> snapshot.textNameFor(instanceId).resolvedText
+        com.example.model.COMP_CLIPBOARD_SNIPPET_BASE_ID -> snapshot.clipboardSnippetFor(instanceId).resolvedTitle
+        com.example.model.COMP_EXPANDABLE_ROW_BASE_ID -> snapshot.expandableRowFor(instanceId).resolvedLabel
+        com.example.model.COMP_RANDOMIZER_BASE_ID -> snapshot.randomizerFor(instanceId).resolvedTitle
+        com.example.model.COMP_NOTIFICATION_RADAR_BASE_ID -> snapshot.notificationRadarFor(instanceId).resolvedTitle
+        com.example.model.COMP_TILT_FLUID_BASE_ID -> snapshot.tiltFluidFor(instanceId).customLabel.ifBlank { fallbackLabel }
+        else -> fallbackLabel
+    }
+    val updatedSpec = template.complicationSpec?.let { spec ->
+        spec.copy(
+            id = instanceId,
+            title = resolvedLabel,
+            subline = initialDisplay.subline.ifBlank { spec.subline },
+            progress = initialDisplay.progress,
+            isActive = initialDisplay.isActive,
+            tapAction = buildComplicationInstanceTapAction(baseId, instanceId, spec.tapAction)
+        )
+    }
+    return template.copy(
+        id = instanceId,
+        label = resolvedLabel,
+        subtitle = initialDisplay.subtitle.ifBlank { template.subtitle },
+        state = if (initialDisplay.isActive) com.example.model.TileState.ACTIVE else com.example.model.TileState.INACTIVE,
+        isVisible = isVisible,
+        complicationSpec = updatedSpec
+    )
+}
+
+internal data class DetachedMultiInstanceResult(
+    val updatedTargetTiles: List<QsTileModel>,
+    val newlySpawnedInactiveTiles: List<QsTileModel>,
+    val remappedIds: Map<String, String>
+)
+
+/**
+ * Separates any multi-instance complication tiles in [targetModeTiles] whose IDs also appear in
+ * [otherModeIds] (for example, Portrait QS vs Portrait QQS, or Portrait vs Landscape QQS).
+ *
+ * Each colliding tile in [targetModeTiles] receives a fresh unique instance ID (`__inst_N`),
+ * deep-clones the existing configuration from the colliding ID so existing user setup is preserved,
+ * and invokes [onMigrateTileId] to migrate mode-local spans/positions/shapes/styles to the new ID.
+ */
+internal fun detachSharedMultiInstanceComplicationIds(
+    targetModeTiles: List<QsTileModel>,
+    otherModeIds: Set<String>,
+    allKnownIds: Set<String>,
+    onMigrateTileId: (oldId: String, newId: String) -> Unit
+): DetachedMultiInstanceResult {
+    if (targetModeTiles.isEmpty() || otherModeIds.isEmpty()) {
+        return DetachedMultiInstanceResult(targetModeTiles, emptyList(), emptyMap())
+    }
+    val usedIds = allKnownIds.toMutableSet().apply {
+        targetModeTiles.forEach { add(it.id) }
+        addAll(otherModeIds)
+    }
+    val remapped = LinkedHashMap<String, String>()
+    val spawnedInactive = mutableListOf<QsTileModel>()
+    val updated = targetModeTiles.map { tile ->
+        if (com.example.model.isMultiInstanceSupportedComplication(tile.id) && tile.id in otherModeIds) {
+            val baseId = com.example.model.complicationBaseId(tile.id)
+            val newId = com.example.model.nextComplicationInstanceId(baseId, usedIds)
+            usedIds.add(newId)
+            com.example.system.ComplicationDataHub.cloneMultiInstanceData(tile.id, newId)
+            onMigrateTileId(tile.id, newId)
+            remapped[tile.id] = newId
+            val clonedTile = synthesizeComplicationInstanceTile(
+                instanceId = newId,
+                template = tile,
+                isVisible = true
+            )
+            spawnedInactive.add(clonedTile.copy(isVisible = false))
+            clonedTile
+        } else {
+            tile
+        }
+    }
+    return DetachedMultiInstanceResult(
+        updatedTargetTiles = updated,
+        newlySpawnedInactiveTiles = spawnedInactive,
+        remappedIds = remapped
+    )
 }
 
 /**

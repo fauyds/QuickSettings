@@ -1099,7 +1099,7 @@ enum class FavoriteFeature(
         category = CustomizeCategory.ABOUT,
         description = "Version ${com.example.BuildConfig.VERSION_NAME} — control center architecture and overview",
         icon = Icons.Default.Info,
-        keywords = "version ${com.example.BuildConfig.VERSION_NAME} 3.1 about app info"
+        keywords = "version ${com.example.BuildConfig.VERSION_NAME} 4.0 about app info"
     ),
     ABOUT_DEVELOPER(
         id = "about_developer",

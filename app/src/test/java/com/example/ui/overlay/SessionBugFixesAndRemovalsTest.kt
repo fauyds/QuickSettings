@@ -72,12 +72,19 @@ import com.example.model.ComplicationSublinePlacement
 import com.example.model.ComplicationTileModel
 import com.example.model.TileInsideLabelPosition
 import com.example.system.ComplicationSnapshot
+import androidx.compose.material.icons.filled.Description
+import com.example.model.AppLauncherShortcut
+import com.example.model.TextNameComplicationConfig
+import com.example.model.TileGridPosition
+import com.example.model.TileGridSpan
+import com.example.model.isComplicationInstanceId
 import com.example.ui.shape.QsShapeManager
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.QuickPanelTheme
 import com.example.ui.tile.ComplicationTileView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -832,4 +839,237 @@ class SessionBugFixesAndRemovalsTest {
         composeRule.onNodeWithTag("sized_comp_value_${liquidTile.id}", useUnmergedTree = true)
             .assertIsDisplayed()
     }
+
+    @Test
+    fun resetMultiInstanceToFreshEmpty_clearsPreviouslyConfiguredDataForAllMultiTypes() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        ComplicationDataHub.init(ctx)
+
+        val notesId = "comp_notes__inst_99"
+        val folderId = "comp_expandable_row__inst_99"
+        val tileGridId = "comp_tile_grid__inst_99"
+        val compGridId = "comp_comp_grid__inst_99"
+        val checklistId = "comp_checklist__inst_99"
+        val appsId = "comp_app_launcher__inst_99"
+        val habitId = "comp_habit_counter__inst_99"
+        val goalId = "comp_goal_progress__inst_99"
+        val photoId = "comp_photo__inst_99"
+        val textId = "comp_text_name__inst_99"
+        val countdownId = "comp_countdown__inst_99"
+
+        ComplicationDataHub.updateNote(notesId, "Work", "Buy milk")
+        ComplicationDataHub.setExpandableRowLabel(folderId, "My Folder")
+        ComplicationDataHub.clearExpandableRowItems(folderId)
+        ComplicationDataHub.addExpandableRowItem(folderId, "wifi")
+        ComplicationDataHub.addExpandableRowItem(folderId, "bluetooth")
+        ComplicationDataHub.setTileGridSlotTile(tileGridId, 0, "wifi")
+        ComplicationDataHub.setComplicationGridSlotComplication(compGridId, 0, "comp_battery")
+        ComplicationDataHub.addChecklistItem(checklistId, "Finish task")
+        ComplicationDataHub.setAppLauncherApps(appsId, listOf(AppLauncherShortcut("com.pkg.a", "App A")))
+        ComplicationDataHub.updateHabitCounterConfig(habitId, "Water", 2, "cups")
+        ComplicationDataHub.incrementHabitCounter(habitId, 4)
+        ComplicationDataHub.updateGoalProgressConfig(goalId, "Steps", 100, 10, "k", currentOverride = 40)
+        ComplicationDataHub.setPhotoComplicationImage(photoId, "/tmp/non_managed_photo.png")
+        ComplicationDataHub.setTextNameText(textId, "Maxim")
+        ComplicationDataHub.updateEventCountdown("Launch", System.currentTimeMillis() + 5L * 86_400_000L, countdownId)
+
+        listOf(
+            notesId, folderId, tileGridId, compGridId, checklistId, appsId,
+            habitId, goalId, photoId, textId, countdownId
+        ).forEach { ComplicationDataHub.resetMultiInstanceToFreshEmpty(it) }
+
+        assertFalse(ComplicationDataHub.getNotesConfig(notesId).hasContent)
+        assertTrue(ComplicationDataHub.getExpandableRowConfig(folderId).itemTileIds.isEmpty())
+        assertEquals(0, ComplicationDataHub.getTileGridConfig(tileGridId).assignedActiveCount)
+        assertEquals(0, ComplicationDataHub.getComplicationGridConfig(compGridId).assignedActiveCount)
+        assertTrue(ComplicationDataHub.getChecklistConfig(checklistId).items.isEmpty())
+        assertTrue(ComplicationDataHub.getAppLauncherConfig(appsId).normalizedApps.isEmpty())
+        assertEquals(0, ComplicationDataHub.getHabitCounterConfig(habitId).safeCount)
+        assertEquals(0, ComplicationDataHub.getGoalProgressConfig(goalId).safeCurrent)
+        assertFalse(ComplicationDataHub.getPhotoConfig(photoId).hasImage)
+        assertEquals(TextNameComplicationConfig.DEFAULT_TEXT, ComplicationDataHub.getTextNameConfig(textId).resolvedText)
+        val freshCountdown = ComplicationDataHub.snapshot.value.countdownFor(countdownId)
+        assertEquals(0L, freshCountdown.targetEpochMs)
+        assertEquals("Tap to set", freshCountdown.compactSubline)
+    }
+
+    @Test
+    fun cloneMultiInstanceData_deepCopiesAndKeepsSourceAndTargetIndependent() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        ComplicationDataHub.init(ctx)
+
+        val srcFolder = "comp_expandable_row__inst_51"
+        val dstFolder = "comp_expandable_row__inst_52"
+        ComplicationDataHub.setExpandableRowLabel(srcFolder, "QS Folder")
+        ComplicationDataHub.clearExpandableRowItems(srcFolder)
+        ComplicationDataHub.addExpandableRowItem(srcFolder, "wifi")
+        ComplicationDataHub.addExpandableRowItem(srcFolder, "bluetooth")
+        ComplicationDataHub.setExpandableRowLayoutMode(srcFolder, ExpandableRowLayoutMode.ROW)
+
+        ComplicationDataHub.cloneMultiInstanceData(srcFolder, dstFolder)
+
+        val cloned = ComplicationDataHub.getExpandableRowConfig(dstFolder)
+        assertEquals("QS Folder", cloned.label)
+        assertEquals(listOf("wifi", "bluetooth"), cloned.itemTileIds)
+        assertEquals(ExpandableRowLayoutMode.ROW, cloned.layoutMode)
+
+        // Mutating target must NOT affect source
+        ComplicationDataHub.setExpandableRowLabel(dstFolder, "QQS Folder")
+        ComplicationDataHub.clearExpandableRowItems(dstFolder)
+        ComplicationDataHub.addExpandableRowItem(dstFolder, "flashlight")
+        ComplicationDataHub.setExpandableRowLayoutMode(dstFolder, ExpandableRowLayoutMode.GRID)
+
+        val sourceAfter = ComplicationDataHub.getExpandableRowConfig(srcFolder)
+        assertEquals("QS Folder", sourceAfter.label)
+        assertEquals(listOf("wifi", "bluetooth"), sourceAfter.itemTileIds)
+        assertEquals(ExpandableRowLayoutMode.ROW, sourceAfter.layoutMode)
+    }
+
+    @Test
+    fun detachSharedMultiInstanceComplicationIds_separatesQsAndQqsAndMigratesQqsStylesAndSpans() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PanelPreferences.init(ctx)
+        ComplicationDataHub.init(ctx)
+        PanelPreferences.resetQqsAdvancedLayout(ctx)
+
+        val sharedId = COMP_EXPANDABLE_ROW_BASE_ID
+        ComplicationDataHub.setExpandableRowLabel(sharedId, "Shared Tools")
+        ComplicationDataHub.clearExpandableRowItems(sharedId)
+        ComplicationDataHub.addExpandableRowItem(sharedId, "wifi")
+        ComplicationDataHub.addExpandableRowItem(sharedId, "bluetooth")
+
+        PanelPreferences.setQqsCustomTileIds(ctx, listOf("wifi", sharedId), markCustomEnabled = true)
+        PanelPreferences.setQqsTileCellSpan(ctx, sharedId, 2, 1)
+        PanelPreferences.setQqsAdvancedTilePositions(
+            ctx,
+            mapOf(sharedId to TileGridPosition(pageIndex = 0, col = 1, row = 0))
+        )
+        PanelPreferences.setQqsTileCustomShapeId(ctx, sharedId, "squircle")
+
+        val sharedTile = QsTileModel(
+            id = sharedId,
+            label = "Shared Tools",
+            subtitle = "2 items",
+            state = TileState.INACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.MoreHoriz,
+            complicationSpec = ComplicationTileModel(
+                id = sharedId,
+                title = "Shared Tools",
+                subline = "2 items",
+                progress = 0.2f,
+                icon = Icons.Default.MoreHoriz,
+                isActive = false
+            )
+        )
+        val wifiTile = QsTileModel(
+            id = "wifi",
+            label = "Wi-Fi",
+            subtitle = "On",
+            state = TileState.ACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi
+        )
+
+        val result = detachSharedMultiInstanceComplicationIds(
+            targetModeTiles = listOf(wifiTile, sharedTile),
+            otherModeIds = setOf("wifi", sharedId),
+            allKnownIds = setOf("wifi", sharedId),
+            onMigrateTileId = { oldId, newId ->
+                PanelPreferences.migrateQqsTileIdReferences(ctx, oldId, newId)
+            }
+        )
+
+        val newQqsFolderId = result.remappedIds[sharedId]
+        assertTrue(newQqsFolderId != null && newQqsFolderId != sharedId)
+        assertTrue(isComplicationInstanceId(newQqsFolderId))
+        assertEquals(listOf("wifi", newQqsFolderId!!), result.updatedTargetTiles.map { it.id })
+        assertEquals(listOf("wifi", newQqsFolderId), PanelPreferences.qqsCustomTileIds.value)
+        assertEquals(TileGridSpan(2, 1), PanelPreferences.qqsTileCellSpans.value[newQqsFolderId])
+        assertNull(PanelPreferences.qqsTileCellSpans.value[sharedId])
+        assertEquals(TileGridPosition(0, 1, 0), PanelPreferences.qqsAdvancedTilePositions.value[newQqsFolderId])
+        assertEquals("squircle", PanelPreferences.qqsTileCustomShapes.value[newQqsFolderId])
+
+        // Edit the detached QQS folder and verify QS folder stays untouched
+        ComplicationDataHub.clearExpandableRowItems(newQqsFolderId)
+        ComplicationDataHub.addExpandableRowItem(newQqsFolderId, "flashlight")
+        assertEquals(listOf("wifi", "bluetooth"), ComplicationDataHub.getExpandableRowConfig(sharedId).itemTileIds)
+        assertEquals(listOf("flashlight"), ComplicationDataHub.getExpandableRowConfig(newQqsFolderId).itemTileIds)
+    }
+
+    @Test
+    fun presetApply_retainsQqsOnlyAndLandscapeOnlySpawnedMultiInstanceComplicationsInInactive() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PanelPreferences.init(ctx)
+        ComplicationDataHub.init(ctx)
+
+        val baseNotesTile = QsTileModel(
+            id = COMP_NOTES_BASE_ID,
+            label = "Notes",
+            subtitle = "Empty",
+            state = TileState.INACTIVE,
+            category = TileCategory.COMPLICATION,
+            iconVector = Icons.Default.Description,
+            complicationSpec = ComplicationTileModel(
+                id = COMP_NOTES_BASE_ID,
+                title = "Notes",
+                subline = "Empty",
+                progress = 0f,
+                icon = Icons.Default.Description,
+                isActive = false
+            )
+        )
+        val qsNotesId = "comp_notes__inst_1"
+        val qqsNotesId = "comp_notes__inst_2"
+        val landNotesId = "comp_notes__inst_3"
+
+        ComplicationDataHub.updateNote(qsNotesId, "QS Note", "Only in QS")
+        ComplicationDataHub.updateNote(qqsNotesId, "QQS Note", "Only in QQS")
+        ComplicationDataHub.updateNote(landNotesId, "Landscape Note", "Only in Landscape")
+
+        PanelPreferences.setQqsCustomTileIds(ctx, listOf(qqsNotesId), markCustomEnabled = true)
+        PanelPreferences.setQsLandscapeActiveTileIds(ctx, listOf(landNotesId))
+
+        val qsNotesTile = synthesizeComplicationInstanceTile(qsNotesId, baseNotesTile, isVisible = true)
+        val preset = PanelPreferences.captureCustomLayoutPreset(
+            context = ctx,
+            name = "Cross-Mode Multi Instances",
+            activeTiles = listOf(qsNotesTile),
+            qqsActiveTiles = listOf(synthesizeComplicationInstanceTile(qqsNotesId, baseNotesTile, isVisible = true))
+        )
+
+        val applied = PanelPreferences.applyCustomLayoutPreset(
+            context = ctx,
+            preset = preset,
+            currentActiveTiles = emptyList(),
+            currentInactiveTiles = listOf(baseNotesTile)
+        )
+
+        assertTrue(applied.activeTiles.any { it.id == qsNotesId })
+        assertTrue(
+            "Expected QQS-only spawned instance to be retained in restoredInactive",
+            applied.inactiveTiles.any { it.id == qqsNotesId && !it.isVisible }
+        )
+        assertTrue(
+            "Expected Landscape-only spawned instance to be retained in restoredInactive",
+            applied.inactiveTiles.any { it.id == landNotesId && !it.isVisible }
+        )
+
+        val resolvedQqs = resolveQqsGridTiles(
+            allKnownTiles = applied.activeTiles + applied.inactiveTiles,
+            activeTiles = applied.activeTiles,
+            customTileIds = PanelPreferences.qqsCustomTileIds.value,
+            customLayoutEnabled = PanelPreferences.qqsCustomLayoutEnabled.value,
+            qqsTileCount = 4,
+            horizontalScroll = false
+        )
+        assertEquals(listOf(qqsNotesId), resolvedQqs.map { it.id })
+    }
+
+    @Test
+    fun appVersion_isUpdatedTo4Point0() {
+        assertEquals("4.0", com.example.BuildConfig.VERSION_NAME)
+        assertEquals(7, com.example.BuildConfig.VERSION_CODE)
+    }
 }
+

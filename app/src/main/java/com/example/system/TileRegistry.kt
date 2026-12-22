@@ -371,6 +371,37 @@ class TileRegistry(
                     if (currentList.none { it.tileId == "comp_tilt_fluid" }) {
                         repository.insert(TileEntity("comp_tilt_fluid", "Tilt Fluid Pill", "Battery fluid", TileCategory.COMPLICATION.name, 54, isVisible = false, isQqsFavorite = false, settingsAction = Settings.ACTION_SETTINGS))
                     }
+                    // Ensure any QQS-only or Landscape-only spawned multi-instance complications
+                    // exist in Room so they survive restarts and resolve cleanly in QQS/Landscape grids.
+                    val existingTileIds = currentList.mapTo(mutableSetOf()) { it.tileId }
+                    var nextOrderIndex = (currentList.maxOfOrNull { it.orderIndex } ?: 54) + 1
+                    val crossModeInstanceIds = buildSet {
+                        PanelPreferences.qqsCustomTileIds.value.forEach { if (isComplicationInstanceId(it)) add(it) }
+                        PanelPreferences.qqs2x1ComplicationIds.value.forEach { if (isComplicationInstanceId(it)) add(it) }
+                        PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { if (isComplicationInstanceId(it)) add(it) }
+                    }
+                    for (instId in crossModeInstanceIds) {
+                        if (existingTileIds.add(instId)) {
+                            val baseId = complicationBaseId(instId)
+                            val baseDef = defaultSystemTiles.firstOrNull { it.tileId == baseId }
+                            val instNum = complicationInstanceNumber(instId)
+                            val baseLabel = baseDef?.label ?: "Complication"
+                            val label = if (instNum != null) "$baseLabel $instNum" else baseLabel
+                            ComplicationDataHub.ensureMultiInstanceInitialized(instId)
+                            repository.insert(
+                                TileEntity(
+                                    tileId = instId,
+                                    label = label,
+                                    subtitle = baseDef?.subtitle ?: "",
+                                    categoryName = TileCategory.COMPLICATION.name,
+                                    orderIndex = nextOrderIndex++,
+                                    isVisible = false,
+                                    isQqsFavorite = false,
+                                    settingsAction = baseDef?.settingsAction ?: Settings.ACTION_SETTINGS
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -2136,6 +2167,8 @@ class TileRegistry(
             val keptIds = buildSet {
                 activeTiles.forEach { add(it.id) }
                 inactiveTiles.forEach { add(it.id) }
+                PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
                 PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
             }
             allTiles.value
@@ -2165,6 +2198,9 @@ class TileRegistry(
         val combinedIds = buildSet {
             addAll(allTiles.value.map { it.id })
             addAll(existingIds)
+            addAll(PanelPreferences.qqsCustomTileIds.value)
+            addAll(PanelPreferences.qqs2x1ComplicationIds.value)
+            addAll(PanelPreferences.qsLandscapeLayout.value.activeTileIds)
         }
         val newId = nextComplicationInstanceId(canonicalBase, combinedIds)
         val instanceNum = complicationInstanceNumber(newId)
@@ -2193,7 +2229,7 @@ class TileRegistry(
         val settingsAction = baseDef?.settingsAction ?: Settings.ACTION_SETTINGS
         val orderIndex = (allTiles.value.maxOfOrNull { it.orderIndex } ?: 50) + 1
 
-        ComplicationDataHub.ensureMultiInstanceInitialized(newId)
+        ComplicationDataHub.resetMultiInstanceToFreshEmpty(newId)
 
         val entity = TileEntity(
             tileId = newId,

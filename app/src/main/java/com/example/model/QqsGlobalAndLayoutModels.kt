@@ -863,7 +863,24 @@ fun resolveLandscapeQsActiveAndInactiveTiles(
     }
     val allDistinct = (allKnownTiles + portraitActiveTiles + portraitInactiveTiles).distinctBy { it.id }
     val byId = allDistinct.associateBy { it.id }
-    val activeOrdered = landscapeLayout.activeTileIds.mapNotNull { id -> byId[id]?.copy(isVisible = true) }
+    val activeOrdered = landscapeLayout.activeTileIds.mapNotNull { id ->
+        byId[id]?.copy(isVisible = true) ?: if (isComplicationInstanceId(id)) {
+            val baseTemplate = byId[complicationBaseId(id)]
+            baseTemplate?.let { tpl ->
+                val num = complicationInstanceNumber(id)
+                val cleanBaseLabel = tpl.label.substringBefore(" #").trim()
+                val label = if (num != null && num > 0) "$cleanBaseLabel $num" else cleanBaseLabel
+                tpl.copy(
+                    id = id,
+                    label = label,
+                    isVisible = true,
+                    complicationSpec = tpl.complicationSpec?.copy(id = id, title = label)
+                )
+            }
+        } else {
+            null
+        }
+    }
     val activeIdSet = activeOrdered.mapTo(HashSet()) { it.id }
     val inactiveRemaining = allDistinct
         .filter { it.id !in activeIdSet }

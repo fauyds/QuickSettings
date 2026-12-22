@@ -2512,6 +2512,20 @@ object ComplicationDataHub {
     // =========================================================================
 
     private fun buildCountdownStateFromRecord(record: CountdownRecord): EventCountdownState {
+        if (record.targetEpochMs <= 0L) {
+            return EventCountdownState(
+                eventName = record.eventName.ifBlank { "Countdown" },
+                targetEpochMs = 0L,
+                startEpochMs = 0L,
+                daysLeft = 0L,
+                hoursLeft = 0L,
+                minutesLeft = 0L,
+                isPast = false,
+                progress = 0f,
+                compactSubline = "Tap to set",
+                detailedSubtitle = "Tap to set date"
+            )
+        }
         val now = System.currentTimeMillis()
         val diff = record.targetEpochMs - now
         val isPast = diff <= 0L
@@ -3369,7 +3383,7 @@ object ComplicationDataHub {
         val current = photoRecords[key] ?: PhotoComplicationConfig()
         val oldPath = current.imagePath
         val cleanPath = localFilePath?.takeIf { it.isNotBlank() }
-        if (!oldPath.isNullOrBlank() && oldPath != cleanPath) {
+        if (!oldPath.isNullOrBlank() && oldPath != cleanPath && !isManagedPhotoPathReferencedElsewhere(oldPath, key)) {
             DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, oldPath)
         }
         photoRecords[key] = current.copy(
@@ -3601,7 +3615,7 @@ object ComplicationDataHub {
         val current = textNameRecords[key] ?: TextNameComplicationConfig()
         val oldPath = current.badgeImagePath
         val cleanPath = localFilePath?.takeIf { it.isNotBlank() }
-        if (!oldPath.isNullOrBlank() && oldPath != cleanPath) {
+        if (!oldPath.isNullOrBlank() && oldPath != cleanPath && !isManagedBadgePathReferencedElsewhere(oldPath, key)) {
             DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, oldPath)
         }
         textNameRecords[key] = current.copy(
@@ -4578,6 +4592,333 @@ object ComplicationDataHub {
         }
     }
 
+    private fun isManagedPhotoPathReferencedElsewhere(path: String?, excludedInstanceId: String): Boolean {
+        if (path.isNullOrBlank()) return false
+        return photoRecords.any { (id, cfg) -> id != excludedInstanceId && cfg.imagePath == path }
+    }
+
+    private fun isManagedBadgePathReferencedElsewhere(path: String?, excludedInstanceId: String): Boolean {
+        if (path.isNullOrBlank()) return false
+        return textNameRecords.any { (id, cfg) -> id != excludedInstanceId && cfg.badgeImagePath == path }
+    }
+
+    /**
+     * Resets [instanceId] to a brand-new, empty (unconfigured) default state for its complication
+     * type, overwriting any stale previously stored data for that ID.
+     */
+    fun resetMultiInstanceToFreshEmpty(instanceId: String) {
+        val key = instanceId.trim()
+        if (key.isEmpty()) return
+        when (complicationBaseId(key)) {
+            COMP_COUNTDOWN_BASE_ID -> {
+                val emptyRec = CountdownRecord(
+                    eventName = "Countdown",
+                    targetEpochMs = 0L,
+                    startEpochMs = 0L
+                )
+                countdownRecords[key] = emptyRec
+                if (key == COMP_COUNTDOWN_BASE_ID) {
+                    eventName = emptyRec.eventName
+                    eventTargetMs = 0L
+                    eventStartMs = 0L
+                }
+                persistCountdownRecords()
+            }
+            COMP_TILE_GRID_BASE_ID -> {
+                tileGridRecords[key] = TileGridComplicationConfig()
+                persistTileGridRecords()
+            }
+            COMP_GRID_BASE_ID -> {
+                compGridRecords[key] = ComplicationGridConfig()
+                persistComplicationGridRecords()
+            }
+            COMP_NOTES_BASE_ID -> {
+                notesRecords[key] = NotesComplicationConfig()
+                persistNotesRecords()
+            }
+            COMP_CHECKLIST_BASE_ID -> {
+                checklistRecords[key] = ChecklistComplicationConfig()
+                persistChecklistRecords()
+            }
+            COMP_APP_LAUNCHER_BASE_ID -> {
+                appLauncherRecords[key] = AppLauncherComplicationConfig()
+                persistAppLauncherRecords()
+            }
+            COMP_HABIT_COUNTER_BASE_ID -> {
+                habitCounterRecords[key] = HabitCounterComplicationConfig()
+                persistHabitCounterRecords()
+            }
+            COMP_GOAL_PROGRESS_BASE_ID -> {
+                goalProgressRecords[key] = GoalProgressComplicationConfig()
+                persistGoalProgressRecords()
+            }
+            COMP_PHOTO_BASE_ID -> {
+                val oldPath = photoRecords[key]?.imagePath
+                photoRecords[key] = PhotoComplicationConfig()
+                if (!oldPath.isNullOrBlank() && !isManagedPhotoPathReferencedElsewhere(oldPath, key)) {
+                    DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, oldPath)
+                }
+                persistPhotoRecords()
+            }
+            COMP_TEXT_NAME_BASE_ID -> {
+                val prev = textNameRecords[key]
+                textNameRecords[key] = TextNameComplicationConfig()
+                if (prev != null) {
+                    if (!prev.badgeImagePath.isNullOrBlank() && !isManagedBadgePathReferencedElsewhere(prev.badgeImagePath, key)) {
+                        DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, prev.badgeImagePath)
+                    }
+                    DecorativeComplicationStorage.deleteCustomFontIfUnused(
+                        context = appContext,
+                        path = prev.customFontPath,
+                        activeReferencedPaths = activeCustomFontPaths()
+                    )
+                }
+                persistTextNameRecords()
+            }
+            COMP_CLIPBOARD_SNIPPET_BASE_ID -> {
+                clipboardCopiedJobs.remove(key)?.cancel()
+                _clipboardCopiedIds.value = _clipboardCopiedIds.value - key
+                clipboardSnippetRecords[key] = ClipboardSnippetComplicationConfig()
+                persistClipboardSnippetRecords()
+            }
+            COMP_EXPANDABLE_ROW_BASE_ID -> {
+                _expandedRowIds.value = _expandedRowIds.value - key
+                if (_activeExpandedFolderId.value == key) {
+                    _activeExpandedFolderId.value = _expandedRowIds.value.lastOrNull()
+                }
+                expandableRowRecords[key] = ExpandableRowComplicationConfig()
+                persistExpandableRowRecords()
+            }
+            COMP_RANDOMIZER_BASE_ID -> {
+                randomizerRecords[key] = RandomizerComplicationConfig()
+                persistRandomizerRecords()
+            }
+            COMP_NOTIFICATION_RADAR_BASE_ID -> {
+                notificationRadarRecords[key] = NotificationRadarComplicationConfig()
+                persistNotificationRadarRecords()
+            }
+            COMP_TILT_FLUID_BASE_ID -> {
+                tiltFluidRecords[key] = TiltFluidComplicationConfig()
+                persistTiltFluidRecords()
+            }
+            COMP_TIMER_BASE_ID -> {
+                if (key == COMP_TIMER_BASE_ID) {
+                    configuredTimerDurationMs = 300_000L
+                    localTimerTotalMs = 300_000L
+                    localTimerRemainingMs = 300_000L
+                    localTimerEndElapsedMs = 0L
+                    localTimerRunning = false
+                    localTimerFinishedAlerted = false
+                    persistBaseTimerState()
+                } else {
+                    extraTimerRecords[key] = LocalTimerRecord()
+                    persistExtraTimerRecords()
+                }
+            }
+            COMP_STOPWATCH_BASE_ID -> {
+                if (key == COMP_STOPWATCH_BASE_ID) {
+                    localSwAccumulatedMs = 0L
+                    localSwStartElapsedMs = 0L
+                    localSwRunning = false
+                    localSwLaps = emptyList()
+                } else {
+                    extraStopwatchRecords[key] = LocalStopwatchRecord()
+                }
+                persistStopwatchRecords()
+            }
+            else -> return
+        }
+        refreshTelemetryNow()
+    }
+
+    /**
+     * Deep-copies the current complication configuration from [sourceId] into [targetId] so
+     * previously shared QS/QQS/Landscape multi-instance complications can be cleanly detached
+     * without losing existing user configuration.
+     */
+    fun cloneMultiInstanceData(sourceId: String, targetId: String) {
+        val src = sourceId.trim()
+        val dst = targetId.trim()
+        if (src.isEmpty() || dst.isEmpty() || src == dst) return
+        val baseId = complicationBaseId(dst)
+        if (complicationBaseId(src) != baseId) return
+        when (baseId) {
+            COMP_COUNTDOWN_BASE_ID -> {
+                val srcRec = countdownRecords[src] ?: if (src == COMP_COUNTDOWN_BASE_ID) {
+                    CountdownRecord(eventName = eventName, targetEpochMs = eventTargetMs, startEpochMs = eventStartMs)
+                } else {
+                    CountdownRecord(eventName = "Countdown", targetEpochMs = 0L, startEpochMs = 0L)
+                }
+                countdownRecords[dst] = srcRec.copy()
+                if (dst == COMP_COUNTDOWN_BASE_ID) {
+                    eventName = srcRec.eventName
+                    eventTargetMs = srcRec.targetEpochMs
+                    eventStartMs = srcRec.startEpochMs
+                }
+                persistCountdownRecords()
+            }
+            COMP_TILE_GRID_BASE_ID -> {
+                val srcCfg = tileGridRecords[src] ?: TileGridComplicationConfig()
+                tileGridRecords[dst] = srcCfg.copy(slotTileIds = srcCfg.slotTileIds.toList())
+                persistTileGridRecords()
+            }
+            COMP_GRID_BASE_ID -> {
+                val srcCfg = compGridRecords[src] ?: ComplicationGridConfig()
+                compGridRecords[dst] = srcCfg.copy(
+                    slotComplicationIds = srcCfg.slotComplicationIds.toList(),
+                    slotEnabled = srcCfg.slotEnabled.toList()
+                )
+                persistComplicationGridRecords()
+            }
+            COMP_NOTES_BASE_ID -> {
+                val srcCfg = notesRecords[src] ?: NotesComplicationConfig()
+                notesRecords[dst] = srcCfg.copy()
+                persistNotesRecords()
+            }
+            COMP_CHECKLIST_BASE_ID -> {
+                val srcCfg = checklistRecords[src] ?: ChecklistComplicationConfig()
+                checklistRecords[dst] = srcCfg.copy(items = srcCfg.items.map { it.copy() })
+                persistChecklistRecords()
+            }
+            COMP_APP_LAUNCHER_BASE_ID -> {
+                val srcCfg = appLauncherRecords[src] ?: AppLauncherComplicationConfig()
+                appLauncherRecords[dst] = srcCfg.copy(apps = srcCfg.apps.map { it.copy() })
+                persistAppLauncherRecords()
+            }
+            COMP_HABIT_COUNTER_BASE_ID -> {
+                val srcCfg = habitCounterRecords[src] ?: HabitCounterComplicationConfig()
+                habitCounterRecords[dst] = srcCfg.copy()
+                persistHabitCounterRecords()
+            }
+            COMP_GOAL_PROGRESS_BASE_ID -> {
+                val srcCfg = goalProgressRecords[src] ?: GoalProgressComplicationConfig()
+                goalProgressRecords[dst] = srcCfg.copy()
+                persistGoalProgressRecords()
+            }
+            COMP_PHOTO_BASE_ID -> {
+                val srcCfg = photoRecords[src] ?: PhotoComplicationConfig()
+                photoRecords[dst] = srcCfg.copy()
+                persistPhotoRecords()
+            }
+            COMP_TEXT_NAME_BASE_ID -> {
+                val srcCfg = textNameRecords[src] ?: TextNameComplicationConfig()
+                textNameRecords[dst] = srcCfg.copy()
+                persistTextNameRecords()
+            }
+            COMP_CLIPBOARD_SNIPPET_BASE_ID -> {
+                val srcCfg = clipboardSnippetRecords[src] ?: ClipboardSnippetComplicationConfig()
+                clipboardSnippetRecords[dst] = srcCfg.copy()
+                persistClipboardSnippetRecords()
+            }
+            COMP_EXPANDABLE_ROW_BASE_ID -> {
+                val srcCfg = expandableRowRecords[src] ?: ExpandableRowComplicationConfig()
+                expandableRowRecords[dst] = srcCfg.copy(
+                    itemTileIds = srcCfg.itemTileIds.toList(),
+                    stylesBySpan = srcCfg.stylesBySpan.toMap()
+                )
+                persistExpandableRowRecords()
+            }
+            COMP_RANDOMIZER_BASE_ID -> {
+                val srcCfg = randomizerRecords[src] ?: RandomizerComplicationConfig()
+                randomizerRecords[dst] = srcCfg.copy()
+                persistRandomizerRecords()
+            }
+            COMP_NOTIFICATION_RADAR_BASE_ID -> {
+                val srcCfg = notificationRadarRecords[src] ?: NotificationRadarComplicationConfig()
+                notificationRadarRecords[dst] = srcCfg.copy(filterPackages = srcCfg.filterPackages.toList())
+                persistNotificationRadarRecords()
+            }
+            COMP_TILT_FLUID_BASE_ID -> {
+                val srcCfg = tiltFluidRecords[src] ?: TiltFluidComplicationConfig()
+                tiltFluidRecords[dst] = srcCfg.copy()
+                persistTiltFluidRecords()
+            }
+            COMP_TIMER_BASE_ID -> {
+                val cloned = if (src == COMP_TIMER_BASE_ID) {
+                    val rem = if (localTimerRunning) {
+                        (localTimerEndElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    } else {
+                        localTimerRemainingMs.coerceAtLeast(0L)
+                    }
+                    LocalTimerRecord(
+                        configuredDurationMs = configuredTimerDurationMs,
+                        totalMs = localTimerTotalMs,
+                        remainingMs = rem,
+                        endElapsedMs = 0L,
+                        isRunning = false,
+                        finishedAlerted = false
+                    )
+                } else {
+                    val rec = extraTimerRecords[src] ?: LocalTimerRecord()
+                    val rem = if (rec.isRunning) {
+                        (rec.endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    } else {
+                        rec.remainingMs.coerceAtLeast(0L)
+                    }
+                    LocalTimerRecord(
+                        configuredDurationMs = rec.configuredDurationMs,
+                        totalMs = rec.totalMs,
+                        remainingMs = rem,
+                        endElapsedMs = 0L,
+                        isRunning = false,
+                        finishedAlerted = false
+                    )
+                }
+                if (dst == COMP_TIMER_BASE_ID) {
+                    configuredTimerDurationMs = cloned.configuredDurationMs
+                    localTimerTotalMs = cloned.totalMs
+                    localTimerRemainingMs = cloned.remainingMs
+                    localTimerEndElapsedMs = 0L
+                    localTimerRunning = false
+                    localTimerFinishedAlerted = false
+                    persistBaseTimerState()
+                } else {
+                    extraTimerRecords[dst] = cloned
+                    persistExtraTimerRecords()
+                }
+            }
+            COMP_STOPWATCH_BASE_ID -> {
+                val cloned = if (src == COMP_STOPWATCH_BASE_ID) {
+                    val elapsed = if (localSwRunning) {
+                        localSwAccumulatedMs + (SystemClock.elapsedRealtime() - localSwStartElapsedMs).coerceAtLeast(0L)
+                    } else {
+                        localSwAccumulatedMs
+                    }.coerceAtLeast(0L)
+                    LocalStopwatchRecord(
+                        accumulatedMs = elapsed,
+                        startElapsedMs = 0L,
+                        isRunning = false,
+                        laps = localSwLaps.toList()
+                    )
+                } else {
+                    val rec = extraStopwatchRecords[src] ?: LocalStopwatchRecord()
+                    val elapsed = if (rec.isRunning) {
+                        rec.accumulatedMs + (SystemClock.elapsedRealtime() - rec.startElapsedMs).coerceAtLeast(0L)
+                    } else {
+                        rec.accumulatedMs
+                    }.coerceAtLeast(0L)
+                    LocalStopwatchRecord(
+                        accumulatedMs = elapsed,
+                        startElapsedMs = 0L,
+                        isRunning = false,
+                        laps = rec.laps.toList()
+                    )
+                }
+                if (dst == COMP_STOPWATCH_BASE_ID) {
+                    localSwAccumulatedMs = cloned.accumulatedMs
+                    localSwStartElapsedMs = 0L
+                    localSwRunning = false
+                    localSwLaps = cloned.laps
+                } else {
+                    extraStopwatchRecords[dst] = cloned
+                }
+                persistStopwatchRecords()
+            }
+            else -> return
+        }
+        refreshTelemetryNow()
+    }
+
     fun deleteComplicationInstanceData(instanceId: String) {
         if (instanceId.isBlank()) return
         var changed = false
@@ -4616,7 +4957,9 @@ object ComplicationDataHub {
         if (instanceId != COMP_PHOTO_BASE_ID) {
             val removedPhoto = photoRecords.remove(instanceId)
             if (removedPhoto != null) {
-                DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, removedPhoto.imagePath)
+                if (!isManagedPhotoPathReferencedElsewhere(removedPhoto.imagePath, instanceId)) {
+                    DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, removedPhoto.imagePath)
+                }
                 persistPhotoRecords()
                 changed = true
             }
@@ -4624,7 +4967,9 @@ object ComplicationDataHub {
         if (instanceId != COMP_TEXT_NAME_BASE_ID) {
             val removedText = textNameRecords.remove(instanceId)
             if (removedText != null) {
-                DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, removedText.badgeImagePath)
+                if (!isManagedBadgePathReferencedElsewhere(removedText.badgeImagePath, instanceId)) {
+                    DecorativeComplicationStorage.deleteInternalFileIfManaged(appContext, removedText.badgeImagePath)
+                }
                 DecorativeComplicationStorage.deleteCustomFontIfUnused(
                     context = appContext,
                     path = removedText.customFontPath,
