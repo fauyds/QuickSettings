@@ -2247,8 +2247,9 @@ class FrostedGlassBlurTest {
         assertEquals(com.example.data.HeaderClockStyle.DEFAULT, PanelPreferences.headerClockStyle.value)
         com.example.data.HeaderClockCategory.entries.forEach { cat ->
             val expectedCount = when (cat) {
-                com.example.data.HeaderClockCategory.ANALOG -> 12
+                com.example.data.HeaderClockCategory.ANALOG -> 13
                 com.example.data.HeaderClockCategory.CAPSULES -> 8
+                com.example.data.HeaderClockCategory.DISPLAY -> 5
                 else -> 4
             }
             assertEquals(expectedCount, com.example.data.HeaderClockStyle.entries.count { it.category == cat })
@@ -2295,24 +2296,34 @@ class FrostedGlassBlurTest {
                 .assertIsDisplayed()
         }
 
-        // Verify persistence and ThemeManager round-trip
-        PanelPreferences.setHeaderClockStyle(context, com.example.data.HeaderClockStyle.ANALOG_ORBIT)
-        PanelPreferences.init(context, forceRefresh = true)
-        assertEquals(com.example.data.HeaderClockStyle.ANALOG_ORBIT, PanelPreferences.headerClockStyle.value)
+        // Verify persistence and ThemeManager round-trip for new & existing clock styles
+        listOf(
+            com.example.data.HeaderClockStyle.ANALOG_ORBIT,
+            com.example.data.HeaderClockStyle.TALL_WIRE,
+            com.example.data.HeaderClockStyle.ANALOG_FRAME_SQUARE
+        ).forEach { targetStyle ->
+            PanelPreferences.setHeaderClockStyle(context, targetStyle)
+            PanelPreferences.init(context, forceRefresh = true)
+            assertEquals(targetStyle, PanelPreferences.headerClockStyle.value)
 
-        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Clock Style Theme")
-        PanelPreferences.setHeaderClockStyle(context, com.example.data.HeaderClockStyle.DEFAULT)
-        assertEquals(com.example.data.HeaderClockStyle.DEFAULT, PanelPreferences.headerClockStyle.value)
+            val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Clock Style ${targetStyle.id}")
+            PanelPreferences.setHeaderClockStyle(context, com.example.data.HeaderClockStyle.DEFAULT)
+            assertEquals(com.example.data.HeaderClockStyle.DEFAULT, PanelPreferences.headerClockStyle.value)
 
-        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
-        assertEquals(com.example.data.HeaderClockStyle.ANALOG_ORBIT, PanelPreferences.headerClockStyle.value)
+            assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+            assertEquals(targetStyle, PanelPreferences.headerClockStyle.value)
+        }
     }
 
     @Test
     fun `HeaderDateStyle persists, syncs with ThemeManager, switches in QsDesignSection, and renders in QsHeaderBar`() {
         assertEquals(com.example.data.HeaderDateStyle.DEFAULT, PanelPreferences.headerDateStyle.value)
         com.example.data.HeaderDateCategory.entries.forEach { cat ->
-            val expectedCount = if (cat == com.example.data.HeaderDateCategory.BADGES) 8 else 4
+            val expectedCount = when (cat) {
+                com.example.data.HeaderDateCategory.BADGES -> 8
+                com.example.data.HeaderDateCategory.COMPACT -> 5
+                else -> 4
+            }
             assertEquals(expectedCount, com.example.data.HeaderDateStyle.entries.count { it.category == cat })
         }
 
@@ -2358,16 +2369,21 @@ class FrostedGlassBlurTest {
         }
 
         // Verify persistence and ThemeManager round-trip
-        PanelPreferences.setHeaderDateStyle(context, com.example.data.HeaderDateStyle.WEEK_PROGRESS)
-        PanelPreferences.init(context, forceRefresh = true)
-        assertEquals(com.example.data.HeaderDateStyle.WEEK_PROGRESS, PanelPreferences.headerDateStyle.value)
+        listOf(
+            com.example.data.HeaderDateStyle.WEEK_PROGRESS,
+            com.example.data.HeaderDateStyle.STACKED_CLEAN
+        ).forEach { targetStyle ->
+            PanelPreferences.setHeaderDateStyle(context, targetStyle)
+            PanelPreferences.init(context, forceRefresh = true)
+            assertEquals(targetStyle, PanelPreferences.headerDateStyle.value)
 
-        val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Date Style Theme")
-        PanelPreferences.setHeaderDateStyle(context, com.example.data.HeaderDateStyle.DEFAULT)
-        assertEquals(com.example.data.HeaderDateStyle.DEFAULT, PanelPreferences.headerDateStyle.value)
+            val savedTheme = com.example.data.ThemeManager.saveCurrentSettingsAsTheme(context, "Date Style ${targetStyle.id}")
+            PanelPreferences.setHeaderDateStyle(context, com.example.data.HeaderDateStyle.DEFAULT)
+            assertEquals(com.example.data.HeaderDateStyle.DEFAULT, PanelPreferences.headerDateStyle.value)
 
-        assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
-        assertEquals(com.example.data.HeaderDateStyle.WEEK_PROGRESS, PanelPreferences.headerDateStyle.value)
+            assertTrue(com.example.data.ThemeManager.applyTheme(context, savedTheme))
+            assertEquals(targetStyle, PanelPreferences.headerDateStyle.value)
+        }
     }
 
     @Test

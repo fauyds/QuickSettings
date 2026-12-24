@@ -4140,6 +4140,43 @@ fun HeaderClockDisplay(
                 }
             }
         }
+
+        HeaderClockStyle.TALL_WIRE -> {
+            HeaderTallWireClock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                modifier = modifier
+            )
+        }
+
+        HeaderClockStyle.ANALOG_FRAME_SQUARE -> {
+            HeaderAnalogDialBlock(
+                hours = hours,
+                minutes = minutes,
+                amPm = amPm,
+                is24Hour = is24Hour,
+                showDigitalWithAnalog = showDigitalWithAnalog,
+                isPreview = isPreview,
+                s = s,
+                textColor = textColor,
+                accentColor = accentColor,
+                compactStyle = compactStyle,
+                modifier = modifier
+            ) { dialModifier ->
+                HeaderSquareFrameAnalogDial(
+                    hours = hours,
+                    minutes = minutes,
+                    s = s,
+                    textColor = textColor,
+                    dialModifier = dialModifier
+                )
+            }
+        }
     }
 }
 
@@ -4605,6 +4642,32 @@ fun HeaderDateDisplay(
                         style = compactStyle
                     )
                 }
+            }
+        }
+
+        HeaderDateStyle.STACKED_CLEAN -> {
+            Column(
+                modifier = modifier,
+                verticalArrangement = Arrangement.spacedBy((1f * s).dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Text(
+                    text = fullWeekday.uppercase(locale),
+                    fontSize = (effSp * 0.62f).sp,
+                    letterSpacing = (0.7f * s).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    maxLines = 1,
+                    style = compactStyle
+                )
+                Text(
+                    text = monthDay,
+                    fontSize = (effSp * 0.96f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    maxLines = 1,
+                    style = compactStyle
+                )
             }
         }
 

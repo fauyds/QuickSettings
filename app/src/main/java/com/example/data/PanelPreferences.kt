@@ -289,6 +289,7 @@ enum class HeaderClockStyle(
     SLASH_DIGITAL("slash_digital", "Slash Time", "Diagonal accent slash dividing bold hours and crisp minutes", HeaderClockCategory.DISPLAY),
     SERIF_DISPLAY("serif_display", "Grand Serif", "Editorial serif numerals separated by a warm Monet jewel dot", HeaderClockCategory.DISPLAY),
     BADGE_DUO("badge_duo", "Badge Duo", "Monet-filled hour pill paired beside lightweight minute numerals", HeaderClockCategory.DISPLAY),
+    TALL_WIRE("tall_wire", "N95 Digital", "Tall narrow rounded-stroke geometric digits with lower-anchored dots", HeaderClockCategory.DISPLAY),
 
     ANALOG_MINIMAL("analog_minimal", "Minimal Dial", "Clean circular analog dial with cardinal markers and Monet hands", HeaderClockCategory.ANALOG),
     ANALOG_SWISS("analog_swiss", "Swiss Rail", "High-contrast 12-tick watch face with a lollipop minute hand", HeaderClockCategory.ANALOG),
@@ -301,7 +302,8 @@ enum class HeaderClockStyle(
     ANALOG_SKELETON("analog_skeleton", "Sweep Arc", "Ringless dial tracing live Monet sweep arcs for both hour and minute", HeaderClockCategory.ANALOG),
     ANALOG_NEO_DUO("analog_neo_duo", "Split Face", "Two-tone pie-sector dial shaded to the minute with inverted hands", HeaderClockCategory.ANALOG),
     ANALOG_DRESS("analog_dress", "Dress Ring", "Double-ring classic dress watch with 12 indices and slender hands", HeaderClockCategory.ANALOG),
-    ANALOG_COMPASS("analog_compass", "Field Compass", "Tactical crosshair field dial with triangular north 12-o'clock index", HeaderClockCategory.ANALOG);
+    ANALOG_COMPASS("analog_compass", "Field Compass", "Tactical crosshair field dial with triangular north 12-o'clock index", HeaderClockCategory.ANALOG),
+    ANALOG_FRAME_SQUARE("analog_frame_square", "N95 Analog", "Outlined rounded-square dial with 12-o'clock tick, 3-o'clock dot, and hollow hub", HeaderClockCategory.ANALOG);
 
     companion object {
         fun fromId(id: String?): HeaderClockStyle =
@@ -340,6 +342,7 @@ enum class HeaderDateStyle(
     ISO_MONO("iso_mono", "ISO Mono", "Monospace tabular YYYY-MM-DD readout with accent dashes", HeaderDateCategory.COMPACT),
     SLASH_DAY_NUM("slash_day_num", "Slash Date", "Day-month slash format paired with compact weekday label", HeaderDateCategory.COMPACT),
     STACKED_DATE("stacked_date", "Stacked", "Monet accent bar beside micro weekday stacked over bold date", HeaderDateCategory.COMPACT),
+    STACKED_CLEAN("stacked_clean", "Stacked Clean", "Micro uppercase weekday stacked cleanly over bold date without a side bar", HeaderDateCategory.COMPACT),
 
     STAMP_POSTAL("stamp_postal", "Date Stamp", "Framed dual-cell calendar stamp beside compact weekday label", HeaderDateCategory.JOURNAL),
     UNDERLINE_DATE("underline_date", "Underline", "Crisp date display anchored on a two-tone Monet accent bar", HeaderDateCategory.JOURNAL),
