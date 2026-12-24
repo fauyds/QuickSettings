@@ -393,6 +393,7 @@ fun ComplicationTileView(
     insideLabelFontSizeSp: Float = 10f,
     insideIconOffsetPaddingDp: Float = com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
     insideLabelOffsetPaddingDp: Float = com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP,
+    ignoreGlobalStyling: Boolean = false,
     onClickOverride: (() -> Unit)? = null,
     onLongClickOverride: (() -> Unit)? = null,
     onAction: ((ComplicationAction) -> Unit)? = null,
@@ -403,7 +404,7 @@ fun ComplicationTileView(
     val isDark = LocalIsDarkTheme.current
     val colorScheme = MaterialTheme.colorScheme
 
-    val activeLargeStyle = largeTileStyle?.takeIf { !it.isDefault }
+    val activeLargeStyle = if (ignoreGlobalStyling) null else largeTileStyle?.takeIf { !it.isDefault }
     val qsTilesElementColor = com.example.ui.theme.getQsTilesElementColor(isDark)
     val styleAccentOverride = activeLargeStyle?.let { st ->
         st.customAccentArgb?.let { Color(it) } ?: when (st.preset) {
@@ -444,22 +445,28 @@ fun ComplicationTileView(
     val qsComplicationOutlineEnabled by PanelPreferences.complicationOutlineEnabled.collectAsState()
     val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val qsTileTopRimPref by PanelPreferences.enableTileTopRim.collectAsState()
-    val complicationOutlineEnabled = when {
+    val complicationOutlineEnabled = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsStyling -> qqsGlobal.complicationOutlineEnabled
         isLandscapeQs -> qsLandscapeLayout.complicationOutlineEnabled
         else -> qsComplicationOutlineEnabled
     }
-    val tileOutlineThicknessDp = when {
+    val tileOutlineThicknessDp = if (ignoreGlobalStyling) {
+        2.0f
+    } else when {
         useQqsStyling -> qqsGlobal.tileOutlineThicknessDp
         isLandscapeQs -> qsLandscapeLayout.globalSettings.tileOutlineThicknessDp
         else -> qsTileOutlineThicknessDp
     }
-    val tileTopRimPref = when {
+    val tileTopRimPref = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsStyling -> qqsGlobal.enableTileTopRim
         isLandscapeQs -> qsLandscapeLayout.globalSettings.enableTileTopRim
         else -> qsTileTopRimPref
     }
-    val effectiveTopRim = activeLargeStyle?.topRimOverride ?: enableTopRim ?: tileTopRimPref
+    val effectiveTopRim = if (ignoreGlobalStyling) false else (activeLargeStyle?.topRimOverride ?: enableTopRim ?: tileTopRimPref)
     val isOutlinePreset = activeLargeStyle?.preset == com.example.model.LargeTileStylePreset.OUTLINE
     val isOutlineMode = showRingBackground && (complicationOutlineEnabled || isOutlinePreset)
     val isTransparentInner = !showRingBackground || isOutlineMode
@@ -513,7 +520,9 @@ fun ComplicationTileView(
         inactiveIconTintOverride = inactiveIconTintOverride
     )
     val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val showQsTileGradient = when {
+    val showQsTileGradient = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsStyling -> qqsGlobal.showTileGradient
         isLandscapeQs -> qsLandscapeLayout.globalSettings.showTileGradient
         else -> qsShowQsTileGradient
@@ -650,12 +659,18 @@ fun ComplicationTileView(
         val resolvedBoxHeight = customBoxHeight ?: ringSize
         val effectiveSquareSide = minOf(resolvedBoxWidth, resolvedBoxHeight)
 
-        val compElements = remember(activeLargeStyle, largeTileStyle) {
-            com.example.ui.overlay.resolveComplicationElementsConfig(activeLargeStyle ?: largeTileStyle, null)
+        val compElements = remember(activeLargeStyle, largeTileStyle, ignoreGlobalStyling) {
+            if (ignoreGlobalStyling) {
+                com.example.ui.overlay.resolveComplicationElementsConfig(null, null)
+            } else {
+                com.example.ui.overlay.resolveComplicationElementsConfig(activeLargeStyle ?: largeTileStyle, null)
+            }
         }
         val effectiveShowProgressArc = showProgressArc && compElements.showIndicator
         val qsComplicationArcThicknessDp by PanelPreferences.complicationArcThicknessDp.collectAsState()
-        val complicationArcThicknessDp = when {
+        val complicationArcThicknessDp = if (ignoreGlobalStyling) {
+            4.0f
+        } else when {
             useQqsStyling -> qqsGlobal.complicationArcThicknessDp
             isLandscapeQs -> qsLandscapeLayout.complicationArcThicknessDp
             else -> qsComplicationArcThicknessDp
@@ -742,36 +757,45 @@ fun ComplicationTileView(
             // Complication Container clipped to selected Complication Shape (active vs inactive, or per-tile 1:1 override)
             val qsActiveComplicationShapeId by PanelPreferences.complicationTileShapeId.collectAsState()
             val qsInactiveComplicationShapeId by PanelPreferences.inactiveComplicationTileShapeId.collectAsState()
-            val activeComplicationShapeId = when {
+            val activeComplicationShapeId = if (ignoreGlobalStyling) {
+                "circle"
+            } else when {
                 useQqsStyling -> qqsGlobal.complicationTileShapeId
                 isLandscapeQs -> qsLandscapeLayout.complicationTileShapeId
                 else -> qsActiveComplicationShapeId
             }
-            val inactiveComplicationShapeId = when {
+            val inactiveComplicationShapeId = if (ignoreGlobalStyling) {
+                "circle"
+            } else when {
                 useQqsStyling -> qqsGlobal.inactiveComplicationTileShapeId
                 isLandscapeQs -> qsLandscapeLayout.inactiveComplicationTileShapeId
                 else -> qsInactiveComplicationShapeId
             }
-            val complicationShapeId = com.example.ui.overlay.resolvePerTileCustomShapeIdForState(
-                isActive = model.isActive,
-                perTileActiveShapeId = customShapeIdOverride,
-                perTileInactiveShapeId = customInactiveShapeIdOverride,
-                globalActiveShapeId = activeComplicationShapeId,
-                globalInactiveShapeId = inactiveComplicationShapeId
-            )
+            val effectiveForceRoundedRectShape = !ignoreGlobalStyling && forceRoundedRectShape
+            val complicationShapeId = if (ignoreGlobalStyling) {
+                "circle"
+            } else {
+                com.example.ui.overlay.resolvePerTileCustomShapeIdForState(
+                    isActive = model.isActive,
+                    perTileActiveShapeId = customShapeIdOverride,
+                    perTileInactiveShapeId = customInactiveShapeIdOverride,
+                    globalActiveShapeId = activeComplicationShapeId,
+                    globalInactiveShapeId = inactiveComplicationShapeId
+                )
+            }
             val allShapes by QsShapeManager.allShapes.collectAsState()
             val shapeItem = remember(complicationShapeId, allShapes) {
                 QsShapeManager.getShapeItem(complicationShapeId)
             }
-            val complicationShape = remember(shapeItem.id, shapeItem.pathData, forceRoundedRectShape, roundedCornerDp) {
-                if (forceRoundedRectShape) {
+            val complicationShape = remember(shapeItem.id, shapeItem.pathData, effectiveForceRoundedRectShape, roundedCornerDp) {
+                if (effectiveForceRoundedRectShape) {
                     RoundedCornerShape(roundedCornerDp)
                 } else {
                     QsShapeManager.getComposeShape(shapeItem.id)
                 }
             }
-            val normalizedContour = remember(shapeItem.id, shapeItem.pathData, shapeItem.viewportWidth, shapeItem.viewportHeight, forceRoundedRectShape) {
-                if (forceRoundedRectShape) null else buildNormalizedShapeContour(shapeItem)
+            val normalizedContour = remember(shapeItem.id, shapeItem.pathData, shapeItem.viewportWidth, shapeItem.viewportHeight, effectiveForceRoundedRectShape) {
+                if (effectiveForceRoundedRectShape) null else buildNormalizedShapeContour(shapeItem)
             }
             val trackComposePath = remember { Path() }
             val progressComposePath = remember { Path() }

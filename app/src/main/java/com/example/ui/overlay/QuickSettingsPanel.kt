@@ -415,17 +415,45 @@ fun QuickSettingsPanel(
 
     var editActiveTiles by remember { mutableStateOf<List<QsTileModel>?>(null) }
     var editInactiveTiles by remember { mutableStateOf<List<QsTileModel>?>(null) }
+    var postEditCommittedTiles by remember { mutableStateOf<Pair<List<QsTileModel>, List<QsTileModel>>?>(null) }
+    var lastPersistedSignature by remember { mutableStateOf<Pair<List<String>, List<String>>?>(null) }
 
     val enterEditMode = {
         val nonBlacklisted = tiles.filter {
             it.id !in hiddenTileIds &&
             (if (it.id == "sound_profile") "sound_mode" !in hiddenTileIds && "volume" !in hiddenTileIds else true)
         }
-        val active = nonBlacklisted.filter { it.isVisible }
-        val inactive = nonBlacklisted.filter { !it.isVisible }
+        val active = postEditCommittedTiles?.first ?: nonBlacklisted.filter { it.isVisible }
+        val inactive = postEditCommittedTiles?.second ?: nonBlacklisted.filter { !it.isVisible }
         editActiveTiles = active
         editInactiveTiles = inactive
+        postEditCommittedTiles = null
+        lastPersistedSignature = null
         isEditingTiles = true
+    }
+
+    LaunchedEffect(postEditCommittedTiles, tiles, hiddenTileIds) {
+        val committed = postEditCommittedTiles ?: return@LaunchedEffect
+        val liveVisibleIds = tiles
+            .filter {
+                it.isVisible &&
+                    it.id !in hiddenTileIds &&
+                    (if (it.id == "sound_profile") "sound_mode" !in hiddenTileIds && "volume" !in hiddenTileIds else true)
+            }
+            .map { com.example.data.repository.TileOrderPersistence.normalizeTileId(it) }
+        val committedActiveIds = committed.first.map {
+            com.example.data.repository.TileOrderPersistence.normalizeTileId(it)
+        }
+        if (liveVisibleIds == committedActiveIds) {
+            postEditCommittedTiles = null
+        }
+    }
+
+    LaunchedEffect(postEditCommittedTiles) {
+        if (postEditCommittedTiles != null) {
+            kotlinx.coroutines.delay(1500L)
+            postEditCommittedTiles = null
+        }
     }
 
     LaunchedEffect(isEditingTiles) {
@@ -452,63 +480,12 @@ fun QuickSettingsPanel(
     }
 
     val persistReorder: (List<QsTileModel>, List<QsTileModel>) -> Unit = { activeList, inactiveList ->
-        coroutineScope.launch(Dispatchers.IO) {
-            try {
-                val db = com.example.data.local.QuickPanelDatabase.getInstance(context)
-                val repo = com.example.data.repository.TileRepository(db.tileDao())
-                val entities = mutableListOf<TileEntity>()
-                var order = 0
-                val activeTileIds = HashSet<String>(activeList.size)
-                for (tile in activeList) {
-                    val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                    val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                    val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                    val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
-                    activeTileIds.add(compId)
-
-                    val entity = TileEntity(
-                        tileId = compId,
-                        label = tile.label,
-                        subtitle = tile.subtitle,
-                        categoryName = if (isExt) TileCategory.THIRD_PARTY.name else tile.category.name,
-                        orderIndex = order++,
-                        isVisible = true,
-                        isQqsFavorite = tile.isQqsFavorite,
-                        isExternal = isExt,
-                        packageName = pkg,
-                        serviceClassName = cls,
-                        settingsAction = tile.settingsAction
-                    )
-                    entities.add(entity)
-                }
-                for (tile in inactiveList) {
-                    val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                    val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                    val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                    val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
-                    if (compId in activeTileIds) continue
-
-                    val entity = TileEntity(
-                        tileId = compId,
-                        label = tile.label,
-                        subtitle = tile.subtitle,
-                        categoryName = if (isExt) TileCategory.THIRD_PARTY.name else tile.category.name,
-                        orderIndex = order++,
-                        isVisible = false,
-                        isQqsFavorite = tile.isQqsFavorite,
-                        isExternal = isExt,
-                        packageName = pkg,
-                        serviceClassName = cls,
-                        settingsAction = tile.settingsAction
-                    )
-                    entities.add(entity)
-                }
-                repo.insertAll(entities)
-                PanelPreferences.saveActiveTileIds(context, activeList.map { it.id })
-            } catch (e: Exception) {
-                Log.e("QuickSettingsPanel", "Failed to persist tile reorder: ${e.message}")
-            }
-        }
+        lastPersistedSignature = activeList.map { it.id } to inactiveList.map { it.id }
+        com.example.data.repository.TileOrderPersistence.enqueue(
+            context = context,
+            activeTiles = activeList,
+            inactiveTiles = inactiveList
+        )
     }
 
     val handleTilesUpdated: (List<QsTileModel>, List<QsTileModel>) -> Unit = { newActive, newInactive ->
@@ -522,8 +499,12 @@ fun QuickSettingsPanel(
         val finalActive = editActiveTiles
         val finalInactive = editInactiveTiles
         if (finalActive != null && finalInactive != null) {
-            persistReorder(finalActive, finalInactive)
-            onTilesReordered?.invoke(finalActive, finalInactive)
+            postEditCommittedTiles = finalActive to finalInactive
+            val signature = finalActive.map { it.id } to finalInactive.map { it.id }
+            if (signature != lastPersistedSignature) {
+                persistReorder(finalActive, finalInactive)
+                onTilesReordered?.invoke(finalActive, finalInactive)
+            }
         }
         isEditingTiles = false
         editActiveTiles = null
@@ -1322,8 +1303,8 @@ fun QuickSettingsPanel(
                                     }
                                 },
                                 tiles = tiles,
-                                editActiveTiles = editActiveTiles,
-                                editInactiveTiles = editInactiveTiles,
+                                editActiveTiles = if (isEditingTiles) editActiveTiles else postEditCommittedTiles?.first,
+                                editInactiveTiles = if (isEditingTiles) editInactiveTiles else postEditCommittedTiles?.second,
                                 gridLayout = gridLayout,
                                 brightness = brightness,
                                 onBrightnessChange = onBrightnessChange,
@@ -7249,6 +7230,7 @@ fun EditStudioTileView(
     largeTileStyle: LargeTileCustomStyle? = null,
     morphProgress: Float = 1f,
     ignorePerTileOverrides: Boolean = false,
+    ignoreGlobalStyling: Boolean = false,
     forceShowOutsideSubtitle: Boolean = false
 ) {
     if (isKitKat) {
@@ -7281,6 +7263,7 @@ fun EditStudioTileView(
             perTileCustomInactiveShapeId = perTileCustomInactiveShapeId,
             largeTileStyle = largeTileStyle,
             ignorePerTileOverrides = ignorePerTileOverrides,
+            ignoreGlobalStyling = ignoreGlobalStyling,
             forceShowOutsideSubtitle = forceShowOutsideSubtitle,
             onClick = {},
             onLongClick = {}
@@ -7604,6 +7587,8 @@ fun EditModeTileStudio(
     var showResetLayoutConfirmDialog by remember { mutableStateOf(false) }
     var showSyncStyleDirectionPopup by remember { mutableStateOf(false) }
     var hasMutatedLandscapeQs by remember(isLandscapeQsEditor) { mutableStateOf(false) }
+    var hasMutatedPortraitQs by remember(isLandscapeQsEditor) { mutableStateOf(false) }
+    var hasMutatedQqs by remember { mutableStateOf(false) }
     val isCopyPasteMode = copiedStyleSnapshot != null
 
     val persistQsTilesUpdated: (List<QsTileModel>, List<QsTileModel>) -> Unit = { updatedActive, updatedInactive ->
@@ -7667,8 +7652,14 @@ fun EditModeTileStudio(
             activeTiles to inactiveTiles
         }
     }
-    var localActive by remember(initialQsLists) { mutableStateOf(initialQsLists.first) }
-    var localInactive by remember(initialQsLists) { mutableStateOf(initialQsLists.second) }
+    var localActive by remember(isLandscapeQsEditor) { mutableStateOf(initialQsLists.first) }
+    var localInactive by remember(isLandscapeQsEditor) { mutableStateOf(initialQsLists.second) }
+    LaunchedEffect(initialQsLists, isOverlapPlacementMode) {
+        if (!isOverlapPlacementMode && !hasMutatedLandscapeQs && !hasMutatedPortraitQs) {
+            localActive = initialQsLists.first
+            localInactive = initialQsLists.second
+        }
+    }
     var localTileSpans by remember(isLandscapeQsEditor) { mutableStateOf(tileCellSpans) }
     var localTilePositions by remember(isLandscapeQsEditor) { mutableStateOf(savedAdvancedTilePositions) }
     var extraBlankPages by remember(isLandscapeQsEditor) { mutableIntStateOf(0) }
@@ -7693,7 +7684,15 @@ fun EditModeTileStudio(
             horizontalScroll = enableQqsHorizontalScroll
         )
     }
-    var localQqsActive by remember(resolvedQqsGridTiles) { mutableStateOf(resolvedQqsGridTiles) }
+    var localQqsActive by remember { mutableStateOf(resolvedQqsGridTiles) }
+    LaunchedEffect(resolvedQqsGridTiles) {
+        if (!hasMutatedQqs) {
+            localQqsActive = resolvedQqsGridTiles
+        } else {
+            val byId = allKnownEditTiles.associateBy { it.id }
+            localQqsActive = localQqsActive.map { existing -> byId[existing.id] ?: existing }
+        }
+    }
     var localQqsTileSpans by remember { mutableStateOf(qqsTileCellSpans) }
     var localQqsTilePositions by remember {
         mutableStateOf(
@@ -8470,17 +8469,21 @@ fun EditModeTileStudio(
                 qsLandscapeLayout.customLayoutEnabled ||
                 localTilePositions.isNotEmpty() ||
                 localTileSpans.isNotEmpty()
-            if (isOverlapPlacementMode) {
-                if (shouldPersistLandscape) {
-                    persistQsTilePositions(localTilePositions)
-                    persistQsTileSpansBatch(localTileSpans)
-                }
-                if (!isDeviceLandscape && (isQqsCustomized || qqsCustomLayoutEnabled)) {
+            val shouldPersistQqs = !isDeviceLandscape && (
+                hasMutatedQqs ||
+                    (isOverlapPlacementMode && (isQqsCustomized || qqsCustomLayoutEnabled))
+                )
+            if (isOverlapPlacementMode && shouldPersistLandscape) {
+                persistQsTilePositions(localTilePositions)
+                persistQsTileSpansBatch(localTileSpans)
+            }
+            if (shouldPersistQqs) {
+                if (isOverlapPlacementMode) {
                     PanelPreferences.setQqsAdvancedTilePositions(context, localQqsTilePositions)
                     PanelPreferences.setQqsTileCellSpansBatch(context, localQqsTileSpans)
-                    if (qqsCustomLayoutEnabled || localQqsTilePositions.isNotEmpty() || localQqsTileSpans.isNotEmpty()) {
-                        PanelPreferences.setQqsCustomTileIds(context, localQqsActive.map { it.id }, markCustomEnabled = true)
-                    }
+                }
+                if (hasMutatedQqs || qqsCustomLayoutEnabled || localQqsTilePositions.isNotEmpty() || localQqsTileSpans.isNotEmpty()) {
+                    PanelPreferences.setQqsCustomTileIds(context, localQqsActive.map { it.id }, markCustomEnabled = true)
                 }
             }
             if (shouldPersistLandscape) {
@@ -8490,8 +8493,18 @@ fun EditModeTileStudio(
                     val extraLandscapeInstances = localActive
                         .filter { com.example.model.isComplicationInstanceId(it.id) && it.id !in portraitIds }
                         .map { it.copy(isVisible = false) }
-                    if (extraLandscapeInstances.isNotEmpty()) {
-                        onTilesUpdated(activeTiles, (inactiveTiles + extraLandscapeInstances).distinctBy { it.id })
+                    val keptLandscapeSpawnedIds = buildSet {
+                        activeTiles.forEach { add(it.id) }
+                        localActive.forEach { add(it.id) }
+                        PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
+                        PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
+                        PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
+                    }
+                    val prunedPortraitInactive = (inactiveTiles + extraLandscapeInstances)
+                        .distinctBy { it.id }
+                        .filter { !com.example.model.isComplicationInstanceId(it.id) || it.id in keptLandscapeSpawnedIds }
+                    if (extraLandscapeInstances.isNotEmpty() || prunedPortraitInactive.size != inactiveTiles.size) {
+                        onTilesUpdated(activeTiles, prunedPortraitInactive)
                     }
                 } else {
                     val keptSpawnedIds = buildSet {
@@ -9782,6 +9795,7 @@ fun EditModeTileStudio(
                                                                                                 add(insertAt, tileObj.copy(isVisible = true))
                                                                                             }
                                                                                             localQqsActive = updatedQqs
+                                                                                            hasMutatedQqs = true
                                                                                             if (!currentIsOverlapMode) {
                                                                                                 PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
                                                                                             }
@@ -9790,6 +9804,7 @@ fun EditModeTileStudio(
                                                                                         val updatedQqs = localQqsActive.toMutableList()
                                                                                         java.util.Collections.swap(updatedQqs, alreadyActiveIdx, targetGridIdx)
                                                                                         localQqsActive = updatedQqs
+                                                                                        hasMutatedQqs = true
                                                                                         if (!currentIsOverlapMode) {
                                                                                             PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
                                                                                         }
@@ -9806,12 +9821,14 @@ fun EditModeTileStudio(
                                                                                             }
                                                                                             localActive = updatedActive
                                                                                             localInactive = updatedInactive
+                                                                                            if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                             persistQsTilesUpdated(localActive, localInactive)
                                                                                         }
                                                                                     } else if (targetGridIdx != -1 && targetGridIdx != alreadyActiveIdx && targetGridIdx in localActive.indices) {
                                                                                         val updatedActive = localActive.toMutableList()
                                                                                         java.util.Collections.swap(updatedActive, alreadyActiveIdx, targetGridIdx)
                                                                                         localActive = updatedActive
+                                                                                        if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                         persistQsTilesUpdated(localActive, localInactive)
                                                                                     }
                                                                                 }
@@ -10826,6 +10843,7 @@ fun EditModeTileStudio(
                                                                                     updatedQqs.remove(moved)
                                                                                     localQqsActive = updatedQqs
                                                                                     localQqsTilePositions = localQqsTilePositions - moved.id
+                                                                                    hasMutatedQqs = true
                                                                                     if (!currentIsOverlapMode) {
                                                                                         PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
                                                                                     }
@@ -10844,7 +10862,7 @@ fun EditModeTileStudio(
                                                                                     localActive = updatedActive
                                                                                     localInactive = updatedInactive
                                                                                     localTilePositions = localTilePositions - moved.id
-                                                                                    if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                                                                                    if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                 }
                                                                             }
                                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -10857,6 +10875,7 @@ fun EditModeTileStudio(
                                                                                     localQqsActive = updatedQqs
                                                                                     localQqsTilePositions = localQqsTilePositions - moved.id
                                                                                     localQqsTileSpans = localQqsTileSpans - moved.id
+                                                                                    hasMutatedQqs = true
                                                                                     if (customizeTileId == moved.id) customizeTileId = null
                                                                                     PanelPreferences.resetQqsTileStylingOptions(context, moved.id)
                                                                                     if (!currentIsOverlapMode) {
@@ -10890,7 +10909,7 @@ fun EditModeTileStudio(
                                                                                     localTileSpans = localTileSpans - moved.id
                                                                                     if (customizeTileId == moved.id) customizeTileId = null
                                                                                     resetQsStyleIfUnusedInOtherOrientation(moved.id)
-                                                                                    if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                                                                                    if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                                 }
                                                                             }
@@ -10909,12 +10928,13 @@ fun EditModeTileStudio(
                                                                             )
                                                                             if (currentIsEditingQqs) {
                                                                                 localQqsTilePositions = localQqsTilePositions + (activeId to newPos)
+                                                                                hasMutatedQqs = true
                                                                                 if (!currentQqsCustomLayoutEnabled) {
                                                                                     PanelPreferences.setQqsCustomTileIds(context, localQqsActive.map { it.id }, markCustomEnabled = true)
                                                                                 }
                                                                             } else {
                                                                                 localTilePositions = localTilePositions + (activeId to newPos)
-                                                                                if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                                                                                if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                 if (targetFreeCell.first >= advancedPlacedPages.size && extraBlankPages > 0) {
                                                                                     val currentTotal = advancedPlacedPages.size + extraBlankPages
                                                                                     val newOccupied = maxOf(advancedPlacedPages.size, targetFreeCell.first + 1)
@@ -10928,6 +10948,7 @@ fun EditModeTileStudio(
                                                                                     val updated = localQqsActive.toMutableList()
                                                                                     java.util.Collections.swap(updated, sourceIdx, targetIdx)
                                                                                     localQqsActive = updated
+                                                                                    hasMutatedQqs = true
                                                                                     PanelPreferences.setQqsCustomTileIds(context, updated.map { it.id }, markCustomEnabled = true)
                                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                                 }
@@ -10935,7 +10956,7 @@ fun EditModeTileStudio(
                                                                                 val updated = localActive.toMutableList()
                                                                                 java.util.Collections.swap(updated, sourceIdx, targetIdx)
                                                                                 localActive = updated
-                                                                                if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                                                                                if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                             }
                                                                         }
@@ -11744,6 +11765,7 @@ fun EditModeTileStudio(
                                                                                         localQqsActive = updatedQqs
                                                                                         localQqsTilePositions = localQqsTilePositions - moved.id
                                                                                         localQqsTileSpans = localQqsTileSpans - moved.id
+                                                                                        hasMutatedQqs = true
                                                                                         if (customizeTileId == moved.id) customizeTileId = null
                                                                                         PanelPreferences.resetQqsTileStylingOptions(context, moved.id)
                                                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -11777,7 +11799,7 @@ fun EditModeTileStudio(
                                                                                         localTileSpans = localTileSpans - moved.id
                                                                                         if (customizeTileId == moved.id) customizeTileId = null
                                                                                         resetQsStyleIfUnusedInOtherOrientation(moved.id)
-                                                                                        if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                                                                                        if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                                         if (!currentIsOverlapMode) {
                                                                                             persistQsTilesUpdated(localActive, localInactive)
@@ -11921,11 +11943,13 @@ fun EditModeTileStudio(
                                                                                                     updatedSpans[curP.tile.id] = TileGridSpan(snappedCols, snappedRows)
                                                                                                 }
                                                                                                 localQqsTileSpans = updatedSpans.toMap()
+                                                                                                hasMutatedQqs = true
                                                                                                 if (!currentQqsCustomLayoutEnabled) {
                                                                                                     PanelPreferences.setQqsCustomTileIds(context, localQqsActive.map { it.id }, markCustomEnabled = true)
                                                                                                 }
                                                                                             } else {
                                                                                                 PanelPreferences.setQqsTileCellSpan(context, curP.tile.id, snappedCols, snappedRows)
+                                                                                                hasMutatedQqs = true
                                                                                                 if (!currentQqsCustomLayoutEnabled) {
                                                                                                     PanelPreferences.setQqsCustomTileIds(context, localQqsActive.map { it.id }, markCustomEnabled = true)
                                                                                                 }
@@ -11938,7 +11962,7 @@ fun EditModeTileStudio(
                                                                                                 updatedSpans[curP.tile.id] = TileGridSpan(snappedCols, snappedRows)
                                                                                             }
                                                                                             localTileSpans = updatedSpans.toMap()
-                                                                                            if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                                                                                            if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                                                                                         } else {
                                                                                             persistQsTileSpan(
                                                                                                 curP.tile.id,
@@ -12807,6 +12831,7 @@ fun EditModeTileStudio(
                             }
                             localInactive = updatedInactiveForQqs
                             localQqsActive = updatedQqs
+                            hasMutatedQqs = true
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             PanelPreferences.setQqsCustomTileIds(context, updatedQqs.map { it.id }, markCustomEnabled = true)
                             if (shouldSpawnInstance && !currentIsOverlapMode) {
@@ -12841,7 +12866,7 @@ fun EditModeTileStudio(
                             }
                             localActive = updatedActive
                             localInactive = updatedInactive
-                            if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true
+                            if (currentIsLandscapeQsEditor) hasMutatedLandscapeQs = true else hasMutatedPortraitQs = true
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (!currentIsOverlapMode) {
                                 persistQsTilesUpdated(localActive, localInactive)
@@ -12877,6 +12902,7 @@ fun EditModeTileStudio(
                                             isMarshmallow = isMarshmallow,
                                             columns = gridLayout.columns,
                                             forceSquareShape = isAdvancedEditEnabled,
+                                            ignoreGlobalStyling = isAdvancedEditEnabled,
                                             onDragStart = { offset ->
                                                 draggedTileId = tile.id
                                                 dragSourceKind = "inactive"
@@ -15032,15 +15058,25 @@ fun UnifiedQsPanel(
         }
     }
     val activeTiles = remember(availableRawTiles, isEditingTiles, editActiveTiles) {
-        if (isEditingTiles && editActiveTiles != null) {
-            editActiveTiles
+        if (editActiveTiles != null) {
+            if (isEditingTiles) {
+                editActiveTiles
+            } else {
+                val liveById = availableRawTiles.associateBy { it.id }
+                editActiveTiles.map { committed -> liveById[committed.id]?.copy(isVisible = true) ?: committed }
+            }
         } else {
             availableRawTiles.filter { it.isVisible }
         }
     }
     val inactiveTiles = remember(availableRawTiles, isEditingTiles, editInactiveTiles) {
-        if (isEditingTiles && editInactiveTiles != null) {
-            editInactiveTiles
+        if (editInactiveTiles != null) {
+            if (isEditingTiles) {
+                editInactiveTiles
+            } else {
+                val liveById = availableRawTiles.associateBy { it.id }
+                editInactiveTiles.map { committed -> liveById[committed.id]?.copy(isVisible = false) ?: committed }
+            }
         } else {
             availableRawTiles.filter { !it.isVisible }
         }
@@ -21146,6 +21182,7 @@ fun CircularQsTile(
     perTileCustomInactiveShapeId: String? = perTileCustomShapeId,
     largeTileStyle: LargeTileCustomStyle? = null,
     ignorePerTileOverrides: Boolean = false,
+    ignoreGlobalStyling: Boolean = false,
     forceShowOutsideSubtitle: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
@@ -21157,9 +21194,10 @@ fun CircularQsTile(
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
     val qqsTileSizeValue by PanelPreferences.qqsTileSize.collectAsState()
     val effectiveScope = currentEffectiveTileStylingScope()
-    val useQqsStyling = effectiveScope == TileStylingScope.QQS
-    val useLandscapeQsStyling = effectiveScope == TileStylingScope.LANDSCAPE_QS
+    val useQqsStyling = !ignoreGlobalStyling && effectiveScope == TileStylingScope.QQS
+    val useLandscapeQsStyling = !ignoreGlobalStyling && effectiveScope == TileStylingScope.LANDSCAPE_QS
     val useQqsGlobalStyling = useQqsStyling
+    val effectiveIgnorePerTile = ignorePerTileOverrides || ignoreGlobalStyling
     val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
     val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
     val landscapeGlobals = qsLandscapeLayout.globalSettings
@@ -21178,48 +21216,64 @@ fun CircularQsTile(
     val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
     val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
     val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
-    val enabledTileShapeId = when {
+    val enabledTileShapeId = if (ignoreGlobalStyling) {
+        "circle"
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.enabledTileShapeId
         useLandscapeQsStyling -> landscapeGlobals.enabledTileShapeId
         else -> qsEnabledTileShapeId
     }
-    val disabledTileShapeId = when {
+    val disabledTileShapeId = if (ignoreGlobalStyling) {
+        "circle"
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.disabledTileShapeId
         useLandscapeQsStyling -> landscapeGlobals.disabledTileShapeId
         else -> qsDisabledTileShapeId
     }
-    val replaceCustomXmlWithRoundedShape = when {
+    val replaceCustomXmlWithRoundedShape = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.replaceCustomXmlWithRoundedShape
         useLandscapeQsStyling -> landscapeGlobals.replaceCustomXmlWithRoundedShape
         else -> qsReplaceCustomXmlWithRoundedShape
     }
-    val globalTileActiveCornerDp = when {
+    val globalTileActiveCornerDp = if (ignoreGlobalStyling) {
+        28f
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.activeCornerDp
         useLandscapeQsStyling -> landscapeGlobals.activeCornerDp
         else -> qsGlobalTileActiveCornerDp
     }
-    val globalTileInactiveCornerDp = when {
+    val globalTileInactiveCornerDp = if (ignoreGlobalStyling) {
+        28f
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.inactiveCornerDp
         useLandscapeQsStyling -> landscapeGlobals.inactiveCornerDp
         else -> qsGlobalTileInactiveCornerDp
     }
-    val tileOutlineEnabled = when {
+    val tileOutlineEnabled = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.tileOutlineEnabled
         useLandscapeQsStyling -> landscapeGlobals.tileOutlineEnabled
         else -> qsTileOutlineEnabled
     }
-    val tileOutlineThicknessDp = when {
+    val tileOutlineThicknessDp = if (ignoreGlobalStyling) {
+        2.0f
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.tileOutlineThicknessDp
         useLandscapeQsStyling -> landscapeGlobals.tileOutlineThicknessDp
         else -> qsTileOutlineThicknessDp
     }
-    val enableTileTopRim = when {
+    val enableTileTopRim = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.enableTileTopRim
         useLandscapeQsStyling -> landscapeGlobals.enableTileTopRim
         else -> qsEnableTileTopRim
     }
     val baseQqsSize = qqsTileSizeValue.dp.coerceIn(36.dp, 64.dp)
-    val allowAdvancedOrQqs = experimentalAdvancedEditMode || useQqsStyling || useLandscapeQsStyling
+    val allowAdvancedOrQqs = !ignoreGlobalStyling && (experimentalAdvancedEditMode || useQqsStyling || useLandscapeQsStyling)
 
     val isActive = tile.state == TileState.ACTIVE
     val isUnavailable = tile.state == TileState.UNAVAILABLE
@@ -21230,7 +21284,7 @@ fun CircularQsTile(
     val cardContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
     val systemOutlineColor = androidx.compose.material3.MaterialTheme.colorScheme.outline
 
-    val resolvedCornerStyle = if (allowAdvancedOrQqs && !ignorePerTileOverrides) tileCornerStyles[tile.id] else null
+    val resolvedCornerStyle = if (allowAdvancedOrQqs && !effectiveIgnorePerTile) tileCornerStyles[tile.id] else null
     val useRoundedShape = allowAdvancedOrQqs && resolveTileUsesRoundedShape(
         allowCustomShapeByAspect = allowCustomShape,
         globalReplaceXmlWithRounded = replaceCustomXmlWithRoundedShape,
@@ -21245,8 +21299,8 @@ fun CircularQsTile(
 
     val chosenShapeId = resolvePerTileCustomShapeIdForState(
         isActive = isActive,
-        perTileActiveShapeId = if (ignorePerTileOverrides) null else perTileCustomShapeId,
-        perTileInactiveShapeId = if (ignorePerTileOverrides) null else perTileCustomInactiveShapeId,
+        perTileActiveShapeId = if (effectiveIgnorePerTile) null else perTileCustomShapeId,
+        perTileInactiveShapeId = if (effectiveIgnorePerTile) null else perTileCustomInactiveShapeId,
         globalActiveShapeId = enabledTileShapeId,
         globalInactiveShapeId = disabledTileShapeId
     )
@@ -21276,7 +21330,7 @@ fun CircularQsTile(
         useLandscapeQsStyling -> qsLandscapeLayout.tileInsideStyles
         else -> qsTileInsideStyles
     }
-    val perTileInside = if (allowAdvancedOrQqs && !ignorePerTileOverrides) {
+    val perTileInside = if (allowAdvancedOrQqs && !effectiveIgnorePerTile) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
         null
@@ -21300,92 +21354,128 @@ fun CircularQsTile(
     val qsTileInsideLabelSizeSp by PanelPreferences.tileInsideLabelSizeSp.collectAsState()
     val qsTileInsideIconOffsetPaddingDp by PanelPreferences.tileInsideIconOffsetPaddingDp.collectAsState()
     val qsTileInsideLabelOffsetPaddingDp by PanelPreferences.tileInsideLabelOffsetPaddingDp.collectAsState()
-    val disableLabelsInExpanded = when {
+    val disableLabelsInExpanded = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.hideLabels
         useLandscapeQsStyling -> landscapeGlobals.hideLabels
         else -> qsDisableLabelsInExpanded
     }
-    val tileLabelsInside = when {
+    val tileLabelsInside = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.labelsInside
         useLandscapeQsStyling -> landscapeGlobals.labelsInside
         else -> qsTileLabelsInside
     }
-    val hideTileSubtitles = when {
+    val hideTileSubtitles = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.hideSubtitles
         useLandscapeQsStyling -> landscapeGlobals.hideSubtitles
         else -> qsHideTileSubtitles
     }
-    val hideWidgetSubtitles = when {
+    val hideWidgetSubtitles = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.hideWidgetSubtitles
         useLandscapeQsStyling -> landscapeGlobals.hideWidgetSubtitles
         else -> qsHideWidgetSubtitles
     }
-    val tileSubtitlesInside = when {
+    val tileSubtitlesInside = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.subtitlesInside
         useLandscapeQsStyling -> landscapeGlobals.subtitlesInside
         else -> qsTileSubtitlesInside
     }
-    val appWidgetWidthScale = when {
+    val appWidgetWidthScale = if (ignoreGlobalStyling) {
+        1.0f
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.appWidgetWidthScale
         useLandscapeQsStyling -> landscapeGlobals.appWidgetWidthScale
         else -> qsAppWidgetWidthScale
     }
-    val complicationWidthScale = when {
+    val complicationWidthScale = if (ignoreGlobalStyling) {
+        1.0f
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.complicationWidthScale
         useLandscapeQsStyling -> landscapeGlobals.complicationWidthScale
         else -> qsComplicationWidthScale
     }
-    val tileInsideIconPosition = when {
+    val tileInsideIconPosition = if (ignoreGlobalStyling) {
+        TileInsideIconPosition.CENTER
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconPosition
         useLandscapeQsStyling -> landscapeGlobals.iconPosition
         else -> qsTileInsideIconPosition
     }
-    val tileIconBgEnabled = when {
+    val tileIconBgEnabled = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconBgEnabled
         useLandscapeQsStyling -> landscapeGlobals.iconBgEnabled
         else -> qsTileIconBgEnabled
     }
-    val tileIconBgUseRounded = when {
+    val tileIconBgUseRounded = if (ignoreGlobalStyling) {
+        true
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconBgUseRounded
         useLandscapeQsStyling -> landscapeGlobals.iconBgUseRounded
         else -> qsTileIconBgUseRounded
     }
-    val tileIconBgCornerDp = when {
+    val tileIconBgCornerDp = if (ignoreGlobalStyling) {
+        12f
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconBgCornerDp
         useLandscapeQsStyling -> landscapeGlobals.iconBgCornerDp
         else -> qsTileIconBgCornerDp
     }
-    val tileIconBgShapeId = when {
+    val tileIconBgShapeId = if (ignoreGlobalStyling) {
+        "circle"
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconBgShapeId
         useLandscapeQsStyling -> landscapeGlobals.iconBgShapeId
         else -> qsTileIconBgShapeId
     }
-    val tileIconBgStyle = when {
+    val tileIconBgStyle = if (ignoreGlobalStyling) {
+        TileIconBgStyle.SOFT_TINTED
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconBgStyle
         useLandscapeQsStyling -> landscapeGlobals.iconBgStyle
         else -> qsTileIconBgStyle
     }
-    val tileInsideLabelPosition = when {
+    val tileInsideLabelPosition = if (ignoreGlobalStyling) {
+        TileInsideLabelPosition.BOTTOM_CENTER
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.labelPosition
         useLandscapeQsStyling -> landscapeGlobals.labelPosition
         else -> qsTileInsideLabelPosition
     }
-    val tileInsideIconSizeDp = when {
+    val tileInsideIconSizeDp = if (ignoreGlobalStyling) {
+        com.example.model.TileInsideStyle.DEFAULT_ICON_SIZE_DP
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconSizeDp
         useLandscapeQsStyling -> landscapeGlobals.iconSizeDp
         else -> qsTileInsideIconSizeDp
     }
-    val tileInsideLabelSizeSp = when {
+    val tileInsideLabelSizeSp = if (ignoreGlobalStyling) {
+        com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.labelSizeSp
         useLandscapeQsStyling -> landscapeGlobals.labelSizeSp
         else -> qsTileInsideLabelSizeSp
     }
-    val tileInsideIconOffsetPaddingDp = when {
+    val tileInsideIconOffsetPaddingDp = if (ignoreGlobalStyling) {
+        com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.iconOffsetPaddingDp
         useLandscapeQsStyling -> landscapeGlobals.iconOffsetPaddingDp
         else -> qsTileInsideIconOffsetPaddingDp
     }
-    val tileInsideLabelOffsetPaddingDp = when {
+    val tileInsideLabelOffsetPaddingDp = if (ignoreGlobalStyling) {
+        com.example.model.TileInsideStyle.DEFAULT_OFFSET_PADDING_DP
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.labelOffsetPaddingDp
         useLandscapeQsStyling -> landscapeGlobals.labelOffsetPaddingDp
         else -> qsTileInsideLabelOffsetPaddingDp
@@ -21456,8 +21546,8 @@ fun CircularQsTile(
             kotlin.math.abs(tileInsideLabelSizeSp - com.example.model.TileInsideStyle.DEFAULT_LABEL_SIZE_SP) > 0.05f
         )
     val isExpanded = morphProgress >= 0.5f
-    val allowInsideInCurrentMode = isExpanded || useQqsStyling
-    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
+    val allowInsideInCurrentMode = !ignoreGlobalStyling && (isExpanded || useQqsStyling)
+    val forceHideOutsideLabels = !ignoreGlobalStyling && LocalForceHideTileOutsideLabels.current
     val effectiveIconOffsetPaddingDp = if (allowAdvancedOrQqs && allowInsideInCurrentMode) {
         (perTileInside?.iconOffsetPaddingDp ?: tileInsideIconOffsetPaddingDp)
             .coerceIn(com.example.model.TileInsideStyle.MIN_OFFSET_PADDING_DP, com.example.model.TileInsideStyle.MAX_OFFSET_PADDING_DP)
@@ -21549,7 +21639,9 @@ fun CircularQsTile(
         PanelPreferences.getInactiveTilesVal(isDark).collectAsState().value != 1f
 
     val qsGlobalTileStyle by PanelPreferences.globalTileStyle.collectAsState()
-    val globalTileStyle = when {
+    val globalTileStyle = if (ignoreGlobalStyling) {
+        LargeTileCustomStyle()
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.globalTileStyle
         useLandscapeQsStyling -> landscapeGlobals.globalTileStyle
         else -> qsGlobalTileStyle
@@ -21569,7 +21661,9 @@ fun CircularQsTile(
         }
     } ?: primaryColor
     val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val showQsTileGradient = when {
+    val showQsTileGradient = if (ignoreGlobalStyling) {
+        false
+    } else when {
         useQqsGlobalStyling -> qqsGlobal.showTileGradient
         useLandscapeQsStyling -> landscapeGlobals.showTileGradient
         else -> qsShowQsTileGradient
@@ -21890,8 +21984,8 @@ fun CircularQsTile(
                     customBoxHeight = resolvedCompCustomBoxH,
                     forceRoundedRectShape = useRoundedShape,
                     roundedCornerDp = effectiveCornerDp.dp,
-                    customShapeIdOverride = if (!useRoundedShape && !ignorePerTileOverrides) perTileCustomShapeId else null,
-                    customInactiveShapeIdOverride = if (!useRoundedShape && !ignorePerTileOverrides) perTileCustomInactiveShapeId else null,
+                    customShapeIdOverride = if (!useRoundedShape && !effectiveIgnorePerTile) perTileCustomShapeId else null,
+                    customInactiveShapeIdOverride = if (!useRoundedShape && !effectiveIgnorePerTile) perTileCustomInactiveShapeId else null,
                     largeTileStyle = activeLargeStyle,
                     insideIconPosition = if (allowInsideInCurrentMode) effectiveTileInsideIconPos else TileInsideIconPosition.CENTER,
                     iconBgEnabled = allowInsideInCurrentMode && effectiveTileIconBgEnabled,
@@ -21904,7 +21998,8 @@ fun CircularQsTile(
                     insideLabelPosition = effectiveTileInsideLabelPos,
                     insideLabelFontSizeSp = resolvedInsideLabelFontSp,
                     insideIconOffsetPaddingDp = effectiveIconOffsetPaddingDp,
-                    insideLabelOffsetPaddingDp = effectiveLabelOffsetPaddingDp
+                    insideLabelOffsetPaddingDp = effectiveLabelOffsetPaddingDp,
+                    ignoreGlobalStyling = ignoreGlobalStyling
                 )
             }
         } else {
@@ -22717,6 +22812,7 @@ fun InactiveTileItem(
     isMarshmallow: Boolean = false,
     columns: Int = 3,
     forceSquareShape: Boolean = false,
+    ignoreGlobalStyling: Boolean = false,
     onDragStart: (Offset) -> Unit,
     onDrag: (Offset) -> Unit,
     onDragPointerRoot: ((Offset) -> Unit)? = null,
@@ -22726,13 +22822,25 @@ fun InactiveTileItem(
 ) {
     val isThisDragging = draggedTileId == tile.id
     val inactiveScope = currentEffectiveTileStylingScope()
-    val useQqsStyling = inactiveScope == TileStylingScope.QQS
-    val useLandscapeQsStyling = inactiveScope == TileStylingScope.LANDSCAPE_QS
+    val useQqsStyling = !ignoreGlobalStyling && inactiveScope == TileStylingScope.QQS
+    val useLandscapeQsStyling = !ignoreGlobalStyling && inactiveScope == TileStylingScope.LANDSCAPE_QS
     val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
     val qsDisableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
     val qsTileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val disableLabelsInExpanded = if (useLandscapeQsStyling) qsLandscapeLayout.globalSettings.hideLabels else qsDisableLabelsInExpanded
-    val tileLabelsInside = if (useLandscapeQsStyling) qsLandscapeLayout.globalSettings.labelsInside else qsTileLabelsInside
+    val disableLabelsInExpanded = if (ignoreGlobalStyling) {
+        false
+    } else if (useLandscapeQsStyling) {
+        qsLandscapeLayout.globalSettings.hideLabels
+    } else {
+        qsDisableLabelsInExpanded
+    }
+    val tileLabelsInside = if (ignoreGlobalStyling) {
+        false
+    } else if (useLandscapeQsStyling) {
+        qsLandscapeLayout.globalSettings.labelsInside
+    } else {
+        qsTileLabelsInside
+    }
     val qsTileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
     val qqsTileInsideStylesMap by PanelPreferences.qqsTileInsideStyles.collectAsState()
     val tileInsideStyles = when {
@@ -22742,16 +22850,20 @@ fun InactiveTileItem(
     }
     val isMultiTemplate = com.example.model.isMultiInstanceSupportedComplication(tile.id)
     val squareSide = if (forceSquareShape) {
-        val noOutsideLabels = isTileOutsideLabelHidden(
-            tileId = tile.id,
-            advancedModeEnabled = true,
-            globalDisableLabels = disableLabelsInExpanded,
-            globalLabelsInside = tileLabelsInside,
-            perTileInsideStyles = if (isMultiTemplate) emptyMap() else tileInsideStyles
-        )
+        val noOutsideLabels = if (ignoreGlobalStyling) {
+            false
+        } else {
+            isTileOutsideLabelHidden(
+                tileId = tile.id,
+                advancedModeEnabled = true,
+                globalDisableLabels = disableLabelsInExpanded,
+                globalLabelsInside = tileLabelsInside,
+                perTileInsideStyles = if (isMultiTemplate) emptyMap() else tileInsideStyles
+            )
+        }
         computeAvailablePoolSquareSideDp(
             targetTileWidth = targetTileWidth,
-            hideOutsideLabels = noOutsideLabels && !isMultiTemplate
+            hideOutsideLabels = !ignoreGlobalStyling && noOutsideLabels && !isMultiTemplate
         )
     } else {
         null
@@ -22794,20 +22906,33 @@ fun InactiveTileItem(
             Spacer(modifier = Modifier.width(targetTileWidth).height(86.dp))
         } else {
             Box(modifier = Modifier.width(targetTileWidth)) {
-                EditStudioTileView(
-                    tile = tile,
-                    tileWidth = targetTileWidth,
-                    isKitKat = isKitKat,
-                    isMarshmallow = isMarshmallow,
-                    isActive = false,
-                    columns = columns,
-                    singleCellWidth = targetTileWidth,
-                    customShapeWidth = squareSide,
-                    customShapeHeight = squareSide,
-                    allowCustomShape = true,
-                    ignorePerTileOverrides = isMultiTemplate,
-                    forceShowOutsideSubtitle = isMultiTemplate
-                )
+                val renderAvailableTile: @Composable () -> Unit = {
+                    EditStudioTileView(
+                        tile = tile,
+                        tileWidth = targetTileWidth,
+                        isKitKat = isKitKat,
+                        isMarshmallow = isMarshmallow,
+                        isActive = false,
+                        columns = columns,
+                        singleCellWidth = targetTileWidth,
+                        customShapeWidth = squareSide,
+                        customShapeHeight = squareSide,
+                        allowCustomShape = true,
+                        ignorePerTileOverrides = ignoreGlobalStyling || isMultiTemplate,
+                        ignoreGlobalStyling = ignoreGlobalStyling,
+                        forceShowOutsideSubtitle = isMultiTemplate
+                    )
+                }
+                if (ignoreGlobalStyling) {
+                    CompositionLocalProvider(
+                        LocalForceHideTileOutsideLabels provides false,
+                        LocalTileStylingScope provides TileStylingScope.PORTRAIT_QS
+                    ) {
+                        renderAvailableTile()
+                    }
+                } else {
+                    renderAvailableTile()
+                }
 
                 // Plus add button
                 if (isKitKat) {

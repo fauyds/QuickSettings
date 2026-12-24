@@ -1278,6 +1278,261 @@ class SessionBugFixesAndRemovalsTest {
                 .fetchSemanticsNodes().isNotEmpty()
         )
     }
+
+    @Test
+    fun advancedEditMode_availableTilesIgnoreGlobalStylingSettings() {
+        val activeTiles = listOf(
+            QsTileModel(
+                id = "wifi",
+                label = "Wi-Fi",
+                subtitle = "HomeNet",
+                state = TileState.ACTIVE,
+                category = TileCategory.CONNECTIVITY,
+                iconVector = Icons.Default.Wifi
+            )
+        )
+        val inactiveTiles = listOf(
+            QsTileModel(
+                id = "bluetooth",
+                label = "Bluetooth",
+                subtitle = "Ready",
+                state = TileState.INACTIVE,
+                category = TileCategory.CONNECTIVITY,
+                iconVector = Icons.Default.Bluetooth,
+                isVisible = false
+            ),
+            QsTileModel(
+                id = "comp_battery",
+                label = "Battery",
+                subtitle = "84%",
+                state = TileState.INACTIVE,
+                category = TileCategory.COMPLICATION,
+                iconVector = Icons.Default.BatteryFull,
+                isVisible = false,
+                complicationSpec = ComplicationTileModel(
+                    id = "comp_battery",
+                    title = "Battery",
+                    subline = "84%",
+                    progress = 0.84f,
+                    icon = Icons.Default.BatteryFull,
+                    isActive = false
+                )
+            )
+        )
+
+        PanelPreferences.setExperimentalAdvancedEditMode(context, true)
+        PanelPreferences.setDisableLabelsInExpanded(context, true)
+        PanelPreferences.setTileLabelsInside(context, true)
+        PanelPreferences.setTileSubtitlesInside(context, true)
+        PanelPreferences.setHideTileSubtitles(context, true)
+        PanelPreferences.setTileIconBgEnabled(context, true)
+        PanelPreferences.setReplaceCustomXmlWithRoundedShape(context, true)
+        PanelPreferences.setTileOutlineEnabled(context, true)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides true) {
+                    val scrollState = rememberScrollState()
+                    Box(modifier = Modifier.size(width = 360.dp, height = 960.dp)) {
+                        EditModeTileStudio(
+                            activeTiles = activeTiles,
+                            inactiveTiles = inactiveTiles,
+                            gridLayout = QsGridLayout.GRID_4X3,
+                            editScrollState = scrollState,
+                            onTilesUpdated = { _, _ -> },
+                            onDone = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertTrue(
+            "Expected Available Tile 'Bluetooth' outside label to remain visible despite global hideLabels",
+            composeRule.onAllNodesWithText("Bluetooth", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            "Expected Available Complication 'Battery' outside label to remain visible despite global hideLabels",
+            composeRule.onAllNodesWithText("Battery", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            "Expected Available Complication not to render inside label from global tileLabelsInside",
+            composeRule.onAllNodesWithTag("complication_inside_label_comp_battery", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Expected Available Complication not to render inside subtitle from global tileSubtitlesInside",
+            composeRule.onAllNodesWithTag("complication_inside_subtitle_comp_battery", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
+    fun tileOrderPersistence_reconcilesRemovedRegularAndSpawnedComplicationTiles() = kotlinx.coroutines.runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PanelPreferences.init(ctx)
+        ComplicationDataHub.init(ctx)
+        PanelPreferences.setQqsCustomTileIds(ctx, emptyList(), markCustomEnabled = false)
+        PanelPreferences.setQsLandscapeActiveTileIds(ctx, emptyList())
+
+        val db = com.example.data.local.QuickPanelDatabase.getInstance(ctx)
+        val dao = db.tileDao()
+        dao.clearAllTiles()
+
+        val spawnedNotesId = "comp_notes__inst_1"
+        ComplicationDataHub.updateNote(spawnedNotesId, "Temp", "Should be removed")
+
+        dao.insertAll(
+            listOf(
+                com.example.data.local.TileEntity(
+                    tileId = "wifi",
+                    label = "Wi-Fi",
+                    subtitle = "On",
+                    categoryName = TileCategory.CONNECTIVITY.name,
+                    orderIndex = 0,
+                    isVisible = true,
+                    isQqsFavorite = true
+                ),
+                com.example.data.local.TileEntity(
+                    tileId = "bluetooth",
+                    label = "Bluetooth",
+                    subtitle = "On",
+                    categoryName = TileCategory.CONNECTIVITY.name,
+                    orderIndex = 1,
+                    isVisible = true,
+                    isQqsFavorite = true
+                ),
+                com.example.data.local.TileEntity(
+                    tileId = "flashlight",
+                    label = "Flashlight",
+                    subtitle = "Off",
+                    categoryName = TileCategory.SYSTEM.name,
+                    orderIndex = 2,
+                    isVisible = true,
+                    isQqsFavorite = false
+                ),
+                com.example.data.local.TileEntity(
+                    tileId = spawnedNotesId,
+                    label = "Notes 1",
+                    subtitle = "Temp",
+                    categoryName = TileCategory.COMPLICATION.name,
+                    orderIndex = 3,
+                    isVisible = true,
+                    isQqsFavorite = false
+                )
+            )
+        )
+
+        val wifiTile = QsTileModel(
+            id = "wifi",
+            label = "Wi-Fi",
+            subtitle = "On",
+            state = TileState.ACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Wifi,
+            isVisible = true
+        )
+        val bluetoothTile = QsTileModel(
+            id = "bluetooth",
+            label = "Bluetooth",
+            subtitle = "On",
+            state = TileState.INACTIVE,
+            category = TileCategory.CONNECTIVITY,
+            iconVector = Icons.Default.Bluetooth,
+            isVisible = false
+        )
+
+        com.example.data.repository.TileOrderPersistence.persistNow(
+            context = ctx,
+            activeTiles = listOf(wifiTile),
+            inactiveTiles = listOf(bluetoothTile)
+        )
+
+        val rowsById = dao.getAllTilesOnce().associateBy { it.tileId }
+        assertEquals(true, rowsById["wifi"]?.isVisible)
+        assertEquals(false, rowsById["bluetooth"]?.isVisible)
+        assertEquals(false, rowsById["flashlight"]?.isVisible)
+        assertNull(
+            "Orphaned spawned multi-instance complication must be deleted from Room so it cannot reappear after Done",
+            rowsById[spawnedNotesId]
+        )
+        assertEquals(listOf("wifi"), PanelPreferences.getSavedActiveTileIds(ctx))
+    }
+
+    @Test
+    fun advancedEditMode_qqsRemovalInOverlapMode_persistsOnDoneAndDoesNotReappear() {
+        val activeTiles = listOf(
+            QsTileModel(
+                id = "wifi",
+                label = "Wi-Fi",
+                subtitle = "On",
+                state = TileState.ACTIVE,
+                category = TileCategory.CONNECTIVITY,
+                iconVector = Icons.Default.Wifi,
+                isVisible = true
+            ),
+            QsTileModel(
+                id = "bluetooth",
+                label = "Bluetooth",
+                subtitle = "Off",
+                state = TileState.INACTIVE,
+                category = TileCategory.CONNECTIVITY,
+                iconVector = Icons.Default.Bluetooth,
+                isVisible = true
+            )
+        )
+
+        PanelPreferences.setExperimentalAdvancedEditMode(context, true)
+        PanelPreferences.setQqsGlobalTileSettings(
+            context,
+            PanelPreferences.qqsGlobalTileSettings.value.copy(allowOverlapEditing = true)
+        )
+        PanelPreferences.setQqsCustomTileIds(context, emptyList(), markCustomEnabled = false)
+
+        var doneCalled = false
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides true) {
+                    val scrollState = rememberScrollState()
+                    Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                        EditModeTileStudio(
+                            activeTiles = activeTiles,
+                            inactiveTiles = emptyList(),
+                            gridLayout = QsGridLayout.GRID_4X3,
+                            editScrollState = scrollState,
+                            onTilesUpdated = { _, _ -> },
+                            onDone = { doneCalled = true }
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_studio_mode_qqs").performClick()
+        composeRule.waitForIdle()
+        val removeButtons = composeRule.onAllNodes(
+            androidx.compose.ui.test.hasContentDescription("Remove tile"),
+            useUnmergedTree = true
+        )
+        assertTrue("Expected at least 2 remove buttons in QQS editor", removeButtons.fetchSemanticsNodes().size >= 2)
+        removeButtons[1].performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("inline_done_button").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue("Expected Done callback to fire", doneCalled)
+        assertEquals(
+            "Expected removed QQS tile in overlap mode to stay removed after tapping Done",
+            listOf("wifi"),
+            PanelPreferences.qqsCustomTileIds.value
+        )
+        assertTrue(PanelPreferences.qqsCustomLayoutEnabled.value)
+    }
 }
 
 

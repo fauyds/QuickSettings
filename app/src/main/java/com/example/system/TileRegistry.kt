@@ -2116,71 +2116,11 @@ class TileRegistry(
     }
 
     fun updateTilesOrderAndVisibility(activeTiles: List<QsTileModel>, inactiveTiles: List<QsTileModel>) {
-        scope.launch(Dispatchers.IO) {
-            var order = 0
-            for (tile in activeTiles) {
-                val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
-
-                val entity = TileEntity(
-                    tileId = if (isExt) compId else tile.id,
-                    label = tile.label,
-                    subtitle = tile.subtitle,
-                    categoryName = if (isExt) TileCategory.THIRD_PARTY.name else tile.category.name,
-                    orderIndex = order,
-                    isVisible = true,
-                    isQqsFavorite = tile.isQqsFavorite,
-                    isExternal = isExt,
-                    packageName = pkg,
-                    serviceClassName = cls,
-                    settingsAction = tile.settingsAction
-                )
-                repository.insert(entity)
-                order++
-            }
-            for (tile in inactiveTiles) {
-                val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
-
-                val entity = TileEntity(
-                    tileId = if (isExt) compId else tile.id,
-                    label = tile.label,
-                    subtitle = tile.subtitle,
-                    categoryName = if (isExt) TileCategory.THIRD_PARTY.name else tile.category.name,
-                    orderIndex = order,
-                    isVisible = false,
-                    isQqsFavorite = tile.isQqsFavorite,
-                    isExternal = isExt,
-                    packageName = pkg,
-                    serviceClassName = cls,
-                    settingsAction = tile.settingsAction
-                )
-                repository.insert(entity)
-                order++
-            }
-            PanelPreferences.saveActiveTileIds(context, activeTiles.map { it.id })
-
-            val keptIds = buildSet {
-                activeTiles.forEach { add(it.id) }
-                inactiveTiles.forEach { add(it.id) }
-                PanelPreferences.qqsCustomTileIds.value.forEach { add(it) }
-                PanelPreferences.qqs2x1ComplicationIds.value.forEach { add(it) }
-                PanelPreferences.qsLandscapeLayout.value.activeTileIds.forEach { add(it) }
-            }
-            allTiles.value
-                .filter { isComplicationInstanceId(it.id) && it.id !in keptIds }
-                .forEach { orphan ->
-                    ComplicationDataHub.deleteComplicationInstanceData(orphan.id)
-                    PanelPreferences.resetTileStylingOptions(context, orphan.id)
-                    PanelPreferences.resetQqsTileStylingOptions(context, orphan.id)
-                    PanelPreferences.resetQsLandscapeTileStylingOptions(context, orphan.id)
-                    repository.deleteById(orphan.id)
-                }
-        }
+        com.example.data.repository.TileOrderPersistence.enqueue(
+            context = context,
+            activeTiles = activeTiles,
+            inactiveTiles = inactiveTiles
+        )
     }
 
     /**

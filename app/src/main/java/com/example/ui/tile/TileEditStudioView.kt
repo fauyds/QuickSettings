@@ -148,63 +148,11 @@ class TileEditStudioView @JvmOverloads constructor(
 
     private fun persistTiles(activeList: List<QsTileModel>, inactiveList: List<QsTileModel>) {
         val appContext = context.applicationContext
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val db = QuickPanelDatabase.getInstance(appContext)
-                val repo = TileRepository(db.tileDao())
-                val entities = mutableListOf<TileEntity>()
-                var order = 0
-
-                for (tile in activeList) {
-                    val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                    val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                    val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                    val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
-
-                    entities.add(
-                        TileEntity(
-                            tileId = if (isExt) compId else tile.id,
-                            label = tile.label,
-                            subtitle = tile.subtitle,
-                            categoryName = if (isExt) TileCategory.THIRD_PARTY.name else tile.category.name,
-                            orderIndex = order++,
-                            isVisible = true,
-                            isQqsFavorite = tile.isQqsFavorite,
-                            isExternal = isExt,
-                            packageName = pkg,
-                            serviceClassName = cls,
-                            settingsAction = tile.settingsAction
-                        )
-                    )
-                }
-
-                for (tile in inactiveList) {
-                    val isExt = tile.isExternal || tile.category == TileCategory.THIRD_PARTY || tile.category == TileCategory.EXTERNAL || tile.id.contains("/")
-                    val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
-                    val cls = tile.serviceClassName ?: if (tile.id.contains("/")) tile.id.substringAfter('/') else null
-                    val compId = if (isExt && pkg != null && cls != null) "$pkg/$cls" else tile.id
-
-                    entities.add(
-                        TileEntity(
-                            tileId = if (isExt) compId else tile.id,
-                            label = tile.label,
-                            subtitle = tile.subtitle,
-                            categoryName = if (isExt) TileCategory.THIRD_PARTY.name else tile.category.name,
-                            orderIndex = order++,
-                            isVisible = false,
-                            isQqsFavorite = tile.isQqsFavorite,
-                            isExternal = isExt,
-                            packageName = pkg,
-                            serviceClassName = cls,
-                            settingsAction = tile.settingsAction
-                        )
-                    )
-                }
-
-                repo.insertAll(entities)
-                PanelPreferences.saveActiveTileIds(appContext, activeList.map { it.id })
-            } catch (_: Throwable) {}
-        }
+        com.example.data.repository.TileOrderPersistence.enqueue(
+            context = appContext,
+            activeTiles = activeList,
+            inactiveTiles = inactiveList
+        )
     }
 
     fun updateData(
