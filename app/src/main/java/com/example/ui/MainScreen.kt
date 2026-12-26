@@ -321,30 +321,32 @@ fun MainScreen(viewModel: MainViewModel) {
                                 if (rawNotifBlurRegions != regions) rawNotifBlurRegions = regions
                             }
                         ) {
-                            QuickSettingsPanel(
-                                expansionStage = expansionStage,
-                                onStageChange = { viewModel.setExpansionStage(it) },
-                                tiles = tiles,
-                                gridLayout = qsGridLayout,
-                                onTileClick = { viewModel.handleTileClick(it) },
-                                onTileLongClick = { viewModel.handleTileLongClick(it) },
-                                brightness = brightness,
-                                onBrightnessChange = { viewModel.setBrightness(it) },
-                                mediaVolume = mediaVol,
-                                ringVolume = ringVol,
-                                alarmVolume = alarmVol,
-                                notificationVolume = notifVol,
-                                onVolumeChange = { stream, fraction -> viewModel.setStreamVolume(stream, fraction) },
-                                notifications = notifications,
-                                isNotificationPermissionGranted = isNotifPermGranted,
-                                onNotificationClick = { viewModel.launchNotification(it) },
-                                onNotificationDismiss = { viewModel.dismissNotification(it.key) },
-                                onNotificationActionClick = { viewModel.executeNotificationAction(it) },
-                                onDismissAllNotifications = { viewModel.dismissAllNotifications() },
-                                onRequestNotificationAccess = { viewModel.openNotificationListenerSettings() },
-                                onNavigateToCustomizer = { viewModel.setSelectedTab(1) },
-                                onNavigateToNotificationHub = { viewModel.setSelectedTab(8) }
-                            )
+                            com.example.ui.theme.QuickPanelTheme {
+                                QuickSettingsPanel(
+                                    expansionStage = expansionStage,
+                                    onStageChange = { viewModel.setExpansionStage(it) },
+                                    tiles = tiles,
+                                    gridLayout = qsGridLayout,
+                                    onTileClick = { viewModel.handleTileClick(it) },
+                                    onTileLongClick = { viewModel.handleTileLongClick(it) },
+                                    brightness = brightness,
+                                    onBrightnessChange = { viewModel.setBrightness(it) },
+                                    mediaVolume = mediaVol,
+                                    ringVolume = ringVol,
+                                    alarmVolume = alarmVol,
+                                    notificationVolume = notifVol,
+                                    onVolumeChange = { stream, fraction -> viewModel.setStreamVolume(stream, fraction) },
+                                    notifications = notifications,
+                                    isNotificationPermissionGranted = isNotifPermGranted,
+                                    onNotificationClick = { viewModel.launchNotification(it) },
+                                    onNotificationDismiss = { viewModel.dismissNotification(it.key) },
+                                    onNotificationActionClick = { viewModel.executeNotificationAction(it) },
+                                    onDismissAllNotifications = { viewModel.dismissAllNotifications() },
+                                    onRequestNotificationAccess = { viewModel.openNotificationListenerSettings() },
+                                    onNavigateToCustomizer = { viewModel.setSelectedTab(1) },
+                                    onNavigateToNotificationHub = { viewModel.setSelectedTab(8) }
+                                )
+                            }
                         }
                     }
                 }
@@ -539,107 +541,68 @@ private fun SettingsBottomNavigationBar(
         }
     }
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val navSurfaceColor = if (isMaterial2) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("bottom_nav_bar"),
         shape = RectangleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 3.dp,
-        shadowElevation = 0.dp,
+        color = navSurfaceColor,
+        tonalElevation = if (isMaterial2) 0.dp else 3.dp,
+        shadowElevation = if (isMaterial2) 8.dp else 0.dp,
         border = BorderStroke(
-            width = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            width = if (isMaterial2) 1.dp else 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isMaterial2) 0.8f else 0.35f)
         )
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(64.dp)
+                .height(if (isMaterial2) 56.dp else 64.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .horizontalScroll(scrollState)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 8.dp, vertical = if (isMaterial2) 2.dp else 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isMaterial2) 4.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 visibleNavItems.forEach { (label, icon, index) ->
                     val isSelected = selectedTab == index
                     val itemInteraction = remember { MutableInteractionSource() }
-                    val pressProgress = rememberExpressivePressProgress(itemInteraction)
 
-                    val pillBgColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        animationSpec = ExpressiveMotion.effectsDefault(),
-                        label = "pill_bg_$index"
-                    )
-                    val iconTint by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                        animationSpec = ExpressiveMotion.effectsDefault(),
-                        label = "icon_tint_$index"
-                    )
-                    val labelColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                        animationSpec = ExpressiveMotion.effectsDefault(),
-                        label = "label_color_$index"
-                    )
-                    val baseScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.0f else 0.94f,
-                        animationSpec = ExpressiveMotion.spatialDefault(),
-                        label = "scale_$index"
-                    )
-                    val pressScale = lerp(1f, 0.88f, pressProgress).coerceIn(0.80f, 1.08f)
-                    val finalScale = baseScale * pressScale
-                    val pillHorizontalPad by animateDpAsState(
-                        targetValue = if (isSelected) 14.dp else 10.dp,
-                        animationSpec = ExpressiveMotion.spatialFast(),
-                        label = "pill_pad_$index"
-                    )
-                    val pillCorner by animateDpAsState(
-                        targetValue = if (isSelected) 16.dp else 12.dp,
-                        animationSpec = ExpressiveMotion.spatialDefault(),
-                        label = "pill_corner_$index"
-                    )
-                    val morphedPillCorner = androidx.compose.ui.unit.lerp(pillCorner, 8.dp, pressProgress).coerceAtLeast(4.dp)
-
-                    Column(
-                        modifier = Modifier
-                            .height(56.dp)
-                            .graphicsLayer {
-                                scaleX = finalScale
-                                scaleY = finalScale
-                            }
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable(
-                                interactionSource = itemInteraction,
-                                indication = ripple(color = MaterialTheme.colorScheme.primary)
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTabSelected(index)
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .testTag("nav_tab_$index"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Box(
+                    if (isMaterial2) {
+                        val m2Tint by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            label = "m2_nav_tint_$index"
+                        )
+                        Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(morphedPillCorner))
-                                .background(pillBgColor)
-                                .padding(horizontal = pillHorizontalPad, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable(
+                                    interactionSource = itemInteraction,
+                                    indication = ripple(color = MaterialTheme.colorScheme.primary)
+                                ) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onTabSelected(index)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("nav_tab_$index"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             BadgedBox(
                                 badge = {
                                     if (index == 4 && (isRootAvail || isShizukuAvail)) {
                                         Box(
                                             modifier = Modifier
-                                                .size(7.dp)
+                                                .size(6.dp)
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.primary)
                                         )
@@ -649,26 +612,128 @@ private fun SettingsBottomNavigationBar(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = label,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = m2Tint,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = label,
-                            fontSize = 10.5.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = labelColor,
-                            maxLines = 1,
-                            style = TextStyle(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                lineHeightStyle = LineHeightStyle(
-                                    alignment = LineHeightStyle.Alignment.Center,
-                                    trim = LineHeightStyle.Trim.Both
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                fontSize = if (isSelected) 11.5.sp else 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                color = m2Tint,
+                                maxLines = 1,
+                                style = TextStyle(
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    lineHeightStyle = LineHeightStyle(
+                                        alignment = LineHeightStyle.Alignment.Center,
+                                        trim = LineHeightStyle.Trim.Both
+                                    )
                                 )
                             )
+                        }
+                    } else {
+                        val pressProgress = rememberExpressivePressProgress(itemInteraction)
+
+                        val pillBgColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            animationSpec = ExpressiveMotion.effectsDefault(),
+                            label = "pill_bg_$index"
                         )
+                        val iconTint by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            animationSpec = ExpressiveMotion.effectsDefault(),
+                            label = "icon_tint_$index"
+                        )
+                        val labelColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            animationSpec = ExpressiveMotion.effectsDefault(),
+                            label = "label_color_$index"
+                        )
+                        val baseScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.0f else 0.94f,
+                            animationSpec = ExpressiveMotion.spatialDefault(),
+                            label = "scale_$index"
+                        )
+                        val pressScale = lerp(1f, 0.88f, pressProgress).coerceIn(0.80f, 1.08f)
+                        val finalScale = baseScale * pressScale
+                        val pillHorizontalPad by animateDpAsState(
+                            targetValue = if (isSelected) 14.dp else 10.dp,
+                            animationSpec = ExpressiveMotion.spatialFast(),
+                            label = "pill_pad_$index"
+                        )
+                        val pillCorner by animateDpAsState(
+                            targetValue = if (isSelected) 16.dp else 12.dp,
+                            animationSpec = ExpressiveMotion.spatialDefault(),
+                            label = "pill_corner_$index"
+                        )
+                        val morphedPillCorner = androidx.compose.ui.unit.lerp(pillCorner, 8.dp, pressProgress).coerceAtLeast(4.dp)
+
+                        Column(
+                            modifier = Modifier
+                                .height(56.dp)
+                                .graphicsLayer {
+                                    scaleX = finalScale
+                                    scaleY = finalScale
+                                }
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    interactionSource = itemInteraction,
+                                    indication = ripple(color = MaterialTheme.colorScheme.primary)
+                                ) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onTabSelected(index)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("nav_tab_$index"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(morphedPillCorner))
+                                    .background(pillBgColor)
+                                    .padding(horizontal = pillHorizontalPad, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                BadgedBox(
+                                    badge = {
+                                        if (index == 4 && (isRootAvail || isShizukuAvail)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = labelColor,
+                                maxLines = 1,
+                                style = TextStyle(
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    lineHeightStyle = LineHeightStyle(
+                                        alignment = LineHeightStyle.Alignment.Center,
+                                        trim = LineHeightStyle.Trim.Both
+                                    )
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -687,7 +752,7 @@ private fun SettingsBottomNavigationBar(
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
-                                    MaterialTheme.colorScheme.surfaceContainer,
+                                    navSurfaceColor,
                                     Color.Transparent
                                 )
                             )
@@ -710,7 +775,7 @@ private fun SettingsBottomNavigationBar(
                             Brush.horizontalGradient(
                                 listOf(
                                     Color.Transparent,
-                                    MaterialTheme.colorScheme.surfaceContainer
+                                    navSurfaceColor
                                 )
                             )
                         )

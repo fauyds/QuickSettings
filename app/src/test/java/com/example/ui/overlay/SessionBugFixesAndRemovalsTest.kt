@@ -33,6 +33,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -1856,6 +1857,113 @@ class SessionBugFixesAndRemovalsTest {
         assertTrue((sysUi and android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN) != 0)
         @Suppress("DEPRECATION")
         assertTrue((sysUi and android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION) != 0)
+    }
+
+    @Test
+    fun material2SettingsDesign_toggleInBasicSettingsPersistsAndUpdatesAppSettingsTheme() {
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
+        var observedMaterial2: Boolean? = null
+
+        composeRule.setContent {
+            com.example.ui.theme.AppSettingsTheme(darkTheme = false) {
+                observedMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+                Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                    com.example.ui.customizer.BasicSettingsSection()
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(false, observedMaterial2)
+        composeRule.onNodeWithTag("material2_settings_design_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("material2_settings_design_switch").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("material2_settings_design_switch").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(PanelPreferences.material2SettingsDesign.value)
+        assertEquals(true, observedMaterial2)
+        PanelPreferences.init(context, forceRefresh = true)
+        assertTrue(PanelPreferences.material2SettingsDesign.value)
+
+        // Clean up back to default off
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
+    }
+
+    @Test
+    fun material2SettingsDesign_appliesMaterial2PaletteAnd4dpShapesWhileKeepingQuickPanelThemeIsolated() {
+        PanelPreferences.setMaterial2SettingsDesign(context, true)
+        var settingsIsMaterial2 = false
+        var quickPanelIsMaterial2 = true
+        var lightPrimary: Color? = null
+        var lightScreenBg: Color? = null
+        var darkPrimary: Color? = null
+        var darkScreenBg: Color? = null
+        var segShape: androidx.compose.ui.graphics.Shape? = null
+
+        composeRule.setContent {
+            com.example.ui.theme.AppSettingsTheme(darkTheme = false) {
+                settingsIsMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+                lightPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                lightScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = false)
+                segShape = com.example.ui.theme.SegmentedButtonShapes.animateShape(
+                    index = 0,
+                    count = 3,
+                    isSelected = true
+                )
+                QuickPanelTheme(darkTheme = true) {
+                    quickPanelIsMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+                }
+            }
+            com.example.ui.theme.AppSettingsTheme(darkTheme = true) {
+                darkPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                darkScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = true)
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertTrue("AppSettingsTheme should enable LocalIsMaterial2Settings", settingsIsMaterial2)
+        assertFalse("QuickPanelTheme must keep LocalIsMaterial2Settings disabled so QS panel is untouched", quickPanelIsMaterial2)
+        assertEquals(Color(0xFF1A73E8), lightPrimary)
+        assertEquals(Color(0xFFFAFAFA), lightScreenBg)
+        assertEquals(Color(0xFF8AB4F8), darkPrimary)
+        assertEquals(Color(0xFF121212), darkScreenBg)
+        assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(4.dp), segShape)
+
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
+    }
+
+    @Test
+    fun material2SettingsDesign_customizeHubAndSubPagesRenderWithoutCrashing() {
+        PanelPreferences.setMaterial2SettingsDesign(context, true)
+        com.example.ui.customizer.CustomizeNavigationState.reset()
+
+        composeRule.setContent {
+            com.example.ui.theme.AppSettingsTheme(darkTheme = false) {
+                Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                    com.example.ui.customizer.CustomizeScreen()
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("global_customize_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("category_btn_basic").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("category_btn_basic").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("back_to_categories_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("material2_settings_design_card").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("back_to_categories_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("category_btn_qs_design").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("qs_design_bento_grid").assertExists()
+        composeRule.onNodeWithTag("design_sub_icons").assertIsDisplayed()
+
+        com.example.ui.customizer.CustomizeNavigationState.reset()
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
     }
 }
 

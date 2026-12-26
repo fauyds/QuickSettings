@@ -95,6 +95,9 @@ object SegmentedButtonShapes {
         outerCorner: Dp = OuterCorner,
         pressedCorner: Dp = 12.dp
     ): Shape {
+        if (LocalIsMaterial2Settings.current) {
+            return RoundedCornerShape(4.dp)
+        }
         val isFirst = (index == 0)
         val isLast = (index == count - 1)
         val ts: Dp

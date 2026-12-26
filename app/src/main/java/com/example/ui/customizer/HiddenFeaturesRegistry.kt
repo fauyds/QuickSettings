@@ -124,6 +124,7 @@ object HiddenFeatureCatalog {
     private val cardMetadata: Map<String, CardMeta> = mapOf(
         // BASIC
         "theme_mode_card" to CardMeta("App Settings Theme Mode", CustomizeCategory.BASIC, Icons.Default.Palette, FavoriteFeature.BASIC_THEME_MODE.id),
+        "material2_settings_design_card" to CardMeta("Material 2 Design", CustomizeCategory.BASIC, Icons.Default.Style),
         "legacy_system_accent_card" to CardMeta("Follow Styles & Wallpapers Accent", CustomizeCategory.BASIC, Icons.Default.ColorLens),
         "legacy_overlay_over_system_bars_card" to CardMeta("Overlay Over Status & Navigation Bars", CustomizeCategory.BASIC, Icons.Default.Fullscreen),
         "collapse_expand_options_card" to CardMeta("Collapse Options With Sliders & Buttons", CustomizeCategory.BASIC, Icons.Default.UnfoldLess, FavoriteFeature.BASIC_COLLAPSE_OPTIONS.id),

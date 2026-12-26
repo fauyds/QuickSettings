@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -208,6 +209,87 @@ fun LegacyOverlayOverSystemBarsToggleCard(
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
                 modifier = Modifier.testTag("legacy_overlay_over_system_bars_switch")
+            )
+        }
+    }
+}
+
+/**
+ * Toggle in Basic/General Settings that switches ONLY the Settings app UI to classic Material Design 2
+ * (4dp corners, hairline borders, elevated Material 2 surfaces & navigation) without changing the Quick Settings panel.
+ */
+@Composable
+fun Material2SettingsDesignToggleCard(
+    shape: Shape = CustomizeCardShapes.CenterCard,
+    modifier: Modifier = Modifier,
+    canPin: Boolean = true
+) {
+    val context = LocalContext.current
+    val isMaterial2 by PanelPreferences.material2SettingsDesign.collectAsState()
+
+    SettingsCard(
+        shape = shape,
+        canPin = canPin,
+        modifier = modifier.testTag("material2_settings_design_card")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (com.example.ui.theme.LocalIsMaterial2Settings.current) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.Style,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Style,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                SettingsTitleDescription(
+                    title = stringResource(R.string.pref_material2_settings_design_title),
+                    description = stringResource(R.string.pref_material2_settings_design_desc),
+                    titleFontSize = 14.sp,
+                    descriptionFontSize = 12.sp
+                )
+            }
+
+            Switch(
+                checked = isMaterial2,
+                onCheckedChange = { enabled ->
+                    PanelPreferences.setMaterial2SettingsDesign(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                modifier = Modifier.testTag("material2_settings_design_switch")
             )
         }
     }

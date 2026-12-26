@@ -6,6 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
@@ -18,6 +19,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.util.lerp
 import com.example.ui.theme.ExpressiveMotion
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalIsMaterial2Settings
 import com.example.ui.theme.rememberExpressivePressProgress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +47,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -209,7 +213,7 @@ fun SettingsCard(
     modifier: Modifier = Modifier,
     shape: Shape = CustomizeCardShapes.SingleCard,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isSystemInDarkTheme())
+        containerColor = com.example.ui.theme.getSettingsCardBackgroundColor(LocalIsDarkTheme.current)
     ),
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -223,6 +227,8 @@ fun SettingsCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    val isDark = LocalIsDarkTheme.current
     var showDropdown by remember { mutableStateOf(false) }
 
     val localCardId = LocalPinnableCardId.current
@@ -260,14 +266,34 @@ fun SettingsCard(
     }
 
     val isCardInteractive = onClick != null || cardLongClickHandler != null
-    val pressProgress = if (isCardInteractive) rememberExpressivePressProgress(interactionSource) else 0f
-    val pressScale = if (isCardInteractive) lerp(1f, 0.97f, pressProgress).coerceIn(0.90f, 1.05f) else 1f
+    val pressProgress = if (isCardInteractive && !isMaterial2) rememberExpressivePressProgress(interactionSource) else 0f
+    val pressScale = if (isCardInteractive && !isMaterial2) lerp(1f, 0.97f, pressProgress).coerceIn(0.90f, 1.05f) else 1f
+    val effectiveShape = if (isMaterial2) RoundedCornerShape(4.dp) else shape
+    val cardElevation = if (isMaterial2) {
+        CardDefaults.cardElevation(defaultElevation = if (isDark) 1.dp else 2.dp)
+    } else {
+        CardDefaults.cardElevation()
+    }
+    val cardBorder = if (isMaterial2) {
+        BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.7f else 0.9f)
+        )
+    } else {
+        null
+    }
 
     Box(
-        modifier = modifier.graphicsLayer {
-            scaleX = pressScale
-            scaleY = pressScale
-        },
+        modifier = modifier.then(
+            if (!isMaterial2) {
+                Modifier.graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            } else {
+                Modifier
+            }
+        ),
         propagateMinConstraints = fillHeight
     ) {
         Card(
@@ -278,8 +304,10 @@ fun SettingsCard(
                     onClick = { onClick?.invoke() },
                     onLongClick = cardLongClickHandler
                 ),
-            shape = shape,
-            colors = colors
+            shape = effectiveShape,
+            colors = colors,
+            elevation = cardElevation,
+            border = cardBorder
         ) {
             CompositionLocalProvider(
                 LocalTextStyle provides LocalTextStyle.current.copy(
@@ -379,6 +407,7 @@ fun ListSubheader(
     isExpanded: Boolean = true,
     onToggleExpand: (() -> Unit)? = null
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
     val collapseExpandSubheaders by PanelPreferences.collapseExpandSubheaders.collectAsState()
     val showExpandControls = (isCollapsible || collapseExpandSubheaders) && onToggleExpand != null
 
@@ -388,64 +417,78 @@ fun ListSubheader(
         .trim()
         .replace("\\s+".toRegex(), "_")
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (showExpandControls) {
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = { onToggleExpand() })
-                } else Modifier
-            )
-            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Text(
-                text = text.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.1.sp,
-                lineHeight = SettingsTypographyDefaults.compactLineHeight(11.sp),
-                color = color,
-                style = SettingsTypographyDefaults.CompactTextStyle
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (isMaterial2) {
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                modifier = Modifier.padding(top = 8.dp)
             )
         }
-
-        if (showExpandControls) {
-            val chevronRotation by animateFloatAsState(
-                targetValue = if (isExpanded) 180f else 0f,
-                animationSpec = ExpressiveMotion.spatialFast(),
-                label = "subheader_chevron_$text"
-            )
-            com.example.ui.theme.ExpressiveIconButton(
-                onClick = { onToggleExpand() },
-                modifier = Modifier
-                    .size(28.dp)
-                    .testTag(tag)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = if (isExpanded) "Collapse $text" else "Expand $text",
-                    tint = color,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer { rotationZ = chevronRotation }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (showExpandControls) {
+                        Modifier
+                            .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp))
+                            .clickable(onClick = { onToggleExpand() })
+                    } else Modifier
                 )
+                .padding(
+                    start = if (isMaterial2) 4.dp else 12.dp,
+                    end = if (isMaterial2) 4.dp else 12.dp,
+                    top = if (isMaterial2) 12.dp else 14.dp,
+                    bottom = if (isMaterial2) 6.dp else 4.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                if (icon != null && !isMaterial2) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Text(
+                    text = if (isMaterial2) text else text.uppercase(),
+                    fontSize = if (isMaterial2) 14.sp else 11.sp,
+                    fontWeight = if (isMaterial2) FontWeight.Medium else FontWeight.Bold,
+                    letterSpacing = if (isMaterial2) 0.1.sp else 1.1.sp,
+                    lineHeight = SettingsTypographyDefaults.compactLineHeight(if (isMaterial2) 14.sp else 11.sp),
+                    color = color,
+                    style = SettingsTypographyDefaults.CompactTextStyle
+                )
+            }
+
+            if (showExpandControls) {
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isExpanded) 180f else 0f,
+                    animationSpec = ExpressiveMotion.spatialFast(),
+                    label = "subheader_chevron_$text"
+                )
+                com.example.ui.theme.ExpressiveIconButton(
+                    onClick = { onToggleExpand() },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .testTag(tag)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = if (isExpanded) "Collapse $text" else "Expand $text",
+                        tint = color,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = chevronRotation }
+                    )
+                }
             }
         }
     }
@@ -464,12 +507,14 @@ fun CollapsibleSubheaderSection(
     defaultExpanded: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    val spacing = if (isMaterial2) 8.dp else CustomizeCardShapes.CardSpacing
     val collapseExpandSubheaders by PanelPreferences.collapseExpandSubheaders.collectAsState()
     var isExpanded by rememberSaveable(title) { mutableStateOf(defaultExpanded) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(spacing)
     ) {
         ListSubheader(
             text = title,
@@ -487,7 +532,7 @@ fun CollapsibleSubheaderSection(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing),
+                verticalArrangement = Arrangement.spacedBy(spacing),
                 content = content
             )
         }

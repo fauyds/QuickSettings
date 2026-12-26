@@ -21,11 +21,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.ripple
+import androidx.compose.ui.unit.dp
 import com.example.data.PanelPreferences
 import com.example.data.ThemeMode
 import com.example.system.SystemThemeObserver
 
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+val LocalIsMaterial2Settings = staticCompositionLocalOf { false }
 
 object NoOpIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode {
@@ -130,6 +135,79 @@ internal val ExpressiveLightColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFD0E2E1),
     outline = Color(0xFF889C9A),
     outlineVariant = Color(0xFFC0D2D0)
+)
+
+/**
+ * Authentic Material Design 2 (Android 9–11) dark color scheme for the Settings app.
+ */
+internal val Material2DarkColorScheme = darkColorScheme(
+    primary = Color(0xFF8AB4F8),
+    onPrimary = Color(0xFF0D2342),
+    primaryContainer = Color(0xFF1F3452),
+    onPrimaryContainer = Color(0xFFD2E3FC),
+    secondary = Color(0xFF03DAC6),
+    onSecondary = Color(0xFF00201E),
+    secondaryContainer = Color(0xFF1A3A38),
+    onSecondaryContainer = Color(0xFFB2DFDB),
+    tertiary = Color(0xFF9AA0A6),
+    onTertiary = Color(0xFF202124),
+    tertiaryContainer = Color(0xFF2C2C2C),
+    onTertiaryContainer = Color(0xFFE8EAED),
+    background = Color(0xFF121212),
+    onBackground = Color(0xFFE8EAED),
+    surface = Color(0xFF1E1E1E),
+    onSurface = Color(0xFFE8EAED),
+    surfaceVariant = Color(0xFF2C2C2C),
+    onSurfaceVariant = Color(0xFF9AA0A6),
+    surfaceContainer = Color(0xFF1E1E1E),
+    surfaceContainerLow = Color(0xFF1A1A1A),
+    surfaceContainerLowest = Color(0xFF121212),
+    surfaceContainerHigh = Color(0xFF242424),
+    surfaceContainerHighest = Color(0xFF2C2C2C),
+    outline = Color(0xFF5F6368),
+    outlineVariant = Color(0xFF2F2F2F)
+)
+
+/**
+ * Authentic Material Design 2 (Android 9–11) light color scheme for the Settings app.
+ */
+internal val Material2LightColorScheme = lightColorScheme(
+    primary = Color(0xFF1A73E8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE8F0FE),
+    onPrimaryContainer = Color(0xFF174EA6),
+    secondary = Color(0xFF018786),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE0F2F1),
+    onSecondaryContainer = Color(0xFF004D40),
+    tertiary = Color(0xFF5F6368),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFF1F3F4),
+    onTertiaryContainer = Color(0xFF3C4043),
+    background = Color(0xFFFAFAFA),
+    onBackground = Color(0xFF202124),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF202124),
+    surfaceVariant = Color(0xFFF1F3F4),
+    onSurfaceVariant = Color(0xFF5F6368),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFAFA),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFF5F5F5),
+    surfaceContainerHighest = Color(0xFFEEEEEE),
+    outline = Color(0xFFBDC1C6),
+    outlineVariant = Color(0xFFE0E0E0)
+)
+
+/**
+ * Classic Material Design 2 shape scale (4dp baseline corners on cards, buttons, menus, and dialogs).
+ */
+internal val Material2Shapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp),
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(4.dp),
+    large = RoundedCornerShape(4.dp),
+    extraLarge = RoundedCornerShape(4.dp)
 )
 
 data class ExpressiveColors(
@@ -265,6 +343,7 @@ fun QuickPanelTheme(
     ) {
         CompositionLocalProvider(
             LocalIsDarkTheme provides isDark,
+            LocalIsMaterial2Settings provides false,
             LocalExpressiveColors provides expressiveColors,
             LocalIndication provides NoOpIndication,
             @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -275,12 +354,63 @@ fun QuickPanelTheme(
     }
 }
 
-// App settings theme alias
+/**
+ * Settings app theme wrapper.
+ * When "Material 2 Design" is enabled in Basic Settings, renders ONLY the Settings app
+ * using classic Material Design 2 colors, 4dp shapes, hairline borders, and standard ripple
+ * while leaving QuickPanelTheme (the Quick Settings overlay panel) untouched.
+ */
 @Composable
 fun AppSettingsTheme(
     darkTheme: Boolean? = null,
     dynamicColor: Boolean = true,
+    forceMaterial2: Boolean? = null,
     content: @Composable () -> Unit
 ) {
-    QuickPanelTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)
+    val prefMaterial2 by PanelPreferences.material2SettingsDesign.collectAsState()
+    val useMaterial2 = forceMaterial2 ?: prefMaterial2
+    if (!useMaterial2) {
+        QuickPanelTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)
+        return
+    }
+
+    val context = LocalContext.current
+    SystemThemeObserver.init(context)
+
+    val userThemeMode by PanelPreferences.themeMode.collectAsState()
+    val observerSystemInDark by SystemThemeObserver.isDarkTheme.collectAsState()
+    val isDark = darkTheme ?: when (userThemeMode) {
+        ThemeMode.SYSTEM -> observerSystemInDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
+    val m2Scheme = if (isDark) Material2DarkColorScheme else Material2LightColorScheme
+    val appBg = if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val cardSurf = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
+    val nestedSurf = if (isDark) Color(0xFF262626) else Color(0xFFF1F3F4)
+    val m2ExpressiveColors = ExpressiveColors(
+        appBackground = appBg,
+        cardSurface = cardSurf,
+        nestedElementSurface = nestedSurf,
+        buttonPrimary = m2Scheme.primary,
+        buttonTertiarySubtle = m2Scheme.surfaceVariant,
+        selectorSelected = m2Scheme.primary,
+        selectorUnselected = cardSurf
+    )
+
+    MaterialTheme(
+        colorScheme = m2Scheme,
+        shapes = Material2Shapes,
+        typography = Typography
+    ) {
+        CompositionLocalProvider(
+            LocalIsDarkTheme provides isDark,
+            LocalIsMaterial2Settings provides true,
+            LocalExpressiveColors provides m2ExpressiveColors,
+            LocalIndication provides ripple()
+        ) {
+            content()
+        }
+    }
 }

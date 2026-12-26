@@ -119,6 +119,9 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val listCardSpacing = if (isMaterial2) 8.dp else CustomizeCardShapes.CardSpacing
+
     CompositionLocalProvider(
         LocalTextStyle provides LocalTextStyle.current.copy(
             platformStyle = SettingsTypographyDefaults.CompactPlatformStyle,
@@ -199,7 +202,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     .padding(horizontal = 16.dp)
                     .verticalScroll(hubScrollState)
                     .animateContentSize(),
-                verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+                verticalArrangement = Arrangement.spacedBy(listCardSpacing)
             ) {
                 // Header
                 Column(
@@ -214,13 +217,13 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "CUSTOMIZE",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.1.sp,
-                            lineHeight = SettingsTypographyDefaults.compactLineHeight(11.sp),
+                            text = if (isMaterial2) "Customize" else "CUSTOMIZE",
+                            fontSize = if (isMaterial2) 20.sp else 11.sp,
+                            fontWeight = if (isMaterial2) FontWeight.Medium else FontWeight.Bold,
+                            letterSpacing = if (isMaterial2) 0.15.sp else 1.1.sp,
+                            lineHeight = SettingsTypographyDefaults.compactLineHeight(if (isMaterial2) 20.sp else 11.sp),
                             style = SettingsTypographyDefaults.CompactTextStyle,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (isMaterial2) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
                         )
 
                         ExpressiveSurfaceButton(
@@ -306,10 +309,10 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                         }
                     },
                     singleLine = true,
-                    shape = CircleShape,
+                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                        focusedBorderColor = if (isMaterial2) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedBorderColor = if (isMaterial2) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color.Transparent,
                         disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                         errorBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                         focusedContainerColor = cardBackgroundColor,
@@ -520,134 +523,217 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
             }
 
             Column(modifier = Modifier.fillMaxSize()) {
-            // Top Header: Back Button and Dynamic Title
-            // When scrolled down, title appears in the top app bar row beside the back button (like Android Settings)
-            // When scrolled to the very top, header expands with large title below the back button
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(com.example.ui.theme.getSettingsScreenBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current))
-            ) {
-                // Top Row: Back button and collapsed title
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+            if (isMaterial2) {
+                // Classic Material Design 2 elevated 56dp Top App Bar
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 4.dp,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-                    // Circle Back Button in corner with shrink, bounce, and corner morphing
-                    ExpressiveSurfaceButton(
-                        onClick = navigateBackOneLevel,
-                        restingCorner = 24.dp,
-                        pressedCorner = 10.dp,
-                        pressedScale = 0.88f,
-                        color = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                    Row(
                         modifier = Modifier
-                            .size(42.dp)
-                            .testTag("back_to_categories_btn")
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 56.dp)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
+                        IconButton(
+                            onClick = navigateBackOneLevel,
+                            modifier = Modifier.testTag("back_to_categories_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
-                    }
-
-                    // Collapsed title shown only when scrolled down (not at very top)
-                    Box(modifier = Modifier.weight(1f)) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = !isScrolledToTop,
-                            enter = fadeIn(),
-                            exit = fadeOut()
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
+                            if (currentBreadcrumb != null) {
+                                Text(
+                                    text = currentBreadcrumb,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Text(
                                 text = currentScreenTitle,
                                 fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 26.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-
-                    if (hiddenIds.isNotEmpty()) {
-                        ExpressiveSurfaceButton(
-                            onClick = { showHiddenFeaturesDialog = true },
-                            restingCorner = 50.dp,
-                            pressedCorner = 12.dp,
-                            pressedScale = 0.93f,
-                            color = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 36.dp)
-                                .testTag("category_show_hidden_features_btn")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        if (hiddenIds.isNotEmpty()) {
+                            ExpressiveSurfaceButton(
+                                onClick = { showHiddenFeaturesDialog = true },
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .defaultMinSize(minHeight = 36.dp)
+                                    .testTag("category_show_hidden_features_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Visibility,
-                                    contentDescription = "Show hidden features",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Hidden (${hiddenIds.size})",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Visibility,
+                                        contentDescription = "Show hidden features",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Hidden (${hiddenIds.size})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
                             }
                         }
                     }
                 }
-
-                // Expanded Section: Shown only when scrolled to the very top
-                AnimatedVisibility(
-                    visible = isScrolledToTop,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+            } else {
+                // Top Header: Back Button and Dynamic Title
+                // When scrolled down, title appears in the top app bar row beside the back button (like Android Settings)
+                // When scrolled to the very top, header expands with large title below the back button
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(com.example.ui.theme.getSettingsScreenBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current))
                 ) {
-                    AnimatedContent(
-                        targetState = Pair(currentBreadcrumb, currentScreenTitle),
-                        transitionSpec = {
-                            ExpressiveMotion.tabTransition(isForward = targetState.first != null)
-                        },
-                        label = "category_title_transition"
-                    ) { (crumb, title) ->
-                        Column(
+                    // Top Row: Back button and collapsed title
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+                        // Circle Back Button in corner with shrink, bounce, and corner morphing
+                        ExpressiveSurfaceButton(
+                            onClick = navigateBackOneLevel,
+                            restingCorner = 24.dp,
+                            pressedCorner = 10.dp,
+                            pressedScale = 0.88f,
+                            color = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                .size(42.dp)
+                                .testTag("back_to_categories_btn")
                         ) {
-                            if (crumb != null) {
-                                Text(
-                                    text = crumb,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.1.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
-                            // Large Category Title (as seen in Android Settings)
-                            Text(
-                                text = title,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.5).sp,
-                                lineHeight = 38.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                        }
+
+                        // Collapsed title shown only when scrolled down (not at very top)
+                        Box(modifier = Modifier.weight(1f)) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !isScrolledToTop,
+                                enter = fadeIn(),
+                                exit = fadeOut()
+                            ) {
+                                Text(
+                                    text = currentScreenTitle,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 26.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        if (hiddenIds.isNotEmpty()) {
+                            ExpressiveSurfaceButton(
+                                onClick = { showHiddenFeaturesDialog = true },
+                                restingCorner = 50.dp,
+                                pressedCorner = 12.dp,
+                                pressedScale = 0.93f,
+                                color = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 36.dp)
+                                    .testTag("category_show_hidden_features_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Visibility,
+                                        contentDescription = "Show hidden features",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Hidden (${hiddenIds.size})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Expanded Section: Shown only when scrolled to the very top
+                    AnimatedVisibility(
+                        visible = isScrolledToTop,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        AnimatedContent(
+                            targetState = Pair(currentBreadcrumb, currentScreenTitle),
+                            transitionSpec = {
+                                ExpressiveMotion.tabTransition(isForward = targetState.first != null)
+                            },
+                            label = "category_title_transition"
+                        ) { (crumb, title) ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (crumb != null) {
+                                    Text(
+                                        text = crumb,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.1.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                // Large Category Title (as seen in Android Settings)
+                                Text(
+                                    text = title,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.5).sp,
+                                    lineHeight = 38.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
@@ -659,8 +745,9 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
+                    .padding(top = if (isMaterial2) 12.dp else 0.dp)
                     .verticalScroll(categoryScrollState),
-                verticalArrangement = if (activeCategory == CustomizeCategory.BASIC) Arrangement.Center else Arrangement.spacedBy(CustomizeCardShapes.CardSpacing),
+                verticalArrangement = if (activeCategory == CustomizeCategory.BASIC && !isMaterial2) Arrangement.Center else Arrangement.spacedBy(listCardSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 when (activeCategory) {

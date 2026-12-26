@@ -175,8 +175,9 @@ fun BasicSettingsSection(
                                 innerCorner = 8.dp,
                                 pressedCorner = 10.dp
                             )
+                            val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
                             val segBg by animateColorAsState(
-                                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else if (isMaterial2) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "theme_seg_bg"
                             )
@@ -184,6 +185,12 @@ fun BasicSettingsSection(
                                 onClick = { PanelPreferences.setThemeMode(context, mode) },
                                 shape = buttonShape,
                                 color = segBg,
+                                border = if (isMaterial2) {
+                                    androidx.compose.foundation.BorderStroke(
+                                        width = 1.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                } else null,
                                 interactionSource = segInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -214,6 +221,12 @@ fun BasicSettingsSection(
                     }
                 }
             }
+        }
+    }
+
+    val material2SettingsDesignCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("material2_settings_design_card", CustomizeCategory.BASIC) {
+            Material2SettingsDesignToggleCard(shape = shape)
         }
     }
 
@@ -334,14 +347,18 @@ fun BasicSettingsSection(
         }
     }
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val sectionCardSpacing = if (isMaterial2) 8.dp else CustomizeCardShapes.CardSpacing
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing),
+        verticalArrangement = Arrangement.spacedBy(sectionCardSpacing),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. Pinned Cards at the very top of Basic Settings
         val pinnedCards = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
         if (!isHidden("theme_mode_card") && pinnedIds.contains("theme_mode_card")) pinnedCards.add(themeModeCard)
+        if (!isHidden("material2_settings_design_card") && pinnedIds.contains("material2_settings_design_card")) pinnedCards.add(material2SettingsDesignCard)
         if (showLegacySystemAccent && !isHidden("legacy_system_accent_card") && pinnedIds.contains("legacy_system_accent_card")) pinnedCards.add(legacySystemAccentCard)
         if (showLegacyOverlayOverSystemBars && !isHidden("legacy_overlay_over_system_bars_card") && pinnedIds.contains("legacy_overlay_over_system_bars_card")) pinnedCards.add(legacyOverlayOverSystemBarsCard)
         if (!isHidden("collapse_expand_options_card") && pinnedIds.contains("collapse_expand_options_card")) pinnedCards.add(collapseToggleCard)
@@ -361,6 +378,7 @@ fun BasicSettingsSection(
         // 2. Unpinned Appearance & Theme Cards
         val unpinnedAppearance = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
         if (!isHidden("theme_mode_card") && !pinnedIds.contains("theme_mode_card")) unpinnedAppearance.add(themeModeCard)
+        if (!isHidden("material2_settings_design_card") && !pinnedIds.contains("material2_settings_design_card")) unpinnedAppearance.add(material2SettingsDesignCard)
         if (showLegacySystemAccent && !isHidden("legacy_system_accent_card") && !pinnedIds.contains("legacy_system_accent_card")) unpinnedAppearance.add(legacySystemAccentCard)
         if (showLegacyOverlayOverSystemBars && !isHidden("legacy_overlay_over_system_bars_card") && !pinnedIds.contains("legacy_overlay_over_system_bars_card")) unpinnedAppearance.add(legacyOverlayOverSystemBarsCard)
         if (!isHidden("collapse_expand_options_card") && !pinnedIds.contains("collapse_expand_options_card")) unpinnedAppearance.add(collapseToggleCard)

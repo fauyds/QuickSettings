@@ -152,6 +152,23 @@ fun QsDesignBentoHub(
     modifier: Modifier = Modifier
 ) {
     val pages = QsDesignSubPage.entries
+    if (com.example.ui.theme.LocalIsMaterial2Settings.current) {
+        Material2SubPageList(
+            items = pages.map { page ->
+                Material2SubPageListItem(
+                    testTag = page.id,
+                    title = page.title,
+                    subtitle = page.subtitle,
+                    icon = page.icon,
+                    itemCount = page.itemCount,
+                    onClick = { onSelectSubPage(page) }
+                )
+            },
+            gridTestTag = "qs_design_bento_grid",
+            modifier = modifier
+        )
+        return
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -316,6 +333,23 @@ fun QsTweaksBentoHub(
     modifier: Modifier = Modifier
 ) {
     val pages = QsTweaksSubPage.entries
+    if (com.example.ui.theme.LocalIsMaterial2Settings.current) {
+        Material2SubPageList(
+            items = pages.map { page ->
+                Material2SubPageListItem(
+                    testTag = page.id,
+                    title = page.title,
+                    subtitle = page.subtitle,
+                    icon = page.icon,
+                    itemCount = page.itemCount,
+                    onClick = { onSelectSubPage(page) }
+                )
+            },
+            gridTestTag = "qs_tweaks_bento_grid",
+            modifier = modifier
+        )
+        return
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -581,6 +615,84 @@ private fun BentoSubPageCard(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+private data class Material2SubPageListItem(
+    val testTag: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val itemCount: Int,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun Material2SubPageList(
+    items: List<Material2SubPageListItem>,
+    gridTestTag: String,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardColor = getSettingsCardBackgroundColor(isDark)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(gridTestTag),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items.forEach { item ->
+            Surface(
+                onClick = item.onClick,
+                shape = RoundedCornerShape(4.dp),
+                color = cardColor,
+                shadowElevation = if (isDark) 1.dp else 2.dp,
+                tonalElevation = 0.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.7f else 0.9f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag(item.testTag)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    SettingsTitleDescription(
+                        title = item.title,
+                        description = item.subtitle,
+                        modifier = Modifier.weight(1f),
+                        titleFontSize = 15.sp,
+                        titleFontWeight = FontWeight.Medium,
+                        descriptionFontSize = 12.5.sp
+                    )
+                    Text(
+                        text = "${item.itemCount}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open ${item.title}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }

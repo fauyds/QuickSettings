@@ -122,6 +122,58 @@ fun CustomizeCategoryBentoGrid(
 ) {
     if (categories.isEmpty()) return
 
+    if (com.example.ui.theme.LocalIsMaterial2Settings.current) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag(gridTestTag),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { category ->
+                val categoryId = "cat_${category.name.lowercase()}"
+                SettingsCard(
+                    shape = RoundedCornerShape(4.dp),
+                    onClick = { onSelectCategory(category) },
+                    featureId = categoryId,
+                    featureTitle = category.title,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("category_btn_${category.name.lowercase()}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Icon(
+                            imageVector = category.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        SettingsTitleDescription(
+                            title = category.title,
+                            description = category.description,
+                            modifier = Modifier.weight(1f),
+                            titleFontSize = 15.sp,
+                            titleFontWeight = FontWeight.Medium,
+                            descriptionFontSize = 12.5.sp
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Open ${category.title}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val fullDefaultSet = setOf(
         CustomizeCategory.HEADS_UP,
         CustomizeCategory.HEADS_UP_DESIGN,

@@ -157,6 +157,8 @@ object ExpressiveMotion {
 fun rememberExpressivePressProgress(
     interactionSource: InteractionSource
 ): Float {
+    if (LocalIsMaterial2Settings.current) return 0f
+
     var visualPressed by remember { mutableStateOf(false) }
     var lastPressTimestamp by remember { mutableLongStateOf(0L) }
 
@@ -219,6 +221,7 @@ fun rememberExpressiveButtonShape(
     restingCorner: Dp = 50.dp,
     pressedCorner: Dp = 12.dp
 ): Shape {
+    if (LocalIsMaterial2Settings.current) return RoundedCornerShape(4.dp)
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val animatedResting by animateDpAsState(
         targetValue = restingCorner,
@@ -290,6 +293,22 @@ fun ExpressiveButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        Button(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(4.dp),
+            colors = colors,
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 6.dp),
+            border = border,
+            contentPadding = contentPadding,
+            interactionSource = interactionSource,
+            content = content
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val animatedResting by animateDpAsState(
@@ -331,6 +350,22 @@ fun ExpressiveFilledTonalButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(4.dp),
+            colors = colors,
+            elevation = elevation,
+            border = border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            contentPadding = contentPadding,
+            interactionSource = interactionSource,
+            content = content
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val animatedResting by animateDpAsState(
@@ -372,6 +407,22 @@ fun ExpressiveOutlinedButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(4.dp),
+            colors = colors,
+            elevation = elevation,
+            border = border,
+            contentPadding = contentPadding,
+            interactionSource = interactionSource,
+            content = content
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val animatedResting by animateDpAsState(
@@ -413,6 +464,22 @@ fun ExpressiveTextButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        TextButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(4.dp),
+            colors = colors,
+            elevation = elevation,
+            border = border,
+            contentPadding = contentPadding,
+            interactionSource = interactionSource,
+            content = content
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val animatedResting by animateDpAsState(
@@ -481,6 +548,23 @@ fun ExpressiveSurfaceButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(4.dp),
+            color = color,
+            contentColor = contentColor,
+            tonalElevation = 0.dp,
+            shadowElevation = if (shadowElevation > 0.dp) shadowElevation else 1.dp,
+            border = border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            interactionSource = interactionSource,
+            content = content
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val animatedResting by animateDpAsState(
@@ -525,6 +609,25 @@ fun ExpressiveSegmentedFilterChip(
     pressedScale: Float = 0.92f,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        androidx.compose.material3.FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = label,
+            modifier = modifier,
+            enabled = enabled,
+            leadingIcon = leadingIcon,
+            shape = RoundedCornerShape(4.dp),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            ),
+            colors = colors,
+            interactionSource = interactionSource
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val chipShape = SegmentedButtonShapes.animateShape(
@@ -604,6 +707,25 @@ fun ExpressiveFilterChip(
     pressedScale: Float = 0.92f,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    if (isMaterial2) {
+        androidx.compose.material3.FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = label,
+            modifier = modifier,
+            enabled = enabled,
+            leadingIcon = leadingIcon,
+            shape = RoundedCornerShape(4.dp),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            ),
+            colors = colors,
+            interactionSource = interactionSource
+        )
+        return
+    }
     val pressProgress = rememberExpressivePressProgress(interactionSource)
     val scale = if (enabled) lerp(1f, pressedScale, pressProgress).coerceIn(0.84f, 1.07f) else 1f
     val corner = lerp(restingCorner, pressedCorner, if (enabled) pressProgress else 0f).coerceAtLeast(0.dp)

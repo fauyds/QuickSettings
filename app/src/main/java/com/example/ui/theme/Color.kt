@@ -585,16 +585,23 @@ fun getComplicationArcTrackPreviewColor(isDark: Boolean): Color {
 
 /**
  * 2. Settings Root Screen / Scaffold Background (`settingsScreenBackgroundColor`).
- * Light: Gray 7% (#ECECEC), Dark: #121212
+ * Material 3 Expressive: Light #ECECEC, Dark #121212
+ * Material 2 Design: Light #FAFAFA (grey_50), Dark #121212
  */
+@Composable
 fun getSettingsScreenBackgroundColor(isDark: Boolean): Color {
-    return if (isDark) Color(0xFF121212) else Color(0xFFECECEC)
+    return if (LocalIsMaterial2Settings.current) {
+        if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
+    } else {
+        if (isDark) Color(0xFF121212) else Color(0xFFECECEC)
+    }
 }
 
 /**
  * 3. Settings Card Container Color (`settingsCardBackgroundColor`).
  * Light: Totally white (#FFFFFF), Dark: #1E1E1E
  */
+@Composable
 fun getSettingsCardBackgroundColor(isDark: Boolean): Color {
     return if (isDark) Color(0xFF1E1E1E) else Color.White
 }
