@@ -2273,6 +2273,8 @@ object PanelPreferences {
     private const val KEY_PANEL_GLOBAL_CORNER_ENABLED = "panel_global_corner_enabled"
     private const val KEY_PANEL_OUTER_CORNER = "panel_outer_corner"
     private const val KEY_PANEL_INNER_CORNER = "panel_inner_corner"
+    private const val KEY_PANEL_SIDE_PADDING = "panel_side_padding"
+    private const val KEY_REMOVE_NOTIFICATION_SPACING = "remove_notification_spacing"
     private const val KEY_ENABLE_LEGACY_TILE_SHAPES = "enable_legacy_tile_shapes"
 
     private val _panelGlobalCornerEnabled = MutableStateFlow(false)
@@ -2286,6 +2288,12 @@ object PanelPreferences {
 
     private val _panelInnerCorner = MutableStateFlow(5.0f)
     val panelInnerCorner: StateFlow<Float> = _panelInnerCorner.asStateFlow()
+
+    private val _panelSidePadding = MutableStateFlow(12.0f)
+    val panelSidePadding: StateFlow<Float> = _panelSidePadding.asStateFlow()
+
+    private val _removeNotificationSpacing = MutableStateFlow(false)
+    val removeNotificationSpacing: StateFlow<Boolean> = _removeNotificationSpacing.asStateFlow()
 
     private val _qsBackgroundCorner = MutableStateFlow(20.0f)
     val qsBackgroundCorner: StateFlow<Float> = _qsBackgroundCorner.asStateFlow()
@@ -4906,6 +4914,8 @@ object PanelPreferences {
         _enableLegacyTileShapes.value = prefs.getBoolean(KEY_ENABLE_LEGACY_TILE_SHAPES, false)
         _panelOuterCorner.value = prefs.getFloat(KEY_PANEL_OUTER_CORNER, 20.0f)
         _panelInnerCorner.value = prefs.getFloat(KEY_PANEL_INNER_CORNER, 5.0f)
+        _panelSidePadding.value = prefs.getFloat(KEY_PANEL_SIDE_PADDING, 12.0f).coerceIn(0.0f, 32.0f)
+        _removeNotificationSpacing.value = prefs.getBoolean(KEY_REMOVE_NOTIFICATION_SPACING, false)
         _qsBackgroundCorner.value = prefs.getFloat(KEY_QS_BACKGROUND_CORNER, 20.0f)
         _qsBackgroundColor.value = if (prefs.contains(KEY_QS_BACKGROUND_COLOR)) prefs.getInt(KEY_QS_BACKGROUND_COLOR, 0) else null
         _qsPanelBackgroundColor.value = if (prefs.contains(KEY_QS_PANEL_BACKGROUND_COLOR)) prefs.getInt(KEY_QS_PANEL_BACKGROUND_COLOR, 0) else null
@@ -5012,6 +5022,8 @@ object PanelPreferences {
             putFloat(getStyleKey(KEY_PANEL_OUTER_CORNER, style), _panelOuterCorner.value)
             putFloat(getStyleKey(KEY_PANEL_INNER_CORNER, style), _panelInnerCorner.value)
             putBoolean(getStyleKey(KEY_PANEL_GLOBAL_CORNER_ENABLED, style), _panelGlobalCornerEnabled.value)
+            putFloat(getStyleKey(KEY_PANEL_SIDE_PADDING, style), _panelSidePadding.value)
+            putBoolean(getStyleKey(KEY_REMOVE_NOTIFICATION_SPACING, style), _removeNotificationSpacing.value)
             putFloat(getStyleKey(KEY_QS_BACKGROUND_CORNER, style), _qsBackgroundCorner.value)
             putString(getStyleKey(KEY_ENABLED_TILE_SHAPE, style), _enabledTileShapeId.value)
             putString(getStyleKey(KEY_DISABLED_TILE_SHAPE, style), _disabledTileShapeId.value)
@@ -5176,6 +5188,10 @@ object PanelPreferences {
             QsPanelStyle.DEFAULT -> false
             else -> true
         }
+        val defaultPanelSidePadding = when (style) {
+            QsPanelStyle.ANDROID_OREO, QsPanelStyle.ANDROID_KITKAT -> 0.0f
+            else -> 12.0f
+        }
         val defaultTileOutline = (style == QsPanelStyle.ANDROID_OREO)
         val defaultUseClearAllFab = (style == QsPanelStyle.DEFAULT)
 
@@ -5287,6 +5303,8 @@ object PanelPreferences {
             if (style == QsPanelStyle.ANDROID_MARSHMALLOW && corner == 0.0f) defaultPanelInnerCorner else corner
         } else defaultPanelInnerCorner
         val targetGlobalCorner = if (isInitialized) readStyleBool(KEY_PANEL_GLOBAL_CORNER_ENABLED, defaultGlobalCornerEnabled) else defaultGlobalCornerEnabled
+        val targetPanelSidePadding = (if (isInitialized) readStyleFloat(KEY_PANEL_SIDE_PADDING, defaultPanelSidePadding) else defaultPanelSidePadding).coerceIn(0.0f, 32.0f)
+        val targetRemoveNotificationSpacing = if (isInitialized) readStyleBool(KEY_REMOVE_NOTIFICATION_SPACING, false) else false
         val targetQsBgCorner = if (isInitialized) readStyleFloat(KEY_QS_BACKGROUND_CORNER, targetPanelOuterCorner) else targetPanelOuterCorner
 
         val targetEnabledShapeId = if (isInitialized) {
@@ -5597,6 +5615,8 @@ object PanelPreferences {
         _panelOuterCorner.value = targetPanelOuterCorner
         _panelInnerCorner.value = targetPanelInnerCorner
         _panelGlobalCornerEnabled.value = targetGlobalCorner
+        _panelSidePadding.value = targetPanelSidePadding
+        _removeNotificationSpacing.value = targetRemoveNotificationSpacing
         _qsBackgroundCorner.value = targetQsBgCorner
         _enabledTileShapeId.value = targetEnabledShapeId
         _enabledTileShape.value = TileShape.fromId(targetEnabledShapeId)
@@ -5749,6 +5769,8 @@ object PanelPreferences {
             putFloat(KEY_PANEL_OUTER_CORNER, targetPanelOuterCorner)
             putFloat(KEY_PANEL_INNER_CORNER, targetPanelInnerCorner)
             putBoolean(KEY_PANEL_GLOBAL_CORNER_ENABLED, targetGlobalCorner)
+            putFloat(KEY_PANEL_SIDE_PADDING, targetPanelSidePadding)
+            putBoolean(KEY_REMOVE_NOTIFICATION_SPACING, targetRemoveNotificationSpacing)
             putFloat(KEY_QS_BACKGROUND_CORNER, targetQsBgCorner)
             putString(KEY_ENABLED_TILE_SHAPE, targetEnabledShapeId)
             putString(KEY_DISABLED_TILE_SHAPE, targetDisabledShapeId)
@@ -10958,6 +10980,27 @@ object PanelPreferences {
             .apply()
     }
 
+    fun setPanelSidePadding(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 32f)
+        _panelSidePadding.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_SIDE_PADDING, clamped)
+            .putFloat(getStyleKey(KEY_PANEL_SIDE_PADDING), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setRemoveNotificationSpacing(context: Context, enabled: Boolean) {
+        _removeNotificationSpacing.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_REMOVE_NOTIFICATION_SPACING, enabled)
+            .putBoolean(getStyleKey(KEY_REMOVE_NOTIFICATION_SPACING), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
     fun exportSettingsJson(context: Context): String {
         return exportAllPrefsToJson(context).toString(2)
     }
@@ -11193,10 +11236,12 @@ object PanelPreferences {
         KEY_M3_THUMB_HEIGHT,
         KEY_M3_THUMB_GAP,
         KEY_M3_SHOW_STOP_INDICATOR,
-        // Panel Corners & Shadows
+        // Panel Corners, Side Padding, Notification Spacing & Shadows
         KEY_PANEL_GLOBAL_CORNER_ENABLED,
         KEY_PANEL_OUTER_CORNER,
         KEY_PANEL_INNER_CORNER,
+        KEY_PANEL_SIDE_PADDING,
+        KEY_REMOVE_NOTIFICATION_SPACING,
         KEY_ENABLE_PANEL_SHADOWS,
         KEY_PANEL_SHADOW_ELEVATION,
         KEY_PANEL_SHADOW_OFFSET_Y,
@@ -11575,10 +11620,12 @@ object PanelPreferences {
         settingsJson.put(KEY_M3_THUMB_GAP, _m3ThumbGap.value.toDouble())
         settingsJson.put(KEY_M3_SHOW_STOP_INDICATOR, _m3ShowStopIndicator.value)
 
-        // Panel Corners & Shadows
+        // Panel Corners, Side Padding, Notification Spacing & Shadows
         settingsJson.put(KEY_PANEL_GLOBAL_CORNER_ENABLED, _panelGlobalCornerEnabled.value)
         settingsJson.put(KEY_PANEL_OUTER_CORNER, _panelOuterCorner.value.toDouble())
         settingsJson.put(KEY_PANEL_INNER_CORNER, _panelInnerCorner.value.toDouble())
+        settingsJson.put(KEY_PANEL_SIDE_PADDING, _panelSidePadding.value.toDouble())
+        settingsJson.put(KEY_REMOVE_NOTIFICATION_SPACING, _removeNotificationSpacing.value)
         settingsJson.put(KEY_ENABLE_PANEL_SHADOWS, _enablePanelShadows.value)
         settingsJson.put(KEY_PANEL_SHADOW_ELEVATION, _panelShadowElevation.value.toDouble())
         settingsJson.put(KEY_PANEL_SHADOW_OFFSET_Y, _panelShadowOffsetY.value.toDouble())

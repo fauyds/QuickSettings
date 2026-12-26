@@ -28,6 +28,35 @@ import com.example.data.NotificationCategoryManager
 import com.example.data.PanelPreferences
 import kotlin.math.abs
 
+class ShadowBleedRecyclerView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : RecyclerView(context, attrs, defStyleAttr) {
+    init {
+        clipChildren = false
+        clipToPadding = false
+        clipToOutline = false
+        outlineProvider = null
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        val density = resources.displayMetrics.density
+        val horizBleedPx = (60f * density).toInt()
+        val topBleedPx = if (!canScrollVertically(-1)) (28f * density).toInt() else 0
+        val bottomBleedPx = if (!canScrollVertically(1)) (44f * density).toInt() else 0
+        val saveCount = canvas.save()
+        canvas.clipRect(
+            -horizBleedPx,
+            -topBleedPx,
+            width + horizBleedPx,
+            height + bottomBleedPx
+        )
+        super.dispatchDraw(canvas)
+        canvas.restoreToCount(saveCount)
+    }
+}
+
 class NotificationListView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -151,9 +180,13 @@ class NotificationListView @JvmOverloads constructor(
         rvNotifications.isNestedScrollingEnabled = false
         rvNotifications.overScrollMode = View.OVER_SCROLL_NEVER
         rvNotifications.clipToPadding = false
-        rvNotifications.clipChildren = true
-        this.clipToPadding = true
-        this.clipChildren = true
+        rvNotifications.clipChildren = false
+        rvNotifications.clipToOutline = false
+        rvNotifications.outlineProvider = null
+        this.clipToPadding = false
+        this.clipChildren = false
+        this.clipToOutline = false
+        this.outlineProvider = null
         flPermissionCard.clipChildren = false
         flPermissionCard.clipToPadding = false
         flPermissionCard.clipToOutline = false
@@ -168,9 +201,17 @@ class NotificationListView @JvmOverloads constructor(
         flFloatingClearAllContainer.outlineProvider = null
         btnFloatingClearAllFab.clipToOutline = false
         btnFloatingClearAllFab.outlineProvider = null
+        root.findViewById<ViewGroup>(R.id.fl_notif_root_container)?.apply {
+            clipChildren = false
+            clipToPadding = false
+            clipToOutline = false
+            outlineProvider = null
+        }
         root.findViewById<ViewGroup>(R.id.ll_notif_list_container)?.apply {
-            clipChildren = true
-            clipToPadding = true
+            clipChildren = false
+            clipToPadding = false
+            clipToOutline = false
+            outlineProvider = null
             if (PanelPreferences.isAndroidOreoStyle(context) || PanelPreferences.isAndroidMarshmallowStyle(context) || PanelPreferences.isAndroidKitKatStyle(context)) {
                 setPadding(0, 0, 0, 0)
             }
@@ -205,8 +246,37 @@ class NotificationListView @JvmOverloads constructor(
         }
     }
 
+    fun disableAncestorShadowClipping() {
+        clipChildren = false
+        clipToPadding = false
+        clipToOutline = false
+        outlineProvider = null
+        findViewById<ViewGroup>(R.id.fl_notif_root_container)?.apply {
+            clipChildren = false
+            clipToPadding = false
+            clipToOutline = false
+            outlineProvider = null
+        }
+        findViewById<ViewGroup>(R.id.ll_notif_list_container)?.apply {
+            clipChildren = false
+            clipToPadding = false
+            clipToOutline = false
+            outlineProvider = null
+        }
+        var currentParent = parent
+        var depth = 0
+        while (currentParent is ViewGroup && depth < 3) {
+            currentParent.clipChildren = false
+            currentParent.clipToPadding = false
+            currentParent.clipToOutline = false
+            currentParent = currentParent.parent
+            depth++
+        }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        disableAncestorShadowClipping()
         updatePreDrawListenerRegistration()
     }
 
@@ -991,6 +1061,7 @@ class NotificationListView @JvmOverloads constructor(
                 PanelPreferences.panelGlobalCornerEnabled.value,
                 PanelPreferences.panelOuterCorner.value,
                 PanelPreferences.panelInnerCorner.value,
+                PanelPreferences.removeNotificationSpacing.value,
                 PanelPreferences.enablePanelShadows.value,
                 PanelPreferences.enablePanelTopRim.value,
                 PanelPreferences.topRimAlpha.value,

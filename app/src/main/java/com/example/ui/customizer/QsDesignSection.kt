@@ -166,12 +166,15 @@ import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.ComplicationCommandRepository
 import com.example.data.MediaNotificationStyle
 import com.example.ui.theme.ExpressiveTheme
@@ -234,6 +237,8 @@ fun QsDesignSection(
     val panelGlobalCornerEnabled by PanelPreferences.panelGlobalCornerEnabled.collectAsState()
     val panelOuterCorner by PanelPreferences.panelOuterCorner.collectAsState()
     val panelInnerCorner by PanelPreferences.panelInnerCorner.collectAsState()
+    val panelSidePadding by PanelPreferences.panelSidePadding.collectAsState()
+    val removeNotificationSpacing by PanelPreferences.removeNotificationSpacing.collectAsState()
     val enablePanelTopRim by PanelPreferences.enablePanelTopRim.collectAsState()
     val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
     val topRimAlpha by PanelPreferences.topRimAlpha.collectAsState()
@@ -4304,6 +4309,152 @@ fun QsDesignSection(
     }
     }
 
+    val panelSidePaddingCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        val sidePaddingTitle = stringResource(R.string.pref_panel_side_padding_title)
+        val sidePaddingDesc = stringResource(R.string.pref_panel_side_padding_desc)
+        PinnableCardWrapper("panel_side_padding_card", CustomizeCategory.QS_DESIGN, sidePaddingTitle) {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("panel_side_padding_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AspectRatio,
+                                    contentDescription = null,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsTitleDescription(
+                                title = sidePaddingTitle,
+                                description = sidePaddingDesc,
+                                modifier = Modifier.weight(1f),
+                                descriptionFontSize = 12.sp
+                            )
+                        }
+
+                        Text(
+                            text = "${panelSidePadding.roundToInt()} dp",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("panel_side_padding_value"),
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            )
+                        )
+                    }
+
+                    Slider(
+                        value = panelSidePadding.coerceIn(0f, 32f),
+                        onValueChange = { value ->
+                            PanelPreferences.setPanelSidePadding(
+                                context,
+                                kotlin.math.round(value).coerceIn(0f, 32f)
+                            )
+                        },
+                        valueRange = 0f..32f,
+                        steps = 31,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("panel_side_padding_slider"),
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    val removeNotificationSpacingCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        val joinNotifTitle = stringResource(R.string.pref_remove_notification_spacing_title)
+        val joinNotifDesc = stringResource(R.string.pref_remove_notification_spacing_desc)
+        PinnableCardWrapper("remove_notification_spacing_card", CustomizeCategory.QS_DESIGN, joinNotifTitle) {
+            SettingsCard(
+                shape = shape,
+                modifier = Modifier.testTag("remove_notification_spacing_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ViewAgenda,
+                                contentDescription = null,
+                                tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = joinNotifTitle,
+                            description = joinNotifDesc,
+                            modifier = Modifier.weight(1f),
+                            descriptionFontSize = 12.sp
+                        )
+                    }
+
+                    Switch(
+                        checked = removeNotificationSpacing,
+                        onCheckedChange = { PanelPreferences.setRemoveNotificationSpacing(context, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.testTag("remove_notification_spacing_toggle")
+                    )
+                }
+            }
+        }
+    }
+
     val panelTopRimCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("panel_top_rim_card", CustomizeCategory.QS_DESIGN, "Panel Top Rim") {
             SettingsCard(
@@ -8191,6 +8342,8 @@ fun QsDesignSection(
         "show_brightness_controls_background_card" to showBrightnessControlsBackgroundCard,
         "progress_bar_slider_style_card" to progressBarSliderStyleCard,
         "panel_corner_styling_card" to panelCornerStylingCard,
+        "panel_side_padding_card" to panelSidePaddingCard,
+        "remove_notification_spacing_card" to removeNotificationSpacingCard,
         "panel_top_rim_card" to panelTopRimCard,
         "panel_bottom_accent_card" to panelBottomAccentCard,
         "tile_top_rim_card" to tileTopRimCard,
@@ -8210,7 +8363,8 @@ fun QsDesignSection(
                 "tile_outline_card",
                 "complication_outline_card",
                 "qs_tile_gradient_card",
-                "panel_corner_styling_card"
+                "panel_corner_styling_card",
+                "remove_notification_spacing_card"
             )
             if (!enableLegacyTileShapes) {
                 list.add("tile_shape_selection_card")
@@ -8247,7 +8401,9 @@ fun QsDesignSection(
                 "custom_header_monet_gradient_card",
                 "solid_monet_surface_card",
                 "element_colors_preference_card",
-                "indicator_icons_design_card"
+                "indicator_icons_design_card",
+                "panel_side_padding_card",
+                "remove_notification_spacing_card"
             )
             if (!enableLegacyTileShapes) {
                 list.add("tile_shape_selection_card")
@@ -8304,6 +8460,8 @@ fun QsDesignSection(
             "brightness_gradient_card",
             "show_brightness_controls_background_card",
             "panel_corner_styling_card",
+            "panel_side_padding_card",
+            "remove_notification_spacing_card",
             "panel_top_rim_card",
             "panel_bottom_accent_card",
             "tile_top_rim_card",
@@ -8366,6 +8524,8 @@ fun QsDesignSection(
         if (isVisibleUnpinned("brightness_gradient_card", null)) add(brightnessGradientCard)
         if (isVisibleUnpinned("show_brightness_controls_background_card", null)) add(showBrightnessControlsBackgroundCard)
         if (!isAndroidOreoStyle && isVisibleUnpinned("panel_corner_styling_card", null)) add(panelCornerStylingCard)
+        if (isVisibleUnpinned("panel_side_padding_card", null)) add(panelSidePaddingCard)
+        if (isVisibleUnpinned("remove_notification_spacing_card", null)) add(removeNotificationSpacingCard)
         if (isVisibleUnpinned("panel_top_rim_card", null)) add(panelTopRimCard)
         if (isVisibleUnpinned("panel_bottom_accent_card", null)) add(panelBottomAccentCard)
         if (isVisibleUnpinned("tile_top_rim_card", null)) add(tileTopRimCard)

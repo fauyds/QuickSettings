@@ -9,4 +9,8 @@
     <string name="pref_legacy_overlay_over_system_bars_desc">Allow the Quick Settings overlay on Android 11 and lower to sit directly over both the status bar and navigation bar.</string>
     <string name="pref_material2_settings_design_title">Material 2 Design</string>
     <string name="pref_material2_settings_design_desc">Style the settings app using classic Material Design 2 surfaces and 4dp corners, following the Styles &amp; Wallpapers accent on Android 11 and lower. Does not affect the Quick Settings panel.</string>
+    <string name="pref_panel_side_padding_title">Panel Side Padding</string>
+    <string name="pref_panel_side_padding_desc">Adjust the horizontal side margin around Quick Settings, media, and notification cards (0dp – 32dp).</string>
+    <string name="pref_remove_notification_spacing_title">Join Notification Cards</string>
+    <string name="pref_remove_notification_spacing_desc">Set the spacing between notifications to 0dp and add clean horizontal separators between them.</string>
 </resources>

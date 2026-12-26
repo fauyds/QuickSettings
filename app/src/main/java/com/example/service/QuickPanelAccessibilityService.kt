@@ -2010,6 +2010,17 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         val composeView = ComposeView(this).apply {
             setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
+            setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: android.view.View?, child: android.view.View?) {
+                    if (child is android.view.ViewGroup) {
+                        child.clipChildren = false
+                        child.clipToPadding = false
+                    }
+                }
+                override fun onChildViewRemoved(parent: android.view.View?, child: android.view.View?) {}
+            })
             LegacyOverlayWindowHelper.applyLegacyOverlayViewFlags(this)
             owner.attachTo(this)
             isFocusable = true

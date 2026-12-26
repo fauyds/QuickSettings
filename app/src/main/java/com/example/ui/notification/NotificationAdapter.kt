@@ -494,14 +494,23 @@ class NotificationAdapter(
                 MonetThemeHelper.getTextSecondary(context, isDark)
             }
 
+            val joinNotifications = PanelPreferences.removeNotificationSpacing.value && !isOreoStyle && !isKitKatStyle
             val panelGlobalCornerEnabled = PanelPreferences.panelGlobalCornerEnabled.value
             val panelOuterCorner = PanelPreferences.panelOuterCorner.value
             val panelInnerCorner = PanelPreferences.panelInnerCorner.value
             val outerCornerPx = panelOuterCorner * density
             val innerCornerPx = (if (panelGlobalCornerEnabled) panelOuterCorner else panelInnerCorner) * density
 
-            val topRadius = if (isFirstInShade) outerCornerPx else innerCornerPx
-            val bottomRadius = if (isLastInShade) outerCornerPx else innerCornerPx
+            val topRadius = if (joinNotifications) {
+                if (isFirstInShade) outerCornerPx else 0f
+            } else {
+                if (isFirstInShade) outerCornerPx else innerCornerPx
+            }
+            val bottomRadius = if (joinNotifications) {
+                if (isLastInShade) outerCornerPx else 0f
+            } else {
+                if (isLastInShade) outerCornerPx else innerCornerPx
+            }
             lastBlurRadiiPx = if (isOreoStyle) (0f to 0f) else (topRadius to bottomRadius)
             val radii = if (isOreoStyle) {
                 FloatArray(8) { 0f }
@@ -553,6 +562,10 @@ class NotificationAdapter(
             val shadowElevation = PanelPreferences.panelShadowElevation.value
             val panelShadowAlpha = PanelPreferences.panelShadowAlpha.value
             val panelShadowOffsetY = PanelPreferences.panelShadowOffsetY.value
+            val effectiveTopRim = PanelPreferences.enablePanelTopRim.value && !isKitKatStyle && (!joinNotifications || isFirstInShade)
+            val joinDividerColor = if (joinNotifications && !isLastInShade) {
+                if (isDark) Color.parseColor("#29FFFFFF") else Color.parseColor("#1F000000")
+            } else null
 
             CustomShadowHelper.applyCustomShadowBackground(
                 view = flRoot,
@@ -562,16 +575,17 @@ class NotificationAdapter(
                 isDark = isDark,
                 customAlpha = panelShadowAlpha,
                 customOffsetY = panelShadowOffsetY,
-                enableTopRimBackground = PanelPreferences.enablePanelTopRim.value && !isKitKatStyle,
+                enableTopRimBackground = effectiveTopRim,
                 enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
                 frostedTransparency = notificationTransparency,
                 enableGlassRefraction = PanelPreferences.isLiquidGlassActive(),
                 glassRefractionSensitivity = PanelPreferences.glassRefractionSensitivity.value,
-                glassBevelSensitivity = PanelPreferences.glassBevelSensitivity.value
+                glassBevelSensitivity = PanelPreferences.glassBevelSensitivity.value,
+                bottomDividerColor = joinDividerColor
             )
             CustomShadowHelper.applyPanelTopRimForeground(
                 view = flRoot,
-                enabled = PanelPreferences.enablePanelTopRim.value && !isKitKatStyle,
+                enabled = effectiveTopRim,
                 radii = radii
             )
             flRoot.elevation = 0f
@@ -583,9 +597,11 @@ class NotificationAdapter(
 
             val lp = flRoot.layoutParams as? ViewGroup.MarginLayoutParams
             if (lp != null) {
-                val targetBottomMargin = if (isOreoStyle) 0 else (4f * density).toInt()
-                if (lp.bottomMargin != targetBottomMargin) {
+                val targetBottomMargin = if (isOreoStyle || joinNotifications) 0 else (4f * density).toInt()
+                val targetTopMargin = if (isOreoStyle || joinNotifications) 0 else lp.topMargin
+                if (lp.bottomMargin != targetBottomMargin || lp.topMargin != targetTopMargin) {
                     lp.bottomMargin = targetBottomMargin
+                    lp.topMargin = targetTopMargin
                     flRoot.layoutParams = lp
                 }
             }
@@ -739,6 +755,10 @@ class NotificationAdapter(
                 } else {
                     btnClearAll.elevation = 0f
                     btnClearAll.translationY = 0f
+                    btnClearAll.clipChildren = false
+                    btnClearAll.clipToPadding = false
+                    btnClearAll.clipToOutline = false
+                    btnClearAll.outlineProvider = null
                     val pillDrawable = MonetThemeHelper.createMonetPrimaryPillDrawable(context, isDarkTheme, 999f * density, customBgColor = clearAllAccent)
                     CustomShadowHelper.applyCustomShadowBackground(
                         view = btnClearAll,
@@ -750,6 +770,8 @@ class NotificationAdapter(
                         customOffsetY = panelShadowOffsetY
                     )
                 }
+                llFooterRoot.clipChildren = false
+                llFooterRoot.clipToPadding = false
             } else {
                 // When FAB button is enabled: positioned according to fabPos and bigger (64dp)
                 llFooterRoot.gravity = when (fabPos) {
@@ -796,6 +818,10 @@ class NotificationAdapter(
                 } else {
                     btnClearAll.elevation = 0f
                     btnClearAll.translationY = 0f
+                    btnClearAll.clipChildren = false
+                    btnClearAll.clipToPadding = false
+                    btnClearAll.clipToOutline = false
+                    btnClearAll.outlineProvider = null
                     val primaryColor = MonetThemeHelper.getPrimaryAccent(context, isDarkTheme)
                     val shapeDrawable = com.example.ui.shape.QsShapeManager.createDrawable(fabShapeId, primaryColor)
                     val maskDrawable = com.example.ui.shape.QsShapeManager.createDrawable(fabShapeId, android.graphics.Color.WHITE)
@@ -819,6 +845,8 @@ class NotificationAdapter(
                         customOffsetY = panelShadowOffsetY
                     )
                 }
+                llFooterRoot.clipChildren = false
+                llFooterRoot.clipToPadding = false
             }
 
             btnClearAll.setOnClickListener {
@@ -952,11 +980,21 @@ class NotificationAdapter(
             val panelInnerCorner = PanelPreferences.panelInnerCorner.value
 
             val isOreoStyle = PanelPreferences.isAndroidOreoStyle(context)
+            val isKitKatStyle = PanelPreferences.isAndroidKitKatStyle(context)
+            val joinNotifications = PanelPreferences.removeNotificationSpacing.value && !isOreoStyle && !isKitKatStyle
             val outerCornerPx = panelOuterCorner * density
             val innerCornerPx = (if (panelGlobalCornerEnabled) panelOuterCorner else panelInnerCorner) * density
 
-            val topRadius = if (isFirstInGroup) outerCornerPx else innerCornerPx
-            val bottomRadius = if (isLastInGroup) outerCornerPx else innerCornerPx
+            val topRadius = if (joinNotifications) {
+                if (isFirstInGroup) outerCornerPx else 0f
+            } else {
+                if (isFirstInGroup) outerCornerPx else innerCornerPx
+            }
+            val bottomRadius = if (joinNotifications) {
+                if (isLastInGroup) outerCornerPx else 0f
+            } else {
+                if (isLastInGroup) outerCornerPx else innerCornerPx
+            }
             lastBlurRadiiPx = if (isOreoStyle) (0f to 0f) else (topRadius to bottomRadius)
             val radii = if (isOreoStyle) {
                 FloatArray(8) { 0f }
@@ -974,11 +1012,15 @@ class NotificationAdapter(
             val panelShadowAlpha = PanelPreferences.panelShadowAlpha.value
             val panelShadowOffsetY = PanelPreferences.panelShadowOffsetY.value
             val enableTopRim = PanelPreferences.enablePanelTopRim.value
+            val effectiveTopRim = enableTopRim && !isKitKatStyle && (!joinNotifications || isFirstInGroup)
+            val joinDividerColor = if (joinNotifications && !isLastInGroup) {
+                if (isDark) Color.parseColor("#29FFFFFF") else Color.parseColor("#1F000000")
+            } else null
             val liquidActive = PanelPreferences.isLiquidGlassActive()
             val refractionSensitivity = PanelPreferences.glassRefractionSensitivity.value
             val bevelSensitivity = PanelPreferences.glassBevelSensitivity.value
 
-            val bgSig = "$isOreoStyle|$isDark|$cardBgColorInt|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$notificationTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$enableTopRim|$liquidActive|$refractionSensitivity|$bevelSensitivity"
+            val bgSig = "$isOreoStyle|$joinNotifications|$isFirstInGroup|$isLastInGroup|$joinDividerColor|$isDark|$cardBgColorInt|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$notificationTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$effectiveTopRim|$liquidActive|$refractionSensitivity|$bevelSensitivity"
             if (bgSig != lastBgSignature) {
                 lastBgSignature = bgSig
                 val contentDrawable = if (isOreoStyle && !enableContainerBlur) {
@@ -1012,31 +1054,32 @@ class NotificationAdapter(
                     isDark = isDark,
                     customAlpha = panelShadowAlpha,
                     customOffsetY = panelShadowOffsetY,
-                    enableTopRimBackground = enableTopRim,
+                    enableTopRimBackground = effectiveTopRim,
                     enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
                     frostedTransparency = notificationTransparency,
                     enableGlassRefraction = liquidActive,
                     glassRefractionSensitivity = refractionSensitivity,
-                    glassBevelSensitivity = bevelSensitivity
+                    glassBevelSensitivity = bevelSensitivity,
+                    bottomDividerColor = joinDividerColor
                 )
                 CustomShadowHelper.applyPanelTopRimForeground(
                     view = flRoot,
-                    enabled = enableTopRim,
+                    enabled = effectiveTopRim,
                     radii = radii
                 )
-                flRoot.elevation = 0f
-                flRoot.translationY = 0f
-                flRoot.clipChildren = false
-                flRoot.clipToPadding = false
-                flRoot.clipToOutline = false
-                flRoot.outlineProvider = null
             }
+            flRoot.elevation = 0f
+            flRoot.translationY = 0f
+            flRoot.clipChildren = false
+            flRoot.clipToPadding = false
+            flRoot.clipToOutline = false
+            flRoot.outlineProvider = null
 
-            // Distance between notification & media items: 4dp (0dp in Oreo style)
+            // Distance between notification & media items: 4dp (0dp when joined or Oreo style)
             val lp = flRoot.layoutParams as? ViewGroup.MarginLayoutParams
             if (lp != null) {
-                val targetBottomMargin = if (isOreoStyle) 0 else (4f * density).toInt()
-                val targetTopMargin = if (isOreoStyle) 0 else lp.topMargin
+                val targetBottomMargin = if (isOreoStyle || joinNotifications) 0 else (4f * density).toInt()
+                val targetTopMargin = if (isOreoStyle || joinNotifications) 0 else lp.topMargin
                 if (lp.bottomMargin != targetBottomMargin || lp.topMargin != targetTopMargin) {
                     lp.bottomMargin = targetBottomMargin
                     lp.topMargin = targetTopMargin
@@ -1372,8 +1415,18 @@ class NotificationAdapter(
             }
 
             // 5. Card Background & Dynamic Corner Radii (Corner Radius Slider)
-            val topRadius = if (isFirstInGroup) outerCornerPx else innerCornerPx
-            val bottomRadius = if (isLastInGroup) outerCornerPx else innerCornerPx
+            val isKitKatStyle = PanelPreferences.isAndroidKitKatStyle(context)
+            val joinNotifications = PanelPreferences.removeNotificationSpacing.value && !isOreoStyle && !isKitKatStyle
+            val topRadius = if (joinNotifications) {
+                if (isFirstInGroup) outerCornerPx else 0f
+            } else {
+                if (isFirstInGroup) outerCornerPx else innerCornerPx
+            }
+            val bottomRadius = if (joinNotifications) {
+                if (isLastInGroup) outerCornerPx else 0f
+            } else {
+                if (isLastInGroup) outerCornerPx else innerCornerPx
+            }
             lastBlurRadiiPx = if (isOreoStyle) (0f to 0f) else (topRadius to bottomRadius)
             val radii = if (isOreoStyle) {
                 FloatArray(8) { 0f }
@@ -1407,11 +1460,15 @@ class NotificationAdapter(
             val panelShadowAlpha = PanelPreferences.panelShadowAlpha.value
             val panelShadowOffsetY = PanelPreferences.panelShadowOffsetY.value
             val enableTopRim = PanelPreferences.enablePanelTopRim.value
+            val effectiveTopRim = enableTopRim && !isKitKatStyle && (!joinNotifications || isFirstInGroup)
+            val joinDividerColor = if (joinNotifications && !isLastInGroup) {
+                if (isDarkTheme) Color.parseColor("#29FFFFFF") else Color.parseColor("#1F000000")
+            } else null
             val liquidActive = PanelPreferences.isLiquidGlassActive()
             val refractionSensitivity = PanelPreferences.glassRefractionSensitivity.value
             val bevelSensitivity = PanelPreferences.glassBevelSensitivity.value
 
-            val compactBgSig = "$isOreoStyle|$isDarkTheme|$cardBg|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$notificationTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$enableTopRim|$liquidActive|$refractionSensitivity|$bevelSensitivity"
+            val compactBgSig = "$isOreoStyle|$joinNotifications|$isFirstInGroup|$isLastInGroup|$joinDividerColor|$isDarkTheme|$cardBg|$topRadius|$bottomRadius|$enableContainerBlur|$enableNotificationBlur|$notificationTransparency|$enablePanelShadows|$shadowElevation|$panelShadowAlpha|$panelShadowOffsetY|$effectiveTopRim|$liquidActive|$refractionSensitivity|$bevelSensitivity"
             if (compactBgSig != lastCompactBgSig) {
                 lastCompactBgSig = compactBgSig
                 val contentDrawable = if (isOreoStyle && !enableContainerBlur) {
@@ -1445,30 +1502,31 @@ class NotificationAdapter(
                     isDark = isDarkTheme,
                     customAlpha = panelShadowAlpha,
                     customOffsetY = panelShadowOffsetY,
-                    enableTopRimBackground = enableTopRim,
+                    enableTopRimBackground = effectiveTopRim,
                     enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
                     frostedTransparency = notificationTransparency,
                     enableGlassRefraction = liquidActive,
                     glassRefractionSensitivity = refractionSensitivity,
-                    glassBevelSensitivity = bevelSensitivity
+                    glassBevelSensitivity = bevelSensitivity,
+                    bottomDividerColor = joinDividerColor
                 )
                 CustomShadowHelper.applyPanelTopRimForeground(
                     view = flRoot,
-                    enabled = enableTopRim,
+                    enabled = effectiveTopRim,
                     radii = radii
                 )
-                flRoot.elevation = 0f
-                flRoot.translationY = 0f
-                flRoot.clipChildren = false
-                flRoot.clipToPadding = false
-                flRoot.clipToOutline = false
-                flRoot.outlineProvider = null
             }
+            flRoot.elevation = 0f
+            flRoot.translationY = 0f
+            flRoot.clipChildren = false
+            flRoot.clipToPadding = false
+            flRoot.clipToOutline = false
+            flRoot.outlineProvider = null
 
             val lp = flRoot.layoutParams as? ViewGroup.MarginLayoutParams
             if (lp != null) {
-                val targetBottomMargin = if (isOreoStyle) 0 else (4f * density).toInt()
-                val targetTopMargin = if (isOreoStyle) 0 else lp.topMargin
+                val targetBottomMargin = if (isOreoStyle || joinNotifications) 0 else (4f * density).toInt()
+                val targetTopMargin = if (isOreoStyle || joinNotifications) 0 else lp.topMargin
                 if (lp.bottomMargin != targetBottomMargin || lp.topMargin != targetTopMargin) {
                     lp.bottomMargin = targetBottomMargin
                     lp.topMargin = targetTopMargin
@@ -1574,6 +1632,7 @@ class NotificationAdapter(
                 primaryColor
             }
 
+            val joinNotifications = com.example.data.PanelPreferences.removeNotificationSpacing.value && !isOreoStyle && !isKitKatStyle
             val panelGlobalCornerEnabled = com.example.data.PanelPreferences.panelGlobalCornerEnabled.value
             val panelOuterCorner = com.example.data.PanelPreferences.panelOuterCorner.value
             val panelInnerCorner = com.example.data.PanelPreferences.panelInnerCorner.value
@@ -1581,8 +1640,16 @@ class NotificationAdapter(
             val outerCornerPx = panelOuterCorner * density
             val innerCornerPx = (if (panelGlobalCornerEnabled) panelOuterCorner else panelInnerCorner) * density
 
-            val topRadius = if (isFirstInShade) outerCornerPx else innerCornerPx
-            val bottomRadius = if (isLastInShade) outerCornerPx else innerCornerPx
+            val topRadius = if (joinNotifications) {
+                if (isFirstInShade) outerCornerPx else 0f
+            } else {
+                if (isFirstInShade) outerCornerPx else innerCornerPx
+            }
+            val bottomRadius = if (joinNotifications) {
+                if (isLastInShade) outerCornerPx else 0f
+            } else {
+                if (isLastInShade) outerCornerPx else innerCornerPx
+            }
             lastBlurRadiiPx = if (isOreoStyle) (0f to 0f) else (topRadius to bottomRadius)
             val radii = if (isOreoStyle) {
                 FloatArray(8) { 0f }
@@ -1633,6 +1700,10 @@ class NotificationAdapter(
             val shadowElevation = com.example.data.PanelPreferences.panelShadowElevation.value
             val panelShadowAlpha = com.example.data.PanelPreferences.panelShadowAlpha.value
             val panelShadowOffsetY = com.example.data.PanelPreferences.panelShadowOffsetY.value
+            val effectiveTopRim = com.example.data.PanelPreferences.enablePanelTopRim.value && !isKitKatStyle && (!joinNotifications || isFirstInShade)
+            val joinDividerColor = if (joinNotifications && !isLastInShade) {
+                if (isDark) Color.parseColor("#29FFFFFF") else Color.parseColor("#1F000000")
+            } else null
 
             CustomShadowHelper.applyCustomShadowBackground(
                 view = flRoot,
@@ -1642,16 +1713,17 @@ class NotificationAdapter(
                 isDark = isDark,
                 customAlpha = panelShadowAlpha,
                 customOffsetY = panelShadowOffsetY,
-                enableTopRimBackground = com.example.data.PanelPreferences.enablePanelTopRim.value && !isKitKatStyle,
+                enableTopRimBackground = effectiveTopRim,
                 enableFrostedGlass = enableContainerBlur && enableNotificationBlur,
                 frostedTransparency = notificationTransparency,
                 enableGlassRefraction = com.example.data.PanelPreferences.isLiquidGlassActive(),
                 glassRefractionSensitivity = com.example.data.PanelPreferences.glassRefractionSensitivity.value,
-                glassBevelSensitivity = com.example.data.PanelPreferences.glassBevelSensitivity.value
+                glassBevelSensitivity = com.example.data.PanelPreferences.glassBevelSensitivity.value,
+                bottomDividerColor = joinDividerColor
             )
             CustomShadowHelper.applyPanelTopRimForeground(
                 view = flRoot,
-                enabled = com.example.data.PanelPreferences.enablePanelTopRim.value && !isKitKatStyle,
+                enabled = effectiveTopRim,
                 radii = radii
             )
             flRoot.elevation = 0f
@@ -1661,11 +1733,11 @@ class NotificationAdapter(
             flRoot.clipToOutline = false
             flRoot.outlineProvider = null
 
-            // Distance between notifications & media cards: 4dp (0dp in Oreo style)
+            // Distance between notifications & media cards: 4dp (0dp when joined or Oreo style)
             val lp = flRoot.layoutParams as? ViewGroup.MarginLayoutParams
             if (lp != null) {
-                val targetBottomMargin = if (isOreoStyle) 0 else (4f * density).toInt()
-                val targetTopMargin = if (isOreoStyle) 0 else lp.topMargin
+                val targetBottomMargin = if (isOreoStyle || joinNotifications) 0 else (4f * density).toInt()
+                val targetTopMargin = if (isOreoStyle || joinNotifications) 0 else lp.topMargin
                 if (lp.bottomMargin != targetBottomMargin || lp.topMargin != targetTopMargin) {
                     lp.bottomMargin = targetBottomMargin
                     lp.topMargin = targetTopMargin
@@ -1937,9 +2009,22 @@ class NotificationAdapter(
                     shape = GradientDrawable.RECTANGLE
                     setColor(dividerColor)
                 }
-                llActions.background = android.graphics.drawable.LayerDrawable(arrayOf(stripBg, topDivider)).apply {
-                    setLayerGravity(1, android.view.Gravity.TOP)
-                    setLayerHeight(1, (1f * density).toInt().coerceAtLeast(1))
+                llActions.background = if (joinDividerColor != null) {
+                    val bottomDivider = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        setColor(joinDividerColor)
+                    }
+                    android.graphics.drawable.LayerDrawable(arrayOf(stripBg, topDivider, bottomDivider)).apply {
+                        setLayerGravity(1, android.view.Gravity.TOP or android.view.Gravity.FILL_HORIZONTAL)
+                        setLayerHeight(1, (1f * density).toInt().coerceAtLeast(1))
+                        setLayerGravity(2, android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
+                        setLayerHeight(2, (1f * density).toInt().coerceAtLeast(1))
+                    }
+                } else {
+                    android.graphics.drawable.LayerDrawable(arrayOf(stripBg, topDivider)).apply {
+                        setLayerGravity(1, android.view.Gravity.TOP or android.view.Gravity.FILL_HORIZONTAL)
+                        setLayerHeight(1, (1f * density).toInt().coerceAtLeast(1))
+                    }
                 }
                 llActions.setPadding(
                     (14 * density).toInt(),

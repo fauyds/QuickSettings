@@ -3,8 +3,10 @@ package com.example.ui.overlay
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirplanemodeActive
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -1775,15 +1778,15 @@ class SessionBugFixesAndRemovalsTest {
 
         composeRule.setContent {
             QuickPanelTheme {
-                Box(modifier = Modifier.size(width = 360.dp, height = 900.dp)) {
+                Box(modifier = Modifier.size(width = 360.dp, height = 900.dp).verticalScroll(rememberScrollState())) {
                     com.example.ui.customizer.BasicSettingsSection(sdkInt = currentSdk)
                 }
             }
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("legacy_overlay_over_system_bars_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("legacy_overlay_over_system_bars_switch").performClick()
+        composeRule.onNodeWithTag("legacy_overlay_over_system_bars_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("legacy_overlay_over_system_bars_switch").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertTrue(PanelPreferences.legacyOverlayOverSystemBars.value)
@@ -2303,4 +2306,169 @@ class SessionBugFixesAndRemovalsTest {
         )
         PanelPreferences.setMaterial2SettingsDesign(context, false)
     }
+
+    @Test
+    fun panelSidePaddingPreference_clampsPersistsAndRendersInQsDesignSection() {
+        PanelPreferences.setPanelStyle(context, com.example.data.QsPanelStyle.DEFAULT)
+        PanelPreferences.setPanelSidePadding(context, -10f)
+        assertEquals(0f, PanelPreferences.panelSidePadding.value, 0.01f)
+
+        PanelPreferences.setPanelSidePadding(context, 48f)
+        assertEquals(32f, PanelPreferences.panelSidePadding.value, 0.01f)
+
+        PanelPreferences.setPanelSidePadding(context, 20f)
+        assertEquals(20f, PanelPreferences.panelSidePadding.value, 0.01f)
+
+        // Switching to Oreo (0dp default) and back to Default preserves Default's 20dp padding
+        PanelPreferences.setPanelStyle(context, com.example.data.QsPanelStyle.ANDROID_OREO)
+        assertEquals(0f, PanelPreferences.panelSidePadding.value, 0.01f)
+        PanelPreferences.setPanelStyle(context, com.example.data.QsPanelStyle.DEFAULT)
+        assertEquals(20f, PanelPreferences.panelSidePadding.value, 0.01f)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides false) {
+                    Box(modifier = Modifier.size(width = 400.dp, height = 800.dp).verticalScroll(rememberScrollState())) {
+                        com.example.ui.customizer.QsDesignSection(
+                            modifier = Modifier.fillMaxWidth(),
+                            subPage = com.example.ui.customizer.QsDesignSubPage.OVERALL
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("panel_side_padding_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("panel_side_padding_slider").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("panel_side_padding_value", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("20 dp")
+
+        // Cleanup
+        PanelPreferences.setPanelSidePadding(context, 12f)
+    }
+
+    @Test
+    fun removeNotificationSpacing_joinsCardsAddsSeparatorsAndUnclipsShadows() {
+        PanelPreferences.setPanelStyle(context, com.example.data.QsPanelStyle.DEFAULT)
+        com.example.data.NotificationCategoryManager.init(context)
+        com.example.data.NotificationCategoryManager.setSortingEnabled(context, false)
+        PanelPreferences.setEnablePanelShadows(context, true)
+        PanelPreferences.setPanelOuterCorner(context, 24f)
+        PanelPreferences.setPanelInnerCorner(context, 8f)
+        PanelPreferences.setPanelGlobalCornerEnabled(context, false)
+        PanelPreferences.setRemoveNotificationSpacing(context, true)
+        assertTrue(PanelPreferences.removeNotificationSpacing.value)
+
+        val notifications = listOf(
+            com.example.model.NotificationItem(
+                key = "k1",
+                id = 1,
+                packageName = "com.example.one",
+                appName = "One",
+                title = "First",
+                text = "Body 1",
+                postTime = 1000L
+            ),
+            com.example.model.NotificationItem(
+                key = "k2",
+                id = 2,
+                packageName = "com.example.two",
+                appName = "Two",
+                title = "Second",
+                text = "Body 2",
+                postTime = 2000L
+            )
+        )
+
+        val listView = com.example.ui.notification.NotificationListView(context)
+        val parentHost = android.widget.FrameLayout(context).apply {
+            clipChildren = true
+            clipToPadding = true
+            addView(listView)
+        }
+        listView.disableAncestorShadowClipping()
+
+        // Verify shadow unclipping across NotificationListView hierarchy and parent container
+        assertFalse(listView.clipChildren)
+        assertFalse(listView.clipToPadding)
+        assertFalse(parentHost.clipChildren)
+        assertFalse(parentHost.clipToPadding)
+        val rv = listView.getRecyclerView()
+        assertTrue(rv is com.example.ui.notification.ShadowBleedRecyclerView)
+        assertFalse(rv.clipChildren)
+        assertFalse(rv.clipToPadding)
+        val rootContainer = listView.findViewById<android.view.ViewGroup>(com.example.R.id.fl_notif_root_container)
+        val listContainer = listView.findViewById<android.view.ViewGroup>(com.example.R.id.ll_notif_list_container)
+        assertFalse(rootContainer.clipChildren)
+        assertFalse(rootContainer.clipToPadding)
+        assertFalse(listContainer.clipChildren)
+        assertFalse(listContainer.clipToPadding)
+
+        // Verify NotificationAdapter joined cards: 0dp margins, 0f seam corners, divider on non-last only
+        val adapter = com.example.ui.notification.NotificationAdapter(
+            onNotificationClick = {},
+            onNotificationDismiss = {},
+            onActionClick = {}
+        ).apply {
+            isDark = true
+            showFooter = false
+        }
+        adapter.submitNotifications(notifications, forceVisualRefresh = true)
+        assertEquals(2, adapter.itemCount)
+
+        val firstHolder = adapter.onCreateViewHolder(rv, adapter.getItemViewType(0))
+        adapter.onBindViewHolder(firstHolder, 0)
+        val secondHolder = adapter.onCreateViewHolder(rv, adapter.getItemViewType(1))
+        adapter.onBindViewHolder(secondHolder, 1)
+
+        val firstRoot = firstHolder.itemView.findViewById<android.widget.FrameLayout>(com.example.R.id.fl_notif_root)
+        val secondRoot = secondHolder.itemView.findViewById<android.widget.FrameLayout>(com.example.R.id.fl_notif_root)
+
+        val firstLp = firstRoot.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        val secondLp = secondRoot.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        assertEquals(0, firstLp.topMargin)
+        assertEquals(0, firstLp.bottomMargin)
+        assertEquals(0, secondLp.topMargin)
+        assertEquals(0, secondLp.bottomMargin)
+
+        val firstLayers = firstRoot.background as android.graphics.drawable.LayerDrawable
+        val secondLayers = secondRoot.background as android.graphics.drawable.LayerDrawable
+        val firstShadow = firstLayers.getDrawable(0) as com.example.ui.notification.ShadowOutlineDrawable
+        val secondShadow = secondLayers.getDrawable(0) as com.example.ui.notification.ShadowOutlineDrawable
+
+        val density = context.resources.displayMetrics.density
+        val expectedOuterPx = 24f * density
+        assertEquals(expectedOuterPx, firstShadow.radii!![0], 0.5f)
+        assertEquals(0f, firstShadow.radii!![4], 0.01f)
+        assertEquals(0f, secondShadow.radii!![0], 0.01f)
+        assertEquals(expectedOuterPx, secondShadow.radii!![4], 0.5f)
+
+        // First item includes bottom divider layer (1 more layer than last item)
+        assertEquals(secondLayers.numberOfLayers + 1, firstLayers.numberOfLayers)
+
+        // Verify toggle renders in QsDesignSection
+        composeRule.setContent {
+            QuickPanelTheme {
+                CompositionLocalProvider(LocalIsDarkTheme provides false) {
+                    Box(modifier = Modifier.size(width = 400.dp, height = 800.dp).verticalScroll(rememberScrollState())) {
+                        com.example.ui.customizer.QsDesignSection(
+                            modifier = Modifier.fillMaxWidth(),
+                            subPage = com.example.ui.customizer.QsDesignSubPage.OVERALL
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("remove_notification_spacing_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("remove_notification_spacing_toggle").performScrollTo().assertIsOn()
+
+        // Cleanup
+        PanelPreferences.setRemoveNotificationSpacing(context, false)
+        PanelPreferences.setEnablePanelShadows(context, false)
+    }
 }
+

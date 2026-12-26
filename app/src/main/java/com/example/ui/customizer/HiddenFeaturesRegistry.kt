@@ -185,6 +185,8 @@ object HiddenFeatureCatalog {
         "show_brightness_controls_background_card" to CardMeta("Brightness Controls Background", CustomizeCategory.QS_DESIGN, Icons.Default.WbSunny, FavoriteFeature.DESIGN_BRIGHTNESS_CONTROLS_BG.id),
         "progress_bar_slider_style_card" to CardMeta("Progress Bar & Slider Style", CustomizeCategory.QS_DESIGN, Icons.Default.LinearScale, FavoriteFeature.DESIGN_PROGRESS_STYLE.id),
         "panel_corner_styling_card" to CardMeta("Panel Corners", CustomizeCategory.QS_DESIGN, Icons.Default.RoundedCorner, FavoriteFeature.DESIGN_PANEL_CORNERS.id),
+        "panel_side_padding_card" to CardMeta("Panel Side Padding", CustomizeCategory.QS_DESIGN, Icons.Default.AspectRatio),
+        "remove_notification_spacing_card" to CardMeta("Join Notification Cards", CustomizeCategory.QS_DESIGN, Icons.Default.ViewAgenda),
         "panel_top_rim_card" to CardMeta("Panel Top Rim", CustomizeCategory.QS_DESIGN, Icons.Default.AutoAwesome, FavoriteFeature.DESIGN_PANEL_TOP_RIM.id),
         "panel_bottom_accent_card" to CardMeta("Bottom Accent Line", CustomizeCategory.QS_DESIGN, Icons.Default.BorderStyle, FavoriteFeature.DESIGN_PANEL_BOTTOM_ACCENT.id),
 

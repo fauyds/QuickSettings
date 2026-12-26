@@ -239,7 +239,8 @@ object CustomShadowHelper {
         refractionStyle: com.example.data.RefractionStyle = PanelPreferences.refractionStyle.value,
         glassRefractionScale: Float = PanelPreferences.glassRefractionScale.value,
         glassRefractionDispersion: Float = PanelPreferences.glassRefractionDispersion.value,
-        glassBevelSensitivity: Float = PanelPreferences.glassBevelSensitivity.value
+        glassBevelSensitivity: Float = PanelPreferences.glassBevelSensitivity.value,
+        bottomDividerColor: Int? = null
     ) {
         view.elevation = 0f
         view.clipToOutline = false
@@ -277,16 +278,30 @@ object CustomShadowHelper {
             )
         } else null
 
+        val bottomDividerDrawable = bottomDividerColor?.let { dividerCol ->
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                setColor(dividerCol)
+            }
+        }
+
         if (elevation <= 0.2f) {
             val baseLayers = buildList {
                 add(contentDrawable)
                 if (frostedSurfaceDrawable != null) add(frostedSurfaceDrawable)
                 if (bgGradientDrawable != null) add(bgGradientDrawable)
+                if (bottomDividerDrawable != null) add(bottomDividerDrawable)
             }
             view.background = if (baseLayers.size == 1) {
                 baseLayers[0]
             } else {
-                LayerDrawable(baseLayers.toTypedArray())
+                LayerDrawable(baseLayers.toTypedArray()).also { ld ->
+                    if (bottomDividerDrawable != null) {
+                        val dividerIdx = baseLayers.lastIndex
+                        ld.setLayerGravity(dividerIdx, android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
+                        ld.setLayerHeight(dividerIdx, (1f * density).toInt().coerceAtLeast(1))
+                    }
+                }
             }
             return
         }
@@ -310,8 +325,15 @@ object CustomShadowHelper {
             add(contentDrawable)
             if (frostedSurfaceDrawable != null) add(frostedSurfaceDrawable)
             if (bgGradientDrawable != null) add(bgGradientDrawable)
+            if (bottomDividerDrawable != null) add(bottomDividerDrawable)
         }
-        view.background = LayerDrawable(layers.toTypedArray())
+        view.background = LayerDrawable(layers.toTypedArray()).also { ld ->
+            if (bottomDividerDrawable != null) {
+                val dividerIdx = layers.lastIndex
+                ld.setLayerGravity(dividerIdx, android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
+                ld.setLayerHeight(dividerIdx, (1f * density).toInt().coerceAtLeast(1))
+            }
+        }
     }
 
     /**

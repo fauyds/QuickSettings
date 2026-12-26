@@ -1115,6 +1115,7 @@ fun QuickSettingsPanel(
                 )
             } else {
             val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
+            val panelSidePadding by PanelPreferences.panelSidePadding.collectAsState()
             val isFlatLegacyStyle = isAndroidOreoStyle || isAndroidMarshmallowStyle || isAndroidKitKatStyle
             val experimentalAdvancedForSplit by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
             val isLandscapeSplitEditing = isEditingTiles && isLandscape && !isAndroidKitKatStyle && !isAndroidMarshmallowStyle && experimentalAdvancedForSplit
@@ -1124,12 +1125,10 @@ fun QuickSettingsPanel(
                     .fillMaxWidth()
                     .fillMaxHeight()
                     .padding(
-                        horizontal = if (isAndroidOreoStyle && !isLandscapeSplitEditing) {
-                            0.dp
-                        } else if (isLandscape) {
-                            if (isEditingTiles) 8.dp else 24.dp
+                        horizontal = if (isLandscape && isEditingTiles) {
+                            8.dp
                         } else {
-                            12.dp
+                            panelSidePadding.dp
                         },
                         vertical = if (isFlatLegacyStyle && !isLandscapeSplitEditing) 0.dp else 6.dp
                     )
@@ -18231,7 +18230,6 @@ fun UnifiedQsPanel(
                 modifier = Modifier
                     .weight(0.92f)
                     .fillMaxHeight()
-                    .clipToBounds()
             ) {
                 notificationsContent()
             }
@@ -18271,7 +18269,6 @@ fun UnifiedQsPanel(
                     .fillMaxWidth()
                     .then(if (isNotificationsVisible) Modifier.weight(1f, fill = true) else Modifier)
                     .then(if (isAndroidMarshmallowStyle && !isFullQs) Modifier.padding(top = 8.dp) else Modifier)
-                    .clipToBounds()
             ) {
                 notificationsContent()
             }
@@ -19724,17 +19721,20 @@ fun NotificationsCard(
         }
     }
 
+    val removeNotificationSpacing by PanelPreferences.removeNotificationSpacing.collectAsState()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clipToBounds()
             .testTag("notifications_card")
     ) {
         AndroidView(
             factory = { ctx ->
                 com.example.ui.notification.NotificationListView(ctx).apply {
-                    clipChildren = true
-                    clipToPadding = true
+                    clipChildren = false
+                    clipToPadding = false
+                    clipToOutline = false
+                    outlineProvider = null
                     this.composeHostView = hostView
                     this.onNotificationBlurRegionsChanged = onNotificationBlurRegionsChanged
                     this.setBlurRegionReportingEnabled(reportPerNotifBlur)
@@ -19750,12 +19750,11 @@ fun NotificationsCard(
                 }
             },
             update = { view ->
-                // Read category & glass refraction state flows inside update block so Compose re-invokes updateData on changes
+                // Read category, spacing & glass refraction state flows inside update block so Compose re-invokes updateData on changes
                 val _catSync = Triple(categorySortingEnabled, customCategories, categoryExpandedStates)
                 val _glassSync = Triple(enableNotificationBlur, isLiquidGlass, glassRefractionSensitivity)
-                val _glassExtraSync = glassBevelSensitivity to notificationTransparency
-                view.clipChildren = true
-                view.clipToPadding = true
+                val _glassExtraSync = Triple(glassBevelSensitivity, notificationTransparency, removeNotificationSpacing)
+                view.disableAncestorShadowClipping()
                 view.composeHostView = hostView
                 view.onNotificationBlurRegionsChanged = onNotificationBlurRegionsChanged
                 view.setBlurRegionReportingEnabled(reportPerNotifBlur)
@@ -19777,9 +19776,7 @@ fun NotificationsCard(
                     mediaSessions = activeMediaSessions
                 )
             },
-            modifier = Modifier
-                .fillMaxSize()
-                .clipToBounds()
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
