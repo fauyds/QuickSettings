@@ -84,17 +84,28 @@ class ElementColorsActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ElementColorsScreen(onBackClick: () -> Unit) {
+fun ElementColorsScreen(
+    onBackClick: () -> Unit,
+    sdkInt: Int = android.os.Build.VERSION.SDK_INT
+) {
     val context = LocalContext.current
     BackHandler { onBackClick() }
 
     val systemInDark = isSystemInDarkTheme()
     var selectedTab by remember { mutableStateOf(if (systemInDark) ModeTab.DARK else ModeTab.LIGHT) }
     val isEditingDark = selectedTab == ModeTab.DARK
+    val followLegacySystemAccent by PanelPreferences.followLegacySystemAccent.collectAsState()
+    val legacyAccentRevision by com.example.system.SystemThemeObserver.legacyAccentRevision.collectAsState()
 
     // Target ColorScheme matching the selected Light/Dark tab so swatch previews reflect the edited mode accurately
-    val editingColorScheme = remember(context, isEditingDark) {
-        com.example.ui.theme.getDynamicColorScheme(context = context, isDark = isEditingDark, dynamicColor = true)
+    val editingColorScheme = remember(context, isEditingDark, followLegacySystemAccent, legacyAccentRevision, sdkInt) {
+        com.example.ui.theme.getDynamicColorScheme(
+            context = context,
+            isDark = isEditingDark,
+            dynamicColor = true,
+            followLegacySystemAccent = followLegacySystemAccent,
+            sdkInt = sdkInt
+        )
     }
 
     // Monet Color Modes
@@ -452,6 +463,15 @@ fun ElementColorsScreen(onBackClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            if (com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt)) {
+                LegacySystemAccentToggleCard(
+                    shape = CustomizeCardShapes.SingleCard,
+                    sdkInt = sdkInt,
+                    previewDark = isEditingDark,
+                    canPin = false
+                )
             }
 
             // Group of Expandable Preference Cards

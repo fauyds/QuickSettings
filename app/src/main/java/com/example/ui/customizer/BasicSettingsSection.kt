@@ -83,9 +83,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun BasicSettingsSection(modifier: Modifier = Modifier) {
+fun BasicSettingsSection(
+    modifier: Modifier = Modifier,
+    sdkInt: Int = android.os.Build.VERSION.SDK_INT
+) {
     val context = LocalContext.current
     val themeMode by PanelPreferences.themeMode.collectAsState()
+    val showLegacySystemAccent = com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt)
 
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
@@ -212,6 +216,12 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
         }
     }
 
+    val legacySystemAccentCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
+        PinnableCardWrapper("legacy_system_accent_card", CustomizeCategory.BASIC) {
+            LegacySystemAccentToggleCard(shape = shape, sdkInt = sdkInt)
+        }
+    }
+
     val collapseToggleCard = @Composable { shape: androidx.compose.ui.graphics.Shape ->
         PinnableCardWrapper("collapse_expand_options_card", CustomizeCategory.BASIC) {
             CollapseExpandToggleCard(shape = shape)
@@ -325,6 +335,7 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
         // 1. Pinned Cards at the very top of Basic Settings
         val pinnedCards = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
         if (!isHidden("theme_mode_card") && pinnedIds.contains("theme_mode_card")) pinnedCards.add(themeModeCard)
+        if (showLegacySystemAccent && !isHidden("legacy_system_accent_card") && pinnedIds.contains("legacy_system_accent_card")) pinnedCards.add(legacySystemAccentCard)
         if (!isHidden("collapse_expand_options_card") && pinnedIds.contains("collapse_expand_options_card")) pinnedCards.add(collapseToggleCard)
         if (!isHidden("collapse_expand_subheaders_card") && pinnedIds.contains("collapse_expand_subheaders_card")) pinnedCards.add(collapseSubheadersCard)
         if (!isHidden("import_export_card") && pinnedIds.contains("import_export_card")) pinnedCards.add(importExportCard)
@@ -342,6 +353,7 @@ fun BasicSettingsSection(modifier: Modifier = Modifier) {
         // 2. Unpinned Appearance & Theme Cards
         val unpinnedAppearance = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
         if (!isHidden("theme_mode_card") && !pinnedIds.contains("theme_mode_card")) unpinnedAppearance.add(themeModeCard)
+        if (showLegacySystemAccent && !isHidden("legacy_system_accent_card") && !pinnedIds.contains("legacy_system_accent_card")) unpinnedAppearance.add(legacySystemAccentCard)
         if (!isHidden("collapse_expand_options_card") && !pinnedIds.contains("collapse_expand_options_card")) unpinnedAppearance.add(collapseToggleCard)
         if (!isHidden("collapse_expand_subheaders_card") && !pinnedIds.contains("collapse_expand_subheaders_card")) unpinnedAppearance.add(collapseSubheadersCard)
 

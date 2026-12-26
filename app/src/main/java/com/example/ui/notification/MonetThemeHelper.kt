@@ -15,19 +15,37 @@ import androidx.core.content.ContextCompat
  */
 object MonetThemeHelper {
 
-    private fun getColorScheme(context: Context, isDark: Boolean): androidx.compose.material3.ColorScheme {
-        return com.example.ui.theme.getDynamicColorScheme(context = context, isDark = isDark, dynamicColor = true)
+    private fun shouldUseLegacySystemAccent(sdkInt: Int = Build.VERSION.SDK_INT): Boolean {
+        return com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt) &&
+            com.example.data.PanelPreferences.followLegacySystemAccent.value
     }
 
-    fun getPrimaryAccent(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    private fun getColorScheme(
+        context: Context,
+        isDark: Boolean,
+        sdkInt: Int = Build.VERSION.SDK_INT
+    ): androidx.compose.material3.ColorScheme {
+        return com.example.ui.theme.getDynamicColorScheme(
+            context = context,
+            isDark = isDark,
+            dynamicColor = true,
+            sdkInt = sdkInt
+        )
+    }
+
+    fun getPrimaryAccent(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
-                return getColorScheme(context, isDark).primary.toArgb()
+                return getColorScheme(context, isDark, sdkInt).primary.toArgb()
             } catch (_: Throwable) {}
             try {
                 val resId = if (isDark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
+            } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return getColorScheme(context, isDark, sdkInt).primary.toArgb()
             } catch (_: Throwable) {}
         }
         return if (isDark) Color.parseColor("#D0BCFF") else Color.parseColor("#6750A4")
@@ -167,29 +185,37 @@ object MonetThemeHelper {
         return Color.HSVToColor(Color.alpha(baseColor), hsv)
     }
 
-    fun getSecondaryAccent(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getSecondaryAccent(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
-                return getColorScheme(context, isDark).secondary.toArgb()
+                return getColorScheme(context, isDark, sdkInt).secondary.toArgb()
             } catch (_: Throwable) {}
             try {
                 val resId = if (isDark) android.R.color.system_accent2_200 else android.R.color.system_accent2_600
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
             } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return getColorScheme(context, isDark, sdkInt).secondary.toArgb()
+            } catch (_: Throwable) {}
         }
         return if (isDark) Color.parseColor("#CCC2DC") else Color.parseColor("#625B71")
     }
 
-    fun getTertiaryAccent(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getTertiaryAccent(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
-                return getColorScheme(context, isDark).tertiary.toArgb()
+                return getColorScheme(context, isDark, sdkInt).tertiary.toArgb()
             } catch (_: Throwable) {}
             try {
                 val resId = if (isDark) android.R.color.system_accent3_200 else android.R.color.system_accent3_600
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
+            } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return getColorScheme(context, isDark, sdkInt).tertiary.toArgb()
             } catch (_: Throwable) {}
         }
         val scheme = if (isDark) com.example.ui.theme.ExpressiveDarkColorScheme else com.example.ui.theme.ExpressiveLightColorScheme
@@ -298,12 +324,16 @@ object MonetThemeHelper {
         return if (isDark) Color.parseColor("#3B383E") else Color.parseColor("#E7E0EC")
     }
 
-    fun getOnPrimaryText(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getOnPrimaryText(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
                 val resId = if (isDark) android.R.color.system_accent1_900 else android.R.color.system_accent1_50
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
+            } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return getColorScheme(context, isDark, sdkInt).onPrimary.toArgb()
             } catch (_: Throwable) {}
         }
         return if (isDark) Color.parseColor("#381E72") else Color.WHITE

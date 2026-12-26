@@ -162,19 +162,40 @@ object ExpressiveTheme {
 
 /**
  * Resolves the authentic Material 3 / Monet ColorScheme for the requested [isDark] mode.
+ * On Android 12+ (API 31+), uses native Material You dynamic colors.
+ * On Android 11 and lower (API <= 30), when [followLegacySystemAccent] is enabled,
+ * resolves the system accent chosen in "Styles & Wallpapers" (Android 9/10/11).
  */
 fun getDynamicColorScheme(
     context: android.content.Context,
     isDark: Boolean,
-    dynamicColor: Boolean = true
+    dynamicColor: Boolean = true,
+    followLegacySystemAccent: Boolean = PanelPreferences.followLegacySystemAccent.value,
+    sdkInt: Int = Build.VERSION.SDK_INT
 ): androidx.compose.material3.ColorScheme {
     return when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        dynamicColor && sdkInt >= Build.VERSION_CODES.S -> {
             val base = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             if (isDark) {
                 base.copy(background = DarkUiBackground)
             } else {
                 base
+            }
+        }
+        dynamicColor && LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt) && followLegacySystemAccent -> {
+            val legacyAccentArgb = LegacySystemAccentResolver.resolveLegacySystemAccentArgb(
+                context = context,
+                isDark = isDark
+            )
+            if (legacyAccentArgb != null) {
+                LegacySystemAccentResolver.buildLegacyAccentColorScheme(
+                    accentColor = Color(legacyAccentArgb),
+                    isDark = isDark
+                )
+            } else if (isDark) {
+                ExpressiveDarkColorScheme
+            } else {
+                ExpressiveLightColorScheme
             }
         }
         isDark -> ExpressiveDarkColorScheme
@@ -193,6 +214,8 @@ fun QuickPanelTheme(
 
     val userThemeMode by PanelPreferences.themeMode.collectAsState()
     val observerSystemInDark by SystemThemeObserver.isDarkTheme.collectAsState()
+    val followLegacySystemAccent by PanelPreferences.followLegacySystemAccent.collectAsState()
+    val legacyAccentRevision by SystemThemeObserver.legacyAccentRevision.collectAsState()
     val composeSystemInDark = isSystemInDarkTheme()
 
     val systemInDark = if (userThemeMode == ThemeMode.SYSTEM) {
@@ -207,10 +230,14 @@ fun QuickPanelTheme(
         ThemeMode.DARK -> true
     }
 
+    // Re-read legacy system accent whenever the toggle or system overlay revision changes
+    @Suppress("UNUSED_EXPRESSION")
+    legacyAccentRevision
     val colorScheme = getDynamicColorScheme(
         context = context,
         isDark = isDark,
-        dynamicColor = dynamicColor
+        dynamicColor = dynamicColor,
+        followLegacySystemAccent = followLegacySystemAccent
     )
 
     val appBg = if (isDark) Color(0xFF262626) else Color(0xFFCCCCCC)

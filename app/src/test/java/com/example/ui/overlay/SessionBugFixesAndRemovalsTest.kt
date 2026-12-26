@@ -1533,6 +1533,157 @@ class SessionBugFixesAndRemovalsTest {
         )
         assertTrue(PanelPreferences.qqsCustomLayoutEnabled.value)
     }
+
+    @Test
+    fun legacySystemAccent_supportedOnlyOnAndroid11AndLower() {
+        assertTrue(com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(android.os.Build.VERSION_CODES.P))
+        assertTrue(com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(android.os.Build.VERSION_CODES.Q))
+        assertTrue(com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(android.os.Build.VERSION_CODES.R))
+        assertFalse(com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(android.os.Build.VERSION_CODES.S))
+        assertFalse(com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(android.os.Build.VERSION_CODES.TIRAMISU))
+    }
+
+    @Test
+    fun legacySystemAccent_basicSettingsToggleShownOnAndroid11AndPersistsPreference() {
+        PanelPreferences.setFollowLegacySystemAccent(context, false)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                    com.example.ui.customizer.BasicSettingsSection(
+                        sdkInt = android.os.Build.VERSION_CODES.R
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("legacy_system_accent_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("legacy_system_accent_switch").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("legacy_system_accent_switch").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(PanelPreferences.followLegacySystemAccent.value)
+        PanelPreferences.init(context, forceRefresh = true)
+        assertTrue(PanelPreferences.followLegacySystemAccent.value)
+    }
+
+    @Test
+    fun legacySystemAccent_basicSettingsToggleHiddenOnAndroid12Plus() {
+        PanelPreferences.setFollowLegacySystemAccent(context, false)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                    com.example.ui.customizer.BasicSettingsSection(
+                        sdkInt = android.os.Build.VERSION_CODES.S
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("legacy_system_accent_card").fetchSemanticsNodes().size
+        )
+    }
+
+    @Test
+    fun legacySystemAccent_elementColorsToggleShownOnAndroid10AndHiddenOnAndroid12() {
+        var currentSdk by mutableStateOf(android.os.Build.VERSION_CODES.Q)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                    com.example.ui.customizer.ElementColorsScreen(
+                        onBackClick = {},
+                        sdkInt = currentSdk
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("legacy_system_accent_card").assertIsDisplayed()
+
+        composeRule.runOnUiThread {
+            currentSdk = android.os.Build.VERSION_CODES.S
+        }
+        composeRule.waitForIdle()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("legacy_system_accent_card").fetchSemanticsNodes().size
+        )
+    }
+
+    @Test
+    fun legacySystemAccent_resolvesStylesAndWallpapersOverlayAndAppliesToThemeAndMonet() {
+        val oceanJson = """{"android.theme.customization.accent_color":"com.android.theme.color.ocean"}"""
+        val expectedDarkOcean = 0xFF28BDD7.toInt()
+        val expectedLightOcean = 0xFF0C80A7.toInt()
+
+        assertEquals(
+            expectedDarkOcean,
+            com.example.ui.theme.LegacySystemAccentResolver.resolveAccentFromOverlayJson(oceanJson, isDark = true)
+        )
+        assertEquals(
+            expectedLightOcean,
+            com.example.ui.theme.LegacySystemAccentResolver.resolveAccentFromOverlayJson(oceanJson, isDark = false)
+        )
+        assertEquals(
+            0xFFFF5722.toInt(),
+            com.example.ui.theme.LegacySystemAccentResolver.resolveAccentFromOverlayJson(
+                """{"android.theme.customization.accent_color":"#FF5722"}""",
+                isDark = true
+            )
+        )
+
+        android.provider.Settings.Secure.putString(
+            context.contentResolver,
+            com.example.ui.theme.LegacySystemAccentResolver.SETTING_THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+            oceanJson
+        )
+
+        PanelPreferences.setFollowLegacySystemAccent(context, false)
+        val disabledScheme = com.example.ui.theme.getDynamicColorScheme(
+            context = context,
+            isDark = true,
+            dynamicColor = true,
+            followLegacySystemAccent = false,
+            sdkInt = android.os.Build.VERSION_CODES.R
+        )
+        assertEquals(com.example.ui.theme.DarkMonetPrimary, disabledScheme.primary)
+
+        PanelPreferences.setFollowLegacySystemAccent(context, true)
+        val enabledDarkScheme = com.example.ui.theme.getDynamicColorScheme(
+            context = context,
+            isDark = true,
+            dynamicColor = true,
+            followLegacySystemAccent = true,
+            sdkInt = android.os.Build.VERSION_CODES.R
+        )
+        val enabledLightScheme = com.example.ui.theme.getDynamicColorScheme(
+            context = context,
+            isDark = false,
+            dynamicColor = true,
+            followLegacySystemAccent = true,
+            sdkInt = android.os.Build.VERSION_CODES.P
+        )
+
+        assertEquals(Color(expectedDarkOcean), enabledDarkScheme.primary)
+        assertEquals(Color(expectedLightOcean), enabledLightScheme.primary)
+        assertEquals(
+            expectedDarkOcean,
+            com.example.ui.notification.MonetThemeHelper.getPrimaryAccent(
+                context = context,
+                isDark = true,
+                sdkInt = android.os.Build.VERSION_CODES.Q
+            )
+        )
+    }
 }
+
 
 

@@ -3,4 +3,6 @@
     <string name="accessibility_service_description">Enables QuickPanel to expand system notification shades, monitor gestures, and execute system control actions.</string>
     <string name="pref_android_oreo_style_title">Android 8.0 Oreo Style</string>
     <string name="pref_android_oreo_style_desc">Enable the classic Android 8.0 Oreo Quick Settings layout with top brightness bar, subheader status, and footer actions.</string>
+    <string name="pref_legacy_system_accent_title">Follow Styles &amp; Wallpapers Accent</string>
+    <string name="pref_legacy_system_accent_desc">Use the system accent color selected in Android 9–11 Styles &amp; Wallpapers for the app and Quick Settings panel.</string>
 </resources>

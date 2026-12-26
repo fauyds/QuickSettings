@@ -18,10 +18,14 @@ object SystemThemeObserver {
     private val _isDarkTheme = MutableStateFlow(true)
     val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
 
+    private val _legacyAccentRevision = MutableStateFlow(0)
+    val legacyAccentRevision: StateFlow<Int> = _legacyAccentRevision.asStateFlow()
+
     private val initLock = Any()
     @Volatile
     private var initialized = false
     private var contentObserver: ContentObserver? = null
+    private var accentOverlayObserver: ContentObserver? = null
     private var broadcastReceiver: BroadcastReceiver? = null
 
     fun init(context: Context) {
@@ -54,12 +58,32 @@ object SystemThemeObserver {
                 Log.w("SystemThemeObserver", "Failed to register ui_night_mode observer: ${e.message}")
             }
 
-            // 2. BroadcastReceiver for ACTION_CONFIGURATION_CHANGED
+            // 1b. ContentObserver for Android 10/11 Styles & Wallpapers accent overlays
+            try {
+                val accentObserver = object : ContentObserver(handler) {
+                    override fun onChange(selfChange: Boolean) {
+                        _legacyAccentRevision.value = _legacyAccentRevision.value + 1
+                    }
+                }
+                appContext.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(
+                        com.example.ui.theme.LegacySystemAccentResolver.SETTING_THEME_CUSTOMIZATION_OVERLAY_PACKAGES
+                    ),
+                    true,
+                    accentObserver
+                )
+                accentOverlayObserver = accentObserver
+            } catch (e: Exception) {
+                Log.w("SystemThemeObserver", "Failed to register theme_customization_overlay_packages observer: ${e.message}")
+            }
+
+            // 2. BroadcastReceiver for ACTION_CONFIGURATION_CHANGED (also fires on RRO accent changes)
             try {
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(ctx: Context?, intent: Intent?) {
                         val dark = detectSystemDarkMode(appContext)
                         _isDarkTheme.value = dark
+                        _legacyAccentRevision.value = _legacyAccentRevision.value + 1
                     }
                 }
                 val filter = IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED)
@@ -80,6 +104,11 @@ object SystemThemeObserver {
         init(context)
         val isDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         _isDarkTheme.value = isDark
+        _legacyAccentRevision.value = _legacyAccentRevision.value + 1
+    }
+
+    fun notifyLegacyAccentChanged() {
+        _legacyAccentRevision.value = _legacyAccentRevision.value + 1
     }
 
     fun detectSystemDarkMode(context: Context): Boolean {

@@ -999,6 +999,7 @@ object PanelPreferences {
     private const val KEY_CLEAR_ALL_FAB_OFFSET_Y = "clear_all_fab_offset_y"
     private const val KEY_CLEAR_ALL_FAB_SIZE = "clear_all_fab_size"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_FOLLOW_LEGACY_SYSTEM_ACCENT = "follow_legacy_system_accent"
     private const val KEY_GRID_LAYOUT = "qs_grid_layout"
     private const val KEY_QQS_TILE_SIZE = "qqs_tile_size"
     private const val KEY_QQS_TILE_COUNT = "qqs_tile_count"
@@ -2979,6 +2980,9 @@ object PanelPreferences {
     private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _followLegacySystemAccent = MutableStateFlow(false)
+    val followLegacySystemAccent: StateFlow<Boolean> = _followLegacySystemAccent.asStateFlow()
+
     private val _hiddenTileIds = MutableStateFlow<Set<String>>(emptySet())
     val hiddenTileIds: StateFlow<Set<String>> = _hiddenTileIds.asStateFlow()
 
@@ -4064,6 +4068,7 @@ object PanelPreferences {
             val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val themeSaved = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.id)
         _themeMode.value = ThemeMode.fromId(themeSaved)
+        _followLegacySystemAccent.value = prefs.getBoolean(KEY_FOLLOW_LEGACY_SYSTEM_ACCENT, false)
         val saved = prefs.getString(KEY_GRID_LAYOUT, QsGridLayout.DEFAULT.id)
         _gridLayout.value = QsGridLayout.fromId(saved)
         val savedTileSize = prefs.getInt(KEY_QQS_TILE_SIZE, 48)
@@ -5973,6 +5978,12 @@ object PanelPreferences {
         _themeMode.value = mode
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_THEME_MODE, mode.id).apply()
+    }
+
+    fun setFollowLegacySystemAccent(context: Context, enabled: Boolean) {
+        _followLegacySystemAccent.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_FOLLOW_LEGACY_SYSTEM_ACCENT, enabled).apply()
     }
 
     fun setDragHandleVerticalOffset(context: Context, offset: Float) {
@@ -11865,6 +11876,7 @@ object PanelPreferences {
 
         // Basic Settings / Theme / Legacy Panel Color & Media Artwork
         settingsJson.put(KEY_THEME_MODE, _themeMode.value.id)
+        settingsJson.put(KEY_FOLLOW_LEGACY_SYSTEM_ACCENT, _followLegacySystemAccent.value)
         _qsBackgroundColor.value?.let { settingsJson.put(KEY_QS_BACKGROUND_COLOR, it) }
         _qsPanelBackgroundColor.value?.let { settingsJson.put(KEY_QS_PANEL_BACKGROUND_COLOR, it) }
         settingsJson.put(KEY_USE_MEDIA_ARTWORK_COLORS, _useMediaArtworkColors.value)
