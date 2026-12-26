@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.*
+import com.example.ui.theme.Slider
+import com.example.ui.theme.Switch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -977,12 +979,16 @@ private fun ColorModeSegmentedBar(
                     pressedCorner = 10.dp
                 )
                 val segBg by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                        isSelected = selected,
+                        material3Selected = MaterialTheme.colorScheme.primary,
+                        material3Unselected = MaterialTheme.colorScheme.surfaceVariant
+                    ),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "cm_bg"
                 )
                 val segFg by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    targetValue = com.example.ui.theme.settingsChooserContentColor(selected),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "cm_fg"
                 )
@@ -993,6 +999,7 @@ private fun ColorModeSegmentedBar(
                     shape = segShape,
                     color = segBg,
                     contentColor = segFg,
+                    border = com.example.ui.theme.settingsChooserBorder(selected),
                     interactionSource = segInteraction,
                     modifier = Modifier
                         .weight(1f)
@@ -1035,12 +1042,16 @@ private fun ColorModeSegmentedBar(
                 pressedCorner = 10.dp
             )
             val customBg by animateColorAsState(
-                targetValue = if (customSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                    isSelected = customSelected,
+                    material3Selected = MaterialTheme.colorScheme.primary,
+                    material3Unselected = MaterialTheme.colorScheme.surfaceVariant
+                ),
                 animationSpec = ExpressiveMotion.effectsFast(),
                 label = "cm_custom_bg"
             )
             val customFg by animateColorAsState(
-                targetValue = if (customSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                targetValue = com.example.ui.theme.settingsChooserContentColor(customSelected),
                 animationSpec = ExpressiveMotion.effectsFast(),
                 label = "cm_custom_fg"
             )
@@ -1050,6 +1061,7 @@ private fun ColorModeSegmentedBar(
                 shape = customShape,
                 color = customBg,
                 contentColor = customFg,
+                border = com.example.ui.theme.settingsChooserBorder(customSelected),
                 interactionSource = customInteraction,
                 modifier = Modifier
                     .weight(1f)

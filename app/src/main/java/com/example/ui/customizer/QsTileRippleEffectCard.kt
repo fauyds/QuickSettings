@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.example.ui.theme.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,9 +62,17 @@ import com.example.ui.theme.ExpressiveIconButton
 import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.LocalIsMaterial2Settings
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.material2TabIndicator
 import com.example.ui.theme.rememberExpressivePressProgress
+import com.example.ui.theme.settingsChooserBorder
+import com.example.ui.theme.settingsChooserContainerColor
+import com.example.ui.theme.settingsChooserSubtitleColor
+import com.example.ui.theme.settingsChooserTabContainerColor
+import com.example.ui.theme.settingsChooserTabContentColor
+import com.example.ui.theme.settingsChooserTitleColor
 import com.example.ui.tile.qsTileRippleEffect
 import kotlinx.coroutines.launch
 
@@ -183,20 +191,12 @@ fun QsTileRippleEffectCard(
                                 val isTabActive = targetPageSafe == idx
                                 val ownsSelected = selectedEffect in pageItems
                                 val tabColor by animateColorAsState(
-                                    targetValue = if (isTabActive) {
-                                        ExpressiveTheme.colors.selectorSelected
-                                    } else {
-                                        ExpressiveTheme.colors.nestedElementSurface
-                                    },
+                                    targetValue = settingsChooserTabContainerColor(isTabActive),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "ripple_tab_bg_$idx"
                                 )
                                 val tabTextColor by animateColorAsState(
-                                    targetValue = if (isTabActive) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    targetValue = settingsChooserTabContentColor(isTabActive),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "ripple_tab_fg_$idx"
                                 )
@@ -223,6 +223,7 @@ fun QsTileRippleEffectCard(
                                             scaleX = tabScale
                                             scaleY = tabScale
                                         }
+                                        .material2TabIndicator(isTabActive)
                                         .heightIn(min = 40.dp)
                                         .testTag("qs_tile_ripple_tab_${idx + 1}")
                                 ) {
@@ -292,15 +293,12 @@ fun QsTileRippleEffectCard(
                                                 pressedCorner = 12.dp
                                             )
                                             val tileColor by animateColorAsState(
-                                                targetValue = if (isSelected) {
-                                                    ExpressiveTheme.colors.selectorSelected
-                                                } else {
-                                                    ExpressiveTheme.colors.nestedElementSurface
-                                                },
+                                                targetValue = settingsChooserContainerColor(isSelected),
                                                 animationSpec = ExpressiveMotion.effectsFast(),
                                                 label = "ripple_effect_tile_bg_${effect.id}"
                                             )
-                                            val rippleTint = if (isSelected) {
+                                            val isMaterial2 = LocalIsMaterial2Settings.current
+                                            val rippleTint = if (isSelected && !isMaterial2) {
                                                 MaterialTheme.colorScheme.onPrimary
                                             } else {
                                                 MaterialTheme.colorScheme.primary
@@ -308,6 +306,7 @@ fun QsTileRippleEffectCard(
                                             Surface(
                                                 shape = tileShape,
                                                 color = tileColor,
+                                                border = settingsChooserBorder(isSelected),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .graphicsLayer {
@@ -344,11 +343,7 @@ fun QsTileRippleEffectCard(
                                                         text = effect.label,
                                                         fontSize = 13.sp,
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isSelected) {
-                                                            MaterialTheme.colorScheme.onPrimary
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        },
+                                                        color = settingsChooserTitleColor(isSelected),
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -357,11 +352,7 @@ fun QsTileRippleEffectCard(
                                                         text = effect.shortLabel,
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Medium,
-                                                        color = if (isSelected) {
-                                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                        },
+                                                        color = settingsChooserSubtitleColor(isSelected),
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))

@@ -99,9 +99,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
+import com.example.ui.theme.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1403,18 +1403,31 @@ fun ManageFavoriteFeaturesDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val isMaterial2Picker = com.example.ui.theme.LocalIsMaterial2Settings.current
                     categories.forEach { (cat, label) ->
                         val isSelected = selectedCategoryFilter == cat
                         FilterChip(
                             selected = isSelected,
                             onClick = { selectedCategoryFilter = cat },
                             label = { Text(label, fontSize = 11.sp) },
-                            shape = RoundedCornerShape(8.dp),
-                            border = null,
+                            shape = if (isMaterial2Picker) RoundedCornerShape(16.dp) else RoundedCornerShape(8.dp),
+                            border = com.example.ui.theme.settingsChooserBorder(isSelected),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                selectedContainerColor = com.example.ui.theme.settingsChooserContainerColor(
+                                    isSelected = true,
+                                    material3Selected = MaterialTheme.colorScheme.primary,
+                                    material3Unselected = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                ),
+                                selectedLabelColor = com.example.ui.theme.settingsChooserContentColor(
+                                    isSelected = true,
+                                    material3Selected = MaterialTheme.colorScheme.onPrimary,
+                                    material3Unselected = MaterialTheme.colorScheme.onSurface
+                                ),
+                                containerColor = com.example.ui.theme.settingsChooserContainerColor(
+                                    isSelected = false,
+                                    material3Selected = MaterialTheme.colorScheme.primary,
+                                    material3Unselected = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                ),
                                 labelColor = MaterialTheme.colorScheme.onSurface
                             ),
                             modifier = Modifier.height(30.dp)

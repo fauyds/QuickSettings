@@ -612,6 +612,15 @@ fun ExpressiveSegmentedFilterChip(
 ) {
     val isMaterial2 = LocalIsMaterial2Settings.current
     if (isMaterial2) {
+        val isDark = LocalIsDarkTheme.current
+        val m2ChipColors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f),
+            selectedLabelColor = MaterialTheme.colorScheme.primary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.primary
+        )
         androidx.compose.material3.FilterChip(
             selected = selected,
             onClick = onClick,
@@ -621,10 +630,10 @@ fun ExpressiveSegmentedFilterChip(
             leadingIcon = leadingIcon,
             shape = RoundedCornerShape(4.dp),
             border = BorderStroke(
-                width = 1.dp,
+                width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
             ),
-            colors = colors,
+            colors = m2ChipColors,
             interactionSource = interactionSource
         )
         return
@@ -710,6 +719,15 @@ fun ExpressiveFilterChip(
 ) {
     val isMaterial2 = LocalIsMaterial2Settings.current
     if (isMaterial2) {
+        val isDark = LocalIsDarkTheme.current
+        val m2ChipColors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f),
+            selectedLabelColor = MaterialTheme.colorScheme.primary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.primary
+        )
         androidx.compose.material3.FilterChip(
             selected = selected,
             onClick = onClick,
@@ -717,12 +735,12 @@ fun ExpressiveFilterChip(
             modifier = modifier,
             enabled = enabled,
             leadingIcon = leadingIcon,
-            shape = RoundedCornerShape(4.dp),
+            shape = RoundedCornerShape(16.dp),
             border = BorderStroke(
-                width = 1.dp,
+                width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
             ),
-            colors = colors,
+            colors = m2ChipColors,
             interactionSource = interactionSource
         )
         return

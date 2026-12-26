@@ -68,7 +68,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -582,12 +582,20 @@ fun TileCommandsScreen(
                                 pressedCorner = 12.dp
                             )
                             val containerColor by animateColorAsState(
-                                targetValue = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                                targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                    isSelected = isSelected,
+                                    material3Selected = colorScheme.primary,
+                                    material3Unselected = colorScheme.surfaceContainerHigh
+                                ),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "tile_cmd_mode_bg"
                             )
                             val contentColor by animateColorAsState(
-                                targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                    isSelected = isSelected,
+                                    material3Selected = colorScheme.onPrimary,
+                                    material3Unselected = colorScheme.onSurfaceVariant
+                                ),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "tile_cmd_mode_fg"
                             )
@@ -598,7 +606,7 @@ fun TileCommandsScreen(
                                     privilegeEngine.setMode(mode)
                                 },
                                 shape = shape,
-                                border = null,
+                                border = com.example.ui.theme.settingsChooserBorder(isSelected),
                                 elevation = null,
                                 interactionSource = interactionSource,
                                 colors = ButtonDefaults.buttonColors(
@@ -1037,16 +1045,25 @@ fun TileCommandCardItem(
                                         pressedCorner = 10.dp
                                     )
                                     val modeBg by animateColorAsState(
-                                        targetValue = if (isSelected) colorScheme.primaryContainer else inputContainerBg,
+                                        targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                            isSelected = isSelected,
+                                            material3Selected = colorScheme.primaryContainer,
+                                            material3Unselected = inputContainerBg
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tile_exec_mode_bg"
                                     )
                                     val modeFg by animateColorAsState(
-                                        targetValue = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                        targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                            isSelected = isSelected,
+                                            material3Selected = colorScheme.onPrimaryContainer,
+                                            material3Unselected = colorScheme.onSurfaceVariant
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tile_exec_mode_fg"
                                     )
                                     val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
+                                    val m2Border = com.example.ui.theme.settingsChooserBorder(isSelected)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -1057,10 +1074,9 @@ fun TileCommandCardItem(
                                             .clip(modeShape)
                                             .background(modeBg)
                                             .then(
-                                                if (isMaterial2Inner) {
+                                                if (m2Border != null) {
                                                     Modifier.border(
-                                                        width = 1.dp,
-                                                        color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
+                                                        border = m2Border,
                                                         shape = modeShape
                                                     )
                                                 } else {

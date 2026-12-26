@@ -46,9 +46,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.example.ui.theme.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -326,12 +326,20 @@ internal fun RenderBasicFeatureActions(feature: FavoriteFeature, modifier: Modif
                         pressedCorner = 12.dp
                     )
                     val bgColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else getSettingsScreenBackgroundColor(isDark),
+                        targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                            isSelected = isSelected,
+                            material3Selected = MaterialTheme.colorScheme.primary,
+                            material3Unselected = getSettingsScreenBackgroundColor(isDark)
+                        ),
                         animationSpec = ExpressiveMotion.effectsFast(),
                         label = "fav_theme_bg"
                     )
                     val fgColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        targetValue = com.example.ui.theme.settingsChooserContentColor(
+                            isSelected = isSelected,
+                            material3Selected = MaterialTheme.colorScheme.onPrimary,
+                            material3Unselected = MaterialTheme.colorScheme.onSurface
+                        ),
                         animationSpec = ExpressiveMotion.effectsFast(),
                         label = "fav_theme_fg"
                     )
@@ -340,6 +348,7 @@ internal fun RenderBasicFeatureActions(feature: FavoriteFeature, modifier: Modif
                         onClick = { PanelPreferences.setThemeMode(context, mode) },
                         shape = buttonShape,
                         color = bgColor,
+                        border = com.example.ui.theme.settingsChooserBorder(isSelected),
                         interactionSource = interactionSource,
                         modifier = Modifier
                             .weight(1f)

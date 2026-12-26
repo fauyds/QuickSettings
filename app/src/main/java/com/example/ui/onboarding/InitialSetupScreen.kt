@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -82,7 +83,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -1113,12 +1114,20 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
                             pressedCorner = 12.dp
                         )
                         val containerColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.primary,
+                                material3Unselected = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "tile_mode_bg"
                         )
                         val contentColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.onPrimary,
+                                material3Unselected = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "tile_mode_fg"
                         )
@@ -1130,7 +1139,7 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
                                 viewModel.setPrivilegeMode(mode)
                             },
                             shape = shape,
-                            border = null,
+                            border = com.example.ui.theme.settingsChooserBorder(isSelected),
                             elevation = null,
                             interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(
@@ -1704,12 +1713,20 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
                             pressedCorner = 12.dp
                         )
                         val containerColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.primary,
+                                material3Unselected = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "comp_mode_bg"
                         )
                         val contentColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.onPrimary,
+                                material3Unselected = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "comp_mode_fg"
                         )
@@ -1721,7 +1738,7 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
                                 viewModel.setPrivilegeMode(mode)
                             },
                             shape = shape,
-                            border = null,
+                            border = com.example.ui.theme.settingsChooserBorder(isSelected),
                             elevation = null,
                             interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(
@@ -2189,12 +2206,20 @@ private fun SetupComplicationTriggerBlock(
                     pressedCorner = 10.dp
                 )
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) colorScheme.primary else fieldContainerBg,
+                    targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                        isSelected = isSelected,
+                        material3Selected = colorScheme.primary,
+                        material3Unselected = fieldContainerBg
+                    ),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "comp_behavior_bg"
                 )
                 val fgColor by animateColorAsState(
-                    targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                    targetValue = com.example.ui.theme.settingsChooserContentColor(
+                        isSelected = isSelected,
+                        material3Selected = colorScheme.onPrimary,
+                        material3Unselected = colorScheme.onSurfaceVariant
+                    ),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "comp_behavior_fg"
                 )
@@ -2205,6 +2230,7 @@ private fun SetupComplicationTriggerBlock(
                     ComplicationTriggerBehavior.COMPLICATION_MENU -> 0.85f
                     ComplicationTriggerBehavior.ROOT_COMMAND -> 0.82f
                 }
+                val m2Border = com.example.ui.theme.settingsChooserBorder(isSelected)
 
                 Box(
                     modifier = Modifier
@@ -2213,6 +2239,16 @@ private fun SetupComplicationTriggerBlock(
                         .expressivePressScale(interactionSource, pressedScale = 0.92f)
                         .clip(shape)
                         .background(bgColor)
+                        .then(
+                            if (m2Border != null) {
+                                Modifier.border(
+                                    border = m2Border,
+                                    shape = shape
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null
@@ -2824,12 +2860,20 @@ private fun TriggerTogglesStep() {
                             pressedCorner = 12.dp
                         )
                         val containerColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else if (isMaterial2) unselectedDelayBg else MaterialTheme.colorScheme.background,
+                            targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.primary,
+                                material3Unselected = MaterialTheme.colorScheme.background
+                            ),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "setup_delay_bg"
                         )
                         val contentColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.onPrimary,
+                                material3Unselected = MaterialTheme.colorScheme.onSurface
+                            ),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "setup_delay_fg"
                         )
@@ -2838,7 +2882,7 @@ private fun TriggerTogglesStep() {
                         Button(
                             onClick = { PanelPreferences.setPanelReplacementDelayMs(context, ms) },
                             shape = shape,
-                            border = if (isMaterial2 && !isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                            border = com.example.ui.theme.settingsChooserBorder(isSelected),
                             elevation = null,
                             interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(

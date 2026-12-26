@@ -63,9 +63,16 @@ import com.example.data.PanelPreferences
 import com.example.ui.theme.ExpressiveIconButton
 import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.LocalIsMaterial2Settings
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.material2TabIndicator
 import com.example.ui.theme.rememberExpressivePressProgress
+import com.example.ui.theme.settingsChooserBorder
+import com.example.ui.theme.settingsChooserContainerColor
+import com.example.ui.theme.settingsChooserTabContainerColor
+import com.example.ui.theme.settingsChooserTabContentColor
+import com.example.ui.theme.settingsChooserTitleColor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -181,20 +188,12 @@ fun NotificationQuickActionStyleCard(
                                 val isTabActive = targetPageSafe == idx
                                 val ownsSelected = selectedStyle in pageItems
                                 val tabColor by animateColorAsState(
-                                    targetValue = if (isTabActive) {
-                                        ExpressiveTheme.colors.selectorSelected
-                                    } else {
-                                        ExpressiveTheme.colors.nestedElementSurface
-                                    },
+                                    targetValue = settingsChooserTabContainerColor(isTabActive),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "notif_quick_action_tab_bg_$idx"
                                 )
                                 val tabTextColor by animateColorAsState(
-                                    targetValue = if (isTabActive) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    targetValue = settingsChooserTabContentColor(isTabActive),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "notif_quick_action_tab_fg_$idx"
                                 )
@@ -219,6 +218,7 @@ fun NotificationQuickActionStyleCard(
                                             scaleX = tabScale
                                             scaleY = tabScale
                                         }
+                                        .material2TabIndicator(isTabActive)
                                         .heightIn(min = 40.dp)
                                         .testTag("notif_quick_action_tab_${idx + 1}")
                                 ) {
@@ -289,22 +289,15 @@ fun NotificationQuickActionStyleCard(
                                                 pressedCorner = 12.dp
                                             )
                                             val tileColor by animateColorAsState(
-                                                targetValue = if (isSelected) {
-                                                    ExpressiveTheme.colors.selectorSelected
-                                                } else {
-                                                    ExpressiveTheme.colors.nestedElementSurface
-                                                },
+                                                targetValue = settingsChooserContainerColor(isSelected),
                                                 animationSpec = ExpressiveMotion.effectsFast(),
                                                 label = "notif_quick_action_tile_bg_${style.id}"
                                             )
-                                            val contentColor = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
+                                            val contentColor = settingsChooserTitleColor(isSelected)
                                             Surface(
                                                 shape = tileShape,
                                                 color = tileColor,
+                                                border = settingsChooserBorder(isSelected),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .graphicsLayer {
@@ -362,14 +355,16 @@ private fun NotificationQuickActionMiniPreview(
     style: NotificationQuickActionStyle,
     isTileSelected: Boolean
 ) {
-    val fg = if (isTileSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-    val softBg = if (isTileSelected) {
+    val isMaterial2 = LocalIsMaterial2Settings.current
+    val useInvertedColors = isTileSelected && !isMaterial2
+    val fg = if (useInvertedColors) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val softBg = if (useInvertedColors) {
         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
     } else {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
     }
-    val solidBg = if (isTileSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-    val solidFg = if (isTileSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+    val solidBg = if (useInvertedColors) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val solidFg = if (useInvertedColors) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
 
     when (style) {
         NotificationQuickActionStyle.PILL_FILLED -> {

@@ -32,9 +32,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.example.ui.theme.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,10 +107,19 @@ import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.ExpressiveOutlinedButton
 import com.example.ui.theme.ExpressiveSegmentedFilterChip
 import com.example.ui.theme.ExpressiveTextButton
+import com.example.ui.theme.LocalIsMaterial2Settings
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.MonetPrimary
 import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.material2TabIndicator
 import com.example.ui.theme.rememberExpressivePressProgress
+import com.example.ui.theme.settingsChooserBorder
+import com.example.ui.theme.settingsChooserContainerColor
+import com.example.ui.theme.settingsChooserContentColor
+import com.example.ui.theme.settingsChooserSubtitleColor
+import com.example.ui.theme.settingsChooserTabContainerColor
+import com.example.ui.theme.settingsChooserTabContentColor
+import com.example.ui.theme.settingsChooserTitleColor
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.util.lerp
@@ -2527,41 +2536,49 @@ fun QsDesignSection(
                                         pressedCorner = 10.dp
                                     )
                                     val segBg by animateColorAsState(
-                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else com.example.ui.theme.getSettingsScreenBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current),
+                                        targetValue = settingsChooserContainerColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.primary,
+                                            material3Unselected = com.example.ui.theme.getSettingsScreenBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current)
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "subline_bg"
                                     )
                                     val segFg by animateColorAsState(
-                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        targetValue = settingsChooserTitleColor(isSelected),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "subline_fg"
                                     )
 
-                                    Box(
+                                    Surface(
+                                        onClick = {
+                                            PanelPreferences.setComplicationSublinePlacement(context, placement)
+                                        },
+                                        shape = segShape,
+                                        color = segBg,
+                                        border = settingsChooserBorder(isSelected),
+                                        interactionSource = segInteraction,
                                         modifier = Modifier
                                             .weight(1f)
                                             .graphicsLayer {
                                                 scaleX = segScale
                                                 scaleY = segScale
                                             }
-                                            .clip(segShape)
-                                            .background(segBg)
-                                            .clickable(
-                                                interactionSource = segInteraction,
-                                                indication = null
-                                            ) {
-                                                PanelPreferences.setComplicationSublinePlacement(context, placement)
-                                            }
-                                            .padding(vertical = 10.dp)
-                                            .testTag("seg_complication_${placement.id}"),
-                                        contentAlignment = Alignment.Center
+                                            .testTag("seg_complication_${placement.id}")
                                     ) {
-                                        Text(
-                                            text = placement.label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = segFg
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = placement.label,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = segFg
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -5511,11 +5528,7 @@ fun QsDesignSection(
                                 pressedCorner = 10.dp
                             )
                             val segColor by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    ExpressiveTheme.colors.selectorSelected
-                                } else {
-                                    ExpressiveTheme.colors.nestedElementSurface
-                                },
+                                targetValue = settingsChooserContainerColor(isSelected),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "glass_mode_bg"
                             )
@@ -5523,6 +5536,7 @@ fun QsDesignSection(
                                 onClick = { PanelPreferences.setGlassBackdropMode(context, mode) },
                                 shape = segmentShape,
                                 color = segColor,
+                                border = settingsChooserBorder(isSelected),
                                 interactionSource = segInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -5543,11 +5557,7 @@ fun QsDesignSection(
                                         text = mode.label,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
+                                        color = settingsChooserTitleColor(isSelected),
                                         style = TextStyle(
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             lineHeightStyle = LineHeightStyle(
@@ -5993,7 +6003,7 @@ fun QsDesignSection(
                                                             titleFontSize = 13.sp,
                                                             descriptionFontSize = 11.sp
                                                         )
-                                                        androidx.compose.material3.Switch(
+                                                        Switch(
                                                             checked = diamondCrossedCut,
                                                             onCheckedChange = {
                                                                 PanelPreferences.setDiamondCrossedCut(context, it)
@@ -8696,12 +8706,16 @@ fun ImportXmlShapeDialog(
                                         pressedCorner = 10.dp
                                     )
                                     val bgCol by animateColorAsState(
-                                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                        settingsChooserTabContainerColor(
+                                            isTabActive = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.primary,
+                                            material3Unselected = Color.Transparent
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tab_bg"
                                     )
                                     val contentCol by animateColorAsState(
-                                        if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        settingsChooserTabContentColor(isSelected),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tab_content"
                                     )
@@ -8715,6 +8729,7 @@ fun ImportXmlShapeDialog(
                                             }
                                             .clip(tabShape)
                                             .background(bgCol)
+                                            .material2TabIndicator(isSelected)
                                             .clickable(
                                                 interactionSource = tabInteraction,
                                                 indication = null
@@ -9231,19 +9246,11 @@ internal fun TabbedHeaderClockChooser(
                 val isTabActive = activeCategory == category
                 val ownsSelectedStyle = selectedStyle.category == category
                 val tabColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
+                    targetValue = settingsChooserTabContainerColor(isTabActive),
                     label = "clock_tab_bg_${category.id}"
                 )
                 val tabTextColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = settingsChooserTabContentColor(isTabActive),
                     label = "clock_tab_fg_${category.id}"
                 )
                 val tabInteraction = remember { MutableInteractionSource() }
@@ -9278,6 +9285,7 @@ internal fun TabbedHeaderClockChooser(
                             scaleX = tabScale
                             scaleY = tabScale
                         }
+                        .material2TabIndicator(isTabActive)
                         .heightIn(min = 42.dp)
                         .testTag("${tabTagPrefix}_${category.id}")
                 ) {
@@ -9354,18 +9362,17 @@ internal fun TabbedHeaderClockChooser(
                                 pressedCorner = 12.dp
                             )
                             val tileColor by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    ExpressiveTheme.colors.selectorSelected
-                                } else {
-                                    ExpressiveTheme.colors.nestedElementSurface
-                                },
+                                targetValue = settingsChooserContainerColor(isSelected),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "clock_tile_bg_${style.id}"
                             )
+                            val isMaterial2 = LocalIsMaterial2Settings.current
+                            val useInvertedClock = isSelected && !isMaterial2
                             Surface(
                                 onClick = { onSelectStyle(style) },
                                 shape = tileShape,
                                 color = tileColor,
+                                border = settingsChooserBorder(isSelected),
                                 interactionSource = tileInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -9383,16 +9390,20 @@ internal fun TabbedHeaderClockChooser(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
                                 ) {
-                                    val previewTextColor = if (isSelected) {
+                                    val previewTextColor = if (useInvertedClock) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
                                     val isDarkPreviewClock = androidx.compose.foundation.isSystemInDarkTheme()
                                     val unifiedClockAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreviewClock)
                                     val unifiedClockOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreviewClock)
-                                    val previewAccentColor = if (isSelected) {
+                                    val previewAccentColor = if (useInvertedClock) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         unifiedClockAccent
                                     }
@@ -9404,8 +9415,8 @@ internal fun TabbedHeaderClockChooser(
                                         style = style,
                                         textColor = previewTextColor,
                                         accentColor = previewAccentColor,
-                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else unifiedClockAccent,
-                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else unifiedClockOnAccent,
+                                        pillPrimaryColor = if (useInvertedClock) MaterialTheme.colorScheme.onPrimary else if (isSelected && isMaterial2) MaterialTheme.colorScheme.primary else unifiedClockAccent,
+                                        pillPrimaryTextColor = if (useInvertedClock) MaterialTheme.colorScheme.primary else if (isSelected && isMaterial2) MaterialTheme.colorScheme.onPrimary else unifiedClockOnAccent,
                                         pillSecondaryColor = previewTextColor.copy(alpha = 0.16f),
                                         pillSecondaryTextColor = previewTextColor,
                                         isPreview = true,
@@ -9415,11 +9426,10 @@ internal fun TabbedHeaderClockChooser(
                                         text = style.label,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = settingsChooserSubtitleColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -9455,11 +9465,8 @@ internal fun TabbedHeaderClockChooser(
                     Surface(
                         onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
                         shape = subShape,
-                        color = if (isSubActive) {
-                            ExpressiveTheme.colors.selectorSelected
-                        } else {
-                            ExpressiveTheme.colors.nestedElementSurface
-                        },
+                        color = settingsChooserContainerColor(isSubActive),
+                        border = settingsChooserBorder(isSubActive),
                         interactionSource = subInteraction,
                         modifier = Modifier
                             .graphicsLayer {
@@ -9487,11 +9494,7 @@ internal fun TabbedHeaderClockChooser(
                                 text = "${subIdx + 1}",
                                 fontSize = 11.sp,
                                 fontWeight = if (isSubActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSubActive) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = settingsChooserContentColor(isSubActive),
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }
@@ -9551,19 +9554,11 @@ internal fun TabbedHeaderDateChooser(
                 val isTabActive = activeCategory == category
                 val ownsSelectedStyle = selectedStyle.category == category
                 val tabColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
+                    targetValue = settingsChooserTabContainerColor(isTabActive),
                     label = "date_tab_bg_${category.id}"
                 )
                 val tabTextColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = settingsChooserTabContentColor(isTabActive),
                     label = "date_tab_fg_${category.id}"
                 )
                 val tabInteraction = remember { MutableInteractionSource() }
@@ -9598,6 +9593,7 @@ internal fun TabbedHeaderDateChooser(
                             scaleX = tabScale
                             scaleY = tabScale
                         }
+                        .material2TabIndicator(isTabActive)
                         .heightIn(min = 42.dp)
                         .testTag("${tabTagPrefix}_${category.id}")
                 ) {
@@ -9675,18 +9671,17 @@ internal fun TabbedHeaderDateChooser(
                                     pressedCorner = 12.dp
                                 )
                                 val tileColor by animateColorAsState(
-                                    targetValue = if (isSelected) {
-                                        ExpressiveTheme.colors.selectorSelected
-                                    } else {
-                                        ExpressiveTheme.colors.nestedElementSurface
-                                    },
+                                    targetValue = settingsChooserContainerColor(isSelected),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "date_tile_bg_${style.id}"
                                 )
+                                val isMaterial2 = LocalIsMaterial2Settings.current
+                                val useInvertedDate = isSelected && !isMaterial2
                                 Surface(
                                     onClick = { onSelectStyle(style) },
                                     shape = tileShape,
                                     color = tileColor,
+                                    border = settingsChooserBorder(isSelected),
                                     interactionSource = tileInteraction,
                                     modifier = Modifier
                                         .weight(1f)
@@ -9704,16 +9699,20 @@ internal fun TabbedHeaderDateChooser(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
                                 ) {
-                                    val previewTextColor = if (isSelected) {
+                                    val previewTextColor = if (useInvertedDate) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
                                     val isDarkPreviewDate = androidx.compose.foundation.isSystemInDarkTheme()
                                     val unifiedDateAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreviewDate)
                                     val unifiedDateOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreviewDate)
-                                    val previewAccentColor = if (isSelected) {
+                                    val previewAccentColor = if (useInvertedDate) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         unifiedDateAccent
                                     }
@@ -9722,8 +9721,8 @@ internal fun TabbedHeaderDateChooser(
                                         style = style,
                                         textColor = previewTextColor,
                                         accentColor = previewAccentColor,
-                                        pillPrimaryColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else unifiedDateAccent,
-                                        pillPrimaryTextColor = if (isSelected) MaterialTheme.colorScheme.primary else unifiedDateOnAccent,
+                                        pillPrimaryColor = if (useInvertedDate) MaterialTheme.colorScheme.onPrimary else if (isSelected && isMaterial2) MaterialTheme.colorScheme.primary else unifiedDateAccent,
+                                        pillPrimaryTextColor = if (useInvertedDate) MaterialTheme.colorScheme.primary else if (isSelected && isMaterial2) MaterialTheme.colorScheme.onPrimary else unifiedDateOnAccent,
                                         pillSecondaryColor = previewTextColor.copy(alpha = 0.16f),
                                         baseFontSize = 13.sp,
                                         isPreview = true
@@ -9732,11 +9731,10 @@ internal fun TabbedHeaderDateChooser(
                                         text = style.label,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = settingsChooserSubtitleColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -9772,11 +9770,8 @@ internal fun TabbedHeaderDateChooser(
                     Surface(
                         onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
                         shape = subShape,
-                        color = if (isSubActive) {
-                            ExpressiveTheme.colors.selectorSelected
-                        } else {
-                            ExpressiveTheme.colors.nestedElementSurface
-                        },
+                        color = settingsChooserContainerColor(isSubActive),
+                        border = settingsChooserBorder(isSubActive),
                         interactionSource = subInteraction,
                         modifier = Modifier
                             .graphicsLayer {
@@ -9804,11 +9799,7 @@ internal fun TabbedHeaderDateChooser(
                                 text = "${subIdx + 1}",
                                 fontSize = 11.sp,
                                 fontWeight = if (isSubActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSubActive) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = settingsChooserContentColor(isSubActive),
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }
@@ -9898,19 +9889,11 @@ fun ShapeSelectorRow(
                     ((catId == "custom" && selectedShapeItem.isCustom) ||
                         (catId == "builtin" && !selectedShapeItem.isCustom))
                 val tabColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
+                    targetValue = settingsChooserTabContainerColor(isTabActive),
                     label = "shape_tab_bg_$catId"
                 )
                 val tabTextColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = settingsChooserTabContentColor(isTabActive),
                     label = "shape_tab_fg_$catId"
                 )
                 val tabInteraction = remember { MutableInteractionSource() }
@@ -9934,6 +9917,7 @@ fun ShapeSelectorRow(
                             scaleX = tabScale
                             scaleY = tabScale
                         }
+                        .material2TabIndicator(isTabActive)
                         .heightIn(min = 42.dp)
                         .testTag("${testTagPrefix}_tab_$catId")
                 ) {
@@ -10018,14 +10002,11 @@ fun ShapeSelectorRow(
                             pressedCorner = 8.dp
                         )
                         val tileColor by animateColorAsState(
-                            targetValue = if (isSelected) {
-                                ExpressiveTheme.colors.selectorSelected
-                            } else {
-                                ExpressiveTheme.colors.nestedElementSurface
-                            },
+                            targetValue = settingsChooserContainerColor(isSelected),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "shape_tile_bg_${shape.id}"
                         )
+                        val isMaterial2 = LocalIsMaterial2Settings.current
 
                         val shapeCompose = remember(shape.id) {
                             QsShapeManager.getComposeShape(shape.id)
@@ -10035,6 +10016,7 @@ fun ShapeSelectorRow(
                             onClick = { onSelectShape(shape.id) },
                             shape = tileShape,
                             color = tileColor,
+                            border = settingsChooserBorder(isSelected),
                             interactionSource = tileInteraction,
                             modifier = Modifier
                                 .width(itemWidth)
@@ -10053,28 +10035,37 @@ fun ShapeSelectorRow(
                                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                             ) {
                                 // 44.dp Shape Preview Box
+                                val useInvertedShapePreview = isSelected && !isMaterial2
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(shapeCompose)
                                         .background(
-                                            if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                            if (useInvertedShapePreview) MaterialTheme.colorScheme.onPrimary
+                                            else if (isSelected && isMaterial2) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.primaryContainer
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    val shapeIconTint = if (useInvertedShapePreview) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    }
                                     if (shape.drawableRes != null) {
                                         Icon(
                                             painter = androidx.compose.ui.res.painterResource(id = shape.drawableRes),
                                             contentDescription = shape.label,
-                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                            tint = shapeIconTint,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     } else {
                                         Text(
                                             text = shape.label.take(2).uppercase(),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = shapeIconTint
                                         )
                                     }
                                 }
@@ -10084,11 +10075,10 @@ fun ShapeSelectorRow(
                                     text = shape.label,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = settingsChooserSubtitleColor(
+                                        isSelected = isSelected,
+                                        material3Selected = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                    ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
@@ -10149,19 +10139,17 @@ private fun <T> ExpressiveFourColScrollChooser(
                     pressedCorner = 8.dp
                 )
                 val tileColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
+                    targetValue = settingsChooserContainerColor(isSelected),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "four_col_bg_${itemKey(item)}"
                 )
+                val isMaterial2 = LocalIsMaterial2Settings.current
 
                 Surface(
                     onClick = { onSelect(item) },
                     shape = tileShape,
                     color = tileColor,
+                    border = settingsChooserBorder(isSelected),
                     interactionSource = tileInteraction,
                     modifier = Modifier
                         .width(itemWidth)
@@ -10179,17 +10167,16 @@ private fun <T> ExpressiveFourColScrollChooser(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                     ) {
-                        previewContent(item, isSelected)
+                        previewContent(item, isSelected && !isMaterial2)
 
                         Text(
                             text = itemLabel(item),
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = settingsChooserSubtitleColor(
+                                isSelected = isSelected,
+                                material3Selected = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,

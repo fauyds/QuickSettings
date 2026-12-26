@@ -40,9 +40,16 @@ import com.example.ui.overlay.HeaderActiveIndicators
 import com.example.ui.overlay.HeaderStatusIndicatorIcons
 import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.LocalIsMaterial2Settings
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.material2TabIndicator
 import com.example.ui.theme.rememberExpressivePressProgress
+import com.example.ui.theme.settingsChooserBorder
+import com.example.ui.theme.settingsChooserContainerColor
+import com.example.ui.theme.settingsChooserSubtitleColor
+import com.example.ui.theme.settingsChooserTabContainerColor
+import com.example.ui.theme.settingsChooserTabContentColor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -96,20 +103,12 @@ internal fun IndicatorIconsStyleChooser(
                 val isTabActive = activeCategory == category
                 val ownsSelectedStyle = selectedStyle.category == category
                 val tabColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
+                    targetValue = settingsChooserTabContainerColor(isTabActive),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "indicator_tab_bg_${category.id}"
                 )
                 val tabTextColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = settingsChooserTabContentColor(isTabActive),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "indicator_tab_fg_${category.id}"
                 )
@@ -137,6 +136,7 @@ internal fun IndicatorIconsStyleChooser(
                             scaleX = tabScale
                             scaleY = tabScale
                         }
+                        .material2TabIndicator(isTabActive)
                         .heightIn(min = 42.dp)
                         .testTag("${itemTagPrefix}_tab_${category.id}")
                 ) {
@@ -208,19 +208,17 @@ internal fun IndicatorIconsStyleChooser(
                                 pressedCorner = 12.dp
                             )
                             val tileColor by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    ExpressiveTheme.colors.selectorSelected
-                                } else {
-                                    ExpressiveTheme.colors.nestedElementSurface
-                                },
+                                targetValue = settingsChooserContainerColor(isSelected),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "indicator_style_bg_${style.id}"
                             )
+                            val isMaterial2 = LocalIsMaterial2Settings.current
 
                             Surface(
                                 onClick = { onSelectStyle(style) },
                                 shape = tileShape,
                                 color = tileColor,
+                                border = settingsChooserBorder(isSelected),
                                 interactionSource = interactionSource,
                                 modifier = Modifier
                                     .weight(1f)
@@ -238,21 +236,27 @@ internal fun IndicatorIconsStyleChooser(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                                 ) {
-                                    val previewTint = if (isSelected) {
+                                    val previewTint = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
                                     val isDarkPreview = androidx.compose.foundation.isSystemInDarkTheme()
                                     val unifiedAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreview)
                                     val unifiedOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreview)
-                                    val previewAccent = if (isSelected) {
+                                    val previewAccent = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         unifiedAccent
                                     }
-                                    val previewOnAccent = if (isSelected) {
+                                    val previewOnAccent = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.primary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.onPrimary
                                     } else {
                                         unifiedOnAccent
                                     }
@@ -278,11 +282,10 @@ internal fun IndicatorIconsStyleChooser(
                                         text = style.label,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = settingsChooserSubtitleColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))

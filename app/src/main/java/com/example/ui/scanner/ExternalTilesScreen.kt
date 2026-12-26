@@ -43,7 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -514,16 +514,25 @@ fun ExternalTileCardItem(
                                 pressedCorner = 10.dp
                             )
                             val modeColor by animateColorAsState(
-                                targetValue = if (isSelected) primaryAccent else if (isMaterial2) inputBg else Color.White.copy(alpha = 0.05f),
+                                targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                    isSelected = isSelected,
+                                    material3Selected = primaryAccent,
+                                    material3Unselected = Color.White.copy(alpha = 0.05f)
+                                ),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "ext_mode_bg"
+                            )
+                            val modeFg = com.example.ui.theme.settingsChooserContentColor(
+                                isSelected = isSelected,
+                                material3Selected = onPrimaryAccent,
+                                material3Unselected = if (isMaterial2) MaterialTheme.colorScheme.onSurface else Color.White
                             )
                             val scale = lerp(1f, 0.92f, pressProgress).coerceIn(0.84f, 1.07f)
                             Surface(
                                 onClick = { onConfigChange(config.copy(executionMode = mode)) },
                                 shape = modeShape,
                                 color = modeColor,
-                                border = if (isMaterial2 && !isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                                border = com.example.ui.theme.settingsChooserBorder(isSelected),
                                 interactionSource = modeInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -537,7 +546,7 @@ fun ExternalTileCardItem(
                                         text = mode.displayName,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) onPrimaryAccent else if (isMaterial2) MaterialTheme.colorScheme.onSurface else Color.White
+                                        color = modeFg
                                     )
                                 }
                             }

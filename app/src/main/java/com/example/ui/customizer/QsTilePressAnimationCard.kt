@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.example.ui.theme.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +64,14 @@ import com.example.ui.theme.ExpressiveTextButton
 import com.example.ui.theme.ExpressiveTheme
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.material2TabIndicator
 import com.example.ui.theme.rememberExpressivePressProgress
+import com.example.ui.theme.settingsChooserBorder
+import com.example.ui.theme.settingsChooserContainerColor
+import com.example.ui.theme.settingsChooserSubtitleColor
+import com.example.ui.theme.settingsChooserTabContainerColor
+import com.example.ui.theme.settingsChooserTabContentColor
+import com.example.ui.theme.settingsChooserTitleColor
 import com.example.ui.tile.qsTilePressAnimation
 import kotlinx.coroutines.launch
 
@@ -220,20 +227,12 @@ fun QsTilePressAnimationCard(
                                 val isTabActive = targetPageSafe == idx
                                 val ownsSelected = selectedAnim in pageItems
                                 val tabColor by animateColorAsState(
-                                    targetValue = if (isTabActive) {
-                                        ExpressiveTheme.colors.selectorSelected
-                                    } else {
-                                        ExpressiveTheme.colors.nestedElementSurface
-                                    },
+                                    targetValue = settingsChooserTabContainerColor(isTabActive),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "press_anim_tab_bg_$idx"
                                 )
                                 val tabTextColor by animateColorAsState(
-                                    targetValue = if (isTabActive) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    targetValue = settingsChooserTabContentColor(isTabActive),
                                     animationSpec = ExpressiveMotion.effectsFast(),
                                     label = "press_anim_tab_fg_$idx"
                                 )
@@ -260,6 +259,7 @@ fun QsTilePressAnimationCard(
                                             scaleX = tabScale
                                             scaleY = tabScale
                                         }
+                                        .material2TabIndicator(isTabActive)
                                         .heightIn(min = 40.dp)
                                         .testTag("qs_tile_press_anim_tab_${idx + 1}")
                                 ) {
@@ -328,17 +328,14 @@ fun QsTilePressAnimationCard(
                                                 pressedCorner = 12.dp
                                             )
                                             val tileColor by animateColorAsState(
-                                                targetValue = if (isSelected) {
-                                                    ExpressiveTheme.colors.selectorSelected
-                                                } else {
-                                                    ExpressiveTheme.colors.nestedElementSurface
-                                                },
+                                                targetValue = settingsChooserContainerColor(isSelected),
                                                 animationSpec = ExpressiveMotion.effectsFast(),
                                                 label = "press_anim_tile_bg_${anim.id}"
                                             )
                                             Surface(
                                                 shape = tileShape,
                                                 color = tileColor,
+                                                border = settingsChooserBorder(isSelected),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .qsTilePressAnimation(
@@ -369,11 +366,7 @@ fun QsTilePressAnimationCard(
                                                         text = anim.label,
                                                         fontSize = 13.sp,
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isSelected) {
-                                                            MaterialTheme.colorScheme.onPrimary
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        },
+                                                        color = settingsChooserTitleColor(isSelected),
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -382,11 +375,7 @@ fun QsTilePressAnimationCard(
                                                         text = anim.shortLabel,
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Medium,
-                                                        color = if (isSelected) {
-                                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                        },
+                                                        color = settingsChooserSubtitleColor(isSelected),
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))

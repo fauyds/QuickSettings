@@ -321,6 +321,7 @@ fun NotificationManagerBottomSheet(
                     } else {
                         // Segmented Filter Tabs
                         val totalBlockedCount = hiddenPkgs.size + hiddenChannels.size
+                        val isMaterial2Sheet = com.example.ui.theme.LocalIsMaterial2Settings.current
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -331,8 +332,8 @@ fun NotificationManagerBottomSheet(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     selectedTab = 0
                                 },
-                                shape = if (selectedTab == 0) CircleShape else RoundedCornerShape(8.dp),
-                                border = null,
+                                shape = if (isMaterial2Sheet) RoundedCornerShape(4.dp) else if (selectedTab == 0) CircleShape else RoundedCornerShape(8.dp),
+                                border = com.example.ui.theme.settingsChooserBorder(selectedTab == 0),
                                 label = {
                                     Text(
                                         text = "Live Ongoing (${liveOngoingList.size})",
@@ -341,9 +342,21 @@ fun NotificationManagerBottomSheet(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    selectedContainerColor = com.example.ui.theme.settingsChooserContainerColor(
+                                        isSelected = true,
+                                        material3Selected = MaterialTheme.colorScheme.primaryContainer,
+                                        material3Unselected = MaterialTheme.colorScheme.surfaceContainer
+                                    ),
+                                    selectedLabelColor = com.example.ui.theme.settingsChooserContentColor(
+                                        isSelected = true,
+                                        material3Selected = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        material3Unselected = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    containerColor = com.example.ui.theme.settingsChooserContainerColor(
+                                        isSelected = false,
+                                        material3Selected = MaterialTheme.colorScheme.primaryContainer,
+                                        material3Unselected = MaterialTheme.colorScheme.surfaceContainer
+                                    ),
                                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
                                 modifier = Modifier.weight(1f).testTag("tab_live_ongoing")
@@ -355,8 +368,8 @@ fun NotificationManagerBottomSheet(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     selectedTab = 1
                                 },
-                                shape = if (selectedTab == 1) CircleShape else RoundedCornerShape(8.dp),
-                                border = null,
+                                shape = if (isMaterial2Sheet) RoundedCornerShape(4.dp) else if (selectedTab == 1) CircleShape else RoundedCornerShape(8.dp),
+                                border = com.example.ui.theme.settingsChooserBorder(selectedTab == 1),
                                 label = {
                                     Text(
                                         text = "Blocked Rules ($totalBlockedCount)",
@@ -365,9 +378,21 @@ fun NotificationManagerBottomSheet(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    selectedContainerColor = com.example.ui.theme.settingsChooserContainerColor(
+                                        isSelected = true,
+                                        material3Selected = MaterialTheme.colorScheme.primaryContainer,
+                                        material3Unselected = MaterialTheme.colorScheme.surfaceContainer
+                                    ),
+                                    selectedLabelColor = com.example.ui.theme.settingsChooserContentColor(
+                                        isSelected = true,
+                                        material3Selected = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        material3Unselected = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    containerColor = com.example.ui.theme.settingsChooserContainerColor(
+                                        isSelected = false,
+                                        material3Selected = MaterialTheme.colorScheme.primaryContainer,
+                                        material3Unselected = MaterialTheme.colorScheme.surfaceContainer
+                                    ),
                                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
                                 modifier = Modifier.weight(1f).testTag("tab_blocked_rules")

@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -821,17 +822,22 @@ private fun ExpressiveSegmentButton(
         pressProgress = pressProgress,
         pressedCorner = 10.dp
     )
-    val targetContainer = if (selected) colors.selectorSelected else colors.nestedElementSurface
+    val targetContainer = com.example.ui.theme.settingsChooserContainerColor(
+        isSelected = selected,
+        material3Selected = colors.selectorSelected,
+        material3Unselected = colors.nestedElementSurface
+    )
     val containerColor by animateColorAsState(
         targetValue = targetContainer,
         animationSpec = ExpressiveMotion.effectsFast(),
         label = "segment_bg"
     )
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val contentColor = com.example.ui.theme.settingsChooserContentColor(
+        isSelected = selected,
+        material3Selected = MaterialTheme.colorScheme.onPrimary,
+        material3Unselected = MaterialTheme.colorScheme.onSurface
+    )
+    val m2Border = com.example.ui.theme.settingsChooserBorder(selected)
 
     Box(
         modifier = modifier
@@ -841,6 +847,16 @@ private fun ExpressiveSegmentButton(
             }
             .clip(shape)
             .background(containerColor)
+            .then(
+                if (m2Border != null) {
+                    Modifier.border(
+                        border = m2Border,
+                        shape = shape
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

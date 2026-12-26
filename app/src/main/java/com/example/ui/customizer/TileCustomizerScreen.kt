@@ -303,7 +303,7 @@ fun TileCustomizerScreen(
                             )
                         }
 
-                        androidx.compose.material3.Slider(
+                        com.example.ui.theme.Slider(
                             value = qqsTileCount.toFloat(),
                             onValueChange = { onSelectQqsTileCount(it.toInt()) },
                             valueRange = 2f..6f,
@@ -343,7 +343,7 @@ fun TileCustomizerScreen(
                             )
                         }
 
-                        androidx.compose.material3.Slider(
+                        com.example.ui.theme.Slider(
                             value = qqsTileSize.toFloat(),
                             onValueChange = { onSelectQqsTileSize(it.toInt()) },
                             valueRange = 36f..64f,
@@ -372,7 +372,7 @@ fun TileCustomizerScreen(
                             descriptionFontSize = 11.sp,
                             modifier = Modifier.weight(1f)
                         )
-                        androidx.compose.material3.Switch(
+                        com.example.ui.theme.Switch(
                             checked = showDateInQqsHeader,
                             onCheckedChange = onToggleShowDateInQqsHeader,
                             colors = androidx.compose.material3.SwitchDefaults.colors(
@@ -404,7 +404,7 @@ fun TileCustomizerScreen(
                             descriptionFontSize = 11.sp,
                             modifier = Modifier.weight(1f)
                         )
-                        androidx.compose.material3.Switch(
+                        com.example.ui.theme.Switch(
                             checked = enableQqsComplicationsRow,
                             onCheckedChange = { com.example.data.PanelPreferences.setEnableQqsComplicationsRow(screenContext, it) },
                             colors = androidx.compose.material3.SwitchDefaults.colors(
@@ -429,7 +429,7 @@ fun TileCustomizerScreen(
                                 descriptionFontSize = 11.sp,
                                 modifier = Modifier.weight(1f)
                             )
-                            androidx.compose.material3.Switch(
+                            com.example.ui.theme.Switch(
                                 checked = qqs2x1HorizontalLine,
                                 onCheckedChange = { com.example.data.PanelPreferences.setQqs2x1HorizontalLine(screenContext, it) },
                                 colors = androidx.compose.material3.SwitchDefaults.colors(
@@ -453,7 +453,7 @@ fun TileCustomizerScreen(
                                 descriptionFontSize = 11.sp,
                                 modifier = Modifier.weight(1f)
                             )
-                            androidx.compose.material3.Switch(
+                            com.example.ui.theme.Switch(
                                 checked = qqs2x1PerimeterProgress,
                                 onCheckedChange = { com.example.data.PanelPreferences.setQqs2x1PerimeterProgress(screenContext, it) },
                                 colors = androidx.compose.material3.SwitchDefaults.colors(
@@ -486,7 +486,7 @@ fun TileCustomizerScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            androidx.compose.material3.Slider(
+                            com.example.ui.theme.Slider(
                                 value = qqs2x1TileHeightDp.toFloat(),
                                 onValueChange = {
                                     com.example.data.PanelPreferences.setQqs2x1TileHeightDp(
@@ -523,7 +523,7 @@ fun TileCustomizerScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            androidx.compose.material3.Slider(
+                            com.example.ui.theme.Slider(
                                 value = qqs2x1ActiveCornerDp,
                                 onValueChange = {
                                     com.example.data.PanelPreferences.setQqs2x1ActiveCornerDp(
@@ -560,7 +560,7 @@ fun TileCustomizerScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            androidx.compose.material3.Slider(
+                            com.example.ui.theme.Slider(
                                 value = qqs2x1InactiveCornerDp,
                                 onValueChange = {
                                     com.example.data.PanelPreferences.setQqs2x1InactiveCornerDp(
@@ -641,11 +641,12 @@ fun TileCustomizerScreen(
                                 pressedCorner = 10.dp
                             )
                         }
+                        val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
                         val chipBorder = if (isKitKat) {
                             BorderStroke(1.dp, if (isSelected) Color(0xFF33B5E5) else (if (isDark) Color(0xFF333333) else Color(0xFFCCCCCC)))
                         } else if (isMarshmallow) {
                             BorderStroke(1.dp, if (isSelected) Color(0xFF00BFA5) else (if (isDark) Color(0xFF455A64) else Color(0xFFCFD8DC)))
-                        } else null
+                        } else com.example.ui.theme.settingsChooserBorder(isSelected)
 
                         FilterChip(
                             selected = isSelected,
@@ -671,6 +672,13 @@ fun TileCustomizerScreen(
                                 FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF009688),
                                     containerColor = if (isDark) Color(0xFF37474F) else Color(0xFFECEFF1)
+                                )
+                            } else if (isMaterial2) {
+                                FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary
                                 )
                             } else {
                                 settingsChipColors(selectedLabelColor = Color(0xFF003732))

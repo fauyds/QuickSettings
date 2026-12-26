@@ -26,7 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -2060,6 +2063,122 @@ class SessionBugFixesAndRemovalsTest {
         composeRule.onNodeWithTag("about_app_header_card").assertExists()
 
         PanelPreferences.setMaterial2SettingsDesign(context, false)
+    }
+
+    @Test
+    fun material2SettingsDesign_controlsSwitchSliderAndChoosersFollowMaterial2StylingAndKeepMaterial3Untouched() {
+        PanelPreferences.setMaterial2SettingsDesign(context, true)
+
+        var switchChecked by mutableStateOf(false)
+        var continuousSlider by mutableStateOf(0.4f)
+        var steppedSlider by mutableStateOf(2f)
+
+        var m2SelectedBorder: androidx.compose.foundation.BorderStroke? = null
+        var m2UnselectedBorder: androidx.compose.foundation.BorderStroke? = null
+        var m2SelectedBg: Color? = null
+        var m2SelectedFg: Color? = null
+        var m2TabBg: Color? = null
+        var m2TabActiveFg: Color? = null
+        var m2Primary: Color? = null
+
+        var m3SelectedBorder: androidx.compose.foundation.BorderStroke? = androidx.compose.foundation.BorderStroke(1.dp, Color.Red)
+        var m3SelectedBg: Color? = null
+        var m3TabBg: Color? = null
+
+        val sampleM3Selected = Color(0xFF6750A4)
+        val sampleM3Unselected = Color(0xFFE6E6E6)
+
+        composeRule.setContent {
+            com.example.ui.theme.AppSettingsTheme(darkTheme = false) {
+                val isM2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+                if (isM2) {
+                    m2Primary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                    m2SelectedBorder = com.example.ui.theme.settingsChooserBorder(isSelected = true)
+                    m2UnselectedBorder = com.example.ui.theme.settingsChooserBorder(isSelected = false)
+                    m2SelectedBg = com.example.ui.theme.settingsChooserContainerColor(
+                        isSelected = true,
+                        material3Selected = sampleM3Selected,
+                        material3Unselected = sampleM3Unselected
+                    )
+                    m2SelectedFg = com.example.ui.theme.settingsChooserContentColor(isSelected = true)
+                    m2TabBg = com.example.ui.theme.settingsChooserTabContainerColor(
+                        isTabActive = true,
+                        material3Selected = sampleM3Selected,
+                        material3Unselected = sampleM3Unselected
+                    )
+                    m2TabActiveFg = com.example.ui.theme.settingsChooserTabContentColor(isTabActive = true)
+                } else {
+                    m3SelectedBorder = com.example.ui.theme.settingsChooserBorder(isSelected = true)
+                    m3SelectedBg = com.example.ui.theme.settingsChooserContainerColor(
+                        isSelected = true,
+                        material3Selected = sampleM3Selected,
+                        material3Unselected = sampleM3Unselected
+                    )
+                    m3TabBg = com.example.ui.theme.settingsChooserTabContainerColor(
+                        isTabActive = true,
+                        material3Selected = sampleM3Selected,
+                        material3Unselected = sampleM3Unselected
+                    )
+                }
+
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.size(width = 320.dp, height = 400.dp)
+                ) {
+                    com.example.ui.theme.Switch(
+                        checked = switchChecked,
+                        onCheckedChange = { switchChecked = it },
+                        modifier = Modifier.testTag("m2_test_switch")
+                    )
+                    com.example.ui.theme.Slider(
+                        value = continuousSlider,
+                        onValueChange = { continuousSlider = it },
+                        modifier = Modifier.testTag("m2_test_slider_continuous")
+                    )
+                    com.example.ui.theme.Slider(
+                        value = steppedSlider,
+                        onValueChange = { steppedSlider = it },
+                        valueRange = 0f..4f,
+                        steps = 3,
+                        modifier = Modifier.testTag("m2_test_slider_stepped")
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        // Verify Material 2 Switch toggle semantics and state update
+        composeRule.onNodeWithTag("m2_test_switch").assertIsOff()
+        composeRule.onNodeWithTag("m2_test_switch").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("m2_test_switch").assertIsOn()
+        assertTrue(switchChecked)
+
+        // Verify Material 2 Sliders render cleanly
+        composeRule.onNodeWithTag("m2_test_slider_continuous").assertIsDisplayed()
+        composeRule.onNodeWithTag("m2_test_slider_stepped").assertIsDisplayed()
+
+        // Verify Material 2 chooser tokens (outlined tint + primary text + flat transparent tabs)
+        org.junit.Assert.assertNotNull(m2SelectedBorder)
+        org.junit.Assert.assertNotNull(m2UnselectedBorder)
+        assertEquals(1.5.dp, m2SelectedBorder?.width)
+        assertEquals(1.dp, m2UnselectedBorder?.width)
+        assertEquals(m2Primary?.copy(alpha = 0.12f), m2SelectedBg)
+        assertEquals(m2Primary, m2SelectedFg)
+        assertEquals(Color.Transparent, m2TabBg)
+        assertEquals(m2Primary, m2TabActiveFg)
+
+        // Switch back to Material 3 mode and verify M3 chooser/switch/slider remain untouched
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
+        composeRule.waitForIdle()
+        org.junit.Assert.assertNull(m3SelectedBorder)
+        assertEquals(sampleM3Selected, m3SelectedBg)
+        assertEquals(sampleM3Selected, m3TabBg)
+
+        composeRule.onNodeWithTag("m2_test_switch").assertIsOn()
+        composeRule.onNodeWithTag("m2_test_switch").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("m2_test_switch").assertIsOff()
+        assertFalse(switchChecked)
     }
 }
 

@@ -44,9 +44,17 @@ import com.example.data.BatteryIndicatorStyle
 import com.example.ui.overlay.BatteryIndicatorDisplay
 import com.example.ui.theme.ExpressiveMotion
 import com.example.ui.theme.ExpressiveTheme
+import com.example.ui.theme.LocalIsMaterial2Settings
 import com.example.ui.theme.SegmentedButtonShapes
 import com.example.ui.theme.animateExpressiveFourCornerShape
+import com.example.ui.theme.material2TabIndicator
 import com.example.ui.theme.rememberExpressivePressProgress
+import com.example.ui.theme.settingsChooserBorder
+import com.example.ui.theme.settingsChooserContainerColor
+import com.example.ui.theme.settingsChooserContentColor
+import com.example.ui.theme.settingsChooserSubtitleColor
+import com.example.ui.theme.settingsChooserTabContainerColor
+import com.example.ui.theme.settingsChooserTabContentColor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -104,20 +112,12 @@ internal fun TabbedBatteryStyleChooser(
                 val isTabActive = activeCategory == category
                 val ownsSelectedStyle = selectedStyle?.category == category
                 val tabColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        ExpressiveTheme.colors.selectorSelected
-                    } else {
-                        ExpressiveTheme.colors.nestedElementSurface
-                    },
+                    targetValue = settingsChooserTabContainerColor(isTabActive),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "battery_tab_bg_${category.id}"
                 )
                 val tabTextColor by animateColorAsState(
-                    targetValue = if (isTabActive) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = settingsChooserTabContentColor(isTabActive),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "battery_tab_fg_${category.id}"
                 )
@@ -157,6 +157,7 @@ internal fun TabbedBatteryStyleChooser(
                             scaleX = tabScale
                             scaleY = tabScale
                         }
+                        .material2TabIndicator(isTabActive)
                         .heightIn(min = 48.dp)
                         .testTag("${tabTagPrefix}_${category.id}")
                 ) {
@@ -233,14 +234,11 @@ internal fun TabbedBatteryStyleChooser(
                                 pressedCorner = 12.dp
                             )
                             val tileColor by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    ExpressiveTheme.colors.selectorSelected
-                                } else {
-                                    ExpressiveTheme.colors.nestedElementSurface
-                                },
+                                targetValue = settingsChooserContainerColor(isSelected),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "battery_tile_bg_${style.id}"
                             )
+                            val isMaterial2 = LocalIsMaterial2Settings.current
                             Surface(
                                 onClick = {
                                     if (isSelected) {
@@ -251,6 +249,7 @@ internal fun TabbedBatteryStyleChooser(
                                 },
                                 shape = tileShape,
                                 color = tileColor,
+                                border = settingsChooserBorder(isSelected),
                                 interactionSource = tileInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -268,25 +267,31 @@ internal fun TabbedBatteryStyleChooser(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                                 ) {
-                                    val previewTextColor = if (isSelected) {
+                                    val previewTextColor = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
                                     val isDarkPreview = androidx.compose.foundation.isSystemInDarkTheme()
                                     val unifiedAccent = com.example.ui.theme.getHeaderIndicatorsElementColor(isDarkPreview)
                                     val unifiedOnAccent = com.example.ui.theme.getHeaderIndicatorsOnElementColor(isDarkPreview)
-                                    val previewAccentColor = if (isSelected) {
+                                    val previewAccentColor = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.onPrimary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         unifiedAccent
                                     }
-                                    val previewOnAccentColor = if (isSelected) {
+                                    val previewOnAccentColor = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.primary
+                                    } else if (isSelected && isMaterial2) {
+                                        MaterialTheme.colorScheme.onPrimary
                                     } else {
                                         unifiedOnAccent
                                     }
-                                    val previewChargingColor = if (isSelected) {
+                                    val previewChargingColor = if (isSelected && !isMaterial2) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
                                         Color(0xFF4CAF50)
@@ -314,11 +319,10 @@ internal fun TabbedBatteryStyleChooser(
                                         text = style.label,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = settingsChooserSubtitleColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -355,11 +359,8 @@ internal fun TabbedBatteryStyleChooser(
                     Surface(
                         onClick = { scope.launch { pagerState.animateScrollToPage(globalPageIdx) } },
                         shape = subShape,
-                        color = if (isSubActive) {
-                            ExpressiveTheme.colors.selectorSelected
-                        } else {
-                            ExpressiveTheme.colors.nestedElementSurface
-                        },
+                        color = settingsChooserContainerColor(isSubActive),
+                        border = settingsChooserBorder(isSubActive),
                         interactionSource = subInteraction,
                         modifier = Modifier
                             .graphicsLayer {
@@ -387,11 +388,7 @@ internal fun TabbedBatteryStyleChooser(
                                 text = "${subIdx + 1}",
                                 fontSize = 11.sp,
                                 fontWeight = if (isSubActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSubActive) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = settingsChooserContentColor(isSubActive),
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }

@@ -175,9 +175,12 @@ fun BasicSettingsSection(
                                 innerCorner = 8.dp,
                                 pressedCorner = 10.dp
                             )
-                            val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
                             val segBg by animateColorAsState(
-                                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else if (isMaterial2) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                    isSelected = isSelected,
+                                    material3Selected = MaterialTheme.colorScheme.primary,
+                                    material3Unselected = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                ),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "theme_seg_bg"
                             )
@@ -185,12 +188,7 @@ fun BasicSettingsSection(
                                 onClick = { PanelPreferences.setThemeMode(context, mode) },
                                 shape = buttonShape,
                                 color = segBg,
-                                border = if (isMaterial2) {
-                                    androidx.compose.foundation.BorderStroke(
-                                        width = 1.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                                } else null,
+                                border = com.example.ui.theme.settingsChooserBorder(isSelected),
                                 interactionSource = segInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -212,7 +210,7 @@ fun BasicSettingsSection(
                                             ThemeMode.DARK -> Icons.Default.DarkMode
                                         },
                                         contentDescription = mode.displayName,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        tint = com.example.ui.theme.settingsChooserTitleColor(isSelected),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }

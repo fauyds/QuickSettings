@@ -380,12 +380,16 @@ fun ComplicationCommandsScreen(
                                         pressedCorner = 12.dp
                                     )
                                     val containerColor by animateColorAsState(
-                                        targetValue = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                                        targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                            isSelected = isSelected,
+                                            material3Selected = colorScheme.primary,
+                                            material3Unselected = colorScheme.surfaceContainerHigh
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "comp_mode_bg"
                                     )
                                     val contentColor by animateColorAsState(
-                                        targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                        targetValue = com.example.ui.theme.settingsChooserContentColor(isSelected),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "comp_mode_fg"
                                     )
@@ -394,7 +398,7 @@ fun ComplicationCommandsScreen(
                                     Button(
                                         onClick = { privilegeEngine.setMode(mode) },
                                         shape = shape,
-                                        border = null,
+                                        border = com.example.ui.theme.settingsChooserBorder(isSelected),
                                         elevation = null,
                                         interactionSource = modeInteraction,
                                         colors = ButtonDefaults.buttonColors(
@@ -817,12 +821,20 @@ private fun TriggerActionEditorBlock(
                     pressedCorner = 10.dp
                 )
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) colorScheme.primaryContainer else fieldContainerBg,
+                    targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                        isSelected = isSelected,
+                        material3Selected = colorScheme.primaryContainer,
+                        material3Unselected = fieldContainerBg
+                    ),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "trig_behavior_bg"
                 )
                 val fgColor by animateColorAsState(
-                    targetValue = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                    targetValue = com.example.ui.theme.settingsChooserContentColor(
+                        isSelected = isSelected,
+                        material3Selected = colorScheme.onPrimaryContainer,
+                        material3Unselected = colorScheme.onSurfaceVariant
+                    ),
                     animationSpec = ExpressiveMotion.effectsFast(),
                     label = "trig_behavior_fg"
                 )

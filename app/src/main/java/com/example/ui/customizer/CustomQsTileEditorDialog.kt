@@ -49,7 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -691,12 +691,20 @@ fun CustomQsTileEditorDialog(
                                         pressedCorner = 10.dp
                                     )
                                     val containerColor by animateColorAsState(
-                                        targetValue = if (isSel) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                                        targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                            isSelected = isSel,
+                                            material3Selected = colorScheme.primary,
+                                            material3Unselected = colorScheme.surfaceContainerHigh
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "editor_mode_bg"
                                     )
                                     val contentColor by animateColorAsState(
-                                        targetValue = if (isSel) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                        targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                            isSelected = isSel,
+                                            material3Selected = colorScheme.onPrimary,
+                                            material3Unselected = colorScheme.onSurfaceVariant
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "editor_mode_fg"
                                     )
@@ -704,6 +712,7 @@ fun CustomQsTileEditorDialog(
                                     Button(
                                         onClick = { executionMode = mode },
                                         shape = modeShape,
+                                        border = com.example.ui.theme.settingsChooserBorder(isSel),
                                         interactionSource = modeInteraction,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                         colors = ButtonDefaults.buttonColors(

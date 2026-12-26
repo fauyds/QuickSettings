@@ -48,10 +48,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.example.ui.theme.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.ui.theme.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -589,12 +589,20 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                         pressedCorner = 12.dp
                                     )
                                     val containerColor by animateColorAsState(
-                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else com.example.ui.theme.getSettingsScreenBackgroundColor(isSystemInDarkTheme()),
+                                        targetValue = com.example.ui.theme.settingsChooserContainerColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.primary,
+                                            material3Unselected = com.example.ui.theme.getSettingsScreenBackgroundColor(isSystemInDarkTheme())
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "misc_delay_bg"
                                     )
                                     val contentColor by animateColorAsState(
-                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        targetValue = com.example.ui.theme.settingsChooserContentColor(
+                                            isSelected = isSelected,
+                                            material3Selected = MaterialTheme.colorScheme.onPrimary,
+                                            material3Unselected = MaterialTheme.colorScheme.onSurface
+                                        ),
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "misc_delay_fg"
                                     )
@@ -603,7 +611,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
                                     Button(
                                         onClick = { PanelPreferences.setPanelReplacementDelayMs(context, delayVal) },
                                         shape = presetBtnShape,
-                                        border = null,
+                                        border = com.example.ui.theme.settingsChooserBorder(isSelected),
                                         elevation = null,
                                         interactionSource = interactionSource,
                                         colors = ButtonDefaults.buttonColors(
