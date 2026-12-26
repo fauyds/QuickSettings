@@ -612,6 +612,32 @@ fun getSettingsCardBackgroundColor(isDark: Boolean): Color {
 }
 
 /**
+ * Opaque container color for text fields, search inputs, and unselected bordered buttons
+ * in Settings screens. Unlike [getSettingsCardBackgroundColor], this remains opaque in
+ * Material 2 mode so inputs and standalone controls stay legible.
+ */
+@Composable
+fun getSettingsInputContainerColor(isDark: Boolean): Color {
+    return if (LocalIsMaterial2Settings.current) {
+        if (isDark) Color(0xFF1E1E1E) else Color(0xFFF5F5F5)
+    } else {
+        if (isDark) Color(0xFF1E1E1E) else Color.White
+    }
+}
+
+/**
+ * Vertical spacing between option cards in settings lists (0dp for flat Material 2 rows, 4dp for M3 cards).
+ */
+@Composable
+fun settingsCardSpacing(): androidx.compose.ui.unit.Dp {
+    return if (LocalIsMaterial2Settings.current) {
+        androidx.compose.ui.unit.Dp(0f)
+    } else {
+        androidx.compose.ui.unit.Dp(4f)
+    }
+}
+
+/**
  * Resolves the background color for option icon containers on the left side of settings rows.
  * In Material 2 mode, returns Color.Transparent so icons have no circular/pill background.
  */

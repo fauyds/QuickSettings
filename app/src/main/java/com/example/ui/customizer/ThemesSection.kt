@@ -321,7 +321,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         // 1. Pinned Cards at the very top of Themes
         val pinnedCards = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()
@@ -449,7 +449,7 @@ fun ThemesSection(modifier: Modifier = Modifier) {
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+                verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
             ) {
                 if (savedThemes.isEmpty()) {
                     if (showEmptyThemesCard) {

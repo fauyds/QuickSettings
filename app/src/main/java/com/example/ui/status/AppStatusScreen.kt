@@ -3,6 +3,7 @@ package com.example.ui.status
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -208,8 +210,10 @@ fun AppStatusScreen(
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
     val nonGrantedRed = com.example.ui.theme.getNonGrantedRedColor(isDark)
 
     val storedInitialSetupDone by PanelPreferences.initialSetupCompleted.collectAsStateWithLifecycle(initialValue = PanelPreferences.initialSetupCompleted.value)
@@ -228,13 +232,16 @@ fun AppStatusScreen(
             .fillMaxSize()
             .background(screenBg)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(
+                horizontal = if (isMaterial2) 0.dp else 14.dp,
+                vertical = if (isMaterial2) 6.dp else 10.dp
+            )
             .testTag("app_status_screen"),
-        verticalArrangement = Arrangement.spacedBy(AppStatusCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else AppStatusCardShapes.CardSpacing)
     ) {
         // 1. Header Card
         Card(
-            shape = AppStatusCardShapes.TopCard,
+            shape = if (isMaterial2) RectangleShape else AppStatusCardShapes.TopCard,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,10 +283,13 @@ fun AppStatusScreen(
                 }
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
 
         if (onLaunchInitialSetup != null && !effectiveSetupDone) {
             Card(
-                shape = AppStatusCardShapes.CenterCard,
+                shape = if (isMaterial2) RectangleShape else AppStatusCardShapes.CenterCard,
                 colors = CardDefaults.cardColors(containerColor = cardBg),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -322,12 +332,17 @@ fun AppStatusScreen(
                         onClick = onLaunchInitialSetup,
                         restingCorner = 12.dp,
                         pressedCorner = 6.dp,
-                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = screenBg),
+                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (isMaterial2) inputBg else screenBg
+                        ),
                         modifier = Modifier.testTag("btn_launch_initial_setup")
                     ) {
                         Text("Start", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
+            }
+            if (isMaterial2) {
+                HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
             }
         }
 
@@ -350,7 +365,7 @@ fun AppStatusScreen(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = colorScheme.primary,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
+            modifier = Modifier.padding(start = if (isMaterial2) 16.dp else 4.dp, top = 12.dp, bottom = 2.dp)
         )
 
         val serviceStatusColor = if (allowedCount >= totalCount) {
@@ -358,10 +373,14 @@ fun AppStatusScreen(
         } else {
             nonGrantedRed
         }
-        val serviceCardBg = serviceStatusColor.copy(alpha = if (isDark) 0.16f else 0.10f)
+        val serviceCardBg = if (isMaterial2) {
+            Color.Transparent
+        } else {
+            serviceStatusColor.copy(alpha = if (isDark) 0.16f else 0.10f)
+        }
 
         Card(
-            shape = AppStatusCardShapes.SingleCard,
+            shape = if (isMaterial2) RectangleShape else AppStatusCardShapes.SingleCard,
             colors = CardDefaults.cardColors(containerColor = serviceCardBg),
             modifier = Modifier
                 .fillMaxWidth()
@@ -460,6 +479,9 @@ fun AppStatusScreen(
                 }
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
 
         // 4. Quick Stats & System Metric Cards
         Text(
@@ -467,15 +489,15 @@ fun AppStatusScreen(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = colorScheme.primary,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
+            modifier = Modifier.padding(start = if (isMaterial2) 16.dp else 4.dp, top = 12.dp, bottom = 2.dp)
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppStatusCardShapes.CardSpacing)
+            horizontalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else AppStatusCardShapes.CardSpacing)
         ) {
             Card(
-                shape = RoundedCornerShape(
+                shape = if (isMaterial2) RectangleShape else RoundedCornerShape(
                     topStart = AppStatusCardShapes.OuterCorner,
                     bottomStart = AppStatusCardShapes.OuterCorner,
                     topEnd = AppStatusCardShapes.InsideCorner,
@@ -503,7 +525,7 @@ fun AppStatusScreen(
             }
 
             Card(
-                shape = RoundedCornerShape(
+                shape = if (isMaterial2) RectangleShape else RoundedCornerShape(
                     topStart = AppStatusCardShapes.InsideCorner,
                     bottomStart = AppStatusCardShapes.InsideCorner,
                     topEnd = AppStatusCardShapes.OuterCorner,
@@ -529,6 +551,9 @@ fun AppStatusScreen(
                     )
                 }
             }
+        }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -560,16 +585,19 @@ fun TopTriggerStripBar(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
 
-    Card(
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("top_trigger_strip_card")
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            shape = if (isMaterial2) RectangleShape else shape,
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("top_trigger_strip_card")
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -650,8 +678,9 @@ fun TopTriggerStripBar(
                 if (!hasOverlayPermission && !isAccessibilityRunning) {
                     Surface(
                         onClick = onRequestPermission,
-                        shape = RoundedCornerShape(8.dp),
-                        color = screenBg,
+                        shape = RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp),
+                        color = if (isMaterial2) inputBg else screenBg,
+                        border = if (isMaterial2) BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.5f)) else null,
                         modifier = Modifier.testTag("grant_overlay_perm_btn")
                     ) {
                         Text(
@@ -672,8 +701,9 @@ fun TopTriggerStripBar(
 
                 Surface(
                     onClick = onTestFloatingOverlay,
-                    shape = RoundedCornerShape(8.dp),
-                    color = screenBg,
+                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp),
+                    color = if (isMaterial2) inputBg else screenBg,
+                    border = if (isMaterial2) BorderStroke(1.dp, colorScheme.outlineVariant) else null,
                     modifier = Modifier.testTag("open_floating_qs_btn")
                 ) {
                     Row(
@@ -684,18 +714,22 @@ fun TopTriggerStripBar(
                         Icon(
                             imageVector = Icons.Default.OpenInNew,
                             contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
+                            tint = if (isMaterial2) colorScheme.primary else colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "Open Floating QS",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = colorScheme.onPrimaryContainer
+                            color = if (isMaterial2) colorScheme.primary else colorScheme.onPrimaryContainer
                         )
                     }
                 }
             }
+        }
+        }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }

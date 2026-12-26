@@ -110,7 +110,7 @@ fun GesturesSection(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth().animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         if (pinnedInGestures.isNotEmpty()) {
             PinnedSectionHeader(pinnedCount = pinnedInGestures.size)

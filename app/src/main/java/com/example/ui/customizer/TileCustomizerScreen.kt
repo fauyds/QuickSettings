@@ -166,7 +166,10 @@ fun TileCustomizerScreen(
         com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
     }
 
-    val topCardBorder = if (isKitKat) {
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val topCardBorder = if (isMaterial2) {
+        Modifier
+    } else if (isKitKat) {
         Modifier.border(1.dp, if (isDark) Color(0xFF2C2C2C) else Color(0xFFCCCCCC), topCardShape)
     } else if (isMarshmallow) {
         Modifier.border(1.dp, if (isDark) Color(0xFF37474F) else Color(0xFFCFD8DC), topCardShape)
@@ -174,7 +177,9 @@ fun TileCustomizerScreen(
         Modifier
     }
 
-    val centerCardBorder = if (isKitKat) {
+    val centerCardBorder = if (isMaterial2) {
+        Modifier
+    } else if (isKitKat) {
         Modifier.border(1.dp, if (isDark) Color(0xFF2C2C2C) else Color(0xFFCCCCCC), centerCardShape)
     } else if (isMarshmallow) {
         Modifier.border(1.dp, if (isDark) Color(0xFF37474F) else Color(0xFFCFD8DC), centerCardShape)
@@ -182,7 +187,9 @@ fun TileCustomizerScreen(
         Modifier
     }
 
-    val bottomCardBorder = if (isKitKat) {
+    val bottomCardBorder = if (isMaterial2) {
+        Modifier
+    } else if (isKitKat) {
         Modifier.border(1.dp, if (isDark) Color(0xFF2C2C2C) else Color(0xFFCCCCCC), bottomCardShape)
     } else if (isMarshmallow) {
         Modifier.border(1.dp, if (isDark) Color(0xFF37474F) else Color(0xFFCFD8DC), bottomCardShape)
@@ -195,8 +202,8 @@ fun TileCustomizerScreen(
             .fillMaxSize()
             .background(screenBg)
             .verticalScroll(scrollState)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isKitKat || isMarshmallow) 8.dp else ExpressiveCardShapes.CardSpacing)
+            .padding(horizontal = if (isMaterial2) 0.dp else 14.dp, vertical = if (isMaterial2) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else if (isKitKat || isMarshmallow) 8.dp else ExpressiveCardShapes.CardSpacing)
     ) {
         // TOP CARD
         SettingsCard(

@@ -5688,7 +5688,7 @@ fun QsDesignSection(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("glass_controls_grouped_stack"),
-                                verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
+                                verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
                             ) {
                                 AnimatedVisibility(
                                     visible = hasLiquidControls,
@@ -8370,7 +8370,7 @@ fun QsDesignSection(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         if (pinnedCards.isNotEmpty()) {
             ListSubheader(

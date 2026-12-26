@@ -2,6 +2,7 @@ package com.example.ui.onboarding
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -107,8 +110,10 @@ fun PrivilegeWizardScreen(
     var testCommandText by remember { mutableStateOf("svc wifi enable") }
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -148,13 +153,16 @@ fun PrivilegeWizardScreen(
             .fillMaxSize()
             .background(screenBg)
             .verticalScroll(scrollState)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(
+                horizontal = if (isMaterial2) 0.dp else 14.dp,
+                vertical = if (isMaterial2) 8.dp else 12.dp
+            )
             .testTag("privilege_wizard_screen"),
-        verticalArrangement = Arrangement.spacedBy(PrivilegeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else PrivilegeCardShapes.CardSpacing)
     ) {
         // TOP CARD: Execution Privilege Modes
         Card(
-            shape = PrivilegeCardShapes.TopCard,
+            shape = if (isMaterial2) RectangleShape else PrivilegeCardShapes.TopCard,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -195,7 +203,9 @@ fun PrivilegeWizardScreen(
                             PrivilegeMode.ROOT -> isRootAvailable
                         }
 
-                        val itemShape = if (isSelected) {
+                        val itemShape = if (isMaterial2) {
+                            RoundedCornerShape(4.dp)
+                        } else if (isSelected) {
                             RoundedCornerShape(24.dp)
                         } else {
                             when {
@@ -222,7 +232,19 @@ fun PrivilegeWizardScreen(
                                 .clip(itemShape)
                                 .background(
                                     if (isSelected) colorScheme.primaryContainer
+                                    else if (isMaterial2) inputBg
                                     else screenBg
+                                )
+                                .then(
+                                    if (isMaterial2) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
+                                            shape = itemShape
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
                                 )
                                 .clickable {
                                     onModeSelected(mode)
@@ -250,7 +272,8 @@ fun PrivilegeWizardScreen(
                                 titleTrailingContent = {
                                     Surface(
                                         color = if (isSelected) colorScheme.primary else colorScheme.surfaceVariant,
-                                        shape = CircleShape
+                                        contentColor = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                                     ) {
                                         Text(
                                             text = mode.badge,
@@ -259,7 +282,7 @@ fun PrivilegeWizardScreen(
                                             lineHeight = SettingsTypographyDefaults.compactLineHeight(9.sp),
                                             style = SettingsTypographyDefaults.CompactTextStyle,
                                             maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = if (isMaterial2) 3.dp else 6.dp)
                                         )
                                     }
                                 }
@@ -287,10 +310,13 @@ fun PrivilegeWizardScreen(
                 }
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
 
         // CENTER CARD: System Permissions Checklist
         Card(
-            shape = PrivilegeCardShapes.CenterCard,
+            shape = if (isMaterial2) RectangleShape else PrivilegeCardShapes.CenterCard,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -310,7 +336,7 @@ fun PrivilegeWizardScreen(
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 4.dp)
                 ) {
                     // 1. Overlay Permission
                     PermissionCheckRow(
@@ -475,10 +501,13 @@ fun PrivilegeWizardScreen(
                 }
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
 
         // BOTTOM CARD: Dynamic Command Execution Console
         Card(
-            shape = PrivilegeCardShapes.BottomCard,
+            shape = if (isMaterial2) RectangleShape else PrivilegeCardShapes.BottomCard,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -506,13 +535,20 @@ fun PrivilegeWizardScreen(
                         onValueChange = { testCommandText = it },
                         modifier = Modifier
                             .weight(1f)
+                            .then(
+                                if (isMaterial2) {
+                                    Modifier.border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .testTag("console_command_input"),
                         label = { Text("Shell command", fontSize = 11.sp) },
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(if (isMaterial2) 4.dp else 10.dp),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = screenBg,
-                            unfocusedContainerColor = screenBg,
+                            focusedContainerColor = if (isMaterial2) inputBg else screenBg,
+                            unfocusedContainerColor = if (isMaterial2) inputBg else screenBg,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                             disabledIndicatorColor = Color.Transparent,
@@ -553,8 +589,15 @@ fun PrivilegeWizardScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colorScheme.surfaceContainerLowest)
+                        .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp))
+                        .background(if (isMaterial2) inputBg else colorScheme.surfaceContainerLowest)
+                        .then(
+                            if (isMaterial2) {
+                                Modifier.border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                            } else {
+                                Modifier
+                            }
+                        )
                         .padding(12.dp)
                 ) {
                     Text(
@@ -582,96 +625,107 @@ fun PermissionCheckRow(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val nonGrantedRed = com.example.ui.theme.getNonGrantedRedColor(isDark)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(screenBg)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(if (isMaterial2) RectangleShape else shape)
+                .background(if (isMaterial2) Color.Transparent else screenBg)
+                .padding(horizontal = if (isMaterial2) 0.dp else 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isGranted) colorScheme.primary
-                        else nonGrantedRed
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (isGranted) colorScheme.onPrimary else Color.White,
-                    modifier = Modifier.size(18.dp)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(
+                            com.example.ui.theme.settingsOptionIconBackground(
+                                if (isGranted) colorScheme.primary
+                                else nonGrantedRed
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = com.example.ui.theme.settingsOptionIconTint(
+                            material3Tint = if (isGranted) colorScheme.onPrimary else Color.White,
+                            material2Tint = if (isGranted) colorScheme.primary else nonGrantedRed
+                        ),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                SettingsTitleDescription(
+                    title = title,
+                    titleFontSize = 12.sp,
+                    titleFontWeight = FontWeight.SemiBold,
+                    titleColor = colorScheme.onSurface,
+                    description = description,
+                    descriptionFontSize = 10.sp,
+                    descriptionColor = colorScheme.onSurfaceVariant
                 )
             }
 
-            SettingsTitleDescription(
-                title = title,
-                titleFontSize = 12.sp,
-                titleFontWeight = FontWeight.SemiBold,
-                titleColor = colorScheme.onSurface,
-                description = description,
-                descriptionFontSize = 10.sp,
-                descriptionColor = colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (isGranted) {
-            Surface(
-                shape = CircleShape,
-                color = colorScheme.primary
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            if (isGranted) {
+                Surface(
+                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
+                    color = colorScheme.primary
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = colorScheme.onPrimary,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Active",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onPrimary
+                        )
+                    }
+                }
+            } else {
+                ExpressiveButton(
+                    onClick = onGrant,
+                    restingCorner = 50.dp,
+                    pressedCorner = 10.dp,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = nonGrantedRed,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .height(32.dp)
+                        .testTag("grant_perm_${title.lowercase().take(6)}")
+                ) {
                     Text(
-                        text = "Active",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onPrimary
+                        text = "Grant",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
-        } else {
-            ExpressiveButton(
-                onClick = onGrant,
-                restingCorner = 50.dp,
-                pressedCorner = 10.dp,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = nonGrantedRed,
-                    contentColor = Color.White
-                ),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier
-                    .height(32.dp)
-                    .testTag("grant_perm_${title.lowercase().take(6)}")
-            ) {
-                Text(
-                    text = "Grant",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+        }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }
@@ -685,80 +739,86 @@ fun ShizukuPermissionRow(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val nonGrantedRed = com.example.ui.theme.getNonGrantedRedColor(isDark)
 
-    val (statusColor, statusBg) = when (statusState) {
-        com.example.system.ShizukuStatusState.RUNNING_GRANTED -> Pair(colorScheme.primary, colorScheme.primaryContainer)
-        com.example.system.ShizukuStatusState.PERMISSION_REQUIRED -> Pair(nonGrantedRed, nonGrantedRed)
-        com.example.system.ShizukuStatusState.SERVICE_NOT_RUNNING -> Pair(nonGrantedRed, nonGrantedRed)
-    }
+    val isShizukuGranted = statusState == com.example.system.ShizukuStatusState.RUNNING_GRANTED
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(screenBg)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(if (isMaterial2) RectangleShape else shape)
+                .background(if (isMaterial2) Color.Transparent else screenBg)
+                .padding(horizontal = if (isMaterial2) 0.dp else 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (statusState == com.example.system.ShizukuStatusState.RUNNING_GRANTED) colorScheme.primary
-                        else nonGrantedRed
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(
+                            com.example.ui.theme.settingsOptionIconBackground(
+                                if (isShizukuGranted) colorScheme.primary else nonGrantedRed
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Terminal,
+                        contentDescription = null,
+                        tint = com.example.ui.theme.settingsOptionIconTint(
+                            material3Tint = if (isShizukuGranted) colorScheme.onPrimary else Color.White,
+                            material2Tint = if (isShizukuGranted) colorScheme.primary else nonGrantedRed
+                        ),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                SettingsTitleDescription(
+                    title = "Shizuku ADB Service",
+                    titleFontSize = 12.sp,
+                    titleFontWeight = FontWeight.SemiBold,
+                    titleColor = colorScheme.onSurface,
+                    description = statusState.label,
+                    descriptionFontSize = 10.sp,
+                    descriptionColor = if (isShizukuGranted) colorScheme.primary else nonGrantedRed
+                )
+            }
+
+            if (!isShizukuGranted) {
+                Surface(
+                    onClick = onRequestAccess,
+                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
+                    color = nonGrantedRed,
+                    contentColor = Color.White,
+                    modifier = Modifier.testTag("btn_shizuku_permission_request")
+                ) {
+                    Text(
+                        text = "Request Access",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            } else {
                 Icon(
-                    imageVector = Icons.Default.Terminal,
-                    contentDescription = null,
-                    tint = if (statusState == com.example.system.ShizukuStatusState.RUNNING_GRANTED) colorScheme.onPrimary else Color.White,
-                    modifier = Modifier.size(18.dp)
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Granted",
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-
-            SettingsTitleDescription(
-                title = "Shizuku ADB Service",
-                titleFontSize = 12.sp,
-                titleFontWeight = FontWeight.SemiBold,
-                titleColor = colorScheme.onSurface,
-                description = statusState.label,
-                descriptionFontSize = 10.sp,
-                descriptionColor = if (statusState == com.example.system.ShizukuStatusState.RUNNING_GRANTED) colorScheme.primary else nonGrantedRed
-            )
         }
-
-        if (statusState != com.example.system.ShizukuStatusState.RUNNING_GRANTED) {
-            Surface(
-                onClick = onRequestAccess,
-                shape = CircleShape,
-                color = nonGrantedRed,
-                contentColor = Color.White,
-                modifier = Modifier.testTag("btn_shizuku_permission_request")
-            ) {
-                Text(
-                    text = "Request Access",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-        } else {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = "Granted",
-                tint = colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }
@@ -771,71 +831,84 @@ fun RootPermissionRow(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val nonGrantedRed = com.example.ui.theme.getNonGrantedRedColor(isDark)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(screenBg)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(if (isMaterial2) RectangleShape else shape)
+                .background(if (isMaterial2) Color.Transparent else screenBg)
+                .padding(horizontal = if (isMaterial2) 0.dp else 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (isRootGranted) colorScheme.primary else nonGrantedRed),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(
+                            com.example.ui.theme.settingsOptionIconBackground(
+                                if (isRootGranted) colorScheme.primary else nonGrantedRed
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = com.example.ui.theme.settingsOptionIconTint(
+                            material3Tint = if (isRootGranted) colorScheme.onPrimary else Color.White,
+                            material2Tint = if (isRootGranted) colorScheme.primary else nonGrantedRed
+                        ),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                SettingsTitleDescription(
+                    title = "Root Access",
+                    titleFontSize = 12.sp,
+                    titleFontWeight = FontWeight.SemiBold,
+                    titleColor = colorScheme.onSurface,
+                    description = if (isRootGranted) "Granted (/system/bin/su active)" else "Superuser access required",
+                    descriptionFontSize = 10.sp,
+                    descriptionColor = if (isRootGranted) colorScheme.primary else nonGrantedRed
+                )
+            }
+
+            if (!isRootGranted) {
+                Surface(
+                    onClick = onRequestAccess,
+                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
+                    color = nonGrantedRed,
+                    contentColor = Color.White,
+                    modifier = Modifier.testTag("btn_root_permission_request")
+                ) {
+                    Text(
+                        text = "Request Access",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            } else {
                 Icon(
-                    imageVector = Icons.Default.Security,
-                    contentDescription = null,
-                    tint = if (isRootGranted) colorScheme.onPrimary else Color.White,
-                    modifier = Modifier.size(18.dp)
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Granted",
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-
-            SettingsTitleDescription(
-                title = "Root Access",
-                titleFontSize = 12.sp,
-                titleFontWeight = FontWeight.SemiBold,
-                titleColor = colorScheme.onSurface,
-                description = if (isRootGranted) "Granted (/system/bin/su active)" else "Superuser access required",
-                descriptionFontSize = 10.sp,
-                descriptionColor = if (isRootGranted) colorScheme.primary else nonGrantedRed
-            )
         }
-
-        if (!isRootGranted) {
-            Surface(
-                onClick = onRequestAccess,
-                shape = CircleShape,
-                color = nonGrantedRed,
-                contentColor = Color.White,
-                modifier = Modifier.testTag("btn_root_permission_request")
-            ) {
-                Text(
-                    text = "Request Access",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-        } else {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = "Granted",
-                tint = colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }

@@ -98,25 +98,30 @@ fun ExternalTilesScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val configs by TileCommandRepository.tileConfigs.collectAsStateWithLifecycle()
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val primaryAccent = if (isMaterial2) MaterialTheme.colorScheme.primary else MonetPrimary
+    val tertiaryAccent = if (isMaterial2) MaterialTheme.colorScheme.tertiary else MonetTertiary
+    val cardContainerColor = if (isMaterial2) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollState)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing) // 4.dp
+            .padding(horizontal = if (isMaterial2) 0.dp else 14.dp, vertical = if (isMaterial2) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else ExpressiveCardShapes.CardSpacing) // 4.dp
     ) {
         // TOP CARD: top corners 32dp, bottom corners 8dp
         Card(
-            shape = ExpressiveCardShapes.TopCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.TopCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(horizontal = if (isMaterial2) 16.dp else 20.dp, vertical = if (isMaterial2) 14.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -132,7 +137,7 @@ fun ExternalTilesScreen(
                             letterSpacing = 1.1.sp,
                             lineHeight = SettingsTypographyDefaults.compactLineHeight(11.sp),
                             style = SettingsTypographyDefaults.CompactTextStyle,
-                            color = MonetPrimary
+                            color = primaryAccent
                         )
                         Text(
                             text = "Discovers third-party TileService integrations",
@@ -144,17 +149,17 @@ fun ExternalTilesScreen(
                     }
 
                     if (isScanning) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MonetPrimary, strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = primaryAccent, strokeWidth = 2.dp)
                     } else {
                         ExpressiveIconButton(
                             onClick = { scope.launch { scanner.scanThirdPartyTiles() } },
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.surface))
                                 .testTag("scan_tiles_button")
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Scan", tint = MonetPrimary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = "Scan", tint = primaryAccent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -168,25 +173,29 @@ fun ExternalTilesScreen(
                 )
             }
         }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // CENTER CARD: top corners 8dp, bottom corners 8dp
         Card(
-            shape = ExpressiveCardShapes.CenterCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.CenterCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = if (isMaterial2) 12.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
             ) {
                 Text(
                     text = "DISCOVERED APPS & TILES (${scannedTiles.size})",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    color = MonetTertiary
+                    color = tertiaryAccent,
+                    modifier = Modifier.padding(bottom = if (isMaterial2) 4.dp else 0.dp)
                 )
 
                 if (scannedTiles.isEmpty() && !isScanning) {
@@ -197,24 +206,24 @@ fun ExternalTilesScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Apps, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(40.dp))
+                        Icon(Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
                         Text(
                             text = "No third-party TileService found yet.",
                             fontSize = 13.sp,
-                            color = Color.Gray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         ExpressiveSurfaceButton(
                             onClick = { scope.launch { scanner.scanThirdPartyTiles() } },
                             restingCorner = 50.dp,
                             pressedCorner = 12.dp,
-                            color = MonetPrimary.copy(alpha = 0.15f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MonetPrimary.copy(alpha = 0.4f))
+                            color = primaryAccent.copy(alpha = 0.15f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, primaryAccent.copy(alpha = 0.4f))
                         ) {
                             Text(
                                 "Scan Installed Apps",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MonetPrimary,
+                                color = primaryAccent,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -236,17 +245,20 @@ fun ExternalTilesScreen(
                 }
             }
         }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // BOTTOM CARD: top corners 8dp, bottom corners 32dp
         Card(
-            shape = ExpressiveCardShapes.BottomCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.BottomCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(horizontal = if (isMaterial2) 16.dp else 18.dp, vertical = if (isMaterial2) 14.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
@@ -254,7 +266,7 @@ fun ExternalTilesScreen(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    color = MonetPrimary
+                    color = primaryAccent
                 )
 
                 Text(
@@ -280,14 +292,27 @@ fun ExternalTileCardItem(
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val primaryAccent = if (isMaterial2) MaterialTheme.colorScheme.primary else MonetPrimary
+    val onPrimaryAccent = if (isMaterial2) MaterialTheme.colorScheme.onPrimary else MonetOnPrimary
+    val tertiaryAccent = if (isMaterial2) MaterialTheme.colorScheme.tertiary else MonetTertiary
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .then(
+                if (isMaterial2) {
+                    Modifier.padding(vertical = 8.dp)
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                }
+            ),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
@@ -304,7 +329,7 @@ fun ExternalTileCardItem(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primary)),
                     contentAlignment = Alignment.Center
                 ) {
                     val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null
@@ -312,7 +337,7 @@ fun ExternalTileCardItem(
                     com.example.system.ExternalTileIcon(
                         packageName = pkg,
                         serviceClassName = cls,
-                        tintColor = MaterialTheme.colorScheme.onPrimary,
+                        tintColor = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimary),
                         contentDescription = tile.label,
                         fallbackDrawable = tile.externalDrawable,
                         modifier = Modifier.size(20.dp)
@@ -324,7 +349,7 @@ fun ExternalTileCardItem(
                     titleFontSize = 13.sp,
                     titleFontWeight = FontWeight.SemiBold,
                     description = if (config.isOverrideEnabled) "Action Overridden (${config.overrideType.displayName})" else tile.subtitle,
-                    descriptionColor = if (config.isOverrideEnabled) MonetTertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                    descriptionColor = if (config.isOverrideEnabled) tertiaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -336,24 +361,24 @@ fun ExternalTileCardItem(
                     Icon(
                         Icons.Default.Tune,
                         contentDescription = "Action Override",
-                        tint = if (config.isOverrideEnabled) MonetPrimary else Color.LightGray,
+                        tint = if (config.isOverrideEnabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
                 }
 
                 ExpressiveIconButton(onClick = onAppInfo, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Info, contentDescription = "App Info", tint = Color.LightGray, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Info, contentDescription = "App Info", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }
 
                 ExpressiveIconButton(onClick = onLaunchApp, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.OpenInNew, contentDescription = "Launch", tint = MonetPrimary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.OpenInNew, contentDescription = "Launch", tint = primaryAccent, modifier = Modifier.size(16.dp))
                 }
 
                 ExpressiveSurfaceButton(
                     onClick = onAdd,
                     restingCorner = 50.dp,
                     pressedCorner = 10.dp,
-                    color = MonetPrimary,
+                    color = primaryAccent,
                     modifier = Modifier.testTag("add_external_${tile.id}")
                 ) {
                     Row(
@@ -361,8 +386,8 @@ fun ExternalTileCardItem(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF003732), modifier = Modifier.size(14.dp))
-                        Text("Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF003732))
+                        Icon(Icons.Default.Add, contentDescription = null, tint = if (isMaterial2) onPrimaryAccent else Color(0xFF003732), modifier = Modifier.size(14.dp))
+                        Text("Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isMaterial2) onPrimaryAccent else Color(0xFF003732))
                     }
                 }
             }
@@ -373,9 +398,9 @@ fun ExternalTileCardItem(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(12.dp),
+                    .clip(if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(10.dp))
+                    .background(if (isMaterial2) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(if (isMaterial2) 0.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -383,7 +408,7 @@ fun ExternalTileCardItem(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
-                    color = MonetPrimary
+                    color = primaryAccent
                 )
 
                 // Master override switch
@@ -402,7 +427,7 @@ fun ExternalTileCardItem(
                     Switch(
                         checked = config.isOverrideEnabled,
                         onCheckedChange = { onConfigChange(config.copy(isOverrideEnabled = it)) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MonetOnPrimary, checkedTrackColor = MonetPrimary),
+                        colors = SwitchDefaults.colors(checkedThumbColor = onPrimaryAccent, checkedTrackColor = primaryAccent),
                         modifier = Modifier.testTag("switch_ext_override_${tile.id}")
                     )
                 }
@@ -445,12 +470,13 @@ fun ExternalTileCardItem(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         actionTypes.forEach { type ->
                             val isSelected = config.overrideType == type
+                            val rowShape = RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) MonetPrimary.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.04f))
-                                    .border(1.dp, if (isSelected) MonetPrimary else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .clip(rowShape)
+                                    .background(if (isSelected) primaryAccent.copy(alpha = 0.16f) else if (isMaterial2) inputBg else Color.White.copy(alpha = 0.04f))
+                                    .border(1.dp, if (isSelected) primaryAccent else if (isMaterial2) MaterialTheme.colorScheme.outlineVariant else Color.Transparent, rowShape)
                                     .clickable(
                                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                         indication = null
@@ -462,17 +488,17 @@ fun ExternalTileCardItem(
                                 Text(
                                     text = type.displayName,
                                     fontSize = 12.sp,
-                                    color = if (isSelected) MonetPrimary else Color.White
+                                    color = if (isSelected) primaryAccent else if (isMaterial2) MaterialTheme.colorScheme.onSurface else Color.White
                                 )
                                 if (isSelected) {
-                                    Icon(Icons.Default.Tune, contentDescription = null, tint = MonetPrimary, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.Tune, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
                     }
 
                     // Execution Mode Selector
-                    Text("Execution Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MonetTertiary)
+                    Text("Execution Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tertiaryAccent)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         val execModes = CommandExecutionMode.entries
                         execModes.forEach { mode ->
@@ -488,7 +514,7 @@ fun ExternalTileCardItem(
                                 pressedCorner = 10.dp
                             )
                             val modeColor by animateColorAsState(
-                                targetValue = if (isSelected) MonetPrimary else Color.White.copy(alpha = 0.05f),
+                                targetValue = if (isSelected) primaryAccent else if (isMaterial2) inputBg else Color.White.copy(alpha = 0.05f),
                                 animationSpec = ExpressiveMotion.effectsFast(),
                                 label = "ext_mode_bg"
                             )
@@ -497,6 +523,7 @@ fun ExternalTileCardItem(
                                 onClick = { onConfigChange(config.copy(executionMode = mode)) },
                                 shape = modeShape,
                                 color = modeColor,
+                                border = if (isMaterial2 && !isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                                 interactionSource = modeInteraction,
                                 modifier = Modifier
                                     .weight(1f)
@@ -510,17 +537,21 @@ fun ExternalTileCardItem(
                                         text = mode.displayName,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) MonetOnPrimary else Color.White
+                                        color = if (isSelected) onPrimaryAccent else if (isMaterial2) MaterialTheme.colorScheme.onSurface else Color.White
                                     )
                                 }
                             }
                         }
                     }
 
+                    val fieldTextColor = if (isMaterial2) MaterialTheme.colorScheme.onSurface else Color.White
+                    val fieldUnfocusedBorder = if (isMaterial2) MaterialTheme.colorScheme.outlineVariant else Color.Gray
+                    val fieldShape = RoundedCornerShape(4.dp)
+
                     // Mode-Dependent Dynamic Fields
                     if (config.executionMode == CommandExecutionMode.STANDARD) {
                         if (config.overrideType == TileActionOverrideType.DIRECT_INTENT || config.overrideType == TileActionOverrideType.DEFAULT || config.overrideType == TileActionOverrideType.SYSTEM_COMMAND) {
-                            Text("System API / Intent Settings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MonetTertiary)
+                            Text("System API / Intent Settings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tertiaryAccent)
 
                             OutlinedTextField(
                                 value = config.customIntentAction,
@@ -528,12 +559,13 @@ fun ExternalTileCardItem(
                                 label = { Text("Custom Intent / Action", fontSize = 11.sp) },
                                 placeholder = { Text("e.g. android.settings.DISPLAY_SETTINGS or com.example.app/.MyActivity", fontSize = 10.5.sp) },
                                 singleLine = true,
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MonetPrimary,
-                                    unfocusedBorderColor = Color.Gray,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
+                                    focusedBorderColor = primaryAccent,
+                                    unfocusedBorderColor = fieldUnfocusedBorder,
+                                    focusedTextColor = fieldTextColor,
+                                    unfocusedTextColor = fieldTextColor
                                 )
                             )
 
@@ -543,12 +575,13 @@ fun ExternalTileCardItem(
                                 label = { Text("Target Package Name", fontSize = 11.sp) },
                                 placeholder = { Text("e.g. com.example.app", fontSize = 10.5.sp) },
                                 singleLine = true,
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MonetPrimary,
-                                    unfocusedBorderColor = Color.Gray,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
+                                    focusedBorderColor = primaryAccent,
+                                    unfocusedBorderColor = fieldUnfocusedBorder,
+                                    focusedTextColor = fieldTextColor,
+                                    unfocusedTextColor = fieldTextColor
                                 )
                             )
 
@@ -558,12 +591,13 @@ fun ExternalTileCardItem(
                                 label = { Text("Activity / Service Component", fontSize = 11.sp) },
                                 placeholder = { Text("e.g. .MyService or com.example.app.MyActivity", fontSize = 10.5.sp) },
                                 singleLine = true,
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MonetPrimary,
-                                    unfocusedBorderColor = Color.Gray,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
+                                    focusedBorderColor = primaryAccent,
+                                    unfocusedBorderColor = fieldUnfocusedBorder,
+                                    focusedTextColor = fieldTextColor,
+                                    unfocusedTextColor = fieldTextColor
                                 )
                             )
 
@@ -579,19 +613,20 @@ fun ExternalTileCardItem(
                     } else {
                         // Shizuku / Root Mode Advanced Shell Settings
                         if (config.overrideType == TileActionOverrideType.SYSTEM_COMMAND || config.overrideType == TileActionOverrideType.DEFAULT) {
-                            Text("Advanced Shell / API Settings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MonetTertiary)
+                            Text("Advanced Shell / API Settings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tertiaryAccent)
 
                             OutlinedTextField(
                                 value = config.commandOn,
                                 onValueChange = { onConfigChange(config.copy(commandOn = it)) },
                                 label = { Text("Shell Command ON (e.g. cmd statusbar ...)", fontSize = 11.sp) },
                                 singleLine = true,
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MonetPrimary,
-                                    unfocusedBorderColor = Color.Gray,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
+                                    focusedBorderColor = primaryAccent,
+                                    unfocusedBorderColor = fieldUnfocusedBorder,
+                                    focusedTextColor = fieldTextColor,
+                                    unfocusedTextColor = fieldTextColor
                                 )
                             )
 
@@ -600,12 +635,13 @@ fun ExternalTileCardItem(
                                 onValueChange = { onConfigChange(config.copy(commandOff = it)) },
                                 label = { Text("Shell Command OFF (optional)", fontSize = 11.sp) },
                                 singleLine = true,
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MonetPrimary,
-                                    unfocusedBorderColor = Color.Gray,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
+                                    focusedBorderColor = primaryAccent,
+                                    unfocusedBorderColor = fieldUnfocusedBorder,
+                                    focusedTextColor = fieldTextColor,
+                                    unfocusedTextColor = fieldTextColor
                                 )
                             )
 
@@ -625,11 +661,11 @@ fun ExternalTileCardItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Close panel on press", fontSize = 12.sp, color = Color.White)
+                        Text("Close panel on press", fontSize = 12.sp, color = if (isMaterial2) MaterialTheme.colorScheme.onSurface else Color.White)
                         Switch(
                             checked = config.closePanelOnPress,
                             onCheckedChange = { onConfigChange(config.copy(closePanelOnPress = it)) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = MonetOnPrimary, checkedTrackColor = MonetPrimary)
+                            colors = SwitchDefaults.colors(checkedThumbColor = onPrimaryAccent, checkedTrackColor = primaryAccent)
                         )
                     }
 
@@ -645,13 +681,19 @@ fun ExternalTileCardItem(
                             },
                             restingCorner = 12.dp,
                             pressedCorner = 8.dp,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MonetPrimary)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, primaryAccent)
                         ) {
-                            Text("Done", fontSize = 11.sp, color = MonetPrimary)
+                            Text("Done", fontSize = 11.sp, color = primaryAccent)
                         }
                     }
                 }
             }
+        }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            )
         }
     }
 }

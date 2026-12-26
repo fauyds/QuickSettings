@@ -82,7 +82,7 @@ fun TriggerSection(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         // 1. Invisible Status Bar Trigger Card
         SettingsCard(

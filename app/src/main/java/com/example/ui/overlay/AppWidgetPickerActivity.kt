@@ -261,6 +261,7 @@ private fun AppWidgetPickerScreen(
 ) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     var searchQuery by remember { mutableStateOf("") }
 
     val providers by produceState<List<InstalledWidgetProviderItem>?>(initialValue = null, context) {
@@ -292,10 +293,10 @@ private fun AppWidgetPickerScreen(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = ExpressiveTheme.colors.cardSurface,
-            tonalElevation = 6.dp,
-            shadowElevation = 18.dp,
+            shape = RoundedCornerShape(if (isMaterial2) 4.dp else 26.dp),
+            color = if (isMaterial2) scheme.surface else ExpressiveTheme.colors.cardSurface,
+            tonalElevation = if (isMaterial2) 0.dp else 6.dp,
+            shadowElevation = if (isMaterial2) 8.dp else 18.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 440.dp)
@@ -327,13 +328,13 @@ private fun AppWidgetPickerScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(scheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(scheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Widgets,
                                 contentDescription = null,
-                                tint = scheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(scheme.onPrimaryContainer),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -380,7 +381,7 @@ private fun AppWidgetPickerScreen(
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("app_widget_picker_search_input")
@@ -414,7 +415,7 @@ private fun AppWidgetPickerScreen(
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 8.dp),
                         contentPadding = PaddingValues(bottom = 6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -443,6 +444,7 @@ private fun AppWidgetProviderRow(
 ) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, item.info) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -453,80 +455,88 @@ private fun AppWidgetProviderRow(
         }
     }
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = ExpressiveTheme.colors.nestedElementSurface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("pick_widget_${item.info.provider?.packageName ?: "unknown"}")
-    ) {
-        Row(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            onClick = onClick,
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(18.dp),
+            color = if (isMaterial2) Color.Transparent else ExpressiveTheme.colors.nestedElementSurface,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .testTag("pick_widget_${item.info.provider?.packageName ?: "unknown"}")
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(width = 72.dp, height = 52.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.surfaceVariant.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isMaterial2) 4.dp else 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val bmp = previewBitmap
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = item.widgetLabel,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp)
+                Box(
+                    modifier = Modifier
+                        .size(width = 72.dp, height = 52.dp)
+                        .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 12.dp))
+                        .background(scheme.surfaceVariant.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = previewBitmap
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = item.widgetLabel,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Widgets,
+                            contentDescription = item.widgetLabel,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = item.widgetLabel,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Widgets,
-                        contentDescription = item.widgetLabel,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(24.dp)
+                    Text(
+                        text = item.appName,
+                        fontSize = 11.5.sp,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 50.dp))
+                        .background(scheme.primaryContainer)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${item.defaultSpan.colSpan}×${item.defaultSpan.rowSpan}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onPrimaryContainer
                     )
                 }
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = item.widgetLabel,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = item.appName,
-                    fontSize = 11.5.sp,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(scheme.primaryContainer)
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "${item.defaultSpan.colSpan}×${item.defaultSpan.rowSpan}",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimaryContainer
-                )
-            }
+        }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(
+                thickness = 0.5.dp,
+                color = scheme.outlineVariant.copy(alpha = 0.45f)
+            )
         }
     }
 }

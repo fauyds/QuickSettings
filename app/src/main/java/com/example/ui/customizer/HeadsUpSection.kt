@@ -770,7 +770,7 @@ fun HeadsUpSection(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         // 1. Pinned Cards at the very top of Heads-Up
         val pinnedCards = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()

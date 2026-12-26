@@ -144,7 +144,12 @@ fun CustomQsTileEditorDialog(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-    val dialogBg = if (isDark) Color(0xFF303030) else Color(0xFFF5F5F5)
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val dialogBg = if (isMaterial2) colorScheme.surface else if (isDark) Color(0xFF303030) else Color(0xFFF5F5F5)
+    val sectionCardBg = if (isMaterial2) Color.Transparent else if (isDark) Color(0xFF404040) else Color.White
+    val sectionCardShape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp)
+    val fieldShape = RoundedCornerShape(if (isMaterial2) 4.dp else 12.dp)
+    val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -154,7 +159,7 @@ fun CustomQsTileEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.90f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 24.dp))
                 .testTag("custom_qs_tile_editor_dialog"),
             color = dialogBg
         ) {
@@ -187,18 +192,18 @@ fun CustomQsTileEditorDialog(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 6.dp else 14.dp)
                 ) {
                     // Icon Chooser & Basic Header Card
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isDark) Color(0xFF404040) else Color.White
+                            containerColor = sectionCardBg
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = sectionCardShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(if (isMaterial2) 4.dp else 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
@@ -257,7 +262,7 @@ fun CustomQsTileEditorDialog(
                                 label = { Text("Tile Label (ON)") },
                                 placeholder = { Text("e.g. Work App") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth().testTag("field_custom_label_on")
                             )
 
@@ -267,7 +272,7 @@ fun CustomQsTileEditorDialog(
                                 label = { Text("Tile Subtitle (ON)") },
                                 placeholder = { Text("e.g. Open Spotify") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth().testTag("field_custom_subtitle_on")
                             )
 
@@ -275,9 +280,16 @@ fun CustomQsTileEditorDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isDark) Color(0xFF2B2B2B) else Color(0xFFEBEBEB))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .then(
+                                        if (isMaterial2) {
+                                            Modifier.padding(vertical = 4.dp)
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (isDark) Color(0xFF2B2B2B) else Color(0xFFEBEBEB))
+                                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        }
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -303,7 +315,7 @@ fun CustomQsTileEditorDialog(
                                     label = { Text("Tile Label (OFF)") },
                                     placeholder = { Text("e.g. Work App Disabled") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = fieldShape,
                                     modifier = Modifier.fillMaxWidth().testTag("field_custom_label_off")
                                 )
 
@@ -313,23 +325,26 @@ fun CustomQsTileEditorDialog(
                                     label = { Text("Tile Subtitle (OFF)") },
                                     placeholder = { Text("e.g. Off") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = fieldShape,
                                     modifier = Modifier.fillMaxWidth().testTag("field_custom_subtitle_off")
                                 )
                             }
                         }
                     }
+                    if (isMaterial2) {
+                        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+                    }
 
                     // Action Type Picker Card
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isDark) Color(0xFF404040) else Color.White
+                            containerColor = sectionCardBg
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = sectionCardShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(if (isMaterial2) 4.dp else 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
@@ -390,7 +405,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Application Package Name") },
                                         placeholder = { Text("e.g. com.spotify.music or com.android.chrome") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_target_app_package")
                                     )
                                 }
@@ -401,7 +416,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("URL / Deep Link") },
                                         placeholder = { Text("e.g. https://google.com or spotify://") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_url_deep_link")
                                     )
                                 }
@@ -412,7 +427,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Shell Command ON") },
                                         placeholder = { Text("e.g. svc wifi enable") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_command_on")
                                     )
                                     if (isStateToggle) {
@@ -422,7 +437,7 @@ fun CustomQsTileEditorDialog(
                                             label = { Text("Shell Command OFF") },
                                             placeholder = { Text("e.g. svc wifi disable") },
                                             singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = fieldShape,
                                             modifier = Modifier.fillMaxWidth().testTag("field_command_off")
                                         )
                                     }
@@ -434,7 +449,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Intent Action") },
                                         placeholder = { Text("e.g. android.settings.SETTINGS") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_custom_intent_action")
                                     )
                                     OutlinedTextField(
@@ -443,7 +458,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Intent Target Package (Optional)") },
                                         placeholder = { Text("e.g. com.android.settings") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_custom_intent_pkg")
                                     )
                                     OutlinedTextField(
@@ -452,7 +467,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Intent Component (Optional)") },
                                         placeholder = { Text("e.g. .Settings") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_custom_intent_comp")
                                     )
                                 }
@@ -527,16 +542,20 @@ fun CustomQsTileEditorDialog(
                         }
                     }
 
+                    if (isMaterial2) {
+                        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+                    }
+
                     // Long Press Action Settings
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isDark) Color(0xFF404040) else Color.White
+                            containerColor = sectionCardBg
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = sectionCardShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(if (isMaterial2) 4.dp else 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
@@ -589,7 +608,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Long Press Application Package Name") },
                                         placeholder = { Text("e.g. com.spotify.music or com.android.chrome") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_long_press_cmd")
                                     )
                                 }
@@ -600,7 +619,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Long Press URL / Deep Link") },
                                         placeholder = { Text("e.g. https://google.com or spotify://") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_long_press_cmd")
                                     )
                                 }
@@ -611,7 +630,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Long Press Shell Command") },
                                         placeholder = { Text("e.g. svc wifi enable or cmd statusbar") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_long_press_cmd")
                                     )
                                 }
@@ -622,7 +641,7 @@ fun CustomQsTileEditorDialog(
                                         label = { Text("Long Press Intent Action") },
                                         placeholder = { Text("e.g. android.settings.SETTINGS") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = fieldShape,
                                         modifier = Modifier.fillMaxWidth().testTag("field_long_press_cmd")
                                     )
                                 }
@@ -630,17 +649,20 @@ fun CustomQsTileEditorDialog(
                             }
                         }
                     }
+                    if (isMaterial2) {
+                        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+                    }
 
                     // Execution Mode & Behavior Options
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isDark) Color(0xFF404040) else Color.White
+                            containerColor = sectionCardBg
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = sectionCardShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(if (isMaterial2) 4.dp else 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
@@ -809,7 +831,9 @@ fun GoogleIconPickerModal(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-    val dialogBg = if (isDark) Color(0xFF2A2A2A) else Color(0xFFFAFAFA)
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val dialogBg = if (isMaterial2) colorScheme.surface else if (isDark) Color(0xFF2A2A2A) else Color(0xFFFAFAFA)
+    val tileBg = if (isMaterial2) com.example.ui.theme.getSettingsInputContainerColor(isDark) else if (isDark) Color(0xFF383838) else Color.White
 
     val filteredIcons = remember(searchQuery, selectedCategory) {
         GoogleIconLibrary.allIcons.filter { icon ->
@@ -827,7 +851,7 @@ fun GoogleIconPickerModal(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.85f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 24.dp))
                 .testTag("google_icon_picker_modal"),
             color = dialogBg
         ) {
@@ -863,10 +887,10 @@ fun GoogleIconPickerModal(
                     placeholder = { Text("Search 500+ Google icons...", fontSize = 12.5.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 16.dp),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = if (isDark) Color(0xFF383838) else Color.White,
-                        unfocusedContainerColor = if (isDark) Color(0xFF383838) else Color.White
+                        focusedContainerColor = tileBg,
+                        unfocusedContainerColor = tileBg
                     ),
                     modifier = Modifier.fillMaxWidth().testTag("field_search_google_icons")
                 )
@@ -881,7 +905,7 @@ fun GoogleIconPickerModal(
                     items(GoogleIconLibrary.categories) { category ->
                         val isSel = selectedCategory == category
                         val chipColor by animateColorAsState(
-                            targetValue = if (isSel) colorScheme.primary else (if (isDark) Color(0xFF424242) else Color(0xFFE0E0E0)),
+                            targetValue = if (isSel) colorScheme.primary else (if (isMaterial2) tileBg else if (isDark) Color(0xFF424242) else Color(0xFFE0E0E0)),
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "icon_cat_chip_bg"
                         )
@@ -891,6 +915,7 @@ fun GoogleIconPickerModal(
                             pressedCorner = 10.dp,
                             pressedScale = 0.92f,
                             color = chipColor,
+                            border = if (isMaterial2 && !isSel) androidx.compose.foundation.BorderStroke(1.dp, colorScheme.outlineVariant) else null,
                             modifier = Modifier.testTag("chip_category_$category")
                         ) {
                             Text(
@@ -914,10 +939,12 @@ fun GoogleIconPickerModal(
                     modifier = Modifier.weight(1f)
                 ) {
                     items(filteredIcons, key = { it.name }) { iconEntry ->
+                        val cellShape = RoundedCornerShape(if (isMaterial2) 4.dp else 12.dp)
                         Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDark) Color(0xFF383838) else Color.White)
+                                .clip(cellShape)
+                                .background(tileBg)
+                                .then(if (isMaterial2) Modifier.border(0.5.dp, colorScheme.outlineVariant.copy(alpha = 0.5f), cellShape) else Modifier)
                                 .clickable { onIconSelected(iconEntry.name) }
                                 .padding(8.dp)
                                 .testTag("icon_item_${iconEntry.name}"),

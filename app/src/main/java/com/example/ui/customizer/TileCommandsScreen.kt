@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -183,6 +185,7 @@ fun TileCommandsScreen(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
 
     if (showCreateDialog || editingConfig != null) {
@@ -212,9 +215,12 @@ fun TileCommandsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(screenBg)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(
+                horizontal = if (isMaterial2) 0.dp else 14.dp,
+                vertical = if (isMaterial2) 6.dp else 12.dp
+            )
             .testTag("tile_commands_screen"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
     ) {
         // Complication Actions Editor Intent Card
         item {
@@ -229,7 +235,7 @@ fun TileCommandsScreen(
                 canPin = false,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(ExpressiveCardShapes.SingleCard)
+                    .clip(if (isMaterial2) RectangleShape else ExpressiveCardShapes.SingleCard)
                     .clickable {
                         ComplicationCommandRepository.init(context)
                         context.startActivity(Intent(context, ComplicationCommandsActivity::class.java))
@@ -535,7 +541,7 @@ fun TileCommandsScreen(
                         )
                         Surface(
                             color = colorScheme.primaryContainer,
-                            shape = CircleShape
+                            shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                         ) {
                             Text(
                                 text = activeMode.title,
@@ -857,17 +863,19 @@ fun TileCommandCardItem(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     // Inner Group of Toggles with Inner and Outer Corners
+                    val isMaterial2Inner = com.example.ui.theme.LocalIsMaterial2Settings.current
+                    val inputContainerBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isMaterial2Inner) 0.dp else 3.dp)
                     ) {
                         // Close panel on press toggle (Top Card in Group)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(ExpressiveCardShapes.TopCard)
-                                .background(innerContainerBg)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clip(if (isMaterial2Inner) RectangleShape else ExpressiveCardShapes.TopCard)
+                                .background(if (isMaterial2Inner) Color.Transparent else innerContainerBg)
+                                .padding(horizontal = if (isMaterial2Inner) 0.dp else 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -898,9 +906,9 @@ fun TileCommandCardItem(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(ExpressiveCardShapes.CenterCard)
-                                .background(innerContainerBg)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clip(if (isMaterial2Inner) RectangleShape else ExpressiveCardShapes.CenterCard)
+                                .background(if (isMaterial2Inner) Color.Transparent else innerContainerBg)
+                                .padding(horizontal = if (isMaterial2Inner) 0.dp else 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -931,9 +939,9 @@ fun TileCommandCardItem(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(ExpressiveCardShapes.CenterCard)
-                                .background(innerContainerBg)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clip(if (isMaterial2Inner) RectangleShape else ExpressiveCardShapes.CenterCard)
+                                .background(if (isMaterial2Inner) Color.Transparent else innerContainerBg)
+                                .padding(horizontal = if (isMaterial2Inner) 0.dp else 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -964,9 +972,9 @@ fun TileCommandCardItem(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(ExpressiveCardShapes.BottomCard)
-                                .background(innerContainerBg)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clip(if (isMaterial2Inner) RectangleShape else ExpressiveCardShapes.BottomCard)
+                                .background(if (isMaterial2Inner) Color.Transparent else innerContainerBg)
+                                .padding(horizontal = if (isMaterial2Inner) 0.dp else 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -999,9 +1007,9 @@ fun TileCommandCardItem(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(ExpressiveCardShapes.SingleCard)
-                                .background(innerContainerBg)
-                                .padding(12.dp),
+                                .clip(if (isMaterial2Inner) RoundedCornerShape(4.dp) else ExpressiveCardShapes.SingleCard)
+                                .background(if (isMaterial2Inner) Color.Transparent else innerContainerBg)
+                                .padding(if (isMaterial2Inner) 0.dp else 12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
@@ -1029,7 +1037,7 @@ fun TileCommandCardItem(
                                         pressedCorner = 10.dp
                                     )
                                     val modeBg by animateColorAsState(
-                                        targetValue = if (isSelected) colorScheme.primaryContainer else com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        targetValue = if (isSelected) colorScheme.primaryContainer else inputContainerBg,
                                         animationSpec = ExpressiveMotion.effectsFast(),
                                         label = "tile_exec_mode_bg"
                                     )
@@ -1048,6 +1056,17 @@ fun TileCommandCardItem(
                                             }
                                             .clip(modeShape)
                                             .background(modeBg)
+                                            .then(
+                                                if (isMaterial2Inner) {
+                                                    Modifier.border(
+                                                        width = 1.dp,
+                                                        color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
+                                                        shape = modeShape
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
                                             .clickable(
                                                 interactionSource = modeInteraction,
                                                 indication = null
@@ -1068,6 +1087,13 @@ fun TileCommandCardItem(
                                 }
                             }
 
+                            val fieldShape = RoundedCornerShape(if (isMaterial2Inner) 4.dp else 10.dp)
+                            val fieldBorderMod = if (isMaterial2Inner) {
+                                Modifier.border(1.dp, colorScheme.outlineVariant, fieldShape)
+                            } else {
+                                Modifier
+                            }
+
                             // Mode-Dependent Dynamic Settings Fields
                             if (config.executionMode == CommandExecutionMode.STANDARD) {
                                 Text(
@@ -1085,13 +1111,13 @@ fun TileCommandCardItem(
                                     label = { Text("Custom Intent / Action", fontSize = 12.sp) },
                                     placeholder = { Text("e.g. android.settings.DISPLAY_SETTINGS or com.example.app/.MyActivity", fontSize = 11.5.sp) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = fieldShape,
                                     colors = TextFieldDefaults.colors(
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent,
                                         disabledIndicatorColor = Color.Transparent,
-                                        focusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
-                                        unfocusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        focusedContainerColor = inputContainerBg,
+                                        unfocusedContainerColor = inputContainerBg,
                                         focusedLabelColor = colorScheme.primary,
                                         unfocusedLabelColor = colorScheme.onSurfaceVariant,
                                         focusedTextColor = colorScheme.onSurface,
@@ -1099,6 +1125,7 @@ fun TileCommandCardItem(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(fieldBorderMod)
                                         .testTag("field_intent_action_${tile.id}")
                                 )
 
@@ -1109,13 +1136,13 @@ fun TileCommandCardItem(
                                     label = { Text("Target Package Name", fontSize = 12.sp) },
                                     placeholder = { Text("e.g. com.android.settings", fontSize = 11.5.sp) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = fieldShape,
                                     colors = TextFieldDefaults.colors(
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent,
                                         disabledIndicatorColor = Color.Transparent,
-                                        focusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
-                                        unfocusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        focusedContainerColor = inputContainerBg,
+                                        unfocusedContainerColor = inputContainerBg,
                                         focusedLabelColor = colorScheme.primary,
                                         unfocusedLabelColor = colorScheme.onSurfaceVariant,
                                         focusedTextColor = colorScheme.onSurface,
@@ -1123,6 +1150,7 @@ fun TileCommandCardItem(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(fieldBorderMod)
                                         .testTag("field_intent_package_${tile.id}")
                                 )
 
@@ -1133,13 +1161,13 @@ fun TileCommandCardItem(
                                     label = { Text("Activity / Service Component", fontSize = 12.sp) },
                                     placeholder = { Text("e.g. .DisplaySettings or com.example.app.MyService", fontSize = 11.5.sp) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = fieldShape,
                                     colors = TextFieldDefaults.colors(
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent,
                                         disabledIndicatorColor = Color.Transparent,
-                                        focusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
-                                        unfocusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        focusedContainerColor = inputContainerBg,
+                                        unfocusedContainerColor = inputContainerBg,
                                         focusedLabelColor = colorScheme.primary,
                                         unfocusedLabelColor = colorScheme.onSurfaceVariant,
                                         focusedTextColor = colorScheme.onSurface,
@@ -1147,6 +1175,7 @@ fun TileCommandCardItem(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(fieldBorderMod)
                                         .testTag("field_intent_component_${tile.id}")
                                 )
 
@@ -1174,13 +1203,13 @@ fun TileCommandCardItem(
                                     label = { Text("Custom ON Shell Command", fontSize = 12.sp) },
                                     placeholder = { Text("e.g. cmd statusbar expand-notifications or svc wifi enable", fontSize = 11.5.sp) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = fieldShape,
                                     colors = TextFieldDefaults.colors(
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent,
                                         disabledIndicatorColor = Color.Transparent,
-                                        focusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
-                                        unfocusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        focusedContainerColor = inputContainerBg,
+                                        unfocusedContainerColor = inputContainerBg,
                                         focusedLabelColor = colorScheme.primary,
                                         unfocusedLabelColor = colorScheme.onSurfaceVariant,
                                         focusedTextColor = colorScheme.onSurface,
@@ -1188,6 +1217,7 @@ fun TileCommandCardItem(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(fieldBorderMod)
                                         .testTag("field_cmd_on_${tile.id}")
                                 )
 
@@ -1198,13 +1228,13 @@ fun TileCommandCardItem(
                                     label = { Text("Custom OFF Shell Command", fontSize = 12.sp) },
                                     placeholder = { Text("e.g. svc wifi disable", fontSize = 11.5.sp) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = fieldShape,
                                     colors = TextFieldDefaults.colors(
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent,
                                         disabledIndicatorColor = Color.Transparent,
-                                        focusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
-                                        unfocusedContainerColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark),
+                                        focusedContainerColor = inputContainerBg,
+                                        unfocusedContainerColor = inputContainerBg,
                                         focusedLabelColor = colorScheme.primary,
                                         unfocusedLabelColor = colorScheme.onSurfaceVariant,
                                         focusedTextColor = colorScheme.onSurface,
@@ -1212,6 +1242,7 @@ fun TileCommandCardItem(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(fieldBorderMod)
                                         .testTag("field_cmd_off_${tile.id}")
                                 )
 

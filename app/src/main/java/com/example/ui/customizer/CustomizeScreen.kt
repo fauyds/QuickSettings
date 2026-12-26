@@ -239,8 +239,11 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                             color = if (hiddenIds.isNotEmpty()) {
                                 com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary
                             } else {
-                                com.example.ui.theme.getSettingsCardBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current)
+                                com.example.ui.theme.getSettingsInputContainerColor(com.example.ui.theme.LocalIsDarkTheme.current)
                             },
+                            border = if (isMaterial2 && hiddenIds.isEmpty()) {
+                                androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            } else null,
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 36.dp)
                                 .testTag("show_hidden_features_btn")
@@ -350,7 +353,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 ) { isSearching ->
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+                    verticalArrangement = Arrangement.spacedBy(listCardSpacing)
                 ) {
                 if (isSearching) {
                     Text(

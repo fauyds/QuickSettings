@@ -2884,7 +2884,7 @@ fun QsTweaksSection(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         if (pinnedCards.isNotEmpty()) {
             ListSubheader(

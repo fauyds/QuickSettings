@@ -99,8 +99,9 @@ fun AboutSection(modifier: Modifier = Modifier) {
                             color = MaterialTheme.colorScheme.onSurface,
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
+                        val isMaterial2Badge = com.example.ui.theme.LocalIsMaterial2Settings.current
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(if (isMaterial2Badge) 4.dp else 12.dp),
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
@@ -341,11 +342,12 @@ fun AboutSection(modifier: Modifier = Modifier) {
         }
     }
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else CustomizeCardShapes.CardSpacing)
     ) {
         // 1. Pinned Cards Section at the very top of About
         val pinnedCards = mutableListOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>()

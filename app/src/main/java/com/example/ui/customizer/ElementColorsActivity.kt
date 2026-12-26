@@ -211,81 +211,92 @@ fun ElementColorsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = 52.dp,
-                title = {
-                    Text(
-                        text = "Per-Element Accent Colors",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    ExpressiveIconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier.testTag("element_colors_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+            val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TopAppBar(
+                    expandedHeight = 52.dp,
+                    title = {
+                        Text(
+                            text = "Per-Element Accent Colors",
+                            fontWeight = FontWeight.Bold
                         )
-                    }
-                },
-                actions = {
-                    if (hiddenIds.isNotEmpty()) {
-                        ExpressiveSurfaceButton(
-                            onClick = { showHiddenDialog = true },
-                            restingCorner = 50.dp,
-                            pressedCorner = 12.dp,
-                            color = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .defaultMinSize(minHeight = 36.dp)
-                                .testTag("element_colors_show_hidden_btn")
+                    },
+                    navigationIcon = {
+                        ExpressiveIconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.testTag("element_colors_back_button")
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    actions = {
+                        if (hiddenIds.isNotEmpty()) {
+                            ExpressiveSurfaceButton(
+                                onClick = { showHiddenDialog = true },
+                                restingCorner = 50.dp,
+                                pressedCorner = 12.dp,
+                                color = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .defaultMinSize(minHeight = 36.dp)
+                                    .testTag("element_colors_show_hidden_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Visibility,
-                                    contentDescription = "Show hidden features",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Hidden (${hiddenIds.size})",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Visibility,
+                                        contentDescription = "Show hidden features",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Hidden (${hiddenIds.size})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
                             }
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                    )
                 )
-            )
+                if (isMaterial2) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
+        val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = if (isMaterial2) 0.dp else 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
         ) {
-            val unselectedCardBg = com.example.ui.theme.getSettingsCardBackgroundColor(systemInDark)
+            val unselectedCardBg = com.example.ui.theme.getSettingsInputContainerColor(systemInDark)
 
             // Top Mode Selector Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = if (isMaterial2) 16.dp else 0.dp, vertical = if (isMaterial2) 8.dp else 0.dp)
                     .testTag("element_mode_selector_row"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -317,11 +328,12 @@ fun ElementColorsScreen(
                     onClick = { selectedTab = ModeTab.LIGHT },
                     shape = lightShape,
                     interactionSource = lightInteraction,
+                    border = if (isMaterial2 && !isLightSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = lightBg,
                         contentColor = lightFg
                     ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = if (isLightSelected) 2.dp else 0.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = if (isLightSelected && !isMaterial2) 2.dp else 0.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -371,11 +383,12 @@ fun ElementColorsScreen(
                     onClick = { selectedTab = ModeTab.DARK },
                     shape = darkShape,
                     interactionSource = darkInteraction,
+                    border = if (isMaterial2 && !isDarkSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = darkBg,
                         contentColor = darkFg
                     ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = if (isDarkSelected) 2.dp else 0.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = if (isDarkSelected && !isMaterial2) 2.dp else 0.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -477,7 +490,7 @@ fun ElementColorsScreen(
             // Group of Expandable Preference Cards
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+                verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else CustomizeCardShapes.CardSpacing)
             ) {
                 val allModes = remember { ComplicationArcMonetMode.entries }
                 val accentModes = remember {

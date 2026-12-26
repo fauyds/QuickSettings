@@ -27,11 +27,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -87,6 +89,7 @@ fun HiddenNotificationManagerScreen(
     val isGranted = remember { QuickPanelNotificationListenerService.isPermissionGranted(context) }
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
     val nonGrantedRed = com.example.ui.theme.getNonGrantedRedColor(isDark)
@@ -95,16 +98,19 @@ fun HiddenNotificationManagerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(screenBg)
-            .padding(16.dp)
+            .padding(
+                horizontal = if (isMaterial2) 0.dp else 16.dp,
+                vertical = if (isMaterial2) 8.dp else 16.dp
+            )
             .verticalScroll(rememberScrollState())
             .testTag("notif_hub_screen"),
-        verticalArrangement = Arrangement.spacedBy(NotifHubCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else NotifHubCardShapes.CardSpacing)
     ) {
         // Section Header with Monet Pill Badge
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = if (isMaterial2) 16.dp else 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -119,7 +125,7 @@ fun HiddenNotificationManagerScreen(
 
             Surface(
                 color = if (isGranted) colorScheme.primaryContainer else nonGrantedRed,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp)
             ) {
                 Text(
                     text = if (isGranted) "Active" else "Permission Needed",
@@ -134,8 +140,10 @@ fun HiddenNotificationManagerScreen(
 
         if (!isGranted) {
             Card(
-                shape = NotifHubCardShapes.SingleCard,
-                colors = CardDefaults.cardColors(containerColor = nonGrantedRed),
+                shape = if (isMaterial2) RectangleShape else NotifHubCardShapes.SingleCard,
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isMaterial2) Color.Transparent else nonGrantedRed
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -150,13 +158,13 @@ fun HiddenNotificationManagerScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.2f)),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(Color.White.copy(alpha = 0.2f))),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.NotificationsOff,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = com.example.ui.theme.settingsOptionIconTint(Color.White, nonGrantedRed),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -165,22 +173,22 @@ fun HiddenNotificationManagerScreen(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            color = Color.White
+                            color = if (isMaterial2) nonGrantedRed else Color.White
                         )
                     }
                     Text(
                         text = "To block active ongoing notifications, hide system notifications, or restore previously blacklisted notification rules, please grant Notification Listener access in the system settings.",
                         fontSize = 12.sp,
                         style = SettingsTypographyDefaults.textStyle(12.sp),
-                        color = Color.White.copy(alpha = 0.9f)
+                        color = if (isMaterial2) colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.9f)
                     )
                     Button(
                         onClick = { QuickPanelNotificationListenerService.openPermissionSettings(context) },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            contentColor = nonGrantedRed
+                            containerColor = if (isMaterial2) nonGrantedRed else Color.White,
+                            contentColor = if (isMaterial2) Color.White else nonGrantedRed
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(if (isMaterial2) 4.dp else 10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -191,6 +199,12 @@ fun HiddenNotificationManagerScreen(
                         )
                     }
                 }
+            }
+            if (isMaterial2) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
             }
         } else {
             val hiddenPkgs by NotificationBlacklistManager.hiddenPackages.collectAsState()
@@ -240,7 +254,12 @@ fun HiddenNotificationManagerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
+                    .padding(
+                        start = if (isMaterial2) 16.dp else 4.dp,
+                        end = if (isMaterial2) 16.dp else 4.dp,
+                        top = 8.dp,
+                        bottom = 2.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -381,7 +400,7 @@ fun HiddenNotificationManagerScreen(
                                     // Refresh local list
                                     liveOngoingList = QuickPanelNotificationListenerService.getAllActiveOngoingNotifications(context)
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isHidden) colorScheme.primary else colorScheme.errorContainer,
                                     contentColor = if (isHidden) colorScheme.onPrimary else colorScheme.onErrorContainer
@@ -414,7 +433,12 @@ fun HiddenNotificationManagerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
+                    .padding(
+                        start = if (isMaterial2) 16.dp else 4.dp,
+                        end = if (isMaterial2) 16.dp else 4.dp,
+                        top = 8.dp,
+                        bottom = 2.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {

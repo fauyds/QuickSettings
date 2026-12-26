@@ -91,25 +91,30 @@ fun NativeControlsScreen(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val primaryAccent = if (isMaterial2) MaterialTheme.colorScheme.primary else MonetPrimary
+    val tertiaryAccent = if (isMaterial2) MaterialTheme.colorScheme.tertiary else MonetTertiary
+    val cardContainerColor = if (isMaterial2) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollState)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing) // 4.dp
+            .padding(horizontal = if (isMaterial2) 0.dp else 14.dp, vertical = if (isMaterial2) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else ExpressiveCardShapes.CardSpacing) // 4.dp
     ) {
         // TOP CARD: top corners 32dp, bottom corners 8dp
         Card(
-            shape = ExpressiveCardShapes.TopCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.TopCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(horizontal = if (isMaterial2) 16.dp else 20.dp, vertical = if (isMaterial2) 14.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -125,7 +130,7 @@ fun NativeControlsScreen(
                             letterSpacing = 1.1.sp,
                             lineHeight = SettingsTypographyDefaults.compactLineHeight(11.sp),
                             style = SettingsTypographyDefaults.CompactTextStyle,
-                            color = MonetPrimary
+                            color = primaryAccent
                         )
                         Text(
                             text = "Live telemetry & direct hardware observers",
@@ -144,7 +149,7 @@ fun NativeControlsScreen(
                             .background(com.example.ui.theme.getSettingsCardBackgroundColor(com.example.ui.theme.LocalIsDarkTheme.current))
                             .testTag("refresh_hardware_button")
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MonetPrimary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = primaryAccent, modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -160,36 +165,40 @@ fun NativeControlsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.BrightnessMedium, contentDescription = null, tint = MonetPrimary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.BrightnessMedium, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(20.dp))
                     Slider(
                         value = brightness.toFloat(),
                         onValueChange = { nativeManager.setBrightness(it.toInt()) },
                         valueRange = 5f..255f,
                         modifier = Modifier.weight(1f).testTag("hw_brightness_slider"),
-                        colors = SliderDefaults.colors(thumbColor = MonetPrimary, activeTrackColor = MonetPrimary, inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant)
+                        colors = SliderDefaults.colors(thumbColor = primaryAccent, activeTrackColor = primaryAccent, inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant)
                     )
                 }
             }
         }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // CENTER CARD: top corners 8dp, bottom corners 8dp
         Card(
-            shape = ExpressiveCardShapes.CenterCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.CenterCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = if (isMaterial2) 12.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
             ) {
                 Text(
                     text = "HARDWARE & RADIO TOGGLES",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    color = MonetTertiary
+                    color = tertiaryAccent,
+                    modifier = Modifier.padding(bottom = if (isMaterial2) 4.dp else 0.dp)
                 )
 
                 ToggleRow(label = "Wi-Fi Network", state = isWifi, icon = Icons.Default.Wifi, onToggle = { nativeManager.toggleWifi() })
@@ -203,17 +212,20 @@ fun NativeControlsScreen(
                 ToggleRow(label = "Mobile Hotspot", state = isHotspot, icon = Icons.Default.WifiTethering, onToggle = { nativeManager.toggleHotspot() })
             }
         }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // BOTTOM CARD: top corners 8dp, bottom corners 32dp
         Card(
-            shape = ExpressiveCardShapes.BottomCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.BottomCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(horizontal = if (isMaterial2) 16.dp else 18.dp, vertical = if (isMaterial2) 14.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -221,7 +233,7 @@ fun NativeControlsScreen(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    color = MonetPrimary
+                    color = primaryAccent
                 )
 
                 AudioStreamRow(
@@ -229,7 +241,7 @@ fun NativeControlsScreen(
                     icon = Icons.Outlined.MusicNote,
                     value = mediaVolume,
                     onValueChange = { nativeManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, it) },
-                    accent = MonetPrimary
+                    accent = primaryAccent
                 )
 
                 AudioStreamRow(
@@ -237,7 +249,7 @@ fun NativeControlsScreen(
                     icon = Icons.Outlined.PhoneIphone,
                     value = ringVolume,
                     onValueChange = { nativeManager.setStreamVolume(android.media.AudioManager.STREAM_RING, it) },
-                    accent = MonetTertiary
+                    accent = tertiaryAccent
                 )
 
                 AudioStreamRow(
@@ -245,7 +257,7 @@ fun NativeControlsScreen(
                     icon = Icons.Outlined.Alarm,
                     value = alarmVolume,
                     onValueChange = { nativeManager.setStreamVolume(android.media.AudioManager.STREAM_ALARM, it) },
-                    accent = MonetPrimary
+                    accent = primaryAccent
                 )
 
                 AudioStreamRow(
@@ -253,9 +265,12 @@ fun NativeControlsScreen(
                     icon = Icons.Outlined.Notifications,
                     value = notifVolume,
                     onValueChange = { nativeManager.setStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, it) },
-                    accent = MonetTertiary
+                    accent = tertiaryAccent
                 )
             }
+        }
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         }
 
         // MEDIA PLAYER PLACEHOLDER SHOWCASE (Connected to MediaSessions with Preview fallback)
@@ -263,14 +278,14 @@ fun NativeControlsScreen(
         var sampleMedia by remember(liveMediaState) { mutableStateOf(liveMediaState ?: MediaState.Preview) }
 
         Card(
-            shape = ExpressiveCardShapes.SingleCard,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.SingleCard,
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(horizontal = if (isMaterial2) 16.dp else 18.dp, vertical = if (isMaterial2) 14.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
@@ -283,7 +298,7 @@ fun NativeControlsScreen(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = MonetPrimary
+                        color = primaryAccent
                     )
                     Text(
                         text = "Android 10/11",
@@ -378,56 +393,82 @@ fun ToggleRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onToggle: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val primaryAccent = if (isMaterial2) MaterialTheme.colorScheme.primary else MonetPrimary
+    val onPrimaryAccent = if (isMaterial2) MaterialTheme.colorScheme.onPrimary else MonetOnPrimary
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isMaterial2) {
+                        Modifier.padding(vertical = 8.dp)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    }
+                ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (state) MonetPrimary else Color.White.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (state) MonetOnPrimary else Color.White,
-                    modifier = Modifier.size(18.dp)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(
+                            com.example.ui.theme.settingsOptionIconBackground(
+                                if (state) primaryAccent else Color.White.copy(alpha = 0.1f)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = com.example.ui.theme.settingsOptionIconTint(
+                            material3Tint = if (state) MonetOnPrimary else Color.White,
+                            material2Tint = if (state) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                SettingsTitleDescription(
+                    title = label,
+                    titleFontSize = 13.sp,
+                    titleFontWeight = FontWeight.SemiBold,
+                    description = if (state) "Enabled" else "Disabled",
+                    descriptionFontSize = 11.sp,
+                    descriptionColor = if (state) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            SettingsTitleDescription(
-                title = label,
-                titleFontSize = 13.sp,
-                titleFontWeight = FontWeight.SemiBold,
-                description = if (state) "Enabled" else "Disabled",
-                descriptionFontSize = 11.sp,
-                descriptionColor = if (state) MonetPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+            Switch(
+                checked = state,
+                onCheckedChange = { onToggle() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = onPrimaryAccent,
+                    checkedTrackColor = primaryAccent,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.testTag("toggle_${label.lowercase().replace(" ", "_")}")
             )
         }
-
-        Switch(
-            checked = state,
-            onCheckedChange = { onToggle() },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MonetOnPrimary,
-                checkedTrackColor = MonetPrimary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant
-            ),
-            modifier = Modifier.testTag("toggle_${label.lowercase().replace(" ", "_")}")
-        )
+        if (isMaterial2) {
+            androidx.compose.material3.HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            )
+        }
     }
 }
 
@@ -448,7 +489,7 @@ fun AudioStreamRow(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.15f)),
+                .background(com.example.ui.theme.settingsOptionIconBackground(accent.copy(alpha = 0.15f))),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))

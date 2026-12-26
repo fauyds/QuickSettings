@@ -469,10 +469,11 @@ fun MainScreen(viewModel: MainViewModel) {
 
                 10 -> {
                     // TAB 10: About Screen
+                    val isMaterial2About = com.example.ui.theme.LocalIsMaterial2Settings.current
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp)
+                            .padding(horizontal = if (isMaterial2About) 0.dp else 16.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
                         com.example.ui.customizer.AboutSection()

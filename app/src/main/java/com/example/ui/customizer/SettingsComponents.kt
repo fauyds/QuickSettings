@@ -316,6 +316,14 @@ fun SettingsCard(
             }
         }
 
+        if (isMaterial2 && !fillHeight) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
         val hiddenIds by PanelPreferences.hiddenFeatures.collectAsState()
         val isHidden = hiddenIds.contains(effectiveFeatureId)
 

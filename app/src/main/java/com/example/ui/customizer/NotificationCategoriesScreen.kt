@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -97,7 +99,9 @@ fun NotificationCategoriesScreen(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
 
     if (showCreateDialog || editingCategory != null) {
         NotificationCategoryEditorDialog(
@@ -141,16 +145,19 @@ fun NotificationCategoriesScreen(
         modifier = modifier
             .fillMaxSize()
             .background(screenBg)
-            .padding(16.dp)
+            .padding(
+                horizontal = if (isMaterial2) 0.dp else 16.dp,
+                vertical = if (isMaterial2) 8.dp else 16.dp
+            )
             .verticalScroll(rememberScrollState())
             .testTag("notification_categories_screen"),
-        verticalArrangement = Arrangement.spacedBy(ExpressiveCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else ExpressiveCardShapes.CardSpacing)
     ) {
         // Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = if (isMaterial2) 16.dp else 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -165,7 +172,7 @@ fun NotificationCategoriesScreen(
 
             Surface(
                 color = if (isSortingEnabled && categories.isNotEmpty()) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-                shape = CircleShape
+                shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
             ) {
                 Text(
                     text = when {
@@ -244,13 +251,13 @@ fun NotificationCategoriesScreen(
                     }
                 }
 
-                // Enable Sorting Toggle inside card (uses appBackground)
+                // Enable Sorting Toggle inside card (uses appBackground in M3, flat in M2)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(screenBg)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .clip(if (isMaterial2) RectangleShape else RoundedCornerShape(12.dp))
+                        .background(if (isMaterial2) Color.Transparent else screenBg)
+                        .padding(horizontal = if (isMaterial2) 0.dp else 12.dp, vertical = if (isMaterial2) 6.dp else 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -322,7 +329,12 @@ fun NotificationCategoriesScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
+                .padding(
+                    start = if (isMaterial2) 16.dp else 4.dp,
+                    end = if (isMaterial2) 16.dp else 4.dp,
+                    top = 12.dp,
+                    bottom = 2.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -430,7 +442,7 @@ fun NotificationCategoriesScreen(
                                 restingCorner = 50.dp,
                                 pressedCorner = 10.dp,
                                 pressedScale = 0.92f,
-                                color = screenBg
+                                color = if (isMaterial2) inputBg else screenBg
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),

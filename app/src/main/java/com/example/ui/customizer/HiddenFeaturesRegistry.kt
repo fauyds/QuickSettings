@@ -2,6 +2,7 @@ package com.example.ui.customizer
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -402,6 +403,7 @@ fun HiddenFeaturesDialog(
     }
     val colors = ExpressiveTheme.colors
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -411,9 +413,9 @@ fun HiddenFeaturesDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .testTag("hidden_features_dialog"),
-            shape = RoundedCornerShape(24.dp),
-            color = colors.appBackground,
-            tonalElevation = 6.dp
+            shape = RoundedCornerShape(if (isMaterial2) 4.dp else 24.dp),
+            color = if (isMaterial2) MaterialTheme.colorScheme.surface else colors.appBackground,
+            tonalElevation = if (isMaterial2) 0.dp else 6.dp
         ) {
             Column(
                 modifier = Modifier
@@ -473,8 +475,8 @@ fun HiddenFeaturesDialog(
 
                 if (hiddenItems.isEmpty()) {
                     Surface(
-                        shape = CustomizeCardShapes.SingleCard,
-                        color = colors.cardSurface,
+                        shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else CustomizeCardShapes.SingleCard,
+                        color = if (isMaterial2) Color.Transparent else colors.cardSurface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -528,13 +530,13 @@ fun HiddenFeaturesDialog(
                             .fillMaxWidth()
                             .heightIn(max = 380.dp)
                             .testTag("hidden_features_list"),
-                        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+                        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else CustomizeCardShapes.CardSpacing)
                     ) {
                         itemsIndexed(hiddenItems, key = { _, item -> item.id }) { index, item ->
-                            val shape = CustomizeCardShapes.getShapeForIndex(index, hiddenItems.size)
+                            val shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else CustomizeCardShapes.getShapeForIndex(index, hiddenItems.size)
                             Surface(
                                 shape = shape,
-                                color = colors.cardSurface,
+                                color = if (isMaterial2) Color.Transparent else colors.cardSurface,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("hidden_feature_item_${item.id}")

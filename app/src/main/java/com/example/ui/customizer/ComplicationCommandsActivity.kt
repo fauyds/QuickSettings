@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -159,55 +161,65 @@ fun ComplicationCommandsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = 52.dp,
-                title = {
-                    Text(
-                        text = "Complication Actions",
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            val isMaterial2Bar = com.example.ui.theme.LocalIsMaterial2Settings.current
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TopAppBar(
+                    expandedHeight = 52.dp,
+                    title = {
+                        Text(
+                            text = "Complication Actions",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    navigationIcon = {
+                        ExpressiveIconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("complication_commands_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    actions = {
+                        ExpressiveIconButton(
+                            onClick = {
+                                ComplicationCommandRepository.resetAll(context)
+                                Toast.makeText(context, "Reset all complication actions to default", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("complication_commands_reset_all_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = "Reset All Complication Actions"
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isMaterial2Bar) colorScheme.surface else cardBg,
+                        titleContentColor = colorScheme.onSurface,
+                        navigationIconContentColor = colorScheme.onSurface,
+                        actionIconContentColor = colorScheme.onSurfaceVariant
                     )
-                },
-                navigationIcon = {
-                    ExpressiveIconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("complication_commands_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
-                    ExpressiveIconButton(
-                        onClick = {
-                            ComplicationCommandRepository.resetAll(context)
-                            Toast.makeText(context, "Reset all complication actions to default", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("complication_commands_reset_all_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.RestartAlt,
-                            contentDescription = "Reset All Complication Actions"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = cardBg,
-                    titleContentColor = colorScheme.onSurface,
-                    navigationIconContentColor = colorScheme.onSurface,
-                    actionIconContentColor = colorScheme.onSurfaceVariant
                 )
-            )
+                if (isMaterial2Bar) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+            }
         },
         containerColor = screenBg
     ) { innerPadding ->
+        val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -215,9 +227,9 @@ fun ComplicationCommandsScreen(
                 .background(screenBg)
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = if (isMaterial2) 0.dp else 14.dp, vertical = if (isMaterial2) 6.dp else 12.dp)
                 .testTag("complication_commands_list"),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
         ) {
             // Top Overview Card (mirrors Tile Commands header card)
             item {
@@ -708,7 +720,7 @@ private fun ComplicationCommandCardItem(
                         onTestStandardIntent = onTestStandardIntent,
                         onReset = onResetTap,
                         innerContainerBg = innerContainerBg,
-                        fieldContainerBg = getSettingsCardBackgroundColor(isDark),
+                        fieldContainerBg = com.example.ui.theme.getSettingsInputContainerColor(isDark),
                         testTagPrefix = "tap_${definition.id}"
                     )
 
@@ -735,7 +747,7 @@ private fun ComplicationCommandCardItem(
                         onTestStandardIntent = onTestStandardIntent,
                         onReset = onResetLongPress,
                         innerContainerBg = innerContainerBg,
-                        fieldContainerBg = getSettingsCardBackgroundColor(isDark),
+                        fieldContainerBg = com.example.ui.theme.getSettingsInputContainerColor(isDark),
                         testTagPrefix = "long_press_${definition.id}"
                     )
                 }
@@ -769,13 +781,15 @@ private fun TriggerActionEditorBlock(
     testTagPrefix: String
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val inputShape = RoundedCornerShape(if (isMaterial2) 4.dp else 10.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ExpressiveCardShapes.SingleCard)
-            .background(innerContainerBg)
-            .padding(12.dp),
+            .clip(if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else ExpressiveCardShapes.SingleCard)
+            .background(if (isMaterial2) Color.Transparent else innerContainerBg)
+            .padding(if (isMaterial2) 0.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
@@ -830,6 +844,15 @@ private fun TriggerActionEditorBlock(
                         }
                         .clip(modeShape)
                         .background(bgColor)
+                        .then(
+                            if (isMaterial2) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
+                                    shape = modeShape
+                                )
+                            } else Modifier
+                        )
                         .clickable(
                             interactionSource = behaviorInteraction,
                             indication = null
@@ -904,10 +927,11 @@ private fun TriggerActionEditorBlock(
                     label = { Text("Custom Intent / Action", fontSize = 12.sp) },
                     placeholder = { Text("e.g. android.settings.DISPLAY_SETTINGS or com.example.app/.MyActivity", fontSize = 11.5.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = inputShape,
                     colors = textFieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isMaterial2) Modifier.border(1.dp, colorScheme.outlineVariant, inputShape) else Modifier)
                         .testTag("${testTagPrefix}_intent_action")
                 )
 
@@ -917,10 +941,11 @@ private fun TriggerActionEditorBlock(
                     label = { Text("Target Package Name", fontSize = 12.sp) },
                     placeholder = { Text("e.g. com.android.settings", fontSize = 11.5.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = inputShape,
                     colors = textFieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isMaterial2) Modifier.border(1.dp, colorScheme.outlineVariant, inputShape) else Modifier)
                         .testTag("${testTagPrefix}_intent_package")
                 )
 
@@ -930,10 +955,11 @@ private fun TriggerActionEditorBlock(
                     label = { Text("Activity / Service Component", fontSize = 12.sp) },
                     placeholder = { Text("e.g. .DisplaySettings or com.example.app.MyActivity", fontSize = 11.5.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = inputShape,
                     colors = textFieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isMaterial2) Modifier.border(1.dp, colorScheme.outlineVariant, inputShape) else Modifier)
                         .testTag("${testTagPrefix}_intent_component")
                 )
 
@@ -1018,10 +1044,11 @@ private fun TriggerActionEditorBlock(
                     },
                     placeholder = { Text("e.g. cmd statusbar expand-notifications or svc wifi enable", fontSize = 11.5.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = inputShape,
                     colors = textFieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isMaterial2) Modifier.border(1.dp, colorScheme.outlineVariant, inputShape) else Modifier)
                         .testTag("${testTagPrefix}_shell_cmd")
                 )
 
@@ -1032,10 +1059,11 @@ private fun TriggerActionEditorBlock(
                         label = { Text("Custom OFF Shell Command", fontSize = 12.sp) },
                         placeholder = { Text("e.g. svc wifi disable", fontSize = 11.5.sp) },
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = inputShape,
                         colors = textFieldColors,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(if (isMaterial2) Modifier.border(1.dp, colorScheme.outlineVariant, inputShape) else Modifier)
                             .testTag("${testTagPrefix}_shell_cmd_off")
                     )
                 }

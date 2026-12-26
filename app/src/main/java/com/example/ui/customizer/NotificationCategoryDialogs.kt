@@ -44,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -131,8 +133,10 @@ fun NotificationCategoryEditorDialog(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val dialogBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
     val selectedIcon = NotificationCategoryIcon.fromId(selectedIconId)
 
     val appLabelMap = remember(context, selectedPackages) {
@@ -155,7 +159,7 @@ fun NotificationCategoryEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.88f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 24.dp))
                 .testTag("category_editor_dialog"),
             color = dialogBg
         ) {
@@ -191,11 +195,11 @@ fun NotificationCategoryEditorDialog(
                     // Name & Icon Card
                     Surface(
                         color = cardBg,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = if (isMaterial2) RectangleShape else RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(if (isMaterial2) 4.dp else 14.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
@@ -212,7 +216,7 @@ fun NotificationCategoryEditorDialog(
                                 label = { Text("Category Name") },
                                 placeholder = { Text("e.g. Work, Social, Finance") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(if (isMaterial2) 4.dp else 12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("field_category_name")
@@ -253,7 +257,7 @@ fun NotificationCategoryEditorDialog(
 
                                 FilledTonalButton(
                                     onClick = { showIconPickerModal = true },
-                                    shape = CircleShape,
+                                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
                                     modifier = Modifier.testTag("btn_pick_category_icon")
                                 ) {
                                     Text("Choose Icon", fontSize = 12.sp)
@@ -299,14 +303,18 @@ fun NotificationCategoryEditorDialog(
                         }
                     }
 
+                    if (isMaterial2) {
+                        HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    }
+
                     // Apps & Keywords Rules Card
                     Surface(
                         color = cardBg,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = if (isMaterial2) RectangleShape else RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(if (isMaterial2) 4.dp else 14.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
@@ -328,7 +336,7 @@ fun NotificationCategoryEditorDialog(
 
                                 FilledTonalButton(
                                     onClick = { showAppPickerModal = true },
-                                    shape = CircleShape,
+                                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
                                     modifier = Modifier.testTag("btn_select_category_apps")
                                 ) {
                                     Icon(
@@ -345,8 +353,8 @@ fun NotificationCategoryEditorDialog(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(dialogBg)
+                                        .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 12.dp))
+                                        .background(if (isMaterial2) inputBg else dialogBg)
                                         .padding(12.dp)
                                 ) {
                                     Text(
@@ -364,8 +372,8 @@ fun NotificationCategoryEditorDialog(
                                     selectedPackages.sortedBy { appLabelMap[it] ?: it }.forEach { pkg ->
                                         val label = appLabelMap[pkg] ?: pkg
                                         Surface(
-                                            shape = CircleShape,
-                                            color = dialogBg,
+                                            shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
+                                            color = if (isMaterial2) inputBg else dialogBg,
                                             modifier = Modifier.clickable {
                                                 selectedPackages = selectedPackages - pkg
                                             }
@@ -401,7 +409,7 @@ fun NotificationCategoryEditorDialog(
                                 label = { Text("Keywords (Optional, comma-separated)") },
                                 placeholder = { Text("e.g. OTP, invoice, delivery") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(if (isMaterial2) 4.dp else 12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("field_category_keywords")
@@ -410,9 +418,9 @@ fun NotificationCategoryEditorDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(dialogBg)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .clip(if (isMaterial2) RectangleShape else RoundedCornerShape(12.dp))
+                                    .background(if (isMaterial2) Color.Transparent else dialogBg)
+                                    .padding(horizontal = if (isMaterial2) 0.dp else 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -443,7 +451,7 @@ fun NotificationCategoryEditorDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        shape = CircleShape,
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
                         modifier = Modifier.testTag("btn_cancel_category")
                     ) {
                         Text("Cancel")
@@ -463,7 +471,7 @@ fun NotificationCategoryEditorDialog(
                                 isExpandedByDefault
                             )
                         },
-                        shape = CircleShape,
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
                         modifier = Modifier.testTag("btn_save_category")
                     ) {
                         Text(if (isEditing) "Save Category" else "Create Category")
@@ -506,8 +514,10 @@ private fun CategoryIconPickerModal(
     var selectedGroup by remember { mutableStateOf("All") }
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val dialogBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
 
     val allIcons = NotificationCategoryIcon.entries
     val filteredIcons = remember(searchQuery, selectedGroup, allIcons) {
@@ -538,7 +548,7 @@ private fun CategoryIconPickerModal(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.84f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 24.dp))
                 .testTag("category_icon_picker_modal"),
             color = dialogBg
         ) {
@@ -590,7 +600,7 @@ private fun CategoryIconPickerModal(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("field_search_category_icon")
@@ -605,8 +615,9 @@ private fun CategoryIconPickerModal(
                     items(NotificationCategoryIcon.groups) { group ->
                         val isSel = selectedGroup == group
                         Surface(
-                            shape = CircleShape,
-                            color = if (isSel) colorScheme.primary else cardBg,
+                            shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
+                            color = if (isSel) colorScheme.primary else if (isMaterial2) inputBg else cardBg,
+                            border = if (isMaterial2 && !isSel) androidx.compose.foundation.BorderStroke(1.dp, colorScheme.outlineVariant) else null,
                             modifier = Modifier
                                 .clickable { selectedGroup = group }
                                 .testTag("icon_group_${group.lowercase()}")
@@ -661,14 +672,15 @@ private fun CategoryIconPickerModal(
                     ) {
                         items(filteredIcons, key = { it.id }) { entry ->
                             val isSel = entry.id == selectedIconId
+                            val cellShape = RoundedCornerShape(if (isMaterial2) 4.dp else 14.dp)
                             Column(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSel) colorScheme.primaryContainer else cardBg)
+                                    .clip(cellShape)
+                                    .background(if (isSel) colorScheme.primaryContainer else if (isMaterial2) inputBg else cardBg)
                                     .border(
-                                        width = if (isSel) 1.5.dp else 0.dp,
-                                        color = if (isSel) colorScheme.primary else Color.Transparent,
-                                        shape = RoundedCornerShape(14.dp)
+                                        width = if (isSel) 1.5.dp else if (isMaterial2) 1.dp else 0.dp,
+                                        color = if (isSel) colorScheme.primary else if (isMaterial2) colorScheme.outlineVariant else Color.Transparent,
+                                        shape = cellShape
                                     )
                                     .clickable { onSelectIcon(entry) }
                                     .padding(vertical = 10.dp, horizontal = 6.dp)
@@ -714,6 +726,7 @@ private fun CategoryAppPickerDialog(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val dialogBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
 
@@ -775,7 +788,7 @@ private fun CategoryAppPickerDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.84f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(if (isMaterial2) 4.dp else 24.dp))
                 .testTag("category_app_picker_dialog"),
             color = dialogBg
         ) {
@@ -809,7 +822,7 @@ private fun CategoryAppPickerDialog(
                     placeholder = { Text("Search apps or package name...", fontSize = 12.5.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -827,13 +840,13 @@ private fun CategoryAppPickerDialog(
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 4.dp)
                     ) {
                         items(filteredApps, key = { it.packageName }) { app ->
                             val isChecked = app.packageName in selected
                             Surface(
                                 color = cardBg,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = if (isMaterial2) RectangleShape else RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -901,6 +914,9 @@ private fun CategoryAppPickerDialog(
                                     )
                                 }
                             }
+                            if (isMaterial2) {
+                                HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+                            }
                         }
                     }
                 }
@@ -912,13 +928,16 @@ private fun CategoryAppPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss, shape = CircleShape) {
+                    TextButton(
+                        onClick = onDismiss,
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
+                    ) {
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onConfirm(selected) },
-                        shape = CircleShape,
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         modifier = Modifier.testTag("btn_confirm_category_apps")
                     ) {

@@ -2,6 +2,7 @@ package com.example.ui.customizer
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -143,23 +146,28 @@ fun TileVisibilityScreen(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark)
     val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
+    val inputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(screenBg)
-            .padding(16.dp)
+            .padding(
+                horizontal = if (isMaterial2) 0.dp else 16.dp,
+                vertical = if (isMaterial2) 8.dp else 16.dp
+            )
             .verticalScroll(rememberScrollState())
             .testTag("tile_visibility_screen"),
-        verticalArrangement = Arrangement.spacedBy(VisibilityCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else VisibilityCardShapes.CardSpacing)
     ) {
         // Section Header with Monet Pill Badge
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = if (isMaterial2) 16.dp else 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -173,7 +181,7 @@ fun TileVisibilityScreen(
 
             Surface(
                 color = colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(if (isMaterial2) 4.dp else 8.dp)
             ) {
                 val visibleCount = remember(visibleUniverseTiles, hiddenTileIds) {
                     visibleUniverseTiles.count { it.id !in hiddenTileIds }
@@ -188,14 +196,23 @@ fun TileVisibilityScreen(
             }
         }
 
-        val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-        val cardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
-
-        // Search Bar with Monet Styling
+        // Search Bar with Monet / Material 2 Styling
         TextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (isMaterial2) 16.dp else 0.dp,
+                    vertical = if (isMaterial2) 6.dp else 0.dp
+                )
+                .then(
+                    if (isMaterial2) {
+                        Modifier.border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                    } else {
+                        Modifier
+                    }
+                ),
             placeholder = {
                 Text(
                     text = "Search tiles",
@@ -223,10 +240,10 @@ fun TileVisibilityScreen(
                     }
                 }
             },
-            shape = CircleShape,
+            shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = cardBg,
-                unfocusedContainerColor = cardBg,
+                focusedContainerColor = inputBg,
+                unfocusedContainerColor = inputBg,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent,
@@ -315,7 +332,12 @@ fun TileVisibilityScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
+                .padding(
+                    start = if (isMaterial2) 16.dp else 4.dp,
+                    end = if (isMaterial2) 16.dp else 4.dp,
+                    top = 8.dp,
+                    bottom = 2.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -330,7 +352,7 @@ fun TileVisibilityScreen(
             if (hiddenTileIds.isNotEmpty()) {
                 Surface(
                     color = colorScheme.errorContainer.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 6.dp)
                 ) {
                     Text(
                         text = "${hiddenTileIds.size} Blacklisted",
@@ -388,19 +410,26 @@ fun TileVisibilityScreen(
         } else {
             categoriesWithTiles.forEach { (category, tilesInCat) ->
                 val isCatExp = isCatExpanded(category.name)
+                if (isMaterial2) {
+                    HorizontalDivider(
+                        thickness = 0.75.dp,
+                        color = colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
                 Surface(
                     onClick = { toggleCatExpanded(category.name) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = if (isMaterial2) RectangleShape else RoundedCornerShape(12.dp),
+                    color = if (isMaterial2) Color.Transparent else colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 4.dp)
+                        .padding(top = if (isMaterial2) 2.dp else 10.dp, bottom = if (isMaterial2) 0.dp else 4.dp)
                         .testTag("visibility_category_${category.name.lowercase()}")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = if (isMaterial2) 16.dp else 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -409,17 +438,19 @@ fun TileVisibilityScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            Icon(
-                                imageVector = category.icon,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (!isMaterial2) {
+                                Icon(
+                                    imageVector = category.icon,
+                                    contentDescription = null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Text(
-                                text = "${category.title.uppercase()} (${tilesInCat.size})",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
+                                text = if (isMaterial2) "${category.title} (${tilesInCat.size})" else "${category.title.uppercase()} (${tilesInCat.size})",
+                                fontSize = if (isMaterial2) 13.sp else 11.sp,
+                                fontWeight = if (isMaterial2) FontWeight.Medium else FontWeight.Bold,
+                                letterSpacing = if (isMaterial2) 0.1.sp else 0.8.sp,
                                 color = colorScheme.primary
                             )
                         }
@@ -431,7 +462,7 @@ fun TileVisibilityScreen(
                             if (hiddenInCat > 0) {
                                 Surface(
                                     color = colorScheme.errorContainer.copy(alpha = 0.7f),
-                                    shape = RoundedCornerShape(6.dp)
+                                    shape = RoundedCornerShape(if (isMaterial2) 4.dp else 6.dp)
                                 ) {
                                     Text(
                                         text = "$hiddenInCat Hidden",
@@ -455,7 +486,7 @@ fun TileVisibilityScreen(
                 AnimatedVisibility(visible = isCatExp) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 4.dp)
                     ) {
                         tilesInCat.forEachIndexed { index, tile ->
                             val isHidden = hiddenTileIds.contains(tile.id)
@@ -573,7 +604,7 @@ fun TileVisibilityScreen(
                                                     Surface(
                                                         color = colorScheme.tertiaryContainer,
                                                         contentColor = colorScheme.onTertiaryContainer,
-                                                        shape = CircleShape
+                                                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                                                     ) {
                                                         Text(
                                                             text = "3rd Party",
@@ -605,7 +636,7 @@ fun TileVisibilityScreen(
                                                     Surface(
                                                         color = colorScheme.errorContainer,
                                                         contentColor = colorScheme.onErrorContainer,
-                                                        shape = CircleShape
+                                                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                                                     ) {
                                                         Text(
                                                             text = "Unsupported in Standard Mode",
@@ -623,7 +654,7 @@ fun TileVisibilityScreen(
                                                     Surface(
                                                         color = badgeBg,
                                                         contentColor = badgeTextCol,
-                                                        shape = CircleShape
+                                                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                                                     ) {
                                                         Text(
                                                             text = badgeText,

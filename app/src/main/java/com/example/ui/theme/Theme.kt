@@ -387,7 +387,7 @@ fun AppSettingsTheme(
 
     val m2Scheme = if (isDark) Material2DarkColorScheme else Material2LightColorScheme
     val appBg = if (isDark) Color(0xFF121212) else Color(0xFFFFFFFF)
-    val cardSurf = Color.Transparent
+    val cardSurf = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
     val nestedSurf = if (isDark) Color(0xFF242424) else Color(0xFFF1F3F4)
     val m2ExpressiveColors = ExpressiveColors(
         appBackground = appBg,

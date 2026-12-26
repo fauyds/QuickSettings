@@ -1910,6 +1910,14 @@ class SessionBugFixesAndRemovalsTest {
         val sampleM3IconBg = Color(0xFFE8F0FE)
         val sampleM3IconTint = Color(0xFF174EA6)
 
+        var lightInputBg: Color? = null
+        var darkInputBg: Color? = null
+        var lightDialogSurface: Color? = null
+        var darkDialogSurface: Color? = null
+        var m2CardSpacing: androidx.compose.ui.unit.Dp? = null
+        var m3CardSpacing: androidx.compose.ui.unit.Dp? = null
+        var fourCornerM2Shape: androidx.compose.ui.graphics.Shape? = null
+
         var m3CardBg: Color? = null
         var m3IconBg: Color? = null
         var m3IconTint: Color? = null
@@ -1921,12 +1929,22 @@ class SessionBugFixesAndRemovalsTest {
                     lightPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
                     lightScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = false)
                     lightCardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark = false)
+                    lightInputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark = false)
+                    lightDialogSurface = com.example.ui.theme.ExpressiveTheme.colors.cardSurface
+                    m2CardSpacing = com.example.ui.theme.settingsCardSpacing()
                     lightIconBg = com.example.ui.theme.settingsOptionIconBackground(sampleM3IconBg)
                     lightIconTint = com.example.ui.theme.settingsOptionIconTint(sampleM3IconTint)
                     segShape = com.example.ui.theme.SegmentedButtonShapes.animateShape(
                         index = 0,
                         count = 3,
                         isSelected = true
+                    )
+                    fourCornerM2Shape = com.example.ui.theme.animateExpressiveFourCornerShape(
+                        topStart = 24.dp,
+                        topEnd = 8.dp,
+                        bottomStart = 24.dp,
+                        bottomEnd = 8.dp,
+                        pressProgress = 0f
                     )
                     QuickPanelTheme(darkTheme = true) {
                         quickPanelIsMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
@@ -1935,6 +1953,7 @@ class SessionBugFixesAndRemovalsTest {
                     m3CardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark = false)
                     m3IconBg = com.example.ui.theme.settingsOptionIconBackground(sampleM3IconBg)
                     m3IconTint = com.example.ui.theme.settingsOptionIconTint(sampleM3IconTint)
+                    m3CardSpacing = com.example.ui.theme.settingsCardSpacing()
                 }
             }
             com.example.ui.theme.AppSettingsTheme(darkTheme = true) {
@@ -1942,6 +1961,8 @@ class SessionBugFixesAndRemovalsTest {
                     darkPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
                     darkScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = true)
                     darkCardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark = true)
+                    darkInputBg = com.example.ui.theme.getSettingsInputContainerColor(isDark = true)
+                    darkDialogSurface = com.example.ui.theme.ExpressiveTheme.colors.cardSurface
                     darkIconBg = com.example.ui.theme.settingsOptionIconBackground(sampleM3IconBg)
                     darkIconTint = com.example.ui.theme.settingsOptionIconTint(sampleM3IconTint)
                 }
@@ -1954,19 +1975,26 @@ class SessionBugFixesAndRemovalsTest {
         assertEquals(Color(0xFF1A73E8), lightPrimary)
         assertEquals(Color.White, lightScreenBg)
         assertEquals(Color.Transparent, lightCardBg)
+        org.junit.Assert.assertNotEquals(Color.Transparent, lightInputBg)
+        org.junit.Assert.assertNotEquals(Color.Transparent, lightDialogSurface)
+        assertEquals(0.dp, m2CardSpacing)
         assertEquals(Color.Transparent, lightIconBg)
         assertEquals(Color(0xFF1A73E8), lightIconTint)
         assertEquals(Color(0xFF8AB4F8), darkPrimary)
         assertEquals(Color(0xFF121212), darkScreenBg)
         assertEquals(Color.Transparent, darkCardBg)
+        org.junit.Assert.assertNotEquals(Color.Transparent, darkInputBg)
+        org.junit.Assert.assertNotEquals(Color.Transparent, darkDialogSurface)
         assertEquals(Color.Transparent, darkIconBg)
         assertEquals(Color(0xFF8AB4F8), darkIconTint)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(4.dp), segShape)
+        assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(4.dp), fourCornerM2Shape)
 
-        // Verify Material 3 mode preserves card surface and icon container backgrounds
+        // Verify Material 3 mode preserves card surface, spacing, and icon container backgrounds
         PanelPreferences.setMaterial2SettingsDesign(context, false)
         composeRule.waitForIdle()
         org.junit.Assert.assertNotEquals(Color.Transparent, m3CardBg)
+        assertEquals(4.dp, m3CardSpacing)
         assertEquals(sampleM3IconBg, m3IconBg)
         assertEquals(sampleM3IconTint, m3IconTint)
     }
@@ -2001,6 +2029,36 @@ class SessionBugFixesAndRemovalsTest {
         composeRule.onNodeWithTag("design_sub_icons").assertIsDisplayed()
 
         com.example.ui.customizer.CustomizeNavigationState.reset()
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
+    }
+
+    @Test
+    fun material2SettingsDesign_secondarySettingsScreensRenderWithoutCrashing() {
+        PanelPreferences.setMaterial2SettingsDesign(context, true)
+
+        composeRule.setContent {
+            com.example.ui.theme.AppSettingsTheme(darkTheme = false) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.size(width = 360.dp, height = 1600.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        com.example.ui.customizer.HiddenNotificationManagerScreen()
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        com.example.ui.customizer.NotificationCategoriesScreen()
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        com.example.ui.customizer.AboutSection()
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("notif_hub_screen").assertExists()
+        composeRule.onNodeWithTag("notification_categories_screen").assertExists()
+        composeRule.onNodeWithTag("about_app_header_card").assertExists()
+
         PanelPreferences.setMaterial2SettingsDesign(context, false)
     }
 }

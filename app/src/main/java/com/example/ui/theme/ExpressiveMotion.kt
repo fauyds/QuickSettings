@@ -244,6 +244,7 @@ fun animateExpressiveFourCornerShape(
     pressProgress: Float = 0f,
     pressedCorner: Dp = 12.dp
 ): Shape {
+    if (LocalIsMaterial2Settings.current) return RoundedCornerShape(4.dp)
     val animTopStart by animateDpAsState(
         targetValue = topStart,
         animationSpec = ExpressiveMotion.spatialDefault(),

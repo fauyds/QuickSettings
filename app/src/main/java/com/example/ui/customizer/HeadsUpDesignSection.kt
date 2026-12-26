@@ -450,7 +450,7 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(CustomizeCardShapes.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.settingsCardSpacing())
     ) {
         if (visibleCards.isEmpty()) {
             AllSectionFeaturesHiddenCard(sectionTitle = "Heads-Up Design")

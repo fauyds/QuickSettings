@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -212,6 +213,7 @@ fun InitialSetupScreen(
     }
 
     val isDark = LocalIsDarkTheme.current
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     val screenBg = getSettingsScreenBackgroundColor(isDark)
 
     Column(
@@ -234,7 +236,7 @@ fun InitialSetupScreen(
             // Step Pill Indicator
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                shape = CircleShape
+                shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
             ) {
                 Text(
                     text = "STEP ${currentStep + 1} OF $totalSteps",
@@ -257,6 +259,12 @@ fun InitialSetupScreen(
                 )
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            )
+        }
 
         // Scrollable Step Content with directional M3 Expressive screen transition
         AnimatedContent(
@@ -272,7 +280,7 @@ fun InitialSetupScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = if (isMaterial2) 0.dp else 16.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -400,13 +408,13 @@ private fun SetupStepHeader(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -470,13 +478,14 @@ private fun PermissionsSetupStep(
         subtitle = "QuickPanel requires system permissions to draw the floating overlay, toggle settings, and intercept gestures."
     )
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 12.dp)
     ) {
         // Card: Standard Required Permissions
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -764,14 +773,15 @@ private fun PrivilegeModeDetailCard(
     onSelect: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     var isWorkingTilesExpanded by remember { mutableStateOf(false) }
 
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.45f) else cardBg
+            containerColor = if (isSelected) colorScheme.primaryContainer.copy(alpha = if (isMaterial2) 0.25f else 0.45f) else cardBg
         ),
-        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, colorScheme.primary) else null,
+        border = if (isSelected && !isMaterial2) androidx.compose.foundation.BorderStroke(1.5.dp, colorScheme.primary) else null,
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onSelect() }
@@ -806,7 +816,7 @@ private fun PrivilegeModeDetailCard(
                     // Requested Badge: Round, 8dp horizontal, 6dp vertical
                     Surface(
                         color = colorScheme.primary,
-                        shape = CircleShape
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                     ) {
                         Text(
                             text = badgeLabel,
@@ -1029,13 +1039,14 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
         subtitle = "Configure tile execution commands and intent actions. Command fields adapt automatically to your selected privilege engine."
     )
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
     ) {
         // Mode Selector Card
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1059,7 +1070,7 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
                     )
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = CircleShape
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                     ) {
                         Text(
                             text = activeMode.title,
@@ -1152,8 +1163,12 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
             SetupAllTilesList.all { tile -> configs[tile.id]?.isOverrideEnabled == true }
         }
 
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
+
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1175,13 +1190,13 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1290,78 +1305,83 @@ private fun SetupTileCommandEditorCard(
         mutableStateOf(config.customIntentPackage)
     }
 
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("setup_tile_cmd_${tile.id}")
-    ) {
-        Column(
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
+        Card(
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .testTag("setup_tile_cmd_${tile.id}")
         ) {
-            // Header Row: Tile Icon + Name + Expand Chevron
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { isExpanded = !isExpanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Header Row: Tile Icon + Name + Expand Chevron
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isExpanded = !isExpanded },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(
-                            imageVector = tile.icon,
-                            contentDescription = tile.title,
-                            tint = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(18.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = tile.icon,
+                                contentDescription = tile.title,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        SettingsTitleDescription(
+                            title = tile.title,
+                            titleColor = colorScheme.onSurface,
+                            description = if (mode == PrivilegeMode.STANDARD)
+                                (if (intentActionText.isNotBlank()) intentActionText.substringAfterLast('.') else "System Default Intent")
+                            else
+                                (if (onCmdText.isNotBlank()) onCmdText else "Default hardware toggle"),
+                            descriptionMaxLines = 1,
+                            descriptionOverflow = TextOverflow.Ellipsis,
+                            descriptionColor = colorScheme.onSurfaceVariant
                         )
                     }
 
-                    SettingsTitleDescription(
-                        title = tile.title,
-                        titleColor = colorScheme.onSurface,
-                        description = if (mode == PrivilegeMode.STANDARD)
-                            (if (intentActionText.isNotBlank()) intentActionText.substringAfterLast('.') else "System Default Intent")
-                        else
-                            (if (onCmdText.isNotBlank()) onCmdText else "Default hardware toggle"),
-                        descriptionMaxLines = 1,
-                        descriptionOverflow = TextOverflow.Ellipsis,
-                        descriptionColor = colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (config.isOverrideEnabled) {
-                        Surface(
-                            color = colorScheme.primary,
-                            shape = CircleShape
-                        ) {
-                            Text(
-                                text = "CUSTOM",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (config.isOverrideEnabled) {
+                            Surface(
+                                color = colorScheme.primary,
+                                shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
+                            ) {
+                                Text(
+                                    text = "CUSTOM",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
-                    }
 
                     Switch(
                         checked = config.isOverrideEnabled,
@@ -1569,6 +1589,7 @@ private fun SetupTileCommandEditorCard(
             }
         }
     }
+    }
 }
 
 /**
@@ -1608,13 +1629,14 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
         subtitle = "Configure complication single tap and long press actions. All changes stay synced with Complication Actions."
     )
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
     ) {
         // Target Execution Engine Selector Card (matches TileCommandsStep card)
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1640,7 +1662,7 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
                     )
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = CircleShape
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                     ) {
                         Text(
                             text = activeMode.title,
@@ -1727,9 +1749,12 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
             }
         }
 
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
         // Master Enable All Complication Overrides Card (matches TileCommandsStep master toggle card)
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1751,13 +1776,13 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = "Configured Complications",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1885,8 +1910,9 @@ private fun SetupComplicationCommandEditorCard(
     val hasCustomAction = config.tapBehavior != ComplicationTriggerBehavior.DEFAULT ||
         config.longPressBehavior != ComplicationTriggerBehavior.DEFAULT
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         modifier = Modifier
             .fillMaxWidth()
@@ -1919,13 +1945,13 @@ private fun SetupComplicationCommandEditorCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.primaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = definition.icon,
                             contentDescription = definition.title,
-                            tint = colorScheme.onPrimaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1951,7 +1977,7 @@ private fun SetupComplicationCommandEditorCard(
                     if (hasCustomAction) {
                         Surface(
                             color = colorScheme.primary,
-                            shape = CircleShape
+                            shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                         ) {
                             Text(
                                 text = "CUSTOM",
@@ -2523,13 +2549,15 @@ private fun TileVisibilityStep(viewModel: MainViewModel) {
         subtitle = "Choose which Quick Settings tiles appear in your panel. Unsupported tiles can be auto-hidden."
     )
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
     ) {
         // Smart Hide Card
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2574,10 +2602,13 @@ private fun TileVisibilityStep(viewModel: MainViewModel) {
                 }
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // Essential Tiles Toggle List
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2618,13 +2649,13 @@ private fun TileVisibilityStep(viewModel: MainViewModel) {
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = tile.icon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -2681,13 +2712,18 @@ private fun TriggerTogglesStep() {
         subtitle = "Fine-tune how QuickPanel activates and overrides the stock notification shade."
     )
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val cardShape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp)
+    val unselectedDelayBg = com.example.ui.theme.getSettingsInputContainerColor(isDark)
+
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isMaterial2) 0.dp else 10.dp)
     ) {
         // Toggle 1: Stock shade override
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = cardShape,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2712,10 +2748,13 @@ private fun TriggerTogglesStep() {
                 )
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // Toggle 2: Panel replacement delay
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = cardShape,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2744,7 +2783,7 @@ private fun TriggerTogglesStep() {
                         )
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = CircleShape
+                            shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape
                         ) {
                             Text(
                                 text = "${panelReplacementDelayMs}ms",
@@ -2785,7 +2824,7 @@ private fun TriggerTogglesStep() {
                             pressedCorner = 12.dp
                         )
                         val containerColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else if (isMaterial2) unselectedDelayBg else MaterialTheme.colorScheme.background,
                             animationSpec = ExpressiveMotion.effectsFast(),
                             label = "setup_delay_bg"
                         )
@@ -2799,7 +2838,7 @@ private fun TriggerTogglesStep() {
                         Button(
                             onClick = { PanelPreferences.setPanelReplacementDelayMs(context, ms) },
                             shape = shape,
-                            border = null,
+                            border = if (isMaterial2 && !isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                             elevation = null,
                             interactionSource = interactionSource,
                             colors = ButtonDefaults.buttonColors(
@@ -2826,10 +2865,13 @@ private fun TriggerTogglesStep() {
                 }
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // Toggle 3: Invisible status bar trigger
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = cardShape,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2854,10 +2896,13 @@ private fun TriggerTogglesStep() {
                 )
             }
         }
+        if (isMaterial2) {
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
 
         // Toggle 4: Use auto system panel closing (if the main variant doesn't work)
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = cardShape,
             colors = CardDefaults.cardColors(containerColor = cardBg),
             modifier = Modifier.fillMaxWidth()
         ) {
