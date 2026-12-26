@@ -30,7 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
+import com.example.ui.theme.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.example.ui.theme.Slider
 import androidx.compose.material3.SliderDefaults

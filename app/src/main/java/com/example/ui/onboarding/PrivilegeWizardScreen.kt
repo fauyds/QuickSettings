@@ -310,9 +310,6 @@ fun PrivilegeWizardScreen(
                 }
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
 
         // CENTER CARD: System Permissions Checklist
         Card(
@@ -500,9 +497,6 @@ fun PrivilegeWizardScreen(
                     }
                 }
             }
-        }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
 
         // BOTTOM CARD: Dynamic Command Execution Console
@@ -724,9 +718,6 @@ fun PermissionCheckRow(
                 }
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
     }
 }
 
@@ -817,9 +808,6 @@ fun ShizukuPermissionRow(
                 )
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
     }
 }
 
@@ -906,9 +894,6 @@ fun RootPermissionRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-        }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }

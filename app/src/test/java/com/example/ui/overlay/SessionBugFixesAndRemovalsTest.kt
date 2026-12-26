@@ -2141,6 +2141,9 @@ class SessionBugFixesAndRemovalsTest {
                         steps = 3,
                         modifier = Modifier.testTag("m2_test_slider_stepped")
                     )
+                    com.example.ui.theme.HorizontalDivider(
+                        modifier = Modifier.testTag("m2_test_option_divider")
+                    )
                 }
             }
         }
@@ -2153,9 +2156,10 @@ class SessionBugFixesAndRemovalsTest {
         composeRule.onNodeWithTag("m2_test_switch").assertIsOn()
         assertTrue(switchChecked)
 
-        // Verify Material 2 Sliders render cleanly
+        // Verify Material 2 Sliders render cleanly and option dividers are hidden
         composeRule.onNodeWithTag("m2_test_slider_continuous").assertIsDisplayed()
         composeRule.onNodeWithTag("m2_test_slider_stepped").assertIsDisplayed()
+        composeRule.onNodeWithTag("m2_test_option_divider").assertDoesNotExist()
 
         // Verify Material 2 chooser tokens (outlined tint + primary text + flat transparent tabs)
         org.junit.Assert.assertNotNull(m2SelectedBorder)
@@ -2167,12 +2171,13 @@ class SessionBugFixesAndRemovalsTest {
         assertEquals(Color.Transparent, m2TabBg)
         assertEquals(m2Primary, m2TabActiveFg)
 
-        // Switch back to Material 3 mode and verify M3 chooser/switch/slider remain untouched
+        // Switch back to Material 3 mode and verify M3 chooser/switch/slider/divider remain untouched
         PanelPreferences.setMaterial2SettingsDesign(context, false)
         composeRule.waitForIdle()
         org.junit.Assert.assertNull(m3SelectedBorder)
         assertEquals(sampleM3Selected, m3SelectedBg)
         assertEquals(sampleM3Selected, m3TabBg)
+        composeRule.onNodeWithTag("m2_test_option_divider").assertExists()
 
         composeRule.onNodeWithTag("m2_test_switch").assertIsOn()
         composeRule.onNodeWithTag("m2_test_switch").performClick()

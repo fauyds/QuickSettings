@@ -1224,10 +1224,12 @@ private fun ExpandableElementColorCard(
                 Column(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        thickness = 1.dp
-                    )
+                    if (!com.example.ui.theme.LocalIsMaterial2Settings.current) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                            thickness = 1.dp
+                        )
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1250,10 +1252,12 @@ private fun ExpandableElementColorCard(
                             testTagPrefix = testTag
                         )
 
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                            thickness = 1.dp
-                        )
+                        if (!com.example.ui.theme.LocalIsMaterial2Settings.current) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                thickness = 1.dp
+                            )
+                        }
 
                         if (useCustom) {
                             TwoTabColorPicker(

@@ -173,9 +173,6 @@ fun ExternalTilesScreen(
                 )
             }
         }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-        }
 
         // CENTER CARD: top corners 8dp, bottom corners 8dp
         Card(
@@ -244,9 +241,6 @@ fun ExternalTilesScreen(
                     }
                 }
             }
-        }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         }
 
         // BOTTOM CARD: top corners 8dp, bottom corners 32dp
@@ -697,12 +691,6 @@ fun ExternalTileCardItem(
                     }
                 }
             }
-        }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            )
         }
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderColors
@@ -44,7 +45,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.HorizontalDivider as Material3HorizontalDivider
 import androidx.compose.material3.Slider as Material3Slider
 import androidx.compose.material3.Switch as Material3Switch
 
@@ -511,4 +514,23 @@ fun Modifier.material2TabIndicator(isSelected: Boolean): Modifier {
             )
         }
     }
+}
+
+/**
+ * Drop-in HorizontalDivider for separating options inside settings screens.
+ * - When [LocalIsMaterial2Settings] is true, renders nothing so Material 2 options flow without separator lines.
+ * - When [LocalIsMaterial2Settings] is false (Material 3 Expressive), delegates directly to Material 3 HorizontalDivider.
+ */
+@Composable
+fun HorizontalDivider(
+    modifier: Modifier = Modifier,
+    thickness: Dp = DividerDefaults.Thickness,
+    color: Color = DividerDefaults.color
+) {
+    if (LocalIsMaterial2Settings.current) return
+    Material3HorizontalDivider(
+        modifier = modifier,
+        thickness = thickness,
+        color = color
+    )
 }

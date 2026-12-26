@@ -1172,10 +1172,6 @@ private fun TileCommandsStep(viewModel: MainViewModel) {
             SetupAllTilesList.all { tile -> configs[tile.id]?.isOverrideEnabled == true }
         }
 
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
-
         Card(
             shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -1316,9 +1312,6 @@ private fun SetupTileCommandEditorCard(
 
     val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
         Card(
             shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -1766,9 +1759,6 @@ private fun ComplicationCommandsStep(viewModel: MainViewModel) {
             }
         }
 
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
         // Master Enable All Complication Overrides Card (matches TileCommandsStep master toggle card)
         Card(
             shape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp),
@@ -2638,9 +2628,6 @@ private fun TileVisibilityStep(viewModel: MainViewModel) {
                 }
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-        }
 
         // Essential Tiles Toggle List
         Card(
@@ -2784,9 +2771,6 @@ private fun TriggerTogglesStep() {
                 )
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-        }
 
         // Toggle 2: Panel replacement delay
         Card(
@@ -2909,9 +2893,6 @@ private fun TriggerTogglesStep() {
                 }
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-        }
 
         // Toggle 3: Invisible status bar trigger
         Card(
@@ -2939,9 +2920,6 @@ private fun TriggerTogglesStep() {
                     modifier = Modifier.testTag("setup_toggle_invisible_trigger")
                 )
             }
-        }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         }
 
         // Toggle 4: Use auto system panel closing (if the main variant doesn't work)

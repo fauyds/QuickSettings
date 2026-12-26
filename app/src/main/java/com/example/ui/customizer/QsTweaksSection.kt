@@ -107,7 +107,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 
-import androidx.compose.material3.HorizontalDivider
+import com.example.ui.theme.HorizontalDivider
 
 @Composable
 fun QsTweaksSection(

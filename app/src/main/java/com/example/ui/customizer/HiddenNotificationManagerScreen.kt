@@ -200,12 +200,6 @@ fun HiddenNotificationManagerScreen(
                     }
                 }
             }
-            if (isMaterial2) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = colorScheme.outlineVariant.copy(alpha = 0.45f)
-                )
-            }
         } else {
             val hiddenPkgs by NotificationBlacklistManager.hiddenPackages.collectAsState()
             val hiddenChannels by NotificationBlacklistManager.hiddenChannels.collectAsState()

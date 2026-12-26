@@ -410,13 +410,6 @@ fun TileVisibilityScreen(
         } else {
             categoriesWithTiles.forEach { (category, tilesInCat) ->
                 val isCatExp = isCatExpanded(category.name)
-                if (isMaterial2) {
-                    HorizontalDivider(
-                        thickness = 0.75.dp,
-                        color = colorScheme.outlineVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
                 Surface(
                     onClick = { toggleCatExpanded(category.name) },
                     shape = if (isMaterial2) RectangleShape else RoundedCornerShape(12.dp),

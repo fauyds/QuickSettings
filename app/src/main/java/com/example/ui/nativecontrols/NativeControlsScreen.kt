@@ -176,9 +176,6 @@ fun NativeControlsScreen(
                 }
             }
         }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-        }
 
         // CENTER CARD: top corners 8dp, bottom corners 8dp
         Card(
@@ -211,9 +208,6 @@ fun NativeControlsScreen(
                 ToggleRow(label = "Location / GPS", state = isLocation, icon = Icons.Default.LocationOn, onToggle = { nativeManager.toggleLocation() })
                 ToggleRow(label = "Mobile Hotspot", state = isHotspot, icon = Icons.Default.WifiTethering, onToggle = { nativeManager.toggleHotspot() })
             }
-        }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         }
 
         // BOTTOM CARD: top corners 8dp, bottom corners 32dp
@@ -268,9 +262,6 @@ fun NativeControlsScreen(
                     accent = tertiaryAccent
                 )
             }
-        }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         }
 
         // MEDIA PLAYER PLACEHOLDER SHOWCASE (Connected to MediaSessions with Preview fallback)
@@ -461,12 +452,6 @@ fun ToggleRow(
                     uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant
                 ),
                 modifier = Modifier.testTag("toggle_${label.lowercase().replace(" ", "_")}")
-            )
-        }
-        if (isMaterial2) {
-            androidx.compose.material3.HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             )
         }
     }

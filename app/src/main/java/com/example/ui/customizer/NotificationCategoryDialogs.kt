@@ -303,10 +303,6 @@ fun NotificationCategoryEditorDialog(
                         }
                     }
 
-                    if (isMaterial2) {
-                        HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.6f))
-                    }
-
                     // Apps & Keywords Rules Card
                     Surface(
                         color = cardBg,
@@ -913,9 +909,6 @@ private fun CategoryAppPickerDialog(
                                         }
                                     )
                                 }
-                            }
-                            if (isMaterial2) {
-                                HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
                             }
                         }
                     }

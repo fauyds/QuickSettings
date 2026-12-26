@@ -316,14 +316,6 @@ fun SettingsCard(
             }
         }
 
-        if (isMaterial2 && !fillHeight) {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-        }
-
         val hiddenIds by PanelPreferences.hiddenFeatures.collectAsState()
         val isHidden = hiddenIds.contains(effectiveFeatureId)
 
@@ -422,13 +414,6 @@ fun ListSubheader(
         .replace("\\s+".toRegex(), "_")
 
     Column(modifier = modifier.fillMaxWidth()) {
-        if (isMaterial2) {
-            HorizontalDivider(
-                thickness = 0.75.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

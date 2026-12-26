@@ -331,9 +331,6 @@ fun CustomQsTileEditorDialog(
                             }
                         }
                     }
-                    if (isMaterial2) {
-                        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                    }
 
                     // Action Type Picker Card
                     Card(
@@ -542,10 +539,6 @@ fun CustomQsTileEditorDialog(
                         }
                     }
 
-                    if (isMaterial2) {
-                        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                    }
-
                     // Long Press Action Settings
                     Card(
                         colors = CardDefaults.cardColors(
@@ -648,9 +641,6 @@ fun CustomQsTileEditorDialog(
                                 LongPressActionType.DEFAULT -> {}
                             }
                         }
-                    }
-                    if (isMaterial2) {
-                        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                     }
 
                     // Execution Mode & Behavior Options

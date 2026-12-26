@@ -283,9 +283,6 @@ fun AppStatusScreen(
                 }
             }
         }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
 
         if (onLaunchInitialSetup != null && !effectiveSetupDone) {
             Card(
@@ -340,9 +337,6 @@ fun AppStatusScreen(
                         Text("Start", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-            }
-            if (isMaterial2) {
-                HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
             }
         }
 
@@ -439,7 +433,9 @@ fun AppStatusScreen(
                 }
 
                 if (onNavigateToPrivileges != null && allowedCount < totalCount) {
-                    HorizontalDivider(color = serviceStatusColor.copy(alpha = 0.2f))
+                    if (!isMaterial2) {
+                        HorizontalDivider(color = serviceStatusColor.copy(alpha = 0.2f))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -478,9 +474,6 @@ fun AppStatusScreen(
                     }
                 }
             }
-        }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
 
         // 4. Quick Stats & System Metric Cards
@@ -551,9 +544,6 @@ fun AppStatusScreen(
                     )
                 }
             }
-        }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -727,9 +717,6 @@ fun TopTriggerStripBar(
                 }
             }
         }
-        }
-        if (isMaterial2) {
-            HorizontalDivider(thickness = 0.5.dp, color = colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }
