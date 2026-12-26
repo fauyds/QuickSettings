@@ -100,6 +100,9 @@ class MainActivity : ComponentActivity() {
         viewModel.privilegeEngine.syncWithPreferences()
         viewModel.refreshServiceState()
         NativeTileManager.notifyAllInstancesPrivilegeOrPermissionsUpdated()
+        if (com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported()) {
+            com.example.system.SystemThemeObserver.notifyLegacyAccentChanged()
+        }
 
         // Auto-start overlay service if enabled and overlay permission is granted
         if (viewModel.isOverlayEnabled.value &&

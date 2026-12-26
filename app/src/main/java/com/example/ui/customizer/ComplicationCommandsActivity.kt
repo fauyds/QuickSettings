@@ -116,6 +116,18 @@ class ComplicationCommandsActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        if (com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported()) {
+            com.example.system.SystemThemeObserver.notifyLegacyAccentChanged()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.example.system.SystemThemeObserver.onConfigurationChanged(this, newConfig)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

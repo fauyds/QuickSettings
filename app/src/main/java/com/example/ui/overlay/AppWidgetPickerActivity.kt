@@ -112,6 +112,18 @@ class AppWidgetPickerActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported()) {
+            com.example.system.SystemThemeObserver.notifyLegacyAccentChanged()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.example.system.SystemThemeObserver.onConfigurationChanged(this, newConfig)
+    }
+
     private fun launchReconfigureFlow(widgetId: Int) {
         val info = QsAppWidgetHostManager.getProviderInfo(this, widgetId)
         if (info == null || !QsAppWidgetHostManager.supportsReconfiguration(info)) {

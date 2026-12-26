@@ -8,5 +8,5 @@
     <string name="pref_legacy_overlay_over_system_bars_title">Overlay Over Status &amp; Navigation Bars</string>
     <string name="pref_legacy_overlay_over_system_bars_desc">Allow the Quick Settings overlay on Android 11 and lower to sit directly over both the status bar and navigation bar.</string>
     <string name="pref_material2_settings_design_title">Material 2 Design</string>
-    <string name="pref_material2_settings_design_desc">Style the settings app using classic Material Design 2 surfaces, 4dp corners, and navigation. Does not affect the Quick Settings panel.</string>
+    <string name="pref_material2_settings_design_desc">Style the settings app using classic Material Design 2 surfaces and 4dp corners, following the Styles &amp; Wallpapers accent on Android 11 and lower. Does not affect the Quick Settings panel.</string>
 </resources>

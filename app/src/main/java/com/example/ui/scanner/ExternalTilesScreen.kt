@@ -444,12 +444,12 @@ fun ExternalTileCardItem(
                         Switch(
                             checked = config.bypassAppLaunch,
                             onCheckedChange = { onConfigChange(config.copy(bypassAppLaunch = it)) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = MonetOnPrimary, checkedTrackColor = MonetPrimary)
+                            colors = SwitchDefaults.colors(checkedThumbColor = onPrimaryAccent, checkedTrackColor = primaryAccent)
                         )
                     }
 
                     // Action Type Selection
-                    Text("Select Action Binding", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MonetTertiary)
+                    Text("Select Action Binding", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tertiaryAccent)
 
                     val actionTypes = listOf(
                         TileActionOverrideType.MEDIA_PLAY_PAUSE,

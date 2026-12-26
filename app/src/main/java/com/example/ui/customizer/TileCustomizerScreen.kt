@@ -167,6 +167,8 @@ fun TileCustomizerScreen(
     }
 
     val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val m2AwarePrimary = if (isMaterial2) MaterialTheme.colorScheme.primary else MonetPrimary
+    val m2AwareOnPrimary = if (isMaterial2) MaterialTheme.colorScheme.onPrimary else MonetOnPrimary
     val topCardBorder = if (isMaterial2) {
         Modifier
     } else if (isKitKat) {
@@ -269,7 +271,7 @@ fun TileCustomizerScreen(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = MonetPrimary
+                        color = m2AwarePrimary
                     )
 
                     Text(
@@ -721,7 +723,7 @@ fun TileCustomizerScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,
-                            color = MonetPrimary
+                            color = m2AwarePrimary
                         )
                         Text(
                             text = "Reorder or move out of 2x1 row",
@@ -903,7 +905,7 @@ fun TileCustomizerScreen(
                             Icon(
                                 imageVector = Icons.Default.Widgets,
                                 contentDescription = null,
-                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
@@ -911,7 +913,7 @@ fun TileCustomizerScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp,
-                                color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+                                color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary
                             )
                         }
                         Row(
@@ -924,7 +926,7 @@ fun TileCustomizerScreen(
                                 },
                                 restingCorner = 50.dp,
                                 pressedCorner = 12.dp,
-                                color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                 modifier = Modifier.testTag("customizer_add_app_widget_btn")
                             ) {
                                 Row(
@@ -935,21 +937,21 @@ fun TileCustomizerScreen(
                                     Icon(
                                         imageVector = Icons.Default.Widgets,
                                         contentDescription = null,
-                                        tint = if (isKitKat || isMarshmallow) Color.White else MonetOnPrimary,
+                                        tint = if (isKitKat || isMarshmallow) Color.White else m2AwareOnPrimary,
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
                                         text = if (isKitKat) "ADD WIDGET" else "Add App Widget",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isKitKat || isMarshmallow) Color.White else MonetOnPrimary
+                                        color = if (isKitKat || isMarshmallow) Color.White else m2AwareOnPrimary
                                     )
                                 }
                             }
                             Icon(
                                 imageVector = if (isWidgetsExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isWidgetsExp) "Collapse App Widgets" else "Expand App Widgets",
-                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1021,7 +1023,7 @@ fun TileCustomizerScreen(
                                 Icon(
                                     imageVector = cat.icon,
                                     contentDescription = null,
-                                    tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                    tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -1029,13 +1031,13 @@ fun TileCustomizerScreen(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.5.sp,
-                                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+                                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary
                                 )
                             }
                             Icon(
                                 imageVector = if (isCatExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isCatExp) "Collapse ${cat.title}" else "Expand ${cat.title}",
-                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1073,7 +1075,7 @@ fun TileCustomizerScreen(
                                 Icon(
                                     imageVector = Icons.Default.Apps,
                                     contentDescription = null,
-                                    tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                    tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -1081,13 +1083,13 @@ fun TileCustomizerScreen(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.5.sp,
-                                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+                                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary
                                 )
                             }
                             Icon(
                                 imageVector = if (isOtherExp) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isOtherExp) "Collapse Other Tiles" else "Expand Other Tiles",
-                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                                tint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1176,7 +1178,7 @@ fun TileCustomizerScreen(
                 Surface(
                     onClick = onNavigateBack,
                     shape = if (isKitKat || isMarshmallow) RoundedCornerShape(panelOuterCorner.dp) else CircleShape,
-                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary,
+                    color = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("save_and_preview_button")
@@ -1190,7 +1192,7 @@ fun TileCustomizerScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = if (isKitKat || isMarshmallow) 1.sp else 0.sp,
-                            color = Color.White
+                            color = if (isKitKat || isMarshmallow) Color.White else if (isMaterial2) MaterialTheme.colorScheme.onPrimary else Color.White
                         )
                     }
                 }
@@ -1691,10 +1693,12 @@ fun HiddenTileItem(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+    val m2AwarePrimary = if (isMaterial2) MaterialTheme.colorScheme.primary else MonetPrimary
     val addBtnShape = if (isKitKat || isMarshmallow) RoundedCornerShape(panelOuterCorner.dp) else CircleShape
-    val addBtnColor = if (isKitKat) Color(0xFF33B5E5).copy(alpha = 0.15f) else if (isMarshmallow) Color(0xFF00BFA5).copy(alpha = 0.15f) else MonetPrimary.copy(alpha = 0.15f)
-    val addBtnBorder = if (isKitKat) Color(0xFF33B5E5).copy(alpha = 0.5f) else if (isMarshmallow) Color(0xFF00BFA5).copy(alpha = 0.5f) else MonetPrimary.copy(alpha = 0.4f)
-    val addBtnTint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else MonetPrimary
+    val addBtnColor = if (isKitKat) Color(0xFF33B5E5).copy(alpha = 0.15f) else if (isMarshmallow) Color(0xFF00BFA5).copy(alpha = 0.15f) else m2AwarePrimary.copy(alpha = 0.15f)
+    val addBtnBorder = if (isKitKat) Color(0xFF33B5E5).copy(alpha = 0.5f) else if (isMarshmallow) Color(0xFF00BFA5).copy(alpha = 0.5f) else m2AwarePrimary.copy(alpha = 0.4f)
+    val addBtnTint = if (isKitKat) Color(0xFF33B5E5) else if (isMarshmallow) Color(0xFF00BFA5) else m2AwarePrimary
 
     Row(
         modifier = Modifier

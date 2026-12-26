@@ -355,9 +355,53 @@ fun QuickPanelTheme(
 }
 
 /**
+ * Resolves the Material Design 2 ColorScheme for the Settings app.
+ * On Android 11 and lower (API <= 30), follows the active "Styles & Wallpapers"
+ * system accent color when available, while preserving classic Material 2 neutral surfaces.
+ * On Android 12+ (API 31+), preserves classic Material Design 2 blue accents (#1A73E8 / #8AB4F8).
+ */
+fun getMaterial2SettingsColorScheme(
+    context: android.content.Context,
+    isDark: Boolean,
+    dynamicColor: Boolean = true,
+    sdkInt: Int = Build.VERSION.SDK_INT
+): androidx.compose.material3.ColorScheme {
+    val baseScheme = if (isDark) Material2DarkColorScheme else Material2LightColorScheme
+    if (dynamicColor && LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt)) {
+        val legacyAccentArgb = LegacySystemAccentResolver.resolveLegacySystemAccentArgb(
+            context = context,
+            isDark = isDark
+        )
+        if (legacyAccentArgb != null) {
+            val accentPalette = LegacySystemAccentResolver.buildLegacyAccentColorScheme(
+                accentColor = Color(legacyAccentArgb),
+                isDark = isDark
+            )
+            return baseScheme.copy(
+                primary = accentPalette.primary,
+                onPrimary = accentPalette.onPrimary,
+                primaryContainer = accentPalette.primaryContainer,
+                onPrimaryContainer = accentPalette.onPrimaryContainer,
+                secondary = accentPalette.secondary,
+                onSecondary = accentPalette.onSecondary,
+                secondaryContainer = accentPalette.secondaryContainer,
+                onSecondaryContainer = accentPalette.onSecondaryContainer,
+                tertiary = accentPalette.tertiary,
+                onTertiary = accentPalette.onTertiary,
+                tertiaryContainer = accentPalette.tertiaryContainer,
+                onTertiaryContainer = accentPalette.onTertiaryContainer,
+                surfaceTint = accentPalette.primary
+            )
+        }
+    }
+    return baseScheme
+}
+
+/**
  * Settings app theme wrapper.
  * When "Material 2 Design" is enabled in Basic Settings, renders ONLY the Settings app
- * using classic Material Design 2 colors, 4dp shapes, hairline borders, and standard ripple
+ * using classic Material Design 2 surfaces, 4dp shapes, hairline borders, and standard ripple
+ * (following the Android 9–11 Styles & Wallpapers accent when on Android 11 and lower)
  * while leaving QuickPanelTheme (the Quick Settings overlay panel) untouched.
  */
 @Composable
@@ -365,6 +409,7 @@ fun AppSettingsTheme(
     darkTheme: Boolean? = null,
     dynamicColor: Boolean = true,
     forceMaterial2: Boolean? = null,
+    sdkInt: Int = Build.VERSION.SDK_INT,
     content: @Composable () -> Unit
 ) {
     val prefMaterial2 by PanelPreferences.material2SettingsDesign.collectAsState()
@@ -379,13 +424,21 @@ fun AppSettingsTheme(
 
     val userThemeMode by PanelPreferences.themeMode.collectAsState()
     val observerSystemInDark by SystemThemeObserver.isDarkTheme.collectAsState()
+    val legacyAccentRevision by SystemThemeObserver.legacyAccentRevision.collectAsState()
     val isDark = darkTheme ?: when (userThemeMode) {
         ThemeMode.SYSTEM -> observerSystemInDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
 
-    val m2Scheme = if (isDark) Material2DarkColorScheme else Material2LightColorScheme
+    @Suppress("UNUSED_EXPRESSION")
+    legacyAccentRevision
+    val m2Scheme = getMaterial2SettingsColorScheme(
+        context = context,
+        isDark = isDark,
+        dynamicColor = dynamicColor,
+        sdkInt = sdkInt
+    )
     val appBg = if (isDark) Color(0xFF121212) else Color(0xFFFFFFFF)
     val cardSurf = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
     val nestedSurf = if (isDark) Color(0xFF242424) else Color(0xFFF1F3F4)

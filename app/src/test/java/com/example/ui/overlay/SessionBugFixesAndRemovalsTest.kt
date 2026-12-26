@@ -2185,7 +2185,122 @@ class SessionBugFixesAndRemovalsTest {
         composeRule.onNodeWithTag("m2_test_switch").assertIsOff()
         assertFalse(switchChecked)
     }
+
+    @Test
+    fun material2SettingsDesign_followsStylesAndWallpapersAccentOnAndroid11AndLower() {
+        val oceanJson = """{"android.theme.customization.accent_color":"com.android.theme.color.ocean"}"""
+        val orchidJson = """{"android.theme.customization.accent_color":"com.android.theme.color.orchid"}"""
+        val expectedLightOcean = Color(0xFF0C80A7)
+        val expectedDarkOcean = Color(0xFF28BDD7)
+        val expectedLightOrchid = Color(0xFFC42CC9)
+
+        android.provider.Settings.Secure.putString(
+            context.contentResolver,
+            com.example.ui.theme.LegacySystemAccentResolver.SETTING_THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+            oceanJson
+        )
+        PanelPreferences.setFollowLegacySystemAccent(context, false)
+        PanelPreferences.setMaterial2SettingsDesign(context, true)
+
+        // Direct scheme resolver verification across Android 9/10/11 vs Android 12+
+        val api28Light = com.example.ui.theme.getMaterial2SettingsColorScheme(
+            context = context,
+            isDark = false,
+            sdkInt = android.os.Build.VERSION_CODES.P
+        )
+        val api29Light = com.example.ui.theme.getMaterial2SettingsColorScheme(
+            context = context,
+            isDark = false,
+            sdkInt = android.os.Build.VERSION_CODES.Q
+        )
+        val api30Dark = com.example.ui.theme.getMaterial2SettingsColorScheme(
+            context = context,
+            isDark = true,
+            sdkInt = android.os.Build.VERSION_CODES.R
+        )
+        val api31Light = com.example.ui.theme.getMaterial2SettingsColorScheme(
+            context = context,
+            isDark = false,
+            sdkInt = android.os.Build.VERSION_CODES.S
+        )
+        val api31Dark = com.example.ui.theme.getMaterial2SettingsColorScheme(
+            context = context,
+            isDark = true,
+            sdkInt = android.os.Build.VERSION_CODES.S
+        )
+
+        assertEquals(expectedLightOcean, api28Light.primary)
+        assertEquals(expectedLightOcean, api29Light.primary)
+        assertEquals(Color.White, api29Light.background)
+        assertEquals(Color.White, api29Light.surface)
+        assertEquals(expectedDarkOcean, api30Dark.primary)
+        assertEquals(Color(0xFF121212), api30Dark.background)
+        assertEquals(Color(0xFF121212), api30Dark.surface)
+
+        // Android 12+ keeps classic static Material 2 blue accent
+        assertEquals(Color(0xFF1A73E8), api31Light.primary)
+        assertEquals(Color(0xFF8AB4F8), api31Dark.primary)
+
+        // Compose verification: AppSettingsTheme updates live via SystemThemeObserver while QuickPanelTheme stays separate
+        var legacyLightPrimary: Color? = null
+        var legacyDarkPrimary: Color? = null
+        var legacyLightBtnPrimary: Color? = null
+        var legacyLightSelectorSelected: Color? = null
+        var android12Primary: Color? = null
+        var quickPanelPrimary: Color? = null
+
+        composeRule.setContent {
+            com.example.ui.theme.AppSettingsTheme(
+                darkTheme = false,
+                sdkInt = android.os.Build.VERSION_CODES.R
+            ) {
+                legacyLightPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                legacyLightBtnPrimary = com.example.ui.theme.ExpressiveTheme.colors.buttonPrimary
+                legacyLightSelectorSelected = com.example.ui.theme.ExpressiveTheme.colors.selectorSelected
+                QuickPanelTheme(darkTheme = false) {
+                    quickPanelPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                }
+            }
+            com.example.ui.theme.AppSettingsTheme(
+                darkTheme = true,
+                sdkInt = android.os.Build.VERSION_CODES.R
+            ) {
+                legacyDarkPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+            }
+            com.example.ui.theme.AppSettingsTheme(
+                darkTheme = false,
+                sdkInt = android.os.Build.VERSION_CODES.S
+            ) {
+                android12Primary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(expectedLightOcean, legacyLightPrimary)
+        assertEquals(expectedLightOcean, legacyLightBtnPrimary)
+        assertEquals(expectedLightOcean, legacyLightSelectorSelected)
+        assertEquals(expectedDarkOcean, legacyDarkPrimary)
+        assertEquals(Color(0xFF1A73E8), android12Primary)
+        org.junit.Assert.assertNotEquals(expectedLightOcean, quickPanelPrimary)
+
+        // Changing Styles & Wallpapers accent triggers live recomposition in Material 2 Settings
+        android.provider.Settings.Secure.putString(
+            context.contentResolver,
+            com.example.ui.theme.LegacySystemAccentResolver.SETTING_THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+            orchidJson
+        )
+        com.example.system.SystemThemeObserver.notifyLegacyAccentChanged()
+        composeRule.waitForIdle()
+        assertEquals(expectedLightOrchid, legacyLightPrimary)
+        assertEquals(expectedLightOrchid, legacyLightBtnPrimary)
+        assertEquals(Color(0xFF1A73E8), android12Primary)
+
+        // Cleanup
+        android.provider.Settings.Secure.putString(
+            context.contentResolver,
+            com.example.ui.theme.LegacySystemAccentResolver.SETTING_THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+            null
+        )
+        PanelPreferences.setMaterial2SettingsDesign(context, false)
+    }
 }
-
-
-
