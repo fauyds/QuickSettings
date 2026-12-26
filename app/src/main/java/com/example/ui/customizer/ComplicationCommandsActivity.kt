@@ -245,13 +245,13 @@ fun ComplicationCommandsScreen(
                                     modifier = Modifier
                                         .size(42.dp)
                                         .clip(CircleShape)
-                                        .background(colorScheme.primary),
+                                        .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primary)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.TouchApp,
                                         contentDescription = "Complication Actions",
-                                        tint = colorScheme.onPrimary,
+                                        tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimary),
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -442,13 +442,13 @@ fun ComplicationCommandsScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(colorScheme.primaryContainer),
+                                        .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
-                                        tint = colorScheme.onPrimaryContainer,
+                                        tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -618,16 +618,22 @@ private fun ComplicationCommandCardItem(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
-                                if (hasCustomAction) colorScheme.primary
-                                else colorScheme.surfaceContainerHigh
+                                com.example.ui.theme.settingsOptionIconBackground(
+                                    if (hasCustomAction) colorScheme.primary
+                                    else colorScheme.surfaceContainerHigh
+                                )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = definition.icon,
                             contentDescription = definition.title,
-                            tint = if (hasCustomAction) colorScheme.onPrimary
-                            else colorScheme.onSurfaceVariant,
+                            tint = com.example.ui.theme.settingsOptionIconTint(
+                                material3Tint = if (hasCustomAction) colorScheme.onPrimary
+                                else colorScheme.onSurfaceVariant,
+                                material2Tint = if (hasCustomAction) colorScheme.primary
+                                else colorScheme.onSurfaceVariant
+                            ),
                             modifier = Modifier.size(20.dp)
                         )
                     }

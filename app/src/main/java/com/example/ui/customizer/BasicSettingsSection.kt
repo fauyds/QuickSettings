@@ -145,13 +145,13 @@ fun BasicSettingsSection(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Palette,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -300,13 +300,13 @@ fun BasicSettingsSection(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SyncAlt,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -348,7 +348,7 @@ fun BasicSettingsSection(
     }
 
     val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
-    val sectionCardSpacing = if (isMaterial2) 8.dp else CustomizeCardShapes.CardSpacing
+    val sectionCardSpacing = if (isMaterial2) 0.dp else CustomizeCardShapes.CardSpacing
 
     Column(
         modifier = modifier.fillMaxWidth(),

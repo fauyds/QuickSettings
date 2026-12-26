@@ -217,13 +217,13 @@ fun HiddenNotificationManagerScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.primaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.NotificationsActive,
                             contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -308,15 +308,20 @@ fun HiddenNotificationManagerScreen(
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isHidden) colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                            else colorScheme.primaryContainer
+                                            com.example.ui.theme.settingsOptionIconBackground(
+                                                if (isHidden) colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                                else colorScheme.primaryContainer
+                                            )
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.NotificationsActive,
                                         contentDescription = null,
-                                        tint = if (isHidden) colorScheme.onPrimaryContainer.copy(alpha = 0.5f) else colorScheme.onPrimaryContainer,
+                                        tint = com.example.ui.theme.settingsOptionIconTint(
+                                            material3Tint = if (isHidden) colorScheme.onPrimaryContainer.copy(alpha = 0.5f) else colorScheme.onPrimaryContainer,
+                                            material2Tint = if (isHidden) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.primary
+                                        ),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

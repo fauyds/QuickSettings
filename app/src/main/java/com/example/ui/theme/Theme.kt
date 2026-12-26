@@ -155,12 +155,12 @@ internal val Material2DarkColorScheme = darkColorScheme(
     onTertiaryContainer = Color(0xFFE8EAED),
     background = Color(0xFF121212),
     onBackground = Color(0xFFE8EAED),
-    surface = Color(0xFF1E1E1E),
+    surface = Color(0xFF121212),
     onSurface = Color(0xFFE8EAED),
-    surfaceVariant = Color(0xFF2C2C2C),
+    surfaceVariant = Color(0xFF242424),
     onSurfaceVariant = Color(0xFF9AA0A6),
     surfaceContainer = Color(0xFF1E1E1E),
-    surfaceContainerLow = Color(0xFF1A1A1A),
+    surfaceContainerLow = Color(0xFF181818),
     surfaceContainerLowest = Color(0xFF121212),
     surfaceContainerHigh = Color(0xFF242424),
     surfaceContainerHighest = Color(0xFF2C2C2C),
@@ -184,7 +184,7 @@ internal val Material2LightColorScheme = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFF1F3F4),
     onTertiaryContainer = Color(0xFF3C4043),
-    background = Color(0xFFFAFAFA),
+    background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF202124),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF202124),
@@ -386,9 +386,9 @@ fun AppSettingsTheme(
     }
 
     val m2Scheme = if (isDark) Material2DarkColorScheme else Material2LightColorScheme
-    val appBg = if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
-    val cardSurf = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
-    val nestedSurf = if (isDark) Color(0xFF262626) else Color(0xFFF1F3F4)
+    val appBg = if (isDark) Color(0xFF121212) else Color(0xFFFFFFFF)
+    val cardSurf = Color.Transparent
+    val nestedSurf = if (isDark) Color(0xFF242424) else Color(0xFFF1F3F4)
     val m2ExpressiveColors = ExpressiveColors(
         appBackground = appBg,
         cardSurface = cardSurf,
@@ -396,7 +396,7 @@ fun AppSettingsTheme(
         buttonPrimary = m2Scheme.primary,
         buttonTertiarySubtle = m2Scheme.surfaceVariant,
         selectorSelected = m2Scheme.primary,
-        selectorUnselected = cardSurf
+        selectorUnselected = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
     )
 
     MaterialTheme(

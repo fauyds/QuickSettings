@@ -127,12 +127,12 @@ fun CustomizeCategoryBentoGrid(
             modifier = modifier
                 .fillMaxWidth()
                 .testTag(gridTestTag),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             categories.forEach { category ->
                 val categoryId = "cat_${category.name.lowercase()}"
                 SettingsCard(
-                    shape = RoundedCornerShape(4.dp),
+                    shape = androidx.compose.ui.graphics.RectangleShape,
                     onClick = { onSelectCategory(category) },
                     featureId = categoryId,
                     featureTitle = category.title,

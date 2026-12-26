@@ -205,13 +205,13 @@ fun NotificationCategoriesScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Category,
                                 contentDescription = null,
-                                tint = colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -359,13 +359,13 @@ fun NotificationCategoriesScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.primaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Category,
                             contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -503,13 +503,13 @@ fun NotificationCategoriesScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(colorScheme.primary),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primary)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = iconEntry.imageVector,
                                     contentDescription = category.name,
-                                    tint = colorScheme.onPrimary,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimary),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

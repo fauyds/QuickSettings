@@ -268,20 +268,16 @@ fun SettingsCard(
     val isCardInteractive = onClick != null || cardLongClickHandler != null
     val pressProgress = if (isCardInteractive && !isMaterial2) rememberExpressivePressProgress(interactionSource) else 0f
     val pressScale = if (isCardInteractive && !isMaterial2) lerp(1f, 0.97f, pressProgress).coerceIn(0.90f, 1.05f) else 1f
-    val effectiveShape = if (isMaterial2) RoundedCornerShape(4.dp) else shape
-    val cardElevation = if (isMaterial2) {
-        CardDefaults.cardElevation(defaultElevation = if (isDark) 1.dp else 2.dp)
-    } else {
-        CardDefaults.cardElevation()
-    }
-    val cardBorder = if (isMaterial2) {
-        BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.7f else 0.9f)
+    val effectiveShape = if (isMaterial2) androidx.compose.ui.graphics.RectangleShape else shape
+    val effectiveColors = if (isMaterial2) {
+        CardDefaults.cardColors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
     } else {
-        null
+        colors
     }
+    val cardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
 
     Box(
         modifier = modifier.then(
@@ -305,9 +301,9 @@ fun SettingsCard(
                     onLongClick = cardLongClickHandler
                 ),
             shape = effectiveShape,
-            colors = colors,
+            colors = effectiveColors,
             elevation = cardElevation,
-            border = cardBorder
+            border = null
         ) {
             CompositionLocalProvider(
                 LocalTextStyle provides LocalTextStyle.current.copy(
@@ -436,10 +432,10 @@ fun ListSubheader(
                     } else Modifier
                 )
                 .padding(
-                    start = if (isMaterial2) 4.dp else 12.dp,
-                    end = if (isMaterial2) 4.dp else 12.dp,
-                    top = if (isMaterial2) 12.dp else 14.dp,
-                    bottom = if (isMaterial2) 6.dp else 4.dp
+                    start = if (isMaterial2) 16.dp else 12.dp,
+                    end = if (isMaterial2) 16.dp else 12.dp,
+                    top = if (isMaterial2) 14.dp else 14.dp,
+                    bottom = if (isMaterial2) 4.dp else 4.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -508,7 +504,7 @@ fun CollapsibleSubheaderSection(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val isMaterial2 = LocalIsMaterial2Settings.current
-    val spacing = if (isMaterial2) 8.dp else CustomizeCardShapes.CardSpacing
+    val spacing = if (isMaterial2) 0.dp else CustomizeCardShapes.CardSpacing
     val collapseExpandSubheaders by PanelPreferences.collapseExpandSubheaders.collectAsState()
     var isExpanded by rememberSaveable(title) { mutableStateOf(defaultExpanded) }
 

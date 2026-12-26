@@ -1897,27 +1897,54 @@ class SessionBugFixesAndRemovalsTest {
         var quickPanelIsMaterial2 = true
         var lightPrimary: Color? = null
         var lightScreenBg: Color? = null
+        var lightCardBg: Color? = null
+        var lightIconBg: Color? = null
+        var lightIconTint: Color? = null
         var darkPrimary: Color? = null
         var darkScreenBg: Color? = null
+        var darkCardBg: Color? = null
+        var darkIconBg: Color? = null
+        var darkIconTint: Color? = null
         var segShape: androidx.compose.ui.graphics.Shape? = null
+
+        val sampleM3IconBg = Color(0xFFE8F0FE)
+        val sampleM3IconTint = Color(0xFF174EA6)
+
+        var m3CardBg: Color? = null
+        var m3IconBg: Color? = null
+        var m3IconTint: Color? = null
 
         composeRule.setContent {
             com.example.ui.theme.AppSettingsTheme(darkTheme = false) {
-                settingsIsMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
-                lightPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                lightScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = false)
-                segShape = com.example.ui.theme.SegmentedButtonShapes.animateShape(
-                    index = 0,
-                    count = 3,
-                    isSelected = true
-                )
-                QuickPanelTheme(darkTheme = true) {
-                    quickPanelIsMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+                if (com.example.ui.theme.LocalIsMaterial2Settings.current) {
+                    settingsIsMaterial2 = true
+                    lightPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                    lightScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = false)
+                    lightCardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark = false)
+                    lightIconBg = com.example.ui.theme.settingsOptionIconBackground(sampleM3IconBg)
+                    lightIconTint = com.example.ui.theme.settingsOptionIconTint(sampleM3IconTint)
+                    segShape = com.example.ui.theme.SegmentedButtonShapes.animateShape(
+                        index = 0,
+                        count = 3,
+                        isSelected = true
+                    )
+                    QuickPanelTheme(darkTheme = true) {
+                        quickPanelIsMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
+                    }
+                } else {
+                    m3CardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark = false)
+                    m3IconBg = com.example.ui.theme.settingsOptionIconBackground(sampleM3IconBg)
+                    m3IconTint = com.example.ui.theme.settingsOptionIconTint(sampleM3IconTint)
                 }
             }
             com.example.ui.theme.AppSettingsTheme(darkTheme = true) {
-                darkPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                darkScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = true)
+                if (com.example.ui.theme.LocalIsMaterial2Settings.current) {
+                    darkPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                    darkScreenBg = com.example.ui.theme.getSettingsScreenBackgroundColor(isDark = true)
+                    darkCardBg = com.example.ui.theme.getSettingsCardBackgroundColor(isDark = true)
+                    darkIconBg = com.example.ui.theme.settingsOptionIconBackground(sampleM3IconBg)
+                    darkIconTint = com.example.ui.theme.settingsOptionIconTint(sampleM3IconTint)
+                }
             }
         }
 
@@ -1925,12 +1952,23 @@ class SessionBugFixesAndRemovalsTest {
         assertTrue("AppSettingsTheme should enable LocalIsMaterial2Settings", settingsIsMaterial2)
         assertFalse("QuickPanelTheme must keep LocalIsMaterial2Settings disabled so QS panel is untouched", quickPanelIsMaterial2)
         assertEquals(Color(0xFF1A73E8), lightPrimary)
-        assertEquals(Color(0xFFFAFAFA), lightScreenBg)
+        assertEquals(Color.White, lightScreenBg)
+        assertEquals(Color.Transparent, lightCardBg)
+        assertEquals(Color.Transparent, lightIconBg)
+        assertEquals(Color(0xFF1A73E8), lightIconTint)
         assertEquals(Color(0xFF8AB4F8), darkPrimary)
         assertEquals(Color(0xFF121212), darkScreenBg)
+        assertEquals(Color.Transparent, darkCardBg)
+        assertEquals(Color.Transparent, darkIconBg)
+        assertEquals(Color(0xFF8AB4F8), darkIconTint)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(4.dp), segShape)
 
+        // Verify Material 3 mode preserves card surface and icon container backgrounds
         PanelPreferences.setMaterial2SettingsDesign(context, false)
+        composeRule.waitForIdle()
+        org.junit.Assert.assertNotEquals(Color.Transparent, m3CardBg)
+        assertEquals(sampleM3IconBg, m3IconBg)
+        assertEquals(sampleM3IconTint, m3IconTint)
     }
 
     @Test

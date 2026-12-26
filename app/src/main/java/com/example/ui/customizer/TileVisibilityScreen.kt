@@ -258,13 +258,13 @@ fun TileVisibilityScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.primary),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primary)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = colorScheme.onPrimary,
+                            tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimary),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -499,16 +499,21 @@ fun TileVisibilityScreen(
                                                 .size(40.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (isHidden) {
-                                                        colorScheme.primary.copy(alpha = 0.35f)
-                                                    } else {
-                                                        colorScheme.primary
-                                                    }
+                                                    com.example.ui.theme.settingsOptionIconBackground(
+                                                        if (isHidden) {
+                                                            colorScheme.primary.copy(alpha = 0.35f)
+                                                        } else {
+                                                            colorScheme.primary
+                                                        }
+                                                    )
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             val isThirdParty = tile.isExternal || tile.category == com.example.model.TileCategory.THIRD_PARTY || tile.id.contains("/")
-                                            val iconTint = colorScheme.onPrimary
+                                            val iconTint = com.example.ui.theme.settingsOptionIconTint(
+                                                material3Tint = colorScheme.onPrimary,
+                                                material2Tint = if (isHidden) colorScheme.primary.copy(alpha = 0.35f) else colorScheme.primary
+                                            )
 
                                             if (isThirdParty) {
                                                 val pkg = tile.packageName ?: if (tile.id.contains("/")) tile.id.substringBefore('/') else null

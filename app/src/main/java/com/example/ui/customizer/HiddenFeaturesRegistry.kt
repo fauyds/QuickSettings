@@ -435,13 +435,13 @@ fun HiddenFeaturesDialog(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Visibility,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -488,7 +488,7 @@ fun HiddenFeaturesDialog(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(colors.nestedElementSurface),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(colors.nestedElementSurface)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -550,7 +550,7 @@ fun HiddenFeaturesDialog(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(colors.nestedElementSurface),
+                                            .background(com.example.ui.theme.settingsOptionIconBackground(colors.nestedElementSurface)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(

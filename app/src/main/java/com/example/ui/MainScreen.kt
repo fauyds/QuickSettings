@@ -542,7 +542,7 @@ private fun SettingsBottomNavigationBar(
     }
 
     val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
-    val navSurfaceColor = if (isMaterial2) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    val navSurfaceColor = MaterialTheme.colorScheme.surfaceContainer
 
     Surface(
         modifier = modifier

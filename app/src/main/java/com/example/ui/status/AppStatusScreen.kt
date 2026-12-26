@@ -255,13 +255,13 @@ fun AppStatusScreen(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.primary),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primary)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = colorScheme.onPrimary,
+                            tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimary),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -301,13 +301,13 @@ fun AppStatusScreen(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Build,
                                 contentDescription = null,
-                                tint = colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -388,7 +388,7 @@ fun AppStatusScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(serviceStatusColor.copy(alpha = 0.2f)),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(serviceStatusColor.copy(alpha = 0.2f))),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -592,18 +592,23 @@ fun TopTriggerStripBar(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isOverlayEnabled && isOverlayRunning) colorScheme.primary
-                                else if (isOverlayEnabled) colorScheme.primaryContainer
-                                else colorScheme.surfaceVariant
+                                com.example.ui.theme.settingsOptionIconBackground(
+                                    if (isOverlayEnabled && isOverlayRunning) colorScheme.primary
+                                    else if (isOverlayEnabled) colorScheme.primaryContainer
+                                    else colorScheme.surfaceVariant
+                                )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PowerSettingsNew,
                             contentDescription = null,
-                            tint = if (isOverlayEnabled && isOverlayRunning) colorScheme.onPrimary
-                            else if (isOverlayEnabled) colorScheme.onPrimaryContainer
-                            else colorScheme.onSurfaceVariant,
+                            tint = com.example.ui.theme.settingsOptionIconTint(
+                                material3Tint = if (isOverlayEnabled && isOverlayRunning) colorScheme.onPrimary
+                                else if (isOverlayEnabled) colorScheme.onPrimaryContainer
+                                else colorScheme.onSurfaceVariant,
+                                material2Tint = if (isOverlayEnabled) colorScheme.primary else colorScheme.onSurfaceVariant
+                            ),
                             modifier = Modifier.size(18.dp)
                         )
                     }

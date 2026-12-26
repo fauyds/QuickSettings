@@ -586,12 +586,12 @@ fun getComplicationArcTrackPreviewColor(isDark: Boolean): Color {
 /**
  * 2. Settings Root Screen / Scaffold Background (`settingsScreenBackgroundColor`).
  * Material 3 Expressive: Light #ECECEC, Dark #121212
- * Material 2 Design: Light #FAFAFA (grey_50), Dark #121212
+ * Material 2 Design: Flat Light #FFFFFF, Dark #121212
  */
 @Composable
 fun getSettingsScreenBackgroundColor(isDark: Boolean): Color {
     return if (LocalIsMaterial2Settings.current) {
-        if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
+        if (isDark) Color(0xFF121212) else Color.White
     } else {
         if (isDark) Color(0xFF121212) else Color(0xFFECECEC)
     }
@@ -599,11 +599,38 @@ fun getSettingsScreenBackgroundColor(isDark: Boolean): Color {
 
 /**
  * 3. Settings Card Container Color (`settingsCardBackgroundColor`).
- * Light: Totally white (#FFFFFF), Dark: #1E1E1E
+ * Material 3 Expressive: Light #FFFFFF, Dark #1E1E1E
+ * Material 2 Design: Transparent (flat cardless preference rows)
  */
 @Composable
 fun getSettingsCardBackgroundColor(isDark: Boolean): Color {
-    return if (isDark) Color(0xFF1E1E1E) else Color.White
+    return if (LocalIsMaterial2Settings.current) {
+        Color.Transparent
+    } else {
+        if (isDark) Color(0xFF1E1E1E) else Color.White
+    }
+}
+
+/**
+ * Resolves the background color for option icon containers on the left side of settings rows.
+ * In Material 2 mode, returns Color.Transparent so icons have no circular/pill background.
+ */
+@Composable
+fun settingsOptionIconBackground(color: Color): Color {
+    return if (LocalIsMaterial2Settings.current) Color.Transparent else color
+}
+
+/**
+ * Resolves the tint for option icons on the left side of settings rows.
+ * In Material 2 mode (when the icon background circle is removed), uses [material2Tint]
+ * so icons stay clearly visible directly on the flat settings surface.
+ */
+@Composable
+fun settingsOptionIconTint(
+    material3Tint: Color,
+    material2Tint: Color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+): Color {
+    return if (LocalIsMaterial2Settings.current) material2Tint else material3Tint
 }
 
 /**

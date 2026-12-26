@@ -77,13 +77,13 @@ fun AboutSection(modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .size(68.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = "QuickSettings Logo",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -143,13 +143,13 @@ fun AboutSection(modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.tertiaryContainer),
+                            .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.tertiaryContainer)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = "Developer",
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onTertiaryContainer),
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -208,7 +208,7 @@ fun AboutSection(modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF29B6F6).copy(alpha = 0.2f)),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(Color(0xFF29B6F6).copy(alpha = 0.2f))),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

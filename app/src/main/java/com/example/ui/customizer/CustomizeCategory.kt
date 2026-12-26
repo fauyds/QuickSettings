@@ -100,13 +100,13 @@ fun CategorySectionHeader(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primary)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = category.icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
+                tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimary),
                 modifier = Modifier.size(17.dp)
             )
         }

@@ -120,7 +120,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
     }
 
     val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
-    val listCardSpacing = if (isMaterial2) 8.dp else CustomizeCardShapes.CardSpacing
+    val listCardSpacing = if (isMaterial2) 0.dp else CustomizeCardShapes.CardSpacing
 
     CompositionLocalProvider(
         LocalTextStyle provides LocalTextStyle.current.copy(
@@ -199,7 +199,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = if (isMaterial2) 0.dp else 16.dp)
                     .verticalScroll(hubScrollState)
                     .animateContentSize(),
                 verticalArrangement = Arrangement.spacedBy(listCardSpacing)
@@ -208,7 +208,12 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp, bottom = 4.dp, start = 4.dp, end = 4.dp),
+                        .padding(
+                            top = 16.dp,
+                            bottom = 4.dp,
+                            start = if (isMaterial2) 16.dp else 4.dp,
+                            end = if (isMaterial2) 16.dp else 4.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
@@ -284,47 +289,55 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 val isDark = com.example.ui.theme.LocalIsDarkTheme.current
                 val cardBackgroundColor = com.example.ui.theme.getSettingsCardBackgroundColor(isDark)
 
-                // Global Search Bar across all settings and features
-                OutlinedTextField(
-                    value = globalSearchQuery,
-                    onValueChange = { globalSearchQuery = it },
-                    placeholder = { Text("Search all toggles & features...", fontSize = 13.sp) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailingIcon = {
-                        if (globalSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { globalSearchQuery = "" }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear search",
-                                    modifier = Modifier.size(16.dp)
-                                )
+                    val searchContainerColor = if (isMaterial2) {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    } else {
+                        cardBackgroundColor
+                    }
+                    // Global Search Bar across all settings and features
+                    OutlinedTextField(
+                        value = globalSearchQuery,
+                        onValueChange = { globalSearchQuery = it },
+                        placeholder = { Text("Search all toggles & features...", fontSize = 13.sp) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingIcon = {
+                            if (globalSearchQuery.isNotEmpty()) {
+                                IconButton(onClick = { globalSearchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear search",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
-                        }
-                    },
-                    singleLine = true,
-                    shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = if (isMaterial2) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
-                        unfocusedBorderColor = if (isMaterial2) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color.Transparent,
-                        disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        errorBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        focusedContainerColor = cardBackgroundColor,
-                        unfocusedContainerColor = cardBackgroundColor,
-                        disabledContainerColor = cardBackgroundColor,
-                        errorContainerColor = cardBackgroundColor
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .testTag("global_customize_search_input")
-                )
+                        },
+                        singleLine = true,
+                        shape = if (isMaterial2) RoundedCornerShape(4.dp) else CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (isMaterial2) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedBorderColor = if (isMaterial2) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color.Transparent,
+                            disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                            errorBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedContainerColor = searchContainerColor,
+                            unfocusedContainerColor = searchContainerColor,
+                            disabledContainerColor = searchContainerColor,
+                            errorContainerColor = searchContainerColor
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = if (isMaterial2) 16.dp else 0.dp,
+                                vertical = 4.dp
+                            )
+                            .testTag("global_customize_search_input")
+                    )
 
                 AnimatedContent(
                     targetState = globalSearchQuery.isNotBlank(),
@@ -526,7 +539,7 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
             if (isMaterial2) {
                 // Classic Material Design 2 elevated 56dp Top App Bar
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shadowElevation = 4.dp,
                     tonalElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -744,8 +757,8 @@ fun CustomizeScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = if (isMaterial2) 12.dp else 0.dp)
+                    .padding(horizontal = if (isMaterial2) 0.dp else 16.dp)
+                    .padding(top = if (isMaterial2) 4.dp else 0.dp)
                     .verticalScroll(categoryScrollState),
                 verticalArrangement = if (activeCategory == CustomizeCategory.BASIC && !isMaterial2) Arrangement.Center else Arrangement.spacedBy(listCardSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -833,6 +846,7 @@ fun CategoryButton(
     shape: Shape = CustomizeCardShapes.SingleCard
 ) {
     val categoryId = "cat_${category.name.lowercase()}"
+    val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
     SettingsCard(
         shape = shape,
         onClick = onClick,
@@ -847,19 +861,19 @@ fun CategoryButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Icon in circle on the left
+            // Icon on the left (no circular background in Material 2 mode)
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(if (isMaterial2) 24.dp else 42.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primary)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = category.icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp)
+                    tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimary),
+                    modifier = Modifier.size(if (isMaterial2) 24.dp else 22.dp)
                 )
             }
 

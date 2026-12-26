@@ -252,13 +252,13 @@ fun TileCommandsScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.TouchApp,
                                 contentDescription = "Complication Actions",
-                                tint = colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -324,13 +324,13 @@ fun TileCommandsScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(colorScheme.primaryContainer),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = androidx.compose.material.icons.Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = colorScheme.onPrimaryContainer,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -378,13 +378,13 @@ fun TileCommandsScreen(
                                         modifier = Modifier
                                             .size(36.dp)
                                             .clip(CircleShape)
-                                            .background(colorScheme.primary),
+                                            .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primary)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = iconVec,
                                             contentDescription = cfg.iconName,
-                                            tint = colorScheme.onPrimary,
+                                            tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimary),
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -454,13 +454,13 @@ fun TileCommandsScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primary),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primary)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Terminal,
                                 contentDescription = "Tile Commands",
-                                tint = colorScheme.onPrimary,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimary),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -646,13 +646,13 @@ fun TileCommandsScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -777,16 +777,22 @@ fun TileCommandCardItem(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
-                                if (config.isOverrideEnabled) colorScheme.primary
-                                else colorScheme.surfaceContainerHigh
+                                com.example.ui.theme.settingsOptionIconBackground(
+                                    if (config.isOverrideEnabled) colorScheme.primary
+                                    else colorScheme.surfaceContainerHigh
+                                )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = tile.icon,
                             contentDescription = tile.title,
-                            tint = if (config.isOverrideEnabled) colorScheme.onPrimary
-                            else colorScheme.onSurfaceVariant,
+                            tint = com.example.ui.theme.settingsOptionIconTint(
+                                material3Tint = if (config.isOverrideEnabled) colorScheme.onPrimary
+                                else colorScheme.onSurfaceVariant,
+                                material2Tint = if (config.isOverrideEnabled) colorScheme.primary
+                                else colorScheme.onSurfaceVariant
+                            ),
                             modifier = Modifier.size(20.dp)
                         )
                     }

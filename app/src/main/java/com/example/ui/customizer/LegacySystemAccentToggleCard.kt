@@ -92,15 +92,18 @@ fun LegacySystemAccentToggleCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val isMaterial2 = com.example.ui.theme.LocalIsMaterial2Settings.current
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(badgeBg)
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                            shape = CircleShape
+                        .background(com.example.ui.theme.settingsOptionIconBackground(badgeBg))
+                        .then(
+                            if (isMaterial2) Modifier else Modifier.border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                shape = CircleShape
+                            )
                         )
                         .testTag("legacy_system_accent_swatch"),
                     contentAlignment = Alignment.Center
@@ -108,8 +111,11 @@ fun LegacySystemAccentToggleCard(
                     Icon(
                         imageVector = Icons.Default.ColorLens,
                         contentDescription = null,
-                        tint = badgeFg,
-                        modifier = Modifier.size(20.dp)
+                        tint = com.example.ui.theme.settingsOptionIconTint(
+                            material3Tint = badgeFg,
+                            material2Tint = detectedAccentColor ?: MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.size(if (isMaterial2) 24.dp else 20.dp)
                     )
                 }
 
@@ -178,13 +184,13 @@ fun LegacyOverlayOverSystemBarsToggleCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .background(com.example.ui.theme.settingsOptionIconBackground(MaterialTheme.colorScheme.primaryContainer)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Default.Fullscreen,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = com.example.ui.theme.settingsOptionIconTint(MaterialTheme.colorScheme.onPrimaryContainer),
                         modifier = Modifier.size(20.dp)
                     )
                 }

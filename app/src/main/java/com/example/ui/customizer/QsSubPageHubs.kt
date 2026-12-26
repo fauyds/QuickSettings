@@ -636,25 +636,20 @@ private fun Material2SubPageList(
     gridTestTag: String,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalIsDarkTheme.current
-    val cardColor = getSettingsCardBackgroundColor(isDark)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .testTag(gridTestTag),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         items.forEach { item ->
             Surface(
                 onClick = item.onClick,
-                shape = RoundedCornerShape(4.dp),
-                color = cardColor,
-                shadowElevation = if (isDark) 1.dp else 2.dp,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                color = androidx.compose.ui.graphics.Color.Transparent,
+                shadowElevation = 0.dp,
                 tonalElevation = 0.dp,
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.7f else 0.9f)
-                ),
+                border = null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()

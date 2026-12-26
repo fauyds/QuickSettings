@@ -82,13 +82,13 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.NotificationsActive,
                                 contentDescription = null,
-                                tint = colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -155,13 +155,13 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.primaryContainer),
+                                .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CropFree,
                                 contentDescription = null,
-                                tint = colorScheme.onPrimaryContainer,
+                                tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -222,13 +222,13 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(colorScheme.primaryContainer),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.RoundedCorner,
                                     contentDescription = null,
-                                    tint = colorScheme.onPrimaryContainer,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -302,13 +302,13 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(colorScheme.primaryContainer),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Waves,
                                     contentDescription = null,
-                                    tint = colorScheme.onPrimaryContainer,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -382,13 +382,13 @@ fun HeadsUpDesignSection(modifier: Modifier = Modifier) {
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(colorScheme.primaryContainer),
+                                    .background(com.example.ui.theme.settingsOptionIconBackground(colorScheme.primaryContainer)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.VerticalAlignTop,
                                     contentDescription = null,
-                                    tint = colorScheme.onPrimaryContainer,
+                                    tint = com.example.ui.theme.settingsOptionIconTint(colorScheme.onPrimaryContainer),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
