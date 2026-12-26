@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -1682,6 +1683,179 @@ class SessionBugFixesAndRemovalsTest {
                 sdkInt = android.os.Build.VERSION_CODES.Q
             )
         )
+    }
+
+    @Test
+    fun legacySystemAccent_followsSystemBackgroundAndUses8PercentGrayInactiveTiles() {
+        val accentDark = Color(0xFF28BDD7)
+        val darkScheme = com.example.ui.theme.LegacySystemAccentResolver.buildLegacyAccentColorScheme(
+            accentColor = accentDark,
+            isDark = true,
+            systemBackgroundColor = Color.Black
+        )
+        assertEquals(Color.Black, darkScheme.background)
+        assertEquals(Color.Black, darkScheme.surface)
+        assertEquals(Color.Black, darkScheme.surfaceVariant)
+
+        val lightScheme = com.example.ui.theme.LegacySystemAccentResolver.buildLegacyAccentColorScheme(
+            accentColor = Color(0xFF0C80A7),
+            isDark = false,
+            systemBackgroundColor = Color.White
+        )
+        assertEquals(Color.White, lightScheme.background)
+        assertEquals(Color.White, lightScheme.surface)
+        assertEquals(Color.White, lightScheme.surfaceVariant)
+
+        // Exact 8% gray on pure black (#141414) and pure white (#EBEBEB)
+        val darkInactive = com.example.ui.theme.LegacySystemAccentResolver.resolveLegacyInactiveTileColor(
+            isDark = true,
+            systemBackgroundColor = Color.Black
+        )
+        val lightInactive = com.example.ui.theme.LegacySystemAccentResolver.resolveLegacyInactiveTileColor(
+            isDark = false,
+            systemBackgroundColor = Color.White
+        )
+        assertEquals(0xFF141414.toInt(), darkInactive.toArgb())
+        assertEquals(0xFFEBEBEB.toInt(), lightInactive.toArgb())
+
+        // Verify Compose getInactiveTilesElementColor uses 8% gray when Follow Styles & Wallpapers Accent is enabled on API <= 30
+        PanelPreferences.setFollowLegacySystemAccent(context, true)
+        PanelPreferences.setInactiveTilesUseCustom(context, isDark = true, useCustom = false)
+        PanelPreferences.setInactiveTilesColorMode(context, isDark = true, mode = com.example.data.ComplicationArcMonetMode.DEFAULT)
+        PanelPreferences.setInactiveTilesHsb(context, isDark = true, hue = 0f, sat = 1f, valFactor = 1f)
+
+        var resolvedComposeInactive = Color.Unspecified
+        composeRule.setContent {
+            androidx.compose.material3.MaterialTheme(colorScheme = darkScheme) {
+                resolvedComposeInactive = com.example.ui.theme.getInactiveTilesElementColor(
+                    isDark = true,
+                    sdkInt = android.os.Build.VERSION_CODES.R
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(0xFF141414.toInt(), resolvedComposeInactive.toArgb())
+
+        // Verify MonetThemeHelper follows system background & 8% gray inactive tile color on API <= 30
+        val resolvedSysBgDark = com.example.ui.theme.LegacySystemAccentResolver.resolveLegacySystemBackgroundArgb(context, isDark = true)
+        assertEquals(
+            resolvedSysBgDark,
+            com.example.ui.notification.MonetThemeHelper.getSurfaceBackground(
+                context = context,
+                isDark = true,
+                sdkInt = android.os.Build.VERSION_CODES.R
+            )
+        )
+        val expectedMonetInactive = com.example.ui.theme.LegacySystemAccentResolver
+            .resolveLegacyInactiveTileColor(isDark = true, systemBackgroundColor = Color(resolvedSysBgDark))
+            .toArgb()
+        assertEquals(
+            expectedMonetInactive,
+            com.example.ui.notification.MonetThemeHelper.getInactiveTilesColor(
+                context = context,
+                isDark = true,
+                sdkInt = android.os.Build.VERSION_CODES.R
+            )
+        )
+    }
+
+    @Test
+    fun legacyOverlayOverSystemBars_toggleShownOnlyOnAndroid11AndLowerAndPersists() {
+        assertTrue(com.example.service.LegacyOverlayWindowHelper.isLegacyOverlayOverSystemBarsSupported(android.os.Build.VERSION_CODES.P))
+        assertTrue(com.example.service.LegacyOverlayWindowHelper.isLegacyOverlayOverSystemBarsSupported(android.os.Build.VERSION_CODES.Q))
+        assertTrue(com.example.service.LegacyOverlayWindowHelper.isLegacyOverlayOverSystemBarsSupported(android.os.Build.VERSION_CODES.R))
+        assertFalse(com.example.service.LegacyOverlayWindowHelper.isLegacyOverlayOverSystemBarsSupported(android.os.Build.VERSION_CODES.S))
+
+        PanelPreferences.setLegacyOverlayOverSystemBars(context, false)
+        var currentSdk by mutableStateOf(android.os.Build.VERSION_CODES.R)
+
+        composeRule.setContent {
+            QuickPanelTheme {
+                Box(modifier = Modifier.size(width = 360.dp, height = 900.dp)) {
+                    com.example.ui.customizer.BasicSettingsSection(sdkInt = currentSdk)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("legacy_overlay_over_system_bars_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("legacy_overlay_over_system_bars_switch").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(PanelPreferences.legacyOverlayOverSystemBars.value)
+        PanelPreferences.init(context, forceRefresh = true)
+        assertTrue(PanelPreferences.legacyOverlayOverSystemBars.value)
+
+        composeRule.runOnUiThread {
+            currentSdk = android.os.Build.VERSION_CODES.S
+        }
+        composeRule.waitForIdle()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("legacy_overlay_over_system_bars_card").fetchSemanticsNodes().size
+        )
+    }
+
+    @Test
+    fun legacyOverlayOverSystemBars_appliesFullscreenWindowAndViewFlagsOnlyOnLegacySdkWhenEnabled() {
+        val params = android.view.WindowManager.LayoutParams(
+            android.view.WindowManager.LayoutParams.MATCH_PARENT,
+            android.view.WindowManager.LayoutParams.MATCH_PARENT
+        )
+        val view = android.view.View(context)
+
+        // Disabled -> no-op
+        com.example.service.LegacyOverlayWindowHelper.applyLegacyOverlayWindowParams(
+            context = context,
+            params = params,
+            windowManager = null,
+            enabled = false,
+            sdkInt = android.os.Build.VERSION_CODES.R
+        )
+        assertEquals(android.view.WindowManager.LayoutParams.MATCH_PARENT, params.width)
+
+        // Android 12+ -> no-op even when enabled
+        com.example.service.LegacyOverlayWindowHelper.applyLegacyOverlayWindowParams(
+            context = context,
+            params = params,
+            windowManager = null,
+            enabled = true,
+            sdkInt = android.os.Build.VERSION_CODES.S
+        )
+        assertEquals(android.view.WindowManager.LayoutParams.MATCH_PARENT, params.width)
+
+        // Android 11 and enabled -> applies fullscreen flags, fitInsetsTypes=0, real display bounds, and view layout flags
+        com.example.service.LegacyOverlayWindowHelper.applyLegacyOverlayWindowParams(
+            context = context,
+            params = params,
+            windowManager = null,
+            enabled = true,
+            sdkInt = android.os.Build.VERSION_CODES.R
+        )
+        com.example.service.LegacyOverlayWindowHelper.applyLegacyOverlayViewFlags(
+            view = view,
+            enabled = true,
+            sdkInt = android.os.Build.VERSION_CODES.R
+        )
+
+        assertTrue((params.flags and android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN) != 0)
+        assertTrue((params.flags and android.view.WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR) != 0)
+        assertTrue((params.flags and android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS) != 0)
+        assertTrue((params.flags and android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS) != 0)
+        @Suppress("DEPRECATION")
+        assertTrue((params.flags and android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0)
+        assertEquals(0, params.fitInsetsTypes)
+        assertEquals(0, params.fitInsetsSides)
+        assertTrue(params.isFitInsetsIgnoringVisibility)
+        assertTrue(params.width > 0)
+        assertTrue(params.height > 0)
+        assertFalse(view.fitsSystemWindows)
+        @Suppress("DEPRECATION")
+        val sysUi = view.systemUiVisibility
+        @Suppress("DEPRECATION")
+        assertTrue((sysUi and android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN) != 0)
+        @Suppress("DEPRECATION")
+        assertTrue((sysUi and android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION) != 0)
     }
 }
 

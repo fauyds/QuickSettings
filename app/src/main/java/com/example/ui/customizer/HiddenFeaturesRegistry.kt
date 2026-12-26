@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
@@ -124,6 +125,7 @@ object HiddenFeatureCatalog {
         // BASIC
         "theme_mode_card" to CardMeta("App Settings Theme Mode", CustomizeCategory.BASIC, Icons.Default.Palette, FavoriteFeature.BASIC_THEME_MODE.id),
         "legacy_system_accent_card" to CardMeta("Follow Styles & Wallpapers Accent", CustomizeCategory.BASIC, Icons.Default.ColorLens),
+        "legacy_overlay_over_system_bars_card" to CardMeta("Overlay Over Status & Navigation Bars", CustomizeCategory.BASIC, Icons.Default.Fullscreen),
         "collapse_expand_options_card" to CardMeta("Collapse Options With Sliders & Buttons", CustomizeCategory.BASIC, Icons.Default.UnfoldLess, FavoriteFeature.BASIC_COLLAPSE_OPTIONS.id),
         "collapse_expand_subheaders_card" to CardMeta("Collapse & Expand List Subheaders", CustomizeCategory.BASIC, Icons.Default.MenuOpen, FavoriteFeature.BASIC_COLLAPSE_SUBHEADERS.id),
         "import_export_card" to CardMeta("Import & Export Settings", CustomizeCategory.BASIC, Icons.Default.SyncAlt, FavoriteFeature.BASIC_BACKUP_RESTORE.id),

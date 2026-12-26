@@ -187,16 +187,22 @@ fun getDynamicColorScheme(
                 context = context,
                 isDark = isDark
             )
-            if (legacyAccentArgb != null) {
-                LegacySystemAccentResolver.buildLegacyAccentColorScheme(
-                    accentColor = Color(legacyAccentArgb),
-                    isDark = isDark
-                )
+            val legacyBgArgb = LegacySystemAccentResolver.resolveLegacySystemBackgroundArgb(
+                context = context,
+                isDark = isDark
+            )
+            val resolvedAccent = if (legacyAccentArgb != null) {
+                Color(legacyAccentArgb)
             } else if (isDark) {
-                ExpressiveDarkColorScheme
+                ExpressiveDarkColorScheme.primary
             } else {
-                ExpressiveLightColorScheme
+                ExpressiveLightColorScheme.primary
             }
+            LegacySystemAccentResolver.buildLegacyAccentColorScheme(
+                accentColor = resolvedAccent,
+                isDark = isDark,
+                systemBackgroundColor = Color(legacyBgArgb)
+            )
         }
         isDark -> ExpressiveDarkColorScheme
         else -> ExpressiveLightColorScheme

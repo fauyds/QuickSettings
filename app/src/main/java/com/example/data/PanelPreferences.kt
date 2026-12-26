@@ -1000,6 +1000,7 @@ object PanelPreferences {
     private const val KEY_CLEAR_ALL_FAB_SIZE = "clear_all_fab_size"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_FOLLOW_LEGACY_SYSTEM_ACCENT = "follow_legacy_system_accent"
+    private const val KEY_LEGACY_OVERLAY_OVER_SYSTEM_BARS = "legacy_overlay_over_system_bars"
     private const val KEY_GRID_LAYOUT = "qs_grid_layout"
     private const val KEY_QQS_TILE_SIZE = "qqs_tile_size"
     private const val KEY_QQS_TILE_COUNT = "qqs_tile_count"
@@ -2983,6 +2984,9 @@ object PanelPreferences {
     private val _followLegacySystemAccent = MutableStateFlow(false)
     val followLegacySystemAccent: StateFlow<Boolean> = _followLegacySystemAccent.asStateFlow()
 
+    private val _legacyOverlayOverSystemBars = MutableStateFlow(false)
+    val legacyOverlayOverSystemBars: StateFlow<Boolean> = _legacyOverlayOverSystemBars.asStateFlow()
+
     private val _hiddenTileIds = MutableStateFlow<Set<String>>(emptySet())
     val hiddenTileIds: StateFlow<Set<String>> = _hiddenTileIds.asStateFlow()
 
@@ -4069,6 +4073,7 @@ object PanelPreferences {
             val themeSaved = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.id)
         _themeMode.value = ThemeMode.fromId(themeSaved)
         _followLegacySystemAccent.value = prefs.getBoolean(KEY_FOLLOW_LEGACY_SYSTEM_ACCENT, false)
+        _legacyOverlayOverSystemBars.value = prefs.getBoolean(KEY_LEGACY_OVERLAY_OVER_SYSTEM_BARS, false)
         val saved = prefs.getString(KEY_GRID_LAYOUT, QsGridLayout.DEFAULT.id)
         _gridLayout.value = QsGridLayout.fromId(saved)
         val savedTileSize = prefs.getInt(KEY_QQS_TILE_SIZE, 48)
@@ -5984,6 +5989,12 @@ object PanelPreferences {
         _followLegacySystemAccent.value = enabled
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_FOLLOW_LEGACY_SYSTEM_ACCENT, enabled).apply()
+    }
+
+    fun setLegacyOverlayOverSystemBars(context: Context, enabled: Boolean) {
+        _legacyOverlayOverSystemBars.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_LEGACY_OVERLAY_OVER_SYSTEM_BARS, enabled).apply()
     }
 
     fun setDragHandleVerticalOffset(context: Context, offset: Float) {
@@ -11877,6 +11888,7 @@ object PanelPreferences {
         // Basic Settings / Theme / Legacy Panel Color & Media Artwork
         settingsJson.put(KEY_THEME_MODE, _themeMode.value.id)
         settingsJson.put(KEY_FOLLOW_LEGACY_SYSTEM_ACCENT, _followLegacySystemAccent.value)
+        settingsJson.put(KEY_LEGACY_OVERLAY_OVER_SYSTEM_BARS, _legacyOverlayOverSystemBars.value)
         _qsBackgroundColor.value?.let { settingsJson.put(KEY_QS_BACKGROUND_COLOR, it) }
         _qsPanelBackgroundColor.value?.let { settingsJson.put(KEY_QS_PANEL_BACKGROUND_COLOR, it) }
         settingsJson.put(KEY_USE_MEDIA_ARTWORK_COLORS, _useMediaArtworkColors.value)

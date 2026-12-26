@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -132,6 +133,81 @@ fun LegacySystemAccentToggleCard(
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
                 modifier = Modifier.testTag("legacy_system_accent_switch")
+            )
+        }
+    }
+}
+
+/**
+ * Toggle shown ONLY on Android 11 (API 30) and lower that allows the Quick Settings overlay
+ * window to sit directly over both the navigation bar and status bar.
+ */
+@Composable
+fun LegacyOverlayOverSystemBarsToggleCard(
+    shape: Shape = CustomizeCardShapes.CenterCard,
+    modifier: Modifier = Modifier,
+    sdkInt: Int = Build.VERSION.SDK_INT,
+    canPin: Boolean = true
+) {
+    if (!com.example.service.LegacyOverlayWindowHelper.isLegacyOverlayOverSystemBarsSupported(sdkInt)) return
+
+    val context = LocalContext.current
+    val overlayOverSystemBars by PanelPreferences.legacyOverlayOverSystemBars.collectAsState()
+
+    SettingsCard(
+        shape = shape,
+        canPin = canPin,
+        modifier = modifier.testTag("legacy_overlay_over_system_bars_card")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.Fullscreen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                SettingsTitleDescription(
+                    title = stringResource(R.string.pref_legacy_overlay_over_system_bars_title),
+                    description = stringResource(R.string.pref_legacy_overlay_over_system_bars_desc),
+                    titleFontSize = 14.sp,
+                    descriptionFontSize = 12.sp
+                )
+            }
+
+            Switch(
+                checked = overlayOverSystemBars,
+                onCheckedChange = { enabled ->
+                    PanelPreferences.setLegacyOverlayOverSystemBars(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                modifier = Modifier.testTag("legacy_overlay_over_system_bars_switch")
             )
         }
     }

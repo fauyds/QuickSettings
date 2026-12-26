@@ -611,7 +611,14 @@ fun ElementColorsScreen(
                 }
 
                 // 5. Inactive QS Tiles
-                val defaultInactiveTileBg = if (isEditingDark) {
+                val useLegacyGrayInactive = followLegacySystemAccent &&
+                    com.example.ui.theme.LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt)
+                val defaultInactiveTileBg = if (useLegacyGrayInactive) {
+                    com.example.ui.theme.LegacySystemAccentResolver.resolveLegacyInactiveTileColor(
+                        isDark = isEditingDark,
+                        systemBackgroundColor = editingColorScheme.surfaceVariant
+                    )
+                } else if (isEditingDark) {
                     val sv = editingColorScheme.surfaceVariant
                     Color(
                         red = (sv.red * 0.72f).coerceIn(0f, 1f),

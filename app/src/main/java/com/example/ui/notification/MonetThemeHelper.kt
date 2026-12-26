@@ -133,18 +133,18 @@ object MonetThemeHelper {
         return Color.HSVToColor(Color.alpha(baseColor), hsv)
     }
 
-    fun getInactiveTilesColor(context: Context, isDark: Boolean): Int {
+    fun getInactiveTilesColor(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
         val useCustom = com.example.data.PanelPreferences.getInactiveTilesUseCustom(isDark).value
         if (useCustom) {
             return com.example.data.PanelPreferences.getInactiveTilesCustomColor(isDark).value
         }
         val mode = com.example.data.PanelPreferences.getInactiveTilesColorMode(isDark).value
-        val scheme = getColorScheme(context, isDark)
+        val scheme = getColorScheme(context, isDark, sdkInt)
         val baseColor = when (mode) {
             com.example.data.ComplicationArcMonetMode.PRIMARY -> scheme.primaryContainer.toArgb()
             com.example.data.ComplicationArcMonetMode.SECONDARY -> scheme.secondaryContainer.toArgb()
             com.example.data.ComplicationArcMonetMode.TERTIARY -> scheme.tertiaryContainer.toArgb()
-            com.example.data.ComplicationArcMonetMode.DEFAULT -> getActionBackground(context, isDark)
+            com.example.data.ComplicationArcMonetMode.DEFAULT -> getActionBackground(context, isDark, sdkInt)
         }
         val hue = com.example.data.PanelPreferences.getInactiveTilesHue(isDark).value
         val sat = com.example.data.PanelPreferences.getInactiveTilesSat(isDark).value
@@ -280,45 +280,66 @@ object MonetThemeHelper {
         return if (isDark) Color.parseColor("#49454F") else Color.parseColor("#CAC4D0")
     }
 
-    fun getSurfaceBackground(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getSurfaceBackground(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
                 val resId = if (isDark) android.R.color.system_neutral1_900 else android.R.color.system_neutral1_50
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
             } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return com.example.ui.theme.LegacySystemAccentResolver.resolveLegacySystemBackgroundArgb(context, isDark)
+            } catch (_: Throwable) {}
         }
         return if (isDark) Color.parseColor("#1C1B1F") else Color.parseColor("#FFFBFE")
     }
 
-    fun getTextPrimary(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getTextPrimary(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
                 val resId = if (isDark) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
             } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return getColorScheme(context, isDark, sdkInt).onSurface.toArgb()
+            } catch (_: Throwable) {}
         }
         return if (isDark) Color.WHITE else Color.parseColor("#1C1B1F")
     }
 
-    fun getTextSecondary(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getTextSecondary(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
                 val resId = if (isDark) android.R.color.system_neutral2_200 else android.R.color.system_neutral2_700
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
             } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                return getColorScheme(context, isDark, sdkInt).onSurfaceVariant.toArgb()
+            } catch (_: Throwable) {}
         }
         return if (isDark) Color.parseColor("#CAC4D0") else Color.parseColor("#49454F")
     }
 
-    fun getActionBackground(context: Context, isDark: Boolean): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun getActionBackground(context: Context, isDark: Boolean, sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        if (sdkInt >= Build.VERSION_CODES.S) {
             try {
                 val resId = if (isDark) android.R.color.system_neutral2_700 else android.R.color.system_neutral2_200
                 val color = ContextCompat.getColor(context, resId)
                 if (color != 0) return color
+            } catch (_: Throwable) {}
+        } else if (shouldUseLegacySystemAccent(sdkInt)) {
+            try {
+                val bg = androidx.compose.ui.graphics.Color(
+                    com.example.ui.theme.LegacySystemAccentResolver.resolveLegacySystemBackgroundArgb(context, isDark)
+                )
+                return com.example.ui.theme.LegacySystemAccentResolver
+                    .resolveLegacyInactiveTileColor(isDark = isDark, systemBackgroundColor = bg)
+                    .toArgb()
             } catch (_: Throwable) {}
         }
         return if (isDark) Color.parseColor("#3B383E") else Color.parseColor("#E7E0EC")

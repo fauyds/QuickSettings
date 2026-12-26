@@ -14,14 +14,16 @@ import org.json.JSONObject
 
 /**
  * Resolves and builds Material 3 ColorSchemes from the Android 9, 10, and 11
- * "Styles & Wallpapers" system accent color (RRO framework accent overlays &
- * `theme_customization_overlay_packages` setting).
+ * "Styles & Wallpapers" system accent color, system background color, and
+ * 8% gray inactive tile styling.
  */
 object LegacySystemAccentResolver {
 
     const val SETTING_THEME_CUSTOMIZATION_OVERLAY_PACKAGES = "theme_customization_overlay_packages"
     private const val KEY_ACCENT_COLOR = "android.theme.customization.accent_color"
     private const val KEY_SYSTEM_PALETTE = "android.theme.customization.system_palette"
+
+    const val LEGACY_INACTIVE_TILE_GRAY_FRACTION = 0.08f
 
     private data class AccentPair(val lightArgb: Int, val darkArgb: Int)
 
@@ -58,13 +60,6 @@ object LegacySystemAccentResolver {
     /**
      * Resolves the active system accent color (opaque ARGB) from Android 9/10/11
      * "Styles & Wallpapers" Secure Settings overlay metadata and RRO framework resources.
-     *
-     * Priority:
-     * 1. Explicit non-default accent from `theme_customization_overlay_packages` (updates instantly
-     *    when the user switches accent in Android 10/11 Styles & Wallpapers, even before a process restart).
-     * 2. Live framework RRO accent (`accent_device_default_dark` / `accent_device_default_light` /
-     *    `Theme_DeviceDefault` `colorAccent`), covering Android 9 Pie, default accents, and OEM overlays.
-     * 3. Default overlay setting color fallback if framework lookup fails.
      */
     fun resolveLegacySystemAccentArgb(
         context: Context,
@@ -84,6 +79,93 @@ object LegacySystemAccentResolver {
         }
 
         return overlaySettingColor?.let { ensureOpaque(it) }
+    }
+
+    /**
+     * Resolves the Android 9/10/11 system background color (opaque ARGB) from framework
+     * DeviceDefault background resources or `android.R.attr.colorBackground`.
+     */
+    fun resolveLegacySystemBackgroundArgb(
+        context: Context,
+        isDark: Boolean
+    ): Int {
+        val resourceNames = if (isDark) {
+            listOf(
+                "background_device_default_dark",
+                "surface_dark",
+                "background_material_dark"
+            )
+        } else {
+            listOf(
+                "background_device_default_light",
+                "surface_light",
+                "background_material_light"
+            )
+        }
+
+        for (name in resourceNames) {
+            val resolved = runCatching {
+                val resId = context.resources.getIdentifier(name, "color", "android")
+                if (resId != 0) ContextCompat.getColor(context, resId) else 0
+            }.getOrDefault(0)
+            if (resolved != 0 && android.graphics.Color.alpha(resolved) > 0) {
+                return ensureOpaque(resolved)
+            }
+        }
+
+        val themeRes = if (isDark) {
+            android.R.style.Theme_DeviceDefault
+        } else {
+            android.R.style.Theme_DeviceDefault_Light
+        }
+        val attrColor = runCatching {
+            val themedContext = ContextThemeWrapper(context, themeRes)
+            val typedValue = TypedValue()
+            if (themedContext.theme.resolveAttribute(android.R.attr.colorBackground, typedValue, true)) {
+                when {
+                    typedValue.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT -> {
+                        typedValue.data
+                    }
+                    typedValue.resourceId != 0 -> {
+                        ContextCompat.getColor(themedContext, typedValue.resourceId)
+                    }
+                    else -> 0
+                }
+            } else {
+                0
+            }
+        }.getOrDefault(0)
+
+        if (attrColor != 0 && android.graphics.Color.alpha(attrColor) > 0) {
+            return ensureOpaque(attrColor)
+        }
+
+        return if (isDark) 0xFF121212.toInt() else 0xFFFFFFFF.toInt()
+    }
+
+    /**
+     * Computes the 8% gray inactive tile background used when "Follow Styles & Wallpapers Accent"
+     * is active on Android 11 and lower:
+     * - Dark mode: 8% gray lifted from the dark system background (#141414 on #000000 black).
+     * - Light mode: 8% gray darkened from the light system background (#EBEBEB on #FFFFFF white).
+     */
+    fun resolveLegacyInactiveTileColor(
+        isDark: Boolean,
+        systemBackgroundColor: Color = if (isDark) Color.Black else Color.White
+    ): Color {
+        val bg = systemBackgroundColor.copy(alpha = 1f)
+        val target = if (isDark) Color.White else Color.Black
+        return blendSrgb(bg, target, LEGACY_INACTIVE_TILE_GRAY_FRACTION)
+    }
+
+    private fun blendSrgb(start: Color, end: Color, fraction: Float): Color {
+        val t = fraction.coerceIn(0f, 1f)
+        return Color(
+            red = (start.red + (end.red - start.red) * t).coerceIn(0f, 1f),
+            green = (start.green + (end.green - start.green) * t).coerceIn(0f, 1f),
+            blue = (start.blue + (end.blue - start.blue) * t).coerceIn(0f, 1f),
+            alpha = 1f
+        )
     }
 
     /**
@@ -198,10 +280,14 @@ object LegacySystemAccentResolver {
     private fun ensureOpaque(argb: Int): Int = argb or (0xFF shl 24)
 
     /**
-     * Derives a cohesive, WCAG-readable Material 3 [ColorScheme] built from a single
-     * Android 9/10/11 "Styles & Wallpapers" accent color.
+     * Derives a cohesive, WCAG-readable Material 3 [ColorScheme] built from the Android 9/10/11
+     * "Styles & Wallpapers" accent color and system background color.
      */
-    fun buildLegacyAccentColorScheme(accentColor: Color, isDark: Boolean): ColorScheme {
+    fun buildLegacyAccentColorScheme(
+        accentColor: Color,
+        isDark: Boolean,
+        systemBackgroundColor: Color? = null
+    ): ColorScheme {
         val opaqueAccent = accentColor.copy(alpha = 1f)
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(opaqueAccent.toArgb(), hsv)
@@ -281,6 +367,18 @@ object LegacySystemAccentResolver {
             Color(android.graphics.Color.HSVToColor(floatArrayOf(tertiaryHue, (sat * 0.65f).coerceIn(0f, 0.75f), 0.22f)))
         }
 
+        // Follow the system background color for neutral surfaces instead of hardcoded teal surfaces
+        val resolvedBg = (systemBackgroundColor ?: if (isDark) Color(0xFF121212) else Color.White).copy(alpha = 1f)
+        val isLightBg = ColorUtils.calculateLuminance(resolvedBg.toArgb()) > 0.36
+        val onBg = if (isLightBg) Color(0xFF1A1C1E) else Color(0xFFF1F3F4)
+        val onBgVariant = if (isLightBg) Color(0xFF444746) else Color(0xFFC4C7C5)
+        val neutralStepTarget = if (isLightBg) Color.Black else Color.White
+        val surfaceContainerLow = blendSrgb(resolvedBg, neutralStepTarget, 0.03f)
+        val surfaceContainerHigh = blendSrgb(resolvedBg, neutralStepTarget, 0.08f)
+        val surfaceContainerHighest = blendSrgb(resolvedBg, neutralStepTarget, 0.12f)
+        val outline = if (isLightBg) Color(0xFF747775) else Color(0xFF8E918F)
+        val outlineVariant = if (isLightBg) Color(0xFFC4C7C5) else Color(0xFF444746)
+
         val baseScheme = if (isDark) ExpressiveDarkColorScheme else ExpressiveLightColorScheme
         return baseScheme.copy(
             primary = adjustedPrimary,
@@ -294,7 +392,20 @@ object LegacySystemAccentResolver {
             tertiary = tertiary,
             onTertiary = onTertiary,
             tertiaryContainer = tertiaryContainer,
-            onTertiaryContainer = onTertiaryContainer
+            onTertiaryContainer = onTertiaryContainer,
+            background = resolvedBg,
+            onBackground = onBg,
+            surface = resolvedBg,
+            onSurface = onBg,
+            surfaceVariant = resolvedBg,
+            onSurfaceVariant = onBgVariant,
+            surfaceContainer = resolvedBg,
+            surfaceContainerLow = surfaceContainerLow,
+            surfaceContainerLowest = resolvedBg,
+            surfaceContainerHigh = surfaceContainerHigh,
+            surfaceContainerHighest = surfaceContainerHighest,
+            outline = outline,
+            outlineVariant = outlineVariant
         )
     }
 }

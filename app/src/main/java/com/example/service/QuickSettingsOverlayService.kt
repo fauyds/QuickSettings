@@ -478,6 +478,11 @@ class QuickSettingsOverlayService : Service() {
                     )
                 )
             }
+            LegacyOverlayWindowHelper.applyLegacyOverlayWindowParams(
+                context = this@QuickSettingsOverlayService,
+                params = this,
+                windowManager = windowManager
+            )
         }
 
         val blurEnabled = isAndroid16FrostedGlassSupported() &&
@@ -497,6 +502,7 @@ class QuickSettingsOverlayService : Service() {
         val composeView = ComposeView(this).apply {
             setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            LegacyOverlayWindowHelper.applyLegacyOverlayViewFlags(this)
             owner.attachTo(this)
             isFocusable = true
             isFocusableInTouchMode = true
@@ -857,11 +863,15 @@ class QuickSettingsOverlayService : Service() {
                                 onClick = { startDismiss() }
                             )
                     ) {
+                        val legacyOverlayOverSystemBars by PanelPreferences.legacyOverlayOverSystemBars.collectAsState()
+                        val sitOverSystemBars = LegacyOverlayWindowHelper.shouldApplyLegacyOverlayOverSystemBars(
+                            enabled = legacyOverlayOverSystemBars
+                        )
                         // Animated Panel Content Container (Slides/springs on open and glide-up on close; panel & notifications stay freely movable)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .statusBarsPadding()
+                                .then(if (sitOverSystemBars) Modifier else Modifier.statusBarsPadding())
                                 .graphicsLayer {
                                     translationY = panelOffsetY.value
                                     alpha = panelAlpha.value

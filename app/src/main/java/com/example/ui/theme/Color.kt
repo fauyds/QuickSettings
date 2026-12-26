@@ -269,16 +269,27 @@ fun getQsTilesOnElementColor(isDark: Boolean): Color {
 }
 
 @Composable
-fun getInactiveTilesElementColor(isDark: Boolean): Color {
+fun getInactiveTilesElementColor(
+    isDark: Boolean,
+    sdkInt: Int = android.os.Build.VERSION.SDK_INT
+): Color {
     val useCustom = PanelPreferences.getInactiveTilesUseCustom(isDark).collectAsState().value
     if (useCustom) {
         val customColor = PanelPreferences.getInactiveTilesCustomColor(isDark).collectAsState().value
         return Color(customColor)
     }
     val mode = PanelPreferences.getInactiveTilesColorMode(isDark).collectAsState().value
+    val followLegacyAccent = PanelPreferences.followLegacySystemAccent.collectAsState().value
+    val useLegacyGrayInactive = followLegacyAccent &&
+        LegacySystemAccentResolver.isLegacySystemAccentSupported(sdkInt)
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val cardContainerColor = scheme.surfaceVariant
-    val defaultInactiveBg = if (isDark) {
+    val defaultInactiveBg = if (useLegacyGrayInactive) {
+        LegacySystemAccentResolver.resolveLegacyInactiveTileColor(
+            isDark = isDark,
+            systemBackgroundColor = cardContainerColor
+        )
+    } else if (isDark) {
         Color(
             red = (cardContainerColor.red * 0.72f).coerceIn(0f, 1f),
             green = (cardContainerColor.green * 0.72f).coerceIn(0f, 1f),
