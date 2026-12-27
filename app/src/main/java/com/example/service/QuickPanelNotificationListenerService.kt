@@ -60,6 +60,9 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
         @Volatile
         var isAlarmOverlayActive: Boolean = false
 
+        @Volatile
+        var lastNotificationPostedTimeMs: Long = 0L
+
         fun resetPinnedLock(key: String? = null) {
             if (key == null || activePinnedKey == key) {
                 activePinnedKey = null
@@ -581,6 +584,8 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
             return
         }
 
+        lastNotificationPostedTimeMs = System.currentTimeMillis()
+
         if (sbn.packageName != packageName) {
             val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
             val isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0 || !sbn.isClearable
@@ -609,6 +614,8 @@ class QuickPanelNotificationListenerService : NotificationListenerService() {
         if (isMediaNotification(sbn, n)) {
             return
         }
+
+        lastNotificationPostedTimeMs = System.currentTimeMillis()
 
         if (sbn.packageName != packageName) {
             val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0

@@ -2470,5 +2470,220 @@ class SessionBugFixesAndRemovalsTest {
         PanelPreferences.setRemoveNotificationSpacing(context, false)
         PanelPreferences.setEnablePanelShadows(context, false)
     }
+
+    @Test
+    fun android11IncomingNotification_headsUpAndStackUpdatesDoNotOpenQuickSettings() {
+        val density = 2f
+        val statusBarHeight = 56
+        val screenWidth = 1080
+        val screenHeight = 2200
+        val now = 100_000L
+
+        fun makeNode(
+            viewId: String? = null,
+            className: String = "android.widget.FrameLayout",
+            text: String? = null,
+            desc: String? = null,
+            visible: Boolean = true,
+            bounds: android.graphics.Rect = android.graphics.Rect(0, 0, screenWidth, screenHeight)
+        ): android.view.accessibility.AccessibilityNodeInfo {
+            @Suppress("DEPRECATION")
+            return android.view.accessibility.AccessibilityNodeInfo.obtain().apply {
+                this.viewIdResourceName = viewId
+                this.className = className
+                this.text = text
+                this.contentDescription = desc
+                this.isVisibleToUser = visible
+                @Suppress("DEPRECATION")
+                this.setBoundsInScreen(bounds)
+            }
+        }
+
+        // 1. Android 11 system heads-up notification inside full-screen NotificationShadeWindowView
+        // (QS frame is invisible; only notification_stack_scroller + ExpandableNotificationRow is visible)
+        val hunRoot = makeNode(
+            viewId = "com.android.systemui:id/notification_shade",
+            className = "com.android.systemui.statusbar.phone.NotificationShadeWindowView",
+            desc = "Notification shade."
+        )
+        val hiddenQsFrame = makeNode(
+            viewId = "com.android.systemui:id/quick_qs_panel",
+            className = "com.android.systemui.qs.QuickQSPanel",
+            visible = false,
+            bounds = android.graphics.Rect(0, statusBarHeight, screenWidth, statusBarHeight + 240)
+        )
+        val stackScroller = makeNode(
+            viewId = "com.android.systemui:id/notification_stack_scroller",
+            className = "com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout",
+            visible = true,
+            bounds = android.graphics.Rect(0, statusBarHeight, screenWidth, statusBarHeight + 240)
+        )
+        val hunRow = makeNode(
+            viewId = "com.android.systemui:id/expandable_notification_row",
+            className = "com.android.systemui.statusbar.notification.row.ExpandableNotificationRow",
+            text = "Quick settings tip",
+            desc = "Quick settings notification",
+            visible = true,
+            bounds = android.graphics.Rect(16, statusBarHeight + 8, screenWidth - 16, statusBarHeight + 210)
+        )
+        org.robolectric.Shadows.shadowOf(stackScroller).addChild(hunRow)
+        org.robolectric.Shadows.shadowOf(hunRoot).addChild(hiddenQsFrame)
+        org.robolectric.Shadows.shadowOf(hunRoot).addChild(stackScroller)
+
+        val hunInspection = com.example.service.QuickPanelAccessibilityService.inspectShadeNodeTree(
+            root = hunRoot,
+            statusBarHeightPx = statusBarHeight,
+            screenHeightPx = screenHeight,
+            density = density
+        )
+        assertTrue(hunInspection.inspectedTree)
+        assertFalse(hunInspection.hasVisibleQuickSettings)
+        assertFalse(hunInspection.hasVisibleShadeControls)
+        assertTrue(hunInspection.hasVisibleNotificationRow)
+
+        // TYPE_WINDOW_STATE_CHANGED with "Notification shade." when system heads-up pops up on Android 11
+        assertFalse(
+            com.example.service.QuickPanelAccessibilityService.shouldInterceptShadeEvent(
+                com.example.service.QuickPanelAccessibilityService.Companion.ShadeEventEvaluationInput(
+                    eventType = android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                    sdkInt = android.os.Build.VERSION_CODES.R,
+                    nowMs = now,
+                    pkg = "com.android.systemui",
+                    cls = "com.android.systemui.statusbar.phone.NotificationShadeWindowView",
+                    text = "Notification shade.",
+                    desc = "Notification shade.",
+                    viewId = "",
+                    eventBounds = android.graphics.Rect(0, 0, screenWidth, screenHeight),
+                    screenWidthPx = screenWidth,
+                    screenHeightPx = screenHeight,
+                    statusBarHeightPx = statusBarHeight,
+                    density = density,
+                    strictShadeDetection = false,
+                    hasRecentTopTouch = false,
+                    lastNotificationPostedTimeMs = now - 120L,
+                    isCustomHeadsUpVisible = true,
+                    treeInspection = hunInspection
+                )
+            )
+        )
+
+        // TYPE_WINDOW_CONTENT_CHANGED on notification_stack_scroller when any notification arrives/updates
+        assertFalse(
+            com.example.service.QuickPanelAccessibilityService.shouldInterceptShadeEvent(
+                com.example.service.QuickPanelAccessibilityService.Companion.ShadeEventEvaluationInput(
+                    eventType = android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                    sdkInt = android.os.Build.VERSION_CODES.R,
+                    nowMs = now,
+                    pkg = "com.android.systemui",
+                    cls = "com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout",
+                    text = "",
+                    desc = "",
+                    viewId = "com.android.systemui:id/notification_stack_scroller",
+                    eventBounds = android.graphics.Rect(0, statusBarHeight, screenWidth, statusBarHeight + 240),
+                    screenWidthPx = screenWidth,
+                    screenHeightPx = screenHeight,
+                    statusBarHeightPx = statusBarHeight,
+                    density = density,
+                    strictShadeDetection = false,
+                    hasRecentTopTouch = false,
+                    lastNotificationPostedTimeMs = 0L,
+                    isCustomHeadsUpVisible = false,
+                    treeInspection = hunInspection
+                )
+            )
+        )
+
+        // Unreadable tree (event.source == null) on Android 11 when system heads-up fires "Notification shade."
+        assertFalse(
+            com.example.service.QuickPanelAccessibilityService.shouldInterceptShadeEvent(
+                com.example.service.QuickPanelAccessibilityService.Companion.ShadeEventEvaluationInput(
+                    eventType = android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                    sdkInt = android.os.Build.VERSION_CODES.R,
+                    nowMs = now,
+                    pkg = "com.android.systemui",
+                    cls = "android.widget.FrameLayout",
+                    text = "Notification shade.",
+                    desc = "",
+                    viewId = "",
+                    eventBounds = android.graphics.Rect(),
+                    screenWidthPx = screenWidth,
+                    screenHeightPx = screenHeight,
+                    statusBarHeightPx = statusBarHeight,
+                    density = density,
+                    strictShadeDetection = false,
+                    hasRecentTopTouch = false,
+                    lastNotificationPostedTimeMs = now - 200L,
+                    isCustomHeadsUpVisible = false,
+                    treeInspection = com.example.service.QuickPanelAccessibilityService.Companion.ShadeTreeInspection(
+                        inspectedTree = false
+                    )
+                )
+            )
+        )
+
+        // 2. Genuine Android 11 shade expansion (e.g., launcher swipe-down with hasRecentTopTouch == false)
+        // Visible QuickQSPanel + Manage/Clear All controls below status bar MUST intercept.
+        val expandedRoot = makeNode(
+            viewId = "com.android.systemui:id/notification_shade",
+            className = "com.android.systemui.statusbar.phone.NotificationShadeWindowView",
+            desc = "Notification shade."
+        )
+        val visibleQqs = makeNode(
+            viewId = "com.android.systemui:id/quick_qs_panel",
+            className = "com.android.systemui.qs.QuickQSPanel",
+            visible = true,
+            bounds = android.graphics.Rect(0, statusBarHeight + 24, screenWidth, statusBarHeight + 260)
+        )
+        val visibleManage = makeNode(
+            viewId = "com.android.systemui:id/manage_text",
+            className = "android.widget.Button",
+            text = "Manage",
+            visible = true,
+            bounds = android.graphics.Rect(32, statusBarHeight + 480, 220, statusBarHeight + 560)
+        )
+        org.robolectric.Shadows.shadowOf(expandedRoot).addChild(visibleQqs)
+        org.robolectric.Shadows.shadowOf(expandedRoot).addChild(visibleManage)
+
+        val expandedInspection = com.example.service.QuickPanelAccessibilityService.inspectShadeNodeTree(
+            root = expandedRoot,
+            statusBarHeightPx = statusBarHeight,
+            screenHeightPx = screenHeight,
+            density = density
+        )
+        assertTrue(expandedInspection.inspectedTree)
+        assertTrue(expandedInspection.hasVisibleQuickSettings)
+        assertTrue(expandedInspection.hasVisibleShadeControls)
+
+        assertTrue(
+            com.example.service.QuickPanelAccessibilityService.shouldInterceptShadeEvent(
+                com.example.service.QuickPanelAccessibilityService.Companion.ShadeEventEvaluationInput(
+                    eventType = android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                    sdkInt = android.os.Build.VERSION_CODES.R,
+                    nowMs = now,
+                    pkg = "com.android.systemui",
+                    cls = "com.android.systemui.statusbar.phone.NotificationShadeWindowView",
+                    text = "Notification shade.",
+                    desc = "Notification shade.",
+                    viewId = "",
+                    eventBounds = android.graphics.Rect(0, 0, screenWidth, screenHeight),
+                    screenWidthPx = screenWidth,
+                    screenHeightPx = screenHeight,
+                    statusBarHeightPx = statusBarHeight,
+                    density = density,
+                    strictShadeDetection = false,
+                    hasRecentTopTouch = false,
+                    lastNotificationPostedTimeMs = now - 300L,
+                    isCustomHeadsUpVisible = false,
+                    treeInspection = expandedInspection
+                )
+            )
+        )
+
+        @Suppress("DEPRECATION")
+        hunRoot.recycle()
+        @Suppress("DEPRECATION")
+        expandedRoot.recycle()
+    }
 }
+
 

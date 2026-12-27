@@ -288,6 +288,404 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             lastProcessedMs: Long,
             minIntervalMs: Long = CONTENT_EVENT_MIN_INTERVAL_MS
         ): Boolean = lastProcessedMs <= 0L || (nowMs - lastProcessedMs) >= minIntervalMs
+
+        internal data class ShadeTreeInspection(
+            val inspectedTree: Boolean = false,
+            val hasVisibleQuickSettings: Boolean = false,
+            val hasVisibleShadeControls: Boolean = false,
+            val hasVisibleHeadsUpNode: Boolean = false,
+            val hasVisibleNotificationRow: Boolean = false,
+            val maxVisibleContentBottomPx: Int = 0,
+            val windowHeightPx: Int = 0
+        )
+
+        internal data class ShadeEventEvaluationInput(
+            val eventType: Int,
+            val sdkInt: Int,
+            val nowMs: Long,
+            val pkg: String,
+            val cls: String,
+            val text: String,
+            val desc: String,
+            val viewId: String,
+            val eventBounds: Rect,
+            val screenWidthPx: Int,
+            val screenHeightPx: Int,
+            val statusBarHeightPx: Int,
+            val density: Float,
+            val strictShadeDetection: Boolean,
+            val hasRecentTopTouch: Boolean,
+            val lastNotificationPostedTimeMs: Long,
+            val isCustomHeadsUpVisible: Boolean,
+            val treeInspection: ShadeTreeInspection
+        )
+
+        private val EXPLICIT_QS_CLASSES = setOf(
+            "QSPanel",
+            "QuickQSPanel",
+            "QuickStatusBarHeader",
+            "QuickSettings",
+            "QSContainerImpl",
+            "QSFragment",
+            "QSImpl",
+            "QuickSettingsPanel",
+            "SecQuickSettings",
+            "MiuiQSPanel",
+            "QuickSettingsController"
+        )
+
+        private val GENERIC_SHADE_CLASSES = setOf(
+            "NotificationPanelView",
+            "NotificationPanelViewController",
+            "NotificationShadeWindowView",
+            "ExpandedStatusBar",
+            "NotificationShadeWindow",
+            "SecNotificationPanelView",
+            "MiuiNotificationPanelView",
+            "ShadeWindowView",
+            "CentralSurfaces",
+            "NotificationShade"
+        )
+
+        internal fun isCandidateShadeSignal(
+            cls: String,
+            text: String,
+            desc: String,
+            viewId: String
+        ): Boolean {
+            if (isNotificationRowEvent(cls, viewId)) return false
+            return isExplicitQsSignal(cls, text, desc, viewId) || isGenericShadeSignal(cls, text, desc, viewId)
+        }
+
+        private fun isNotificationRowEvent(cls: String, viewId: String): Boolean {
+            return cls.contains("ExpandableNotificationRow", ignoreCase = true) ||
+                cls.contains("NotificationContentView", ignoreCase = true) ||
+                cls.contains("NotificationHeaderView", ignoreCase = true) ||
+                cls.contains("ActivatableNotificationView", ignoreCase = true) ||
+                viewId.contains("expandable_notification_row", ignoreCase = true) ||
+                viewId.contains("notification_main_column", ignoreCase = true) ||
+                viewId.contains("status_bar_latest_event_content", ignoreCase = true) ||
+                viewId.contains("notification_guts", ignoreCase = true) ||
+                viewId.contains("notification_children_container", ignoreCase = true) ||
+                viewId.contains("actions_container", ignoreCase = true)
+        }
+
+        private fun isExplicitQsSignal(
+            cls: String,
+            text: String,
+            desc: String,
+            viewId: String
+        ): Boolean {
+            val matchClass = EXPLICIT_QS_CLASSES.any { target ->
+                cls.equals(target, ignoreCase = true) ||
+                    cls.endsWith(".$target", ignoreCase = true) ||
+                    cls.contains(target, ignoreCase = true)
+            }
+            val matchViewId = viewId.contains("qs_frame", ignoreCase = true) ||
+                viewId.contains("quick_settings", ignoreCase = true) ||
+                viewId.contains("expanded_qs", ignoreCase = true) ||
+                viewId.contains("quick_qs_panel", ignoreCase = true) ||
+                viewId.contains("qs_panel", ignoreCase = true) ||
+                viewId.contains("qqs_tile_layout", ignoreCase = true) ||
+                viewId.contains("qs_footer", ignoreCase = true) ||
+                viewId.contains("brightness_slider", ignoreCase = true)
+            val matchTextOrDesc = desc.contains("Quick settings", ignoreCase = true) ||
+                text.contains("Quick settings", ignoreCase = true)
+            return matchClass || matchViewId || matchTextOrDesc
+        }
+
+        private fun isGenericShadeSignal(
+            cls: String,
+            text: String,
+            desc: String,
+            viewId: String
+        ): Boolean {
+            val matchClass = GENERIC_SHADE_CLASSES.any { target ->
+                cls.equals(target, ignoreCase = true) ||
+                    cls.endsWith(".$target", ignoreCase = true) ||
+                    cls.contains(target, ignoreCase = true)
+            }
+            val matchViewId = viewId.contains("notification_stack_scroller", ignoreCase = true) ||
+                viewId.contains("shade_header", ignoreCase = true) ||
+                viewId.contains("carrier_group", ignoreCase = true)
+            val matchTextOrDesc = desc.contains("Notification shade", ignoreCase = true) ||
+                text.contains("Notification shade", ignoreCase = true)
+            return matchClass || matchViewId || matchTextOrDesc
+        }
+
+        internal fun inspectShadeNodeTree(
+            root: AccessibilityNodeInfo?,
+            statusBarHeightPx: Int,
+            screenHeightPx: Int,
+            density: Float
+        ): ShadeTreeInspection {
+            if (root == null) return ShadeTreeInspection(inspectedTree = false)
+
+            val safeDensity = density.coerceAtLeast(1f)
+            val rootBounds = Rect()
+            runCatching { root.getBoundsInScreen(rootBounds) }
+            val windowHeightPx = rootBounds.height()
+            val minQsBottomPx = statusBarHeightPx + (28f * safeDensity).toInt()
+            val minQsContainerHeightPx = (28f * safeDensity).toInt()
+            val minQsTileHeightPx = (16f * safeDensity).toInt()
+            val minHeaderHeightPx = (48f * safeDensity).toInt()
+
+            var hasVisibleQuickSettings = false
+            var hasVisibleShadeControls = false
+            var hasVisibleHeadsUpNode = false
+            var hasVisibleNotificationRow = false
+            var maxVisibleContentBottomPx = 0
+
+            data class QueueEntry(
+                val node: AccessibilityNodeInfo,
+                val depth: Int,
+                val inNotifRow: Boolean,
+                val shouldRecycle: Boolean
+            )
+
+            val queue = ArrayDeque<QueueEntry>()
+            queue.add(QueueEntry(node = root, depth = 0, inNotifRow = false, shouldRecycle = false))
+            var visited = 0
+            val maxNodes = 96
+            val maxDepth = 9
+
+            try {
+                while (queue.isNotEmpty() && visited < maxNodes) {
+                    val entry = queue.removeFirst()
+                    val node = entry.node
+                    visited++
+                    try {
+                        val id = node.viewIdResourceName ?: ""
+                        val cls = node.className?.toString() ?: ""
+                        val desc = node.contentDescription?.toString() ?: ""
+                        val text = node.text?.toString() ?: ""
+                        val isVisible = node.isVisibleToUser
+
+                        val nodeBounds = Rect()
+                        runCatching { node.getBoundsInScreen(nodeBounds) }
+                        val isOnScreen = isVisible &&
+                            !nodeBounds.isEmpty &&
+                            nodeBounds.width() > 0 &&
+                            nodeBounds.height() > 0 &&
+                            (screenHeightPx <= 0 || nodeBounds.top < screenHeightPx)
+                        val isBelowStatusBar = isOnScreen && nodeBounds.bottom > minQsBottomPx
+
+                        if (isOnScreen && nodeBounds.bottom > maxVisibleContentBottomPx) {
+                            maxVisibleContentBottomPx = nodeBounds.bottom
+                        }
+
+                        val isHeadsUpMarker = id.contains("heads_up", ignoreCase = true) ||
+                            id.contains("headsup", ignoreCase = true) ||
+                            cls.contains("HeadsUp", ignoreCase = true)
+                        if (isVisible && isHeadsUpMarker) {
+                            hasVisibleHeadsUpNode = true
+                        }
+
+                        val isIndividualNotifRow = isNotificationRowEvent(cls, id)
+                        val isNotifStack = id.contains("notification_stack_scroller", ignoreCase = true) ||
+                            cls.contains("NotificationStackScrollLayout", ignoreCase = true)
+                        if (isVisible && (isIndividualNotifRow || isNotifStack)) {
+                            hasVisibleNotificationRow = true
+                        }
+
+                        val inNotifRowBranch = entry.inNotifRow || isIndividualNotifRow
+
+                        if (!inNotifRowBranch && isBelowStatusBar) {
+                            val isQsContainer = (nodeBounds.height() >= minQsContainerHeightPx) && (
+                                id.contains("quick_qs_panel", ignoreCase = true) ||
+                                    id.contains("quick_settings_panel", ignoreCase = true) ||
+                                    id.contains("qs_panel", ignoreCase = true) ||
+                                    id.contains("quick_settings_container", ignoreCase = true) ||
+                                    id.contains("expanded_qs_scroll_view", ignoreCase = true) ||
+                                    id.contains("qqs_tile_layout", ignoreCase = true) ||
+                                    id.contains("tile_page", ignoreCase = true) ||
+                                    id.contains("qs_footer", ignoreCase = true) ||
+                                    id.contains("qs_footer_actions", ignoreCase = true) ||
+                                    id.contains("brightness_slider", ignoreCase = true) ||
+                                    id.contains("brightness_mirror", ignoreCase = true) ||
+                                    id.contains("sec_qs", ignoreCase = true) ||
+                                    id.contains("miui_qs", ignoreCase = true) ||
+                                    id.contains("control_center", ignoreCase = true) ||
+                                    id.contains("qs_pager", ignoreCase = true) ||
+                                    id.contains("combined_qs_headers", ignoreCase = true) ||
+                                    id.contains("split_shade_status_bar", ignoreCase = true) ||
+                                    cls.contains("QuickQSPanel", ignoreCase = true) ||
+                                    cls.contains("QSPanel", ignoreCase = true) ||
+                                    cls.contains("QSContainerImpl", ignoreCase = true) ||
+                                    cls.contains("SecQSPanel", ignoreCase = true) ||
+                                    cls.contains("MiuiQSPanel", ignoreCase = true) ||
+                                    cls.contains("BrightnessSlider", ignoreCase = true)
+                                )
+                            val isQsTileOrAction = (nodeBounds.height() >= minQsTileHeightPx) && (
+                                id.contains("qs_tile", ignoreCase = true) ||
+                                    id.contains("tile_label", ignoreCase = true) ||
+                                    id.contains("settings_button", ignoreCase = true) ||
+                                    id.contains("qs_edit", ignoreCase = true) ||
+                                    id.contains("edit_button", ignoreCase = true) ||
+                                    id.contains("multi_user_switch", ignoreCase = true) ||
+                                    id.contains("pm_lite", ignoreCase = true) ||
+                                    id.contains("power_button", ignoreCase = true) ||
+                                    cls.contains("QSTileView", ignoreCase = true) ||
+                                    cls.contains("QSTileBaseView", ignoreCase = true) ||
+                                    (cls.contains("QuickStatusBarHeader", ignoreCase = true) && nodeBounds.height() >= minHeaderHeightPx) ||
+                                    desc.contains("Quick settings", ignoreCase = true) ||
+                                    desc.contains("Open settings", ignoreCase = true) ||
+                                    desc.contains("Edit order of settings", ignoreCase = true) ||
+                                    desc.contains("Display brightness", ignoreCase = true)
+                                )
+                            if (isQsContainer || isQsTileOrAction) {
+                                hasVisibleQuickSettings = true
+                            }
+
+                            val isShadeControl = id.contains("clear_all", ignoreCase = true) ||
+                                id.contains("dismiss_text", ignoreCase = true) ||
+                                id.contains("manage_text", ignoreCase = true) ||
+                                id.contains("manage_btn", ignoreCase = true) ||
+                                id.contains("silent_header", ignoreCase = true) ||
+                                id.contains("alerting_header", ignoreCase = true) ||
+                                id.contains("history_text", ignoreCase = true) ||
+                                id.contains("empty_shade_view", ignoreCase = true) ||
+                                id.contains("footer_text", ignoreCase = true) ||
+                                id.contains("notification_shelf", ignoreCase = true) ||
+                                id.contains("status_bar_expanded", ignoreCase = true) ||
+                                text.equals("Clear all", ignoreCase = true) ||
+                                text.equals("Manage", ignoreCase = true) ||
+                                text.equals("No notifications", ignoreCase = true) ||
+                                desc.equals("Clear all notifications", ignoreCase = true)
+                            if (isShadeControl) {
+                                hasVisibleShadeControls = true
+                            }
+                        }
+
+                        if (entry.depth < maxDepth) {
+                            val childCount = node.childCount.coerceAtMost(24)
+                            for (i in 0 until childCount) {
+                                if (visited + queue.size >= maxNodes) break
+                                val child = try { node.getChild(i) } catch (_: Throwable) { null } ?: continue
+                                queue.add(
+                                    QueueEntry(
+                                        node = child,
+                                        depth = entry.depth + 1,
+                                        inNotifRow = inNotifRowBranch,
+                                        shouldRecycle = true
+                                    )
+                                )
+                            }
+                        }
+                    } finally {
+                        if (entry.shouldRecycle) {
+                            runCatching { node.recycle() }
+                        }
+                    }
+                }
+            } finally {
+                while (queue.isNotEmpty()) {
+                    val remaining = queue.removeFirst()
+                    if (remaining.shouldRecycle) {
+                        runCatching { remaining.node.recycle() }
+                    }
+                }
+            }
+
+            return ShadeTreeInspection(
+                inspectedTree = true,
+                hasVisibleQuickSettings = hasVisibleQuickSettings,
+                hasVisibleShadeControls = hasVisibleShadeControls,
+                hasVisibleHeadsUpNode = hasVisibleHeadsUpNode,
+                hasVisibleNotificationRow = hasVisibleNotificationRow,
+                maxVisibleContentBottomPx = maxVisibleContentBottomPx,
+                windowHeightPx = windowHeightPx
+            )
+        }
+
+        internal fun shouldInterceptShadeEvent(input: ShadeEventEvaluationInput): Boolean {
+            if (isNotificationRowEvent(input.cls, input.viewId)) {
+                return false
+            }
+
+            val explicitQs = isExplicitQsSignal(input.cls, input.text, input.desc, input.viewId)
+            val genericShade = isGenericShadeSignal(input.cls, input.text, input.desc, input.viewId)
+            if (!explicitQs && !genericShade) {
+                return false
+            }
+
+            val isNotificationStackOnly = !explicitQs &&
+                input.viewId.contains("notification_stack_scroller", ignoreCase = true)
+
+            if (input.strictShadeDetection) {
+                if (!input.eventBounds.isEmpty && input.screenWidthPx > 0 && input.screenHeightPx > 0) {
+                    val isSmallWindow = input.eventBounds.width() < (input.screenWidthPx * 0.70f) ||
+                        input.eventBounds.height() < (input.screenHeightPx * 0.20f)
+                    if (isSmallWindow) {
+                        return false
+                    }
+                }
+                if (!input.hasRecentTopTouch) {
+                    return false
+                }
+            }
+
+            val msSinceNotificationPosted = if (input.lastNotificationPostedTimeMs > 0L) {
+                input.nowMs - input.lastNotificationPostedTimeMs
+            } else {
+                Long.MAX_VALUE
+            }
+            val justReceivedNotification = msSinceNotificationPosted in 0L..1200L
+            val recentNotificationWindow = msSinceNotificationPosted in 0L..6500L
+
+            if (input.treeInspection.inspectedTree) {
+                val hasConfirmedShadeUi = input.treeInspection.hasVisibleQuickSettings ||
+                    input.treeInspection.hasVisibleShadeControls
+                if (!hasConfirmedShadeUi) {
+                    return false
+                }
+                if (input.treeInspection.hasVisibleHeadsUpNode &&
+                    !input.treeInspection.hasVisibleQuickSettings &&
+                    !input.hasRecentTopTouch
+                ) {
+                    return false
+                }
+                if (justReceivedNotification &&
+                    !input.hasRecentTopTouch &&
+                    input.sdkInt <= Build.VERSION_CODES.R
+                ) {
+                    if (!input.treeInspection.hasVisibleQuickSettings) {
+                        return false
+                    }
+                    if (input.treeInspection.hasVisibleHeadsUpNode &&
+                        !input.treeInspection.hasVisibleShadeControls
+                    ) {
+                        return false
+                    }
+                }
+                return true
+            }
+
+            // Without a readable SystemUI accessibility tree, never intercept on content/window churn
+            // or notification stack updates, and guard against Android 11 heads-up notification bursts.
+            if (input.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+                input.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            ) {
+                return false
+            }
+            if (isNotificationStackOnly) {
+                return false
+            }
+            if ((recentNotificationWindow || input.isCustomHeadsUpVisible) && !input.hasRecentTopTouch) {
+                return false
+            }
+            if (!input.eventBounds.isEmpty &&
+                input.screenHeightPx > 0 &&
+                input.eventBounds.height() < (input.screenHeightPx * 0.25f)
+            ) {
+                return false
+            }
+            if (input.sdkInt <= Build.VERSION_CODES.R && !explicitQs && !input.hasRecentTopTouch) {
+                return false
+            }
+
+            return true
+        }
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -1040,33 +1438,135 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         val text = try { event.text.joinToString(" ") } catch (e: Exception) { "" }
         val desc = event.contentDescription?.toString() ?: ""
         val bounds = Rect()
-        val viewId = try {
-            val src = event.source
+        val statusBarHeightPx = resolveStatusBarHeightPx()
+        val dm = resources.displayMetrics
+        val screenHeightPx = dm.heightPixels
+        val density = dm.density
+        var viewId = ""
+        var treeInspection = ShadeTreeInspection(inspectedTree = false)
+
+        val src = try { event.source } catch (_: Exception) { null }
+        try {
             if (src != null) {
-                try {
-                    src.getBoundsInScreen(bounds)
-                    src.viewIdResourceName ?: ""
-                } finally {
-                    runCatching { src.recycle() }
-                }
-            } else {
-                ""
+                runCatching { src.getBoundsInScreen(bounds) }
+                viewId = runCatching { src.viewIdResourceName ?: "" }.getOrDefault("")
             }
-        } catch (e: Exception) { "" }
+            if (isCandidateShadeSignal(cls, text, desc, viewId)) {
+                treeInspection = inspectActiveSystemUiShadeTree(
+                    source = src,
+                    statusBarHeightPx = statusBarHeightPx,
+                    screenHeightPx = screenHeightPx,
+                    density = density
+                )
+            }
+        } finally {
+            if (src != null) {
+                runCatching { src.recycle() }
+            }
+        }
 
         serviceScope.launch(Dispatchers.Default) {
-            processEventOptimized(now, pkg, cls, text, desc, viewId, bounds)
+            processEventOptimized(
+                eventType = eventType,
+                now = now,
+                pkg = pkg,
+                cls = cls,
+                text = text,
+                desc = desc,
+                viewId = viewId,
+                bounds = bounds,
+                statusBarHeightPx = statusBarHeightPx,
+                treeInspection = treeInspection
+            )
         }
     }
 
+    private fun resolveStatusBarHeightPx(): Int {
+        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val raw = if (resourceId > 0) resources.getDimensionPixelSize(resourceId) else 0
+        return if (raw > 0) raw else (28f * resources.displayMetrics.density).toInt()
+    }
+
+    private fun inspectActiveSystemUiShadeTree(
+        source: AccessibilityNodeInfo?,
+        statusBarHeightPx: Int,
+        screenHeightPx: Int,
+        density: Float
+    ): ShadeTreeInspection {
+        if (source != null) {
+            var rootNode: AccessibilityNodeInfo = source
+            var climbedDepth = 0
+            try {
+                while (climbedDepth < 14) {
+                    val parent = try { rootNode.parent } catch (_: Throwable) { null } ?: break
+                    if (rootNode !== source) {
+                        runCatching { rootNode.recycle() }
+                    }
+                    rootNode = parent
+                    climbedDepth++
+                }
+                val fromSource = inspectShadeNodeTree(
+                    root = rootNode,
+                    statusBarHeightPx = statusBarHeightPx,
+                    screenHeightPx = screenHeightPx,
+                    density = density
+                )
+                if (fromSource.inspectedTree) {
+                    return fromSource
+                }
+            } finally {
+                if (rootNode !== source) {
+                    runCatching { rootNode.recycle() }
+                }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            val activeWindows = try { windows } catch (_: Throwable) { null }
+            if (activeWindows != null) {
+                var fallbackInspection: ShadeTreeInspection? = null
+                for (win in activeWindows) {
+                    if (win.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                    val winRoot = try { win.root } catch (_: Throwable) { null } ?: continue
+                    try {
+                        val rootPkg = winRoot.packageName?.toString() ?: ""
+                        if (!isCandidateShadeOrKeyguardPackage(rootPkg)) continue
+                        val inspection = inspectShadeNodeTree(
+                            root = winRoot,
+                            statusBarHeightPx = statusBarHeightPx,
+                            screenHeightPx = screenHeightPx,
+                            density = density
+                        )
+                        if (inspection.hasVisibleQuickSettings || inspection.hasVisibleShadeControls) {
+                            return inspection
+                        }
+                        if (fallbackInspection == null || inspection.hasVisibleHeadsUpNode || inspection.hasVisibleNotificationRow) {
+                            fallbackInspection = inspection
+                        }
+                    } finally {
+                        runCatching { winRoot.recycle() }
+                    }
+                }
+                if (fallbackInspection != null) {
+                    return fallbackInspection
+                }
+            }
+        }
+
+        return ShadeTreeInspection(inspectedTree = false)
+    }
+
     private suspend fun processEventOptimized(
+        eventType: Int,
         now: Long,
         pkg: String,
         cls: String,
         text: String,
         desc: String,
         viewId: String,
-        bounds: Rect
+        bounds: Rect,
+        statusBarHeightPx: Int,
+        treeInspection: ShadeTreeInspection
     ) {
         if (isPanelShowing || !isInterceptionEnabled) {
             return
@@ -1222,70 +1722,34 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             return
         }
 
-        // 9. Strict Shade Detection Checks:
-        if (PanelPreferences.strictShadeDetection.value) {
-            val screenWidth = resources.displayMetrics.widthPixels
-            val screenHeight = resources.displayMetrics.heightPixels
-            if (!bounds.isEmpty) {
-                val isSmallWindow = bounds.width() < (screenWidth * 0.70f) ||
-                        bounds.height() < (screenHeight * 0.20f)
-                if (isSmallWindow) {
-                    return
-                }
-            }
+        // 9. Strict Shade Detection & Android 11 System Heads-Up / Notification Guard:
+        val dm = resources.displayMetrics
+        val lastTopTouch = TriggerContainerLayout.lastTopTouchTimestamp
+        val lastTopSwipe = TriggerContainerLayout.lastTopSwipeDownTimestamp
+        val hasRecentTopTouch = (now - lastTopTouch in 0..2500L) || (now - lastTopSwipe in 0..2500L)
 
-            // Must have a recent physical touch or swipe down at the top of the screen (status bar area)
-            val lastTopTouch = TriggerContainerLayout.lastTopTouchTimestamp
-            val lastTopSwipe = TriggerContainerLayout.lastTopSwipeDownTimestamp
-            val recentTopTouch = (now - lastTopTouch in 0..2500L)
-            val recentTopSwipe = (now - lastTopSwipe in 0..2500L)
-            if (!recentTopTouch && !recentTopSwipe) {
-                return
-            }
-        }
-
-        val targetClasses = setOf(
-            "NotificationPanelView",
-            "NotificationPanelViewController",
-            "NotificationShadeWindowView",
-            "ExpandedStatusBar",
-            "NotificationShadeWindow",
-            "QSPanel",
-            "QuickQSPanel",
-            "QuickStatusBarHeader",
-            "QuickSettings",
-            "QSContainerImpl",
-            "QSFragment",
-            "QSImpl",
-            "QuickSettingsPanel",
-            "SecQuickSettings",
-            "SecNotificationPanelView",
-            "MiuiNotificationPanelView",
-            "MiuiQSPanel",
-            "ShadeWindowView",
-            "CentralSurfaces",
-            "NotificationShade",
-            "QuickSettingsController"
+        val isShadeEvent = shouldInterceptShadeEvent(
+            ShadeEventEvaluationInput(
+                eventType = eventType,
+                sdkInt = Build.VERSION.SDK_INT,
+                nowMs = now,
+                pkg = pkg,
+                cls = cls,
+                text = text,
+                desc = desc,
+                viewId = viewId,
+                eventBounds = bounds,
+                screenWidthPx = dm.widthPixels,
+                screenHeightPx = dm.heightPixels,
+                statusBarHeightPx = statusBarHeightPx,
+                density = dm.density,
+                strictShadeDetection = PanelPreferences.strictShadeDetection.value,
+                hasRecentTopTouch = hasRecentTopTouch,
+                lastNotificationPostedTimeMs = QuickPanelNotificationListenerService.lastNotificationPostedTimeMs,
+                isCustomHeadsUpVisible = HeadsUpOverlayManager.currentDataFlow.value != null,
+                treeInspection = treeInspection
+            )
         )
-
-        val isTargetClass = targetClasses.any { target ->
-            cls.equals(target, ignoreCase = true) || cls.endsWith(".$target", ignoreCase = true) || cls.contains(target, ignoreCase = true)
-        }
-
-        val isTargetViewId = viewId.contains("qs_frame", ignoreCase = true) ||
-                viewId.contains("notification_stack_scroller", ignoreCase = true) ||
-                viewId.contains("quick_settings", ignoreCase = true) ||
-                viewId.contains("expanded_qs", ignoreCase = true) ||
-                viewId.contains("shade_header", ignoreCase = true) ||
-                viewId.contains("carrier_group", ignoreCase = true) ||
-                viewId.contains("quick_qs_panel", ignoreCase = true)
-
-        val isTargetTextOrDesc = desc.contains("Notification shade", ignoreCase = true) ||
-                desc.contains("Quick settings", ignoreCase = true) ||
-                text.contains("Notification shade", ignoreCase = true) ||
-                text.contains("Quick settings", ignoreCase = true)
-
-        val isShadeEvent = isTargetClass || isTargetViewId || isTargetTextOrDesc
 
         if (isShadeEvent) {
             val cooldown = PanelPreferences.detectorCooldownMs.value.toLong().coerceAtLeast(80L)
